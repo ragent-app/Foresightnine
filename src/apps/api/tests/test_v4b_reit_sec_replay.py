@@ -1,0 +1,102 @@
+"""Archived 10-K identity paragraphs and 8-K table slices, no network or provider."""
+
+import hashlib
+import json
+from datetime import datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from app.fin_data.adapters.sec_reit_disclosure import classify_reit, extract_reit_disclosures
+from app.research_reit import analyze_reit_documents
+
+
+FIXTURES = Path(__file__).parent / "fixtures" / "v4b_reit" / "replay"
+MANIFEST = json.loads((FIXTURES / "manifest.json").read_text())
+FILINGS = {s["fixture"].removesuffix(".html"): s for s in MANIFEST["samples"]}
+
+
+def load_filing(key):
+    meta = FILINGS[key]
+    content = (FIXTURES / meta["fixture"]).read_bytes()
+    assert hashlib.sha256(content).hexdigest() == meta["slice_sha256"]
+    result = {
+        "cik": str(meta["cik"]), "issuer": meta.get("issuer"), "form": meta["form"],
+        "accession": meta["accessionNumber"], "published_at": meta["acceptanceDateTime"],
+        "source_ref": meta["source_url"], "sha256": meta["sha256"], "html": content.decode(),
+        "slice_sha256": meta["slice_sha256"],
+    }
+    if meta["form"] == "8-K":
+        annual = FILINGS[meta["ticker"]]
+        result.update(currency="USD", table_index_offset=meta["table_index_zero_based"],
+                      currency_published_at=annual["acceptanceDateTime"],
+                      currency_source_ref=annual["source_url"])
+    return result
+
+
+@pytest.mark.parametrize("symbol", [k for k, s in FILINGS.items() if s["form"] == "10-K"])
+def test_frozen_issuer_identity_evidence(symbol):
+    meta = FILINGS[symbol]
+    doc = load_filing(symbol)
+    before = (datetime.fromisoformat(doc["published_at"]) - timedelta(seconds=1)).isoformat()
+    early = classify_reit(sic=meta["sic"], documents=[doc], issuer_cik=doc["cik"], as_of=before)
+    assert early["eligible"] is False
+    actual = classify_reit(sic=meta["sic"], documents=[doc], issuer_cik=doc["cik"], as_of=doc["published_at"])
+    assert actual["eligible"] is meta["expected_eligible"], actual
+
+
+@pytest.mark.parametrize("symbol", ["O", "EQIX"])
+def test_annual_and_quarter_eps_with_distinct_source_times(symbol):
+    meta = FILINGS[symbol]
+    exhibit = load_filing(f"{symbol}-EX-99.1")
+    doc = load_filing(symbol)
+    cik = doc["cik"]
+    docs = [doc, exhibit]
+    before = (datetime.fromisoformat(exhibit["published_at"]) - timedelta(seconds=1)).isoformat()
+    assert extract_reit_disclosures(documents=docs, issuer_cik=cik, as_of=before) == []
+    # On these excerpts the issuer's explicit reporting currency was only established later.
+    before_currency = extract_reit_disclosures(documents=docs, issuer_cik=cik, as_of=exhibit["published_at"])
+    assert not any(r["unit"] == "USD_per_share" for r in before_currency)
+    rows = extract_reit_disclosures(documents=docs, issuer_cik=cik, as_of=doc["published_at"])
+    annual = [r for r in rows if r["period_start"] == "2025-01-01" and r["period_end"] == "2025-12-31"]
+    expected = MANIFEST["expected_fy_2025"][symbol]
+    for key, value in expected.items():
+        metric = key.removesuffix("_basic").removesuffix("_diluted")
+        assert any(r["metric_id"] == metric and Decimal(str(r["value"])) == Decimal(value)
+                   and r["unit"] == "USD_per_share" and r["accession"] == exhibit["accession"]
+                   and r["source_ref"].startswith(exhibit["source_ref"])
+                   for r in annual), (symbol, metric, annual)
+    assert all(abs(Decimal(r["value"])) < 100 for r in rows if r["unit"] == "USD_per_share")
+    keys = [(r["raw_label"], r["period_start"], r["period_end"], r["value"]) for r in rows]
+    assert len(keys) == len(set(keys)), "spanned numeric cells must produce one fact"
+    assert any(r["period_start"] == "2025-10-01" and r["period_end"] == "2025-12-31" for r in rows)
+    # The sampled identity evidence appeared after this 8-K, on the same UTC day.
+    assert not classify_reit(sic=meta["sic"], documents=docs, issuer_cik=cik, as_of=exhibit["published_at"])["eligible"]
+    assert classify_reit(sic=meta["sic"], documents=docs, issuer_cik=cik, as_of=doc["published_at"])["eligible"]
+
+
+@pytest.mark.parametrize("symbol", ["O", "EQIX"])
+def test_dossier_with_real_reported_facts_and_no_market_quote(symbol):
+    filing = load_filing(symbol)
+    exhibit = load_filing(f"{symbol}-EX-99.1")
+    report = analyze_reit_documents(
+        cik=filing["cik"], sic=FILINGS[symbol]["sic"], as_of=filing["published_at"],
+        documents=[exhibit, filing, load_filing("NLY")],
+    )
+    assert report["active_sector_plugin"] == "us_reit_v4b" and report["method_pack_id"] == "kpi_us_reits"
+    actual = {Decimal(item["value"]) for item in report["diagnostics"]["reported"]
+              if item["unit"] == "USD_per_share" and item["inputs"][0]["period_start"] == "2025-01-01"}
+    assert {Decimal(v) for v in MANIFEST["expected_fy_2025"][symbol].values()} <= actual
+    assert all(item["value"] is None and item["reason"] for item in report["valuation"]["multiples"].values())
+    assert all(r["accession"] == exhibit["accession"] for r in report["observations"])
+
+
+def test_same_sic_ordered_calls_keep_issuer_identity_separate():
+    pos, neg = load_filing("PLD"), load_filing("NLY")
+    for doc, eligible in [(pos, True), (neg, False), (pos, True)]:
+        result = analyze_reit_documents(cik=doc["cik"], sic="6798", as_of="2026-03-10",
+                                        documents=[pos, neg])
+        assert result["qualification"]["eligible"] is eligible
+        if not eligible:
+            assert result["active_sector_plugin"] is None and result["observations"] == []

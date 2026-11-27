@@ -1,0 +1,13 @@
+{
+  "version": "1",
+  "metrics": [
+    ["affo", "adjusted funds from operations|\\baffo\\b"],
+    ["ffo", "funds from operations|\\bffo\\b"],
+    ["same_store_noi", "same[- ](?:store|property).*net operating income|same[- ](?:store|property).*\\bnoi\\b"],
+    ["noi", "net operating income|\\bnoi\\b"],
+    ["net_income", "net (?:income|earnings)(?: attributable to (?:common )?(?:stockholders|shareholders))?$"],
+    ["property_depreciation", "(?:real estate|property).*depreciation|depreciation.*(?:real estate|property)"],
+    ["property_sale_gain", "gain(?:s)? (?:on|from) (?:the )?sale(?:s)? of (?:real estate|properties|property)"],
+    ["nav_per_share", "net asset value per (?:common )?share|\\bnav per share"]
+  ]
+}
