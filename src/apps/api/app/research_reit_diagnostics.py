@@ -6,20 +6,13 @@ No issuer qualification, source acquisition, or inference of missing definitions
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime, time, timezone
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-
-def _instant(value: Any, *, cutoff: bool = False) -> datetime:
-    if not isinstance(value, str):
-        raise ValueError('ISO date or timezone-aware datetime required')
-    if len(value) == 10:
-        return datetime.combine(date.fromisoformat(value), time.max if cutoff else time.min, timezone.utc)
-    dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
-    if dt.utcoffset() is None:
-        raise ValueError('timezone required')
-    return dt.astimezone(timezone.utc)
+from .research_clock import us_equity_instant
+from .research_reit_prices import price_disclosure_order, select_reit_close
+from .research_reit_ttm import reit_ttm_denominator, valuation_issuer_rows
 
 
 def _number(value: Any) -> Decimal:
@@ -35,7 +28,7 @@ def _number(value: Any) -> Decimal:
 
 
 def _rows(observations: Sequence[Mapping[str, Any]], as_of: str) -> tuple[list[dict], list[dict]]:
-    cutoff = _instant(as_of, cutoff=True)
+    cutoff = us_equity_instant(as_of)
     rows, rejected = [], []
     for item in observations:
         row = dict(item)
@@ -48,10 +41,10 @@ def _rows(observations: Sequence[Mapping[str, Any]], as_of: str) -> tuple[list[d
             _number(row.get('value'))
             end = date.fromisoformat(row['period_end'])
             start = date.fromisoformat(row['period_start']) if row.get('period_start') else None
-            pub = _instant(row['published_at'])
+            pub = us_equity_instant(row['published_at'])
             if start and start > end or pub.date() < end:
                 raise ValueError('invalid observation dates')
-            if pub > cutoff or (len(row['published_at']) == 10 and len(as_of) > 10 and pub.date() == cutoff.date()):
+            if pub > cutoff:
                 raise ValueError('not available at cutoff')
             rows.append(row)
         except (ValueError, TypeError) as exc:
@@ -65,20 +58,13 @@ def _result(value: Decimal | None, unit: str, kind: str, inputs: Sequence[Mappin
             'reason': reason, **extra}
 
 
-def _annual(row: Mapping[str, Any]) -> bool:
-    if not row.get('period_start'):
-        return False
-    days = (date.fromisoformat(row['period_end']) - date.fromisoformat(row['period_start'])).days + 1
-    return 360 <= days <= 371
-
-
 def _latest_unique(rows: Sequence[Mapping[str, Any]]) -> tuple[Mapping[str, Any] | None, str | None]:
     if not rows:
         return None, 'missing compatible evidence'
     end = max(r['period_end'] for r in rows)
     rows = [r for r in rows if r['period_end'] == end]
-    published = max(_instant(r['published_at']) for r in rows)
-    rows = [r for r in rows if _instant(r['published_at']) == published]
+    published = max(us_equity_instant(r['published_at']) for r in rows)
+    rows = [r for r in rows if us_equity_instant(r['published_at']) == published]
     if len({_number(r['value']) for r in rows}) != 1:
         return None, 'conflicting evidence'
     return min(rows, key=lambda r: r['source_ref']), None
@@ -95,8 +81,8 @@ def evaluate_reit_diagnostics(observations: Sequence[Mapping[str, Any]], *, as_o
     bridge_results = []
     for bridge in sorted(bridges):
         versions = [r for r in rows if r.get('bridge_id') == bridge]
-        latest = max(_instant(r['published_at']) for r in versions)
-        members = [r for r in versions if _instant(r['published_at']) == latest]
+        latest = max(us_equity_instant(r['published_at']) for r in versions)
+        members = [r for r in versions if us_equity_instant(r['published_at']) == latest]
         components = [r for r in members if r.get('bridge_role') == 'component']
         declared = members[0].get('bridge_components')
         if (isinstance(declared, list) and declared and all(isinstance(x, str) for x in declared)
@@ -132,8 +118,8 @@ def evaluate_reit_diagnostics(observations: Sequence[Mapping[str, Any]], *, as_o
     if maturities:
         latest_end = max(r['period_end'] for r in maturities)
         maturities = [r for r in maturities if r['period_end'] == latest_end]
-        latest_pub = max(_instant(r['published_at']) for r in maturities)
-        maturities = [r for r in maturities if _instant(r['published_at']) == latest_pub]
+        latest_pub = max(us_equity_instant(r['published_at']) for r in maturities)
+        maturities = [r for r in maturities if us_equity_instant(r['published_at']) == latest_pub]
     try:
         if maturities and all(r.get('debt_schedule_complete') is True and _number(r['value']) >= 0 and _number(r.get('maturity_years')) >= 0 for r in maturities) and len({(r['period_end'], r['scope'], r['basis'], r['accession']) for r in maturities}) == 1 and len({r.get('maturity_bucket') for r in maturities}) == len(maturities) and all(r.get('maturity_bucket') for r in maturities) and sum((_number(r['value']) for r in maturities), Decimal(0)) > 0:
             total = sum((_number(r['value']) for r in maturities), Decimal(0))
@@ -145,45 +131,62 @@ def evaluate_reit_diagnostics(observations: Sequence[Mapping[str, Any]], *, as_o
     return {'as_of': as_of, 'reported': reported, 'derived': derived, 'rejected': rejected}
 
 
-def evaluate_reit_valuation(observations: Sequence[Mapping[str, Any]], *, as_of: str, price: Mapping[str, Any] | None = None, scenarios: Sequence[Mapping[str, Any]] = ()) -> dict:
+def evaluate_reit_valuation(observations: Sequence[Mapping[str, Any]], *, as_of: str, price: Mapping[str, Any] | Sequence[Mapping[str, Any]] | None = None, scenarios: Sequence[Mapping[str, Any]] = ()) -> dict:
     """Value using a sourced price and matched annual/TTM per-share observations.
 
     Scenario mappings use type 'rate_shock' or 'nav'; every assumption requires a
     source_ref and explicitly defined inputs, and remains a scenario, not a fact.
     """
     rows, rejected = _rows(observations, as_of)
-    price = dict(price) if isinstance(price, Mapping) else {}
-    out: dict[str, Any] = {'as_of': as_of, 'rejected': rejected, 'multiples': {}, 'scenarios': []}
-    try:
-        p = _number(price.get('value'))
-        pub = _instant(price.get('published_at'))
-        price_day = date.fromisoformat(price['period_end'])
-        cutoff = _instant(as_of, cutoff=True)
-        if (price.get('unit') != 'USD_per_share' or p <= 0 or not price.get('source_ref')
-                or not all(price.get(k) for k in ('share_class', 'share_basis', 'split_basis'))
-                or pub > cutoff or price_day > cutoff.date() or pub.date() < price_day
-                or (len(price['published_at']) == 10 and len(as_of) > 10 and pub.date() == cutoff.date())):
-            raise ValueError('price date, currency, share basis or source invalid')
-    except (ValueError, TypeError, KeyError):
-        p = None
+    price, reference = select_reit_close(price, as_of)
+    price_status = reference['status']
+    current = price_status == 'current_close'
+    reference_only = price_status in ('halted_reference', 'historical_reference')
+    out: dict[str, Any] = {'as_of': as_of, 'price_reference': reference, 'rejected': rejected,
+                           'multiples': {}, 'scenarios': []}
+    rows = valuation_issuer_rows(rows, price)
     for metric in ('ffo_per_share', 'affo_per_share', 'nav_per_share'):
-        metric_rows = [r for r in rows if r['metric_id'] == metric]
-        latest_end = max((r['period_end'] for r in metric_rows), default=None)
-        candidates = [r for r in metric_rows if r['period_end'] == latest_end and r['unit'] == 'USD_per_share'
-                      and all(r.get(k) and r.get(k) == price.get(k) for k in ('share_class', 'share_basis', 'split_basis'))
-                      and r['scope'] == 'common' and (metric == 'nav_per_share' or _annual(r))
-                      and (metric == 'nav_per_share' or r['basis'] == metric.removesuffix('_per_share'))]
-        selected, reason = _latest_unique(candidates)
-        if p is None:
-            reason = 'valid sourced price and matching share basis required'
-        elif selected and _number(selected['value']) <= 0:
-            reason = 'denominator must be positive'
-        if reason:
-            out['multiples'][metric] = _result(None, 'percent' if metric == 'nav_per_share' else 'multiple', 'missing', [selected] if selected else [], reason)
+        quarterly_sum = None
+        if metric == 'nav_per_share':
+            nav = [r for r in rows if r['metric_id'] == metric]
+            latest_end = max((r['period_end'] for r in nav), default=None)
+            current = [r for r in nav if r['period_end'] == latest_end]
+            latest_filing = max((us_equity_instant(r.get('filing_published_at') or r['published_at']) for r in current), default=None)
+            candidates = [r for r in current if us_equity_instant(r.get('filing_published_at') or r['published_at']) == latest_filing
+                          and r['unit'] == 'USD_per_share' and r['scope'] == 'common'
+                          and (not price.get('split_epoch') or r.get('split_epoch') == price['split_epoch'])
+                          and all(r.get(k) and r[k] == price.get(k) for k in ('share_class', 'share_basis', 'split_basis'))]
+            selected, reason = _latest_unique(candidates)
+            denominator = None if not selected else {
+                'value': selected['value'], 'basis': 'reported_nav_per_share',
+                'period_end': selected['period_end'], 'published_at': selected['published_at'], 'inputs': [selected],
+            }
         else:
-            denominator = _number(selected['value'])
-            value = (p / denominator - 1) * 100 if metric == 'nav_per_share' else p / denominator
-            out['multiples'][metric] = _result(value, 'percent' if metric == 'nav_per_share' else 'multiple', 'calculated', [dict(price), selected], formula='(price / NAV per share - 1) * 100' if metric == 'nav_per_share' else 'price / annual or TTM per share')
+            denominator, quarterly_sum, reason = reit_ttm_denominator(rows, metric, price)
+        timing = None
+        if denominator and reference.get('session_close_at'):
+            timing = price_disclosure_order(reference, denominator['published_at'])
+        if denominator and _number(denominator['value']) <= 0:
+            reason = 'denominator must be positive'
+        inputs = denominator['inputs'] if denominator else []
+        unit = 'percent' if metric == 'nav_per_share' else 'multiple'
+        result = _result(None, unit, 'missing', inputs, reason if current else price_status)
+        if not reason and (current or (reference_only and timing in ('close_after_disclosure', 'close_at_disclosure'))):
+            ratio = _number(price['value']) / _number(denominator['value'])
+            value = (ratio - 1) * 100 if metric == 'nav_per_share' else ratio
+            formula = '(price / NAV per share - 1) * 100' if metric == 'nav_per_share' else 'price / annual or TTM per share'
+            calculated = _result(value, unit, 'calculated', [dict(price), *inputs], formula=formula)
+            if current:
+                result = calculated
+            else:
+                out.setdefault('reference_multiples', {})[metric] = {
+                    **calculated, 'price_basis': price_status, 'price_date': reference['price_date'],
+                    'denominator': denominator, 'price_timing': timing,
+                }
+        if timing:
+            result['price_timing'] = timing
+        result.update(denominator=denominator, quarterly_per_share_sum=quarterly_sum)
+        out['multiples'][metric] = result
     for scenario in scenarios:
         s = dict(scenario)
         try:

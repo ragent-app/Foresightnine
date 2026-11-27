@@ -35,4 +35,23 @@ PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider -rs \
 PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider tests/test_research_methods.py
 ```
 
-REITs 的 13 份回放切片逐个复核了完整原文哈希、切片哈希和区间内容。保险在汇总分支重新执行原件回放，9 份年度文件的 52 个集团事实和 25 个维度事实对上原件，两份业绩附件也通过字节级复核。公共契约生成检查通过。
+REITs 的 13 份回放切片逐个复核了完整原文哈希、切片哈希和区间内容。保险在汇总分支重新执行原件回放，9 份年度文件的 52 个集团事实和 25 个维度事实对上原件，两份业绩附件也通过字节级复核。公共契约的当次记录曾标为通过，本次复验发现已有 OpenAPI 快照差异，详见下节。
+
+## 四项缺陷修复复验
+
+基于汇总提交 `c89405d`，按固定时钟重放了四个反例。以下结果适用于离线研究入口。
+
+| 原问题 | 修复后的验收条件 |
+| --- | --- |
+| 旧报价和新财报得出当前 P/FFO | 只接受在截止时点已公开、与最近一个已收盘常规交易日匹配的收盘价。周末、节假日和提前收盘按交易所当地时间处理。2020 年报价配 FY2025 FFO 时，当前倍数为空。估值标出收盘与披露的先后。显式历史价或停牌参考价仅在分母届时已公开时产生单列的参考倍数。 |
+| 无证据的标记计入红灯和已检查仓位 | 把观察与受信规则结果逐项匹配，解析每条来源的位置、账户权限、真实或模拟模式、公开和入库时间、失效时间。空引用与虚构引用的 40% 测试仓位均归入未知，红灯与已检查均为 0%。规则结果与组合持仓分别版本化。 |
+| 调用方能将 FY2025 金额指定到 2020 年 | 根据同一发行人、披露时已可见的财历原文校验金额对应的起止日期，投影时再校验。NVIDIA 真实 10-K 的表头支持 FY2023 为 2022-01-31 至 2023-01-29。52 周对 53 周的原始同比保留缺口。此例中的 CapEx 金额为合成数据。 |
+| 只识别年报分母，遗漏连续四个单季 | 优先取最新财务期间的已披露年度或 TTM 每股数。四季重建校验连续性、指标定义、股份和拆股口径，按各季天数加权平均股数。仅能核验季度每股数时，保留可比季度的每股数之和及输入；严格 TTM 倍数须有另外的股数依据。 |
+
+行情日历覆盖 NYSE 和 Nasdaq 的 2024–2027 年，输入为调用方提供的报价。只有日期的美股资料按纽约当地日末处理。收盘表参考 [Nasdaq 交易日历](https://www.nasdaq.com/market-activity/stock-market-holiday-schedule)、[NYSE 2024–2026 年日历](https://ir.theice.com/press/news-details/2023/NYSE-Group-Announces-2024-2025-and-2026-Holiday-and-Early-Closings-Calendar/default.aspx)及 [NYSE 2026–2028 年日历](https://ir.theice.com/press/news-details/2025/NYSE-Group-Announces-2026-2027-and-2028-Holiday-and-Early-Closings-Calendar/)。组合入口由受信调用方提供规则结果和来源权限，线上账户服务及实时行情接线仍待验收。
+
+重放时逐项核对了 13 份 REIT 完整原件、切片与原始字节区间。EQIX FY2025 归档表的摊薄 FFO 为每股 27.19 美元，股数从披露单位千股换算为 98,123,000 股。完整四季重建使用受控材料。保险重跑了 9 份年报和 2 份业绩附件的原件回放。
+
+公共契约复验中，TypeScript 类型和资产注册表检查通过，OpenAPI 快照检查失败。使用同一 Python 环境从基线与修复后代码分别生成完整 OpenAPI，v1 均为 43 条路径，SHA-256 为 `4ebc88e7a545d2714a53852715e389fcf1ad9967b1ccd4d0b496e2cd90c01faf`；v2 均为 84 条路径，SHA-256 为 `32ce916c5d72c72e9d4d6f4a9958a2bd1d36e4a418c3fce043257d356bb10088`。仓库提交的三份快照与基线生成结果已有差异。
+
+最终联合回归沿用上节两组测试，并加入 `test_capex_fiscal_calendar.py`、`test_research_clock.py` 和 `test_runtime_research_clock.py`。REIT 新增的估值与 TTM 文件由原有通配符收录。合计 **421 项通过、1 项跳过**，跳过项为需显式启用的 A4 实网 SEC 验证。

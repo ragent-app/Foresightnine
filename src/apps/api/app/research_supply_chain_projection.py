@@ -10,9 +10,11 @@ from zoneinfo import ZoneInfo
 
 from .fin_data.adapters.sec_deep import FilingSectionsBundle
 from .fin_data.adapters.sec_edgar import cik10
-from .research_portfolio_exposure import FactorLink
+from .research_portfolio_exposure import FactorLink, PortfolioEvidence, RuleEvaluation
 from .research_signals import deterministic_signal_id
-from .research_supply_chain import CapexObservation, Evidence, Readthrough, Relationship
+from .research_supply_chain import (
+    CapexObservation, Evidence, Readthrough, Relationship, _period_check, readthrough_period_gap,
+)
 
 
 @dataclass(frozen=True)
@@ -125,24 +127,21 @@ _CAPEX = re.compile(
     r"(?:capital expenditures?)(?P<guidance> guidance)? for "
     r"(?P<purpose>[a-z][a-z -]{1,95}?) (?P<verb>is|was|were|are|totaled) "
     r"(?P<currency>[A-Z]{3}) (?P<amount>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?) "
-    r"(?P<unit>thousand|million|billion) (?:for|in) fiscal (?P<year>\d{4})\.?",
+    r"(?P<unit>thousand|million|billion) (?:for|in) (?:fiscal(?: year)?\s+|FY\s*|calendar year\s+)(?P<year>\d{4})\.?",
     re.IGNORECASE,
 )
 
 
 def capex_from_annual_statement(
     evidence: Evidence, *, fiscal_year: int, period_start: date, period_end: date, reporting_currency: str,
-    as_of: datetime,
+    as_of: datetime, calendar_evidence: Evidence | None = None,
 ) -> CapexObservation | None:
     """Read an explicitly named use, amount and fiscal year from a grounded quote.
 
-    Caller supplies the issuer's fiscal calendar. Skip ranges, aggregates lacking a
+    A fiscal-year label requires an issuer calendar excerpt available at disclosure. Skip ranges, aggregates lacking a
     stated purpose, forecasts phrased as historical results, and ungrounded text.
     """
     if evidence.check(as_of) or evidence.form not in ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A"):
-        return None
-    duration = (period_end - period_start).days + 1
-    if not 364 <= duration <= 371:
         return None
     match = _CAPEX.fullmatch(evidence.quote.strip())
     if (match is None or int(match["year"]) != fiscal_year
@@ -154,37 +153,59 @@ def capex_from_annual_statement(
     guidance = bool(match["guidance"])
     if not guidance and match["verb"].lower() not in ("was", "were", "totaled"):
         return None
-    if not guidance and period_end > evidence.filed_date:
+    kind = "guidance" if guidance else "actual"
+    _, error = _period_check(evidence, period_start, period_end, calendar_evidence, as_of, kind)
+    if error:
         return None
     return CapexObservation(
-        customer_cik=cik10(evidence.cik), kind="guidance" if guidance else "actual",
+        customer_cik=cik10(evidence.cik), kind=kind,
         period_start=period_start, period_end=period_end, purpose=purpose,
         currency=match["currency"].upper(), unit=match["unit"].lower(),
         amount=Decimal(match["amount"].replace(",", "")), evidence=evidence, purpose_verified=True,
+        calendar_evidence=calendar_evidence,
     )
 
 
 def portfolio_factor_from_readthrough(
     signal: Readthrough, *, version: int, recorded_at: datetime,
-) -> FactorLink:
-    """Project an evaluated SEC observation to an issuer, without portfolio reads.
+) -> RuleEvaluation:
+    """Supply a factor link and the independently located SEC inputs used by its rule.
 
-    Version belongs to the history of this issuer/product/factor link. A later
-    retraction can reuse its event_id with active=False. Preserving recorded_at
-    separately prevents showing a newly ingested event in an earlier account replay.
+    The caller stores the link and keeps this evaluation with the checked evidence.
+    Replaying the link without a trusted evaluation leaves the factor unverified.
     """
     if recorded_at.utcoffset() is None:
         raise ValueError("recorded_at requires a timezone")
-    evidence = (signal.relation_evidence, signal.previous_evidence, signal.current_evidence)
-    for item in evidence:
+    period_gap = readthrough_period_gap(signal, recorded_at)
+    if period_gap:
+        raise ValueError(period_gap)
+    anchors = (signal.relation_evidence, signal.previous_evidence, signal.current_evidence,
+               *signal.calendar_evidence)
+    evidence: dict[str, PortfolioEvidence] = {}
+    for item in anchors:
         reason = item.check(recorded_at)
         if reason:
             raise ValueError(reason)
-    effective_at = max(_known_at(item) for item in evidence)
+        record = PortfolioEvidence(
+            ref_id=item.evidence_id, source_id=item.source_url,
+            location=f"{item.accession} sha256={item.content_sha256} chars={item.start}:{item.end}",
+            public_at=_known_at(item), known_at=recorded_at, mode="real", verified=True,
+            research_allowed=item.research_allowed, display_allowed=item.display_allowed,
+        )
+        if record.ref_id in evidence and evidence[record.ref_id] != record:
+            raise ValueError("conflicting_source_version")
+        evidence[record.ref_id] = record
+    effective_at = max(record.public_at for record in evidence.values())
     factor_id = deterministic_signal_id("customer_capex", signal.customer_cik, signal.purpose, signal.kind)
-    return FactorLink(
+    link = FactorLink(
         event_id=deterministic_signal_id("supply_chain", signal.supplier_cik, signal.product, factor_id),
         scope="issuer", subject_id=signal.supplier_cik, mode="real", version=version,
         known_at=recorded_at, effective_at=effective_at, factor_id=factor_id,
-        evidence_refs=tuple(item.evidence_id for item in evidence),
+        evidence_refs=tuple(evidence),
+    )
+    return RuleEvaluation(
+        link, "sec_customer_capex_readthrough", "1",
+        "An active supplier relationship and a comparable change in customer CapEx "
+        "for the same purpose link the supplier to the customer-spending factor.",
+        tuple(evidence.values()),
     )

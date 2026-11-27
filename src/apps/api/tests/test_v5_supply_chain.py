@@ -72,10 +72,16 @@ def test_actual_yoy_and_zero_base():
     args = inputs()
     args['previous'] = replace(args['previous'], kind='actual', period_start=date(2024, 1, 1), period_end=date(2024, 12, 31), amount=Decimal(0))
     args['current'] = replace(args['current'], kind='actual', period_start=date(2025, 1, 1), period_end=date(2025, 12, 31))
+    for key, year in (("previous", 2024), ("current", 2025)):
+        obs = args[key]
+        ev = obs.evidence
+        text = f"Capital expenditures for data center totaled USD {obs.amount} million for calendar year {year}."
+        args[key] = replace(obs, evidence=replace(ev, content=text, quote=text, end=len(text),
+                                                content_sha256=sha256(text.encode()).hexdigest()))
     result = evaluate_readthrough(**args)
     assert result.readthrough.change == 150 and result.readthrough.change_percent is None
     args['current'] = replace(args['current'], period_start=date(2025, 4, 1))
-    assert evaluate_readthrough(**args).gaps == ('actual_period_not_comparable',)
+    assert evaluate_readthrough(**args).gaps == ('fiscal_period_unverified',)
 
 def test_later_omission_future_and_termination():
     args = inputs(); later = evidence('1', '0000000001-26-000002', datetime(2026, 9, 1, tzinfo=UTC), 'later')

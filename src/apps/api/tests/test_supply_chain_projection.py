@@ -83,7 +83,7 @@ def test_negative_or_ambiguous_clause_is_never_named(phrase, aliases):
 
 
 def spending(accession, disclosed_at, amount):
-    text = f"Capital expenditure guidance for storage units is USD {amount} million for fiscal 2023."
+    text = f"Capital expenditure guidance for storage units is USD {amount} million for calendar year 2023."
     evidence = Evidence(
         cik="2", accession=accession, filed_date=disclosed_at.date(), accepted_at=disclosed_at,
         source_url=filing_fields("2", accession, "guidance.htm")["source_url"],
@@ -107,15 +107,19 @@ def test_offline_relationship_guidance_and_private_share_class_exposure():
     assert not evaluated.gaps
     signal = evaluated.readthrough
     assert signal.change == Decimal("20")
-    link = portfolio_factor_from_readthrough(signal, version=1, recorded_at=CUTOFF)
-    assert link.evidence_refs == tuple(e.evidence_id for e in (relation.evidence, previous.evidence, current.evidence))
+    evaluation = portfolio_factor_from_readthrough(signal, version=1, recorded_at=CUTOFF)
+    link = evaluation.observation
+    assert link.evidence_refs == tuple(dict.fromkeys(e.evidence_id for e in (
+        relation.evidence, previous.evidence, current.evidence, *signal.calendar_evidence)))
     snapshot = PortfolioSnapshot("owner", "real", 1, ALIAS_DATE, ALIAS_DATE, (
         Position("EXAMPLE:A", link.subject_id, "30"), Position("EXAMPLE:B", link.subject_id, "15"),
         Position("EXAMPLE:C", "0000000003", None),
     ))
-    before = calculate_exposure("owner", "real", current.evidence.accepted_at, [snapshot], factor_links=[link])
+    before = calculate_exposure("owner", "real", current.evidence.accepted_at, [snapshot], factor_links=[link],
+                                trusted_evaluations=[evaluation])
     assert before.factor_pct == {}
-    now = calculate_exposure("owner", "real", CUTOFF, [snapshot], factor_links=[link, link])
+    now = calculate_exposure("owner", "real", CUTOFF, [snapshot], factor_links=[link, link],
+                             trusted_evaluations=[evaluation])
     assert now.factor_pct == {link.factor_id: Decimal("45")}
     assert now.unknown_pct == Decimal("45") and now.red_flag_pct == Decimal("0")
     assert all(row.factor_evidence[link.factor_id] == tuple(sorted(link.evidence_refs))
@@ -137,3 +141,39 @@ def test_annual_capex_extraction_rejects_range_currencies_and_unclosed_actual_pe
         item = replace(sample.evidence, content=text, quote=text, end=len(text),
                        content_sha256=sha256(text.encode()).hexdigest())
         assert capex_from_annual_statement(item, **fields) is None
+
+
+def test_portfolio_readthrough_keeps_an_independent_calendar_as_a_required_source():
+    from dataclasses import replace
+
+    source, = extract_sample("We use suppliers such as Alpha to produce our storage units.",
+                             [IssuerAlias("Alpha", "1", ALIAS_DATE)]).relationships
+
+    def quote(evidence, text):
+        return replace(evidence, content=text, quote=text, start=0, end=len(text),
+                       content_sha256=sha256(text.encode()).hexdigest())
+
+    previous = spending("0000000002-23-000002", datetime(2023, 2, 1, tzinfo=UTC), "100")
+    current = spending("0000000002-23-000003", datetime(2023, 4, 1, tzinfo=UTC), "120")
+    accession = "0000000002-22-000009"
+    calendar_source = replace(source.evidence, accession=accession, filed_date=date(2022, 12, 1),
+                              source_url=filing_fields("2", accession, "annual.htm")["source_url"])
+    fiscal = quote(calendar_source, "Fiscal year 2023 runs from 2023-01-01 through 2023-12-31.")
+    observations = [replace(o, evidence=quote(o.evidence, o.evidence.quote.replace("calendar year", "fiscal year")),
+                            calendar_evidence=fiscal) for o in (previous, current)]
+    result = evaluate_readthrough(supplier_cik="1", customer_cik="2", product=source.product,
+                                  relations=[source], coverage=[], previous=observations[0], current=observations[1],
+                                  as_of=CUTOFF)
+    assert not result.gaps
+    evaluation = portfolio_factor_from_readthrough(result.readthrough, version=1, recorded_at=CUTOFF)
+    link = evaluation.observation
+    assert len(link.evidence_refs) == 4
+    assert [s.ref_id for s in evaluation.sources].count(fiscal.evidence_id) == 1
+    portfolio = PortfolioSnapshot("owner", "real", 1, ALIAS_DATE, ALIAS_DATE,
+                                 (Position("EXAMPLE:A", link.subject_id, "30"),))
+    restricted = replace(evaluation, sources=tuple(
+        replace(s, display_allowed=False) if s.ref_id == fiscal.evidence_id else s for s in evaluation.sources
+    ))
+    after_denial = calculate_exposure("owner", "real", CUTOFF, [portfolio], factor_links=[link],
+                                      trusted_evaluations=[restricted])
+    assert after_denial.factor_pct == {} and after_denial.position_exposures[0].evidence_gaps == (link.event_id,)

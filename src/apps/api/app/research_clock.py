@@ -9,7 +9,7 @@ Exchange sessions use regular trading hours only. Deterministic full-day
 exchange holidays are modelled for 2024–2027 across major exchanges
 (``NYSE``, ``NASDAQ``, ``SSE``, ``SZSE``, ``BJSE``, ``HKEX``, ``TSE``,
 ``KRX``, ``LSE``); other exchanges and years treat weekdays as trading days.
-Half days and auction phases are not modelled.
+Published US equity early closes are included for the same years.
 """
 from __future__ import annotations
 
@@ -25,6 +25,22 @@ SessionStatus = Literal['pre_open', 'open', 'lunch_break', 'closed', 'non_tradin
 DAILY_BAR_SETTLE_MINUTES = 30
 
 HOLIDAY_YEARS: frozenset[int] = frozenset({2024, 2025, 2026, 2027})
+
+
+def us_equity_instant(value: str) -> datetime:
+    """Interpret an unqualified US market date as available by New York end of day."""
+    if not isinstance(value, str):
+        raise ValueError("expected ISO date or timezone-aware timestamp")
+    zone = ZoneInfo("America/New_York")
+    if len(value) == 10:
+        local = datetime.combine(date.fromisoformat(value), time.max, zone)
+    else:
+        instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if instant.utcoffset() is None:
+            raise ValueError("timezone required")
+        local = instant.astimezone(zone)
+    # Preserve the local filing date and compare repeated DST wall times by instant.
+    return local.astimezone(timezone(local.utcoffset()))
 
 
 def _dates(*isos: str) -> frozenset[date]:
@@ -50,6 +66,13 @@ _US_HOLIDAYS: dict[int, frozenset[date]] = {
         '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
     ),
 }
+
+# NYSE Group annual US cash-equity schedules (2024–2026 and 2026–2028 editions).
+_US_EARLY_CLOSES = _dates(
+    "2024-07-03", "2024-11-29", "2024-12-24",
+    "2025-07-03", "2025-11-28", "2025-12-24",
+    "2026-11-27", "2026-12-24", "2027-11-26",
+)
 
 _CN_HOLIDAYS: dict[int, frozenset[date]] = {
     2024: _dates(
@@ -211,7 +234,7 @@ class ExchangeSession:
 
 # Regular sessions of the main global markets (registry version below). Codes
 # follow the names used by market data providers where a common one exists.
-EXCHANGE_REGISTRY_VERSION = '2026-11-21'
+EXCHANGE_REGISTRY_VERSION = '2026-11-27'
 EXCHANGES: dict[str, ExchangeSession] = {item.code: item for item in (
     ExchangeSession('NYSE', 'New York Stock Exchange', 'America/New_York', time(9, 30), time(16, 0)),
     ExchangeSession('NASDAQ', 'Nasdaq', 'America/New_York', time(9, 30), time(16, 0)),
@@ -292,6 +315,13 @@ def is_trading_day(day: date, session: ExchangeSession | str) -> bool:
     return _is_weekday(day, session) and not is_holiday(day, session)
 
 
+def session_close_at(day: date, session: ExchangeSession) -> datetime:
+    close = session.close
+    if session.code in ('NYSE', 'NASDAQ') and day in _US_EARLY_CLOSES:
+        close = time(13)
+    return datetime.combine(day, close, ZoneInfo(session.timezone))
+
+
 def session_status(now: datetime, session: ExchangeSession) -> SessionStatus:
     local = _local(now, session)
     if not is_trading_day(local.date(), session):
@@ -299,7 +329,7 @@ def session_status(now: datetime, session: ExchangeSession) -> SessionStatus:
     current = local.time()
     if current < session.open:
         return 'pre_open'
-    if current >= session.close:
+    if local >= session_close_at(local.date(), session):
         return 'closed'
     if session.lunch and session.lunch[0] <= current < session.lunch[1]:
         return 'lunch_break'
@@ -310,7 +340,7 @@ def last_completed_session(now: datetime, session: ExchangeSession,
                            settle_minutes: int = DAILY_BAR_SETTLE_MINUTES) -> date:
     """Latest trading day whose regular session closed at least ``settle_minutes`` ago."""
     local = _local(now, session)
-    close_today = datetime.combine(local.date(), session.close, tzinfo=local.tzinfo)
+    close_today = session_close_at(local.date(), session)
     day = local.date()
     if not (is_trading_day(day, session) and local >= close_today + timedelta(minutes=settle_minutes)):
         day -= timedelta(days=1)
@@ -358,7 +388,7 @@ def build_research_clock(now: datetime, exchanges: Iterable[str] | None = None) 
         'exchange_registry_version': EXCHANGE_REGISTRY_VERSION,
         'note': (
             'Regular sessions only; 2024-2027 full-day exchange holidays modelled for '
-            'NYSE, NASDAQ, SSE, SZSE, BJSE, HKEX, TSE, KRX, LSE (half days not modelled).'
+            'NYSE, NASDAQ, SSE, SZSE, BJSE, HKEX, TSE, KRX, LSE. US equity early closes included.'
         ),
         'exchanges': rows,
     }

@@ -9,7 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal, InvalidOperation, localcontext
-from typing import Literal, Sequence
+from typing import TYPE_CHECKING, Literal, Mapping, Sequence
+
+if TYPE_CHECKING:
+    from .research_earnings_diagnostics import DiagnosticFlag
 
 Mode = Literal['real', 'simulation']
 Scope = Literal['security', 'issuer']
@@ -171,12 +174,122 @@ def _observation(item: Diagnostic | FactorLink) -> None:
 
 
 @dataclass(frozen=True)
+class PortfolioEvidence:
+    """A located fact, loaded by a trusted source repository for this replay.
+
+    ref_id can be a financial fact ID or a quote ID. source_id and location
+    identify the underlying material in that repository. known_at is the time
+    it became available to the service; public_at is the source disclosure.
+    A private source must supply its owner. Permissions default to denied.
+    """
+    ref_id: str
+    source_id: str
+    location: str
+    public_at: datetime
+    known_at: datetime
+    mode: Mode
+    owner_account_id: str | None = None
+    research_allowed: bool = False
+    display_allowed: bool = False
+    verified: bool = False
+    invalidated_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        for value in (self.ref_id, self.source_id, self.location):
+            _id(value)
+        _time(self.public_at)
+        _time(self.known_at)
+        _mode(self.mode)
+        if self.owner_account_id is not None:
+            _id(self.owner_account_id)
+        if self.invalidated_at is not None:
+            _time(self.invalidated_at)
+
+    def usable(self, account_id: str, mode: Mode, as_of: datetime) -> bool:
+        return (self.owner_account_id in (None, account_id) and self.mode == mode
+                and self.research_allowed is True and self.display_allowed is True
+                and self.verified is True and self.public_at <= as_of and self.known_at <= as_of
+                and (self.invalidated_at is None or as_of < self.invalidated_at))
+
+
+@dataclass(frozen=True)
+class RuleEvaluation:
+    """Trusted evaluator output. Never deserialize this batch from portfolio requests.
+
+    Binding the exact observation includes its owner, conclusion, subject,
+    version and input refs. A valid citation for a different flag cannot certify
+    an arbitrary caller-supplied red flag. The batch loader supplies source
+    permissions and invalidations effective for the requested historical view.
+    """
+    observation: Diagnostic | FactorLink
+    rule_id: str
+    rule_version: str
+    rule: str
+    sources: tuple[PortfolioEvidence, ...]
+
+    def __post_init__(self) -> None:
+        for value in (self.rule_id, self.rule_version, self.rule):
+            _id(value)
+        object.__setattr__(self, 'sources', tuple(self.sources))
+
+
+def diagnostic_from_flag(
+    flag: DiagnosticFlag, *, scope: Scope, subject_id: str, mode: Mode, version: int,
+    known_at: datetime, effective_at: datetime, rule_version: str,
+    facts: Mapping[str, PortfolioEvidence], owner_account_id: str | None = None,
+) -> RuleEvaluation:
+    """Adapt a deterministic earnings flag and its trusted input-fact lookup.
+
+    Call with the subject from the enclosing earnings result. Missing or
+    mismatched fact IDs intentionally produce an incomplete, unusable proof.
+    """
+    refs = tuple(dict.fromkeys(flag.input_ids))
+    observation = Diagnostic(
+        event_id=flag.flag_id, scope=scope, subject_id=subject_id, mode=mode, version=version,
+        known_at=known_at, effective_at=effective_at, checked=True, red_flag=flag.severity == 'red',
+        owner_account_id=owner_account_id, evidence_refs=refs,
+    )
+    return RuleEvaluation(
+        observation, flag.flag_id, rule_version, flag.threshold_rule,
+        tuple(facts[ref] for ref in refs if ref in facts and facts[ref].ref_id == ref),
+    )
+
+
+def _resolve_evaluations(
+    trusted_batch: Sequence[RuleEvaluation], account_id: str, mode: Mode, as_of: datetime,
+) -> dict[Diagnostic | FactorLink, RuleEvaluation]:
+    resolved = {}
+    seen = {}
+    ambiguous = set()
+    for evaluation in trusted_batch:
+        item = evaluation.observation
+        if (item.owner_account_id not in (None, account_id) or item.mode != mode
+                or item.known_at > as_of or item.effective_at > as_of):
+            continue
+        if item in seen and seen[item] != evaluation:
+            ambiguous.add(item)
+        seen[item] = evaluation
+        required = set(item.evidence_refs)
+        if not required or required != {s.ref_id for s in evaluation.sources}:
+            continue
+        if len(evaluation.sources) != len(required):
+            continue
+        if all(s.usable(account_id, mode, as_of) for s in evaluation.sources):
+            resolved[item] = evaluation
+    for item in ambiguous:
+        resolved.pop(item, None)
+    return resolved
+
+
+@dataclass(frozen=True)
 class PositionExposure:
     position: Position
     checked: bool
     red: bool
     diagnostic_evidence: tuple[str, ...]
     factor_evidence: dict[str, tuple[str, ...]]
+    evaluations: tuple[RuleEvaluation, ...]
+    evidence_gaps: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -203,11 +316,11 @@ def _latest(items: Sequence[Diagnostic] | Sequence[FactorLink], account_id: str,
         if (item.mode != mode or item.owner_account_id not in (None, account_id)
                 or item.known_at > as_of or item.effective_at > as_of):
             continue
-        key = (item.owner_account_id, item.event_id, item.version)
+        key = (item.owner_account_id, item.scope, item.subject_id, item.event_id, item.version)
         if key in seen and seen[key] != item:
             raise ValueError('conflicting observation version')
         seen[key] = item
-        event_key = (item.owner_account_id, item.event_id)
+        event_key = (item.owner_account_id, item.scope, item.subject_id, item.event_id)
         previous = latest.get(event_key)
         if previous is None or item.version > previous.version:
             latest[event_key] = item
@@ -225,6 +338,7 @@ def calculate_exposure(
     snapshots: Sequence[PortfolioSnapshot],
     diagnostics: Sequence[Diagnostic] = (),
     factor_links: Sequence[FactorLink] = (),
+    *, trusted_evaluations: Sequence[RuleEvaluation] = (),
 ) -> Exposure:
     """Replay the latest eligible snapshot and known observations at ``as_of``.
 
@@ -248,28 +362,37 @@ def calculate_exposure(
     snapshot = versions[max(versions)]
     diag = _latest(diagnostics, account_id, mode, as_of)
     links = _latest(factor_links, account_id, mode, as_of)
+    evaluations = _resolve_evaluations(trusted_evaluations, account_id, mode, as_of)
     with localcontext() as ctx:
         ctx.prec = _precision(snapshot.positions)
         total = checked = unknown = red = ZERO
         factors: dict[str, Decimal] = {}
         details = []
         for position in snapshot.positions:
-            matched = [d for d in diag if _matches(d, position) and d.checked]
+            candidates = [d for d in diag if _matches(d, position) and d.checked]
+            candidate_links = [link for link in links if link.active and _matches(link, position)]
+            matched = [d for d in candidates if d in evaluations]
+            relevant = [*candidates, *candidate_links]
             has_red = any(d.red_flag for d in matched)
+            # One proven red determines the status. A non-red verdict also
+            # requires resolution of every applicable direct check in this batch.
+            checked_direct = has_red or (bool(matched) and len(matched) == len(candidates))
             diagnostic_refs = {ref for diagnostic in matched for ref in diagnostic.evidence_refs}
             factor_refs: dict[str, set[str]] = {}
-            for link in links:
-                if link.active and _matches(link, position):
+            for link in candidate_links:
+                if link in evaluations:
                     factor_refs.setdefault(link.factor_id, set()).update(link.evidence_refs)
             details.append(PositionExposure(
-                position, bool(matched), has_red, tuple(sorted(diagnostic_refs)),
+                position, checked_direct, has_red, tuple(sorted(diagnostic_refs)),
                 {factor: tuple(sorted(refs)) for factor, refs in sorted(factor_refs.items())},
+                tuple(evaluations[item] for item in relevant if item in evaluations),
+                tuple(sorted({item.event_id for item in relevant if item not in evaluations})),
             ))
             weight = position.weight_pct
             if weight is None:
                 continue
             total += weight
-            if matched:
+            if checked_direct:
                 checked += weight
                 if has_red:
                     red += weight

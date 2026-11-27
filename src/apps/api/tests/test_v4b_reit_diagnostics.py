@@ -9,7 +9,7 @@ def row(metric, value, **kw):
 
 
 def price(**kw):
-    return dict(value='100', unit='USD_per_share', period_end='2026-02-02', published_at='2026-02-02', source_ref='price', share_class='common', share_basis='diluted', split_basis='as_traded', **kw)
+    return dict(value='100', exchange='NYSE', unit='USD_per_share', period_end='2026-02-02', published_at='2026-02-02', source_ref='price', share_class='common', share_basis='diluted', split_basis='as_traded', **kw)
 
 
 def test_annual_multiples_require_share_basis_and_distinguish_ffo_affo():

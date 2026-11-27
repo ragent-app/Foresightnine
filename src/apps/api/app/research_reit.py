@@ -9,7 +9,7 @@ from .research_reit_diagnostics import evaluate_reit_diagnostics, evaluate_reit_
 
 def analyze_reit_documents(*, cik: str, sic: str | None, as_of: str,
                            documents: Sequence[Mapping[str, Any]],
-                           price: Mapping[str, Any] | None = None,
+                           price: Mapping[str, Any] | Sequence[Mapping[str, Any]] | None = None,
                            scenarios: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
     """Qualify the issuer and isolate its cutoff-matched evidence before calculation."""
     qualification = classify_reit(sic=sic, issuer_cik=cik, documents=documents, as_of=as_of)
@@ -21,8 +21,9 @@ def analyze_reit_documents(*, cik: str, sic: str | None, as_of: str,
     if not qualification["eligible"]:
         return report
     rows = extract_reit_disclosures(issuer_cik=cik, documents=documents, as_of=as_of)
-    if price is not None and str(price.get("cik", "")).zfill(10) != str(cik).zfill(10):
-        price = None
+    quotes = [price] if isinstance(price, Mapping) else price or ()
+    price = [quote for quote in quotes if isinstance(quote, Mapping)
+             and str(quote.get("cik", "")).zfill(10) == str(cik).zfill(10)]
     report.update(
         active_sector_plugin="us_reit_v4b", method_pack_id="kpi_us_reits",
         observations=rows, diagnostics=evaluate_reit_diagnostics(rows, as_of=as_of),

@@ -6,7 +6,7 @@ latest filing fallback is performed. Ambiguous table cells are left unreported.
 from __future__ import annotations
 
 from calendar import monthrange
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 import json
@@ -14,26 +14,22 @@ from pathlib import Path
 import re
 from typing import Any, Mapping, Sequence
 
+from ...research_clock import us_equity_instant
+
 _RULES = json.loads(Path(__file__).with_name('v4b_reit_rules.json').read_text())
 _MONTHS = {name.lower(): n for n, name in enumerate(('January February March April May June July August September October November December').split(), 1)}
 _DATE = re.compile(r'\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan\.?|Feb\.?|Mar\.?|Apr\.?|Jun\.?|Jul\.?|Aug\.?|Sep\.?|Sept\.?|Oct\.?|Nov\.?|Dec\.?)\s+(\d{1,2}),?\s+(20\d{2})\b', re.I)
 
 
-def _instant(value: Any, *, cutoff: bool = False) -> datetime | None:
-    if not isinstance(value, str):
-        return None
+def _instant(value: Any) -> datetime | None:
     try:
-        if re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
-            return datetime.combine(date.fromisoformat(value), time.max if cutoff else time.min, timezone.utc)
-        result = datetime.fromisoformat(value.replace('Z', '+00:00'))
-        # Unknown publication time cannot establish availability within a day.
-        return result.astimezone(timezone.utc) if result.utcoffset() is not None else None
+        return us_equity_instant(value)
     except ValueError:
         return None
 
 
 def _documents(documents: Sequence[Mapping[str, Any]], as_of: str, issuer_cik: str | int) -> list[Mapping[str, Any]]:
-    cutoff = _instant(as_of, cutoff=True)
+    cutoff = _instant(as_of)
     if cutoff is None or not re.fullmatch(r"[0-9]{1,10}", str(issuer_cik)) or not int(issuer_cik):
         return []
     out = []
@@ -41,9 +37,6 @@ def _documents(documents: Sequence[Mapping[str, Any]], as_of: str, issuer_cik: s
         cik = str(doc.get('cik', ''))
         published = _instant(doc.get('published_at'))
         if not re.fullmatch(r"[0-9]{1,10}", cik) or int(cik) != int(issuer_cik) or not doc.get('accession') or not doc.get('source_ref') or not published or published > cutoff:
-            continue
-        # A date-only publication cannot be established available at a time on that day.
-        if len(str(doc['published_at'])) == 10 and len(as_of) > 10 and published.date() == cutoff.date():
             continue
         out.append(doc)
     return out
@@ -168,6 +161,47 @@ def _number(value: str) -> Decimal | None:
         return None
 
 
+def _apply_share_evidence(row: dict[str, Any], doc: Mapping[str, Any], as_of: str) -> None:
+    """Attach a separately verified share/split definition for this exact filing cell.
+
+    The acquisition caller may supply share_basis_evidence records for reviewed
+    source cells. A filing-level default cannot establish comparability after splits.
+    """
+    entries = doc.get('share_basis_evidence')
+    if not isinstance(entries, (list, tuple)):
+        return
+    cutoff = _instant(as_of)
+    usable = []
+    for item in entries:
+        if not isinstance(item, Mapping):
+            continue
+        published = _instant(item.get('published_at'))
+        if not published or published > cutoff:
+            continue
+        if (item.get('target_ref') != row['source_ref'] or item.get('accession') != row['accession']
+                or str(item.get('cik', '')).zfill(10) != row['cik'] or item.get('period_end') != row['period_end']
+                or not all(isinstance(item.get(k), str) and item[k].strip()
+                           for k in ('source_ref', 'share_class', 'split_basis', 'definition'))
+                or (item.get('split_epoch') is not None and not isinstance(item['split_epoch'], str))
+                or item.get('scope') != 'common' or item.get('share_basis') not in ('basic', 'diluted')):
+            continue
+        usable.append(item)
+    if not usable:
+        return
+    latest = max(_instant(item['published_at']) for item in usable)
+    current = [item for item in usable if _instant(item['published_at']) == latest]
+    fields = ('share_class', 'share_basis', 'split_basis', 'scope', 'definition')
+    if len({tuple(item[k] for k in fields) + (item.get('split_epoch'),) for item in current}) != 1:
+        return
+    item = current[0]
+    if any(row.get(k) not in (None, 'unspecified', item[k]) for k in fields):
+        return
+    row.update({k: item[k] for k in fields}, split_epoch=item.get('split_epoch'), share_evidence_ref=item['source_ref'],
+               share_evidence_published_at=item['published_at'])
+    if latest > _instant(row['published_at']):
+        row['published_at'] = item['published_at']
+
+
 def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str, issuer_cik: str | int) -> list[dict[str, Any]]:
     """Extract reported table cells with explicit period, scale and source locator."""
     results = []
@@ -180,15 +214,28 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
             grid = [[item for text, span in row for item in ([text] + ([''] * (span - 1)) if _number(text) is not None and not re.fullmatch(r'20\d{2}', text) else [text] * span)] for row in table]
             for ri, row in enumerate(grid):
                 label = next((cell for cell in row if cell and _number(cell) is None and cell not in ('$', '%', '(', ')')), '')
-                if not label or len(label) > 200 or re.search(r'\b(?:shares|units)\s+(?:used|outstanding|issuable)|\b(?:guidance|forecast|estimate)\b', label, re.I) or (re.search(r'\bffo\b', label, re.I) and re.search(r'\baffo\b', label, re.I)):
+                # The denominator must explicitly name its fund measure and its share scale.
+                shares_for = []
+                shares_scale = re.search(r'\bin (thousands|millions|billions)\b', label, re.I)
+                if (shares_scale and re.search(r'weighted[- ]average|shares used in computing', label, re.I)
+                        and re.search(r'\bshares\b', label, re.I) and re.search(r'\b(?:basic|diluted)\b', label, re.I)):
+                    shares_for = [fund for fund in ('ffo', 'affo') if re.search(r'\b' + fund + r'\b', label, re.I)]
+                if not label or len(label) > 200 or re.search(r'\b(?:guidance|forecast|estimate)\b', label, re.I):
                     continue
-                metric = next((mid for mid, pat in _RULES['metrics'] if re.search(pat, label, re.I)), None)
+                if shares_for:
+                    metric = 'weighted_average_shares'
+                else:
+                    if re.search(r'\b(?:shares|units)\s+(?:used|outstanding|issuable)', label, re.I):
+                        continue
+                    if re.search(r'\bffo\b', label, re.I) and re.search(r'\baffo\b', label, re.I):
+                        continue
+                    metric = next((mid for mid, pat in _RULES['metrics'] if re.search(pat, label, re.I)), None)
                 if not metric:
                     continue
-                per_share = bool(re.search(r'per (?:common |diluted |basic )?(?:share|unit)', label, re.I))
+                per_share = not shares_for and bool(re.search(r'per (?:common |diluted |basic )?(?:share|unit)', label, re.I))
                 if metric in ('ffo', 'affo') and per_share:
                     metric += '_per_share'
-                unit = 'USD_per_share' if per_share or metric == 'nav_per_share' else 'percent' if '%' in label or re.search(r'\b(?:growth|change|percent)\b', label, re.I) else 'USD'
+                unit = 'shares' if shares_for else 'USD_per_share' if per_share or metric == 'nav_per_share' else 'percent' if '%' in label or re.search(r'\b(?:growth|change|percent)\b', label, re.I) else 'USD'
                 context = parser.table_contexts[ti] + ' ' + ' '.join(' '.join(r) for r in grid[max(0, ri-12):ri])
                 scale_match = re.search(r'\bin\s+(thousands|millions|billions)\b', context, re.I)
                 scale = {'thousands': 1000, 'millions': 1000000, 'billions': 1000000000}.get(scale_match.group(1).lower(), 1) if scale_match and unit == 'USD' else 1
@@ -204,9 +251,8 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
                     effective_time = doc['published_at']
                     if currency_time:
                         published_currency = _instant(currency_time)
-                        cutoff = _instant(as_of, cutoff=True)
+                        cutoff = _instant(as_of)
                         if (not published_currency or not cutoff or published_currency > cutoff
-                                or (len(str(currency_time)) == 10 and len(as_of) > 10 and published_currency.date() == cutoff.date())
                                 or not doc.get('currency_source_ref')):
                             currency = ''
                         elif published_currency > _instant(effective_time):
@@ -221,6 +267,8 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
                     if cell_unit in ('USD', 'USD_per_share') and currency != 'USD':
                         continue
                     cell_scale = scale if cell_unit == 'USD' else 1
+                    if cell_unit == 'shares':
+                        cell_scale = {'thousands': 1000, 'millions': 1000000, 'billions': 1000000000}[shares_scale[1].lower()]
                     header_rows = grid[:min(6, ri)] + grid[max(6, ri-12):ri]
                     headers = ' '.join(r[ci] for r in header_rows if ci < len(r) and r[ci] and (_number(r[ci]) is None or re.fullmatch(r'20\d{2}', r[ci])))
                     # A local table or column currency overrides the issuer reporting currency.
@@ -252,12 +300,12 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
                     common = bool(re.search(r'\bcommon\b', label, re.I))
                     consolidated = bool(re.search(r'\bconsolidated\b', label, re.I))
                     share_basis = None
-                    if per_share:
+                    if metric in ('weighted_average_shares', 'ffo', 'affo') or per_share:
                         if re.search(r'\bdiluted\b', label, re.I):
                             share_basis = 'diluted'
                         elif re.search(r'\bbasic\b', label, re.I):
                             share_basis = 'basic'
-                    results.append({
+                    fact = {
                         'cik': str(int(doc['cik'])).zfill(10),
                         'metric_id': metric, 'value': format(val * cell_scale, 'f'),
                         'unit': cell_unit, 'period_start': start, 'period_end': end.isoformat(),
@@ -271,5 +319,15 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
                         'source_ref': f"{doc['source_ref']}#table={ti + 1 + offset}&row={ri + 1}&column={ci + 1}",
                         'source_sha256': doc.get('sha256'), 'raw_label': label, 'raw_value': cell,
                         'column_label': headers, 'scale': cell_scale,
-                    })
+                        'period_kind': (
+                            'ytd' if re.search(r'\bytd\b|year[- ]to[- ]date', headers, re.I)
+                            else {3: 'quarter', 6: 'half_year', 9: 'nine_months', 12: 'annual'}.get(months)
+                            if start else 'instant'
+                        ),
+                    }
+                    if shares_for:
+                        fact['applies_to'] = shares_for
+                    if metric in ('weighted_average_shares', 'ffo', 'affo', 'ffo_per_share', 'affo_per_share'):
+                        _apply_share_evidence(fact, doc, as_of)
+                    results.append(fact)
     return results
