@@ -1,0 +1,20 @@
+{
+  "id": "kpi_us_insurers",
+  "version": "1.0.0",
+  "layer": "l2_industry_kpi",
+  "parent_pack_id": "earnings_review",
+  "title_zh": "美国保险公司研究指标",
+  "title_en": "US insurers research metrics",
+  "sector_scope": "US property and casualty, life and multiline insurers",
+  "sic_major_groups": ["63"],
+  "kpis": [
+    {"id":"underwriting", "name_en":"P&C underwriting", "name_zh":"财险承保", "definition_and_formula":"Loss including LAE / earned premiums; full underwriting expenses / comparable premium basis; combined ratio only on a disclosed compatible basis.", "preferred_tools":["sec_filing_tables"], "where_to_look":"10-K underwriting notes and company supplemental tables", "red_flags":["Reserve releases mask adverse current accident year trends"], "required":true},
+    {"id":"life", "name_en":"Life benefits and reserves", "name_zh":"寿险给付和准备金", "definition_and_formula":"Review benefit expenses, reserve movements, assumptions and product mix by line; do not substitute P&C ratios.", "preferred_tools":["sec_filing_tables"], "where_to_look":"10-K insurance liabilities and segment notes", "red_flags":["Assumption changes or guarantees drive reserve increases"], "required":true},
+    {"id":"valuation", "name_en":"Common P/B and ROE scenario", "name_zh":"归普市净率与权益回报情景", "definition_and_formula":"P/B = common market capitalization / common equity; implied sustainable ROE = g + P/B * (cost of equity - g).", "preferred_tools":["sec_filing_tables"], "where_to_look":"Common equity, shares and dated market data", "red_flags":["Market implied ROE exceeds substantiated normalized ROE"], "required":true}
+  ],
+  "filing_focus":["Premiums, loss adjustment expenses, acquisition and other underwriting expenses", "Life benefit assumptions, reserves, capital and product mix", "Segment basis and reconciliation to consolidated figures"],
+  "counter_evidence_angles":[{"angle":"Favorable reserve development temporarily supports earnings", "evidence_anchor":"Loss reserve development disclosures", "next_quarter_trigger":"Adverse development or deterioration in accident year loss ratio"}],
+  "unit_and_period_checks":["Match currency, entity, duration and denominator; preserve segment dimensions", "Annual or TTM common earnings require matching beginning and ending common equity for realized ROE", "Investment income is not a return on float"],
+  "reconciliation":[{"metric":"Combined ratio", "source_classes":["Reported underwriting table", "Filing notes"], "note":"Keep reported values and component arithmetic separate; acquisition expense alone is not full underwriting expense."}],
+  "limits":["Do not apply industrial gross margin, EBITDA or ordinary free cash flow as underwriting metrics.", "Do not infer segment identity or normalize ROE without evidence."]
+}
