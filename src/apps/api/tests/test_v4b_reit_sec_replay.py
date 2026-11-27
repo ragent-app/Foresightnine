@@ -154,3 +154,30 @@ def test_dated_external_currency_needs_a_reference_and_cannot_override_conflicti
     # Outside this batch the adapter can still take an explicitly dated, pre-verified currency note.
     approved = extract_reit_disclosures([exhibit], cutoff, cik)
     assert any(r['metric_id'] == 'ffo_per_share' and r['value'] == '4.25' for r in approved)
+
+
+def test_realty_income_hedging_adjustment_is_not_reported_net_income():
+    import gzip
+
+    annual = load_filing('O')
+    assert annual['sha256'] == '27baee2f776eb892a09f1546a1e4a0f93569866b29e0482d948e9c5ea946a148'
+    documents = [annual]
+    for filename, table, expected_hash in (
+        # Exact SEC bytes [1514584, 1594442) and [2733324, 2766233), including the units.
+        ('O-income-statement.html.gz', 36, 'd56f9fc8af63a285bbc537611444f6a526f92ef09ffa8d593a9baee4479da66d'),
+        ('O-derivatives-income-adjustment.html.gz', 71, '5540d400ff844afaa4a2307966578dc6fd553aab6319bb5a4b6a15756e1fa20d'),
+    ):
+        excerpt = gzip.decompress((FIXTURES / filename).read_bytes())
+        assert hashlib.sha256(excerpt).hexdigest() == expected_hash
+        documents.append({**annual, 'html': excerpt.decode(), 'currency': 'USD',
+                          'table_index_offset': table - 1, 'slice_sha256': expected_hash})
+
+    report = analyze_reit_documents(cik=annual['cik'], sic='6798', as_of=annual['published_at'],
+                                    documents=documents)
+    net_income = [fact['inputs'][0] for fact in report['diagnostics']['reported']
+                  if fact['inputs'][0]['metric_id'] == 'net_income']
+    amounts = {(r['period_end'], r['value'], r['source_ref'].partition('#')[2]) for r in net_income}
+    assert ('2025-12-31', '1069783000', 'table=36&row=22&column=19') in amounts
+    assert ('2024-12-31', '867341000', 'table=36&row=22&column=25') in amounts
+    # Table 71 includes -724 and 40,453 thousand of derivative adjustments.
+    assert all(r['raw_label'] != 'Net (decrease) increase to net income' for r in net_income), amounts
