@@ -6,6 +6,7 @@ serialised as JSON strings so no value passes through binary floating point.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
@@ -29,6 +30,11 @@ _EXCHANGE_ALIASES = {
     "TSE": "TSE", "XTKS": "TSE", "JPX": "TSE", "KRX": "KRX", "XKRX": "KRX",
     "TWSE": "TWSE", "XTAI": "TWSE", "NSE": "NSE", "XNSE": "NSE", "ASX": "ASX", "XASX": "ASX",
 }
+
+
+def is_real_source(record: Mapping[str, Any]) -> bool:
+    """Check simulation markers on caller-supplied records. Absent markers preserve the existing input contract."""
+    return record.get('is_simulated', False) is False and record.get('mode', 'real') == 'real'
 
 
 def normalize_exchange(raw: str | None) -> str | None:

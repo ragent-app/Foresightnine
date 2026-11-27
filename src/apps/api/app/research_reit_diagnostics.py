@@ -10,9 +10,10 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from .fin_data.models import is_real_source
 from .research_clock import us_equity_instant
 from .research_reit_prices import price_disclosure_order, select_reit_close
-from .research_reit_ttm import reit_ttm_denominator, valuation_issuer_rows
+from .research_reit_ttm import earnings_period_coverage, reit_ttm_denominator, valuation_issuer_rows
 
 
 def _number(value: Any) -> Decimal:
@@ -33,6 +34,10 @@ def _rows(observations: Sequence[Mapping[str, Any]], as_of: str) -> tuple[list[d
     for item in observations:
         row = dict(item)
         try:
+            if not is_real_source(row):
+                raise ValueError('simulated_source')
+            if row.get('kind', 'reported') not in ('actual', 'reported'):
+                raise ValueError('reported observation required')
             for field in ('metric_id', 'unit', 'period_end', 'published_at', 'accession', 'basis', 'scope', 'source_ref'):
                 if not isinstance(row.get(field), str) or not row[field].strip():
                     raise ValueError('missing ' + field)
@@ -140,19 +145,33 @@ def evaluate_reit_valuation(observations: Sequence[Mapping[str, Any]], *, as_of:
     rows, rejected = _rows(observations, as_of)
     price, reference = select_reit_close(price, as_of)
     price_status = reference['status']
-    current = price_status == 'current_close'
+    is_current_price = price_status == 'current_close'
     reference_only = price_status in ('halted_reference', 'historical_reference')
     out: dict[str, Any] = {'as_of': as_of, 'price_reference': reference, 'rejected': rejected,
                            'multiples': {}, 'scenarios': []}
+    # Historical valuation requires a second cutoff before selecting revisions, quarters or NAV.
+    # Keep scenarios on the requested research cutoff, separate from the historical price view.
+    metric_rows = rows
+    evaluation_date = us_equity_instant(as_of).date()
+    if reference_only:
+        close_at = reference.get('session_close_at')
+        if close_at:
+            close = us_equity_instant(close_at)
+            evaluation_date = close.date()
+            metric_rows = [r for r in rows if us_equity_instant(r['published_at']) <= close]
+        else:
+            metric_rows = []
     rows = valuation_issuer_rows(rows, price)
+    metric_rows = valuation_issuer_rows(metric_rows, price) if reference_only else rows
     for metric in ('ffo_per_share', 'affo_per_share', 'nav_per_share'):
         quarterly_sum = None
         if metric == 'nav_per_share':
-            nav = [r for r in rows if r['metric_id'] == metric]
+            nav = [r for r in metric_rows if r['metric_id'] == metric and
+                   (not price.get('security_id') or not r.get('security_id') or price['security_id'] == r['security_id'])]
             latest_end = max((r['period_end'] for r in nav), default=None)
-            current = [r for r in nav if r['period_end'] == latest_end]
-            latest_filing = max((us_equity_instant(r.get('filing_published_at') or r['published_at']) for r in current), default=None)
-            candidates = [r for r in current if us_equity_instant(r.get('filing_published_at') or r['published_at']) == latest_filing
+            latest_period_nav = [r for r in nav if r['period_end'] == latest_end]
+            latest_filing = max((us_equity_instant(r.get('filing_published_at') or r['published_at']) for r in latest_period_nav), default=None)
+            candidates = [r for r in latest_period_nav if us_equity_instant(r.get('filing_published_at') or r['published_at']) == latest_filing
                           and r['unit'] == 'USD_per_share' and r['scope'] == 'common'
                           and (not price.get('split_epoch') or r.get('split_epoch') == price['split_epoch'])
                           and all(r.get(k) and r[k] == price.get(k) for k in ('share_class', 'share_basis', 'split_basis'))]
@@ -162,7 +181,13 @@ def evaluate_reit_valuation(observations: Sequence[Mapping[str, Any]], *, as_of:
                 'period_end': selected['period_end'], 'published_at': selected['published_at'], 'inputs': [selected],
             }
         else:
-            denominator, quarterly_sum, reason = reit_ttm_denominator(rows, metric, price)
+            denominator, quarterly_sum, reason = reit_ttm_denominator(metric_rows, metric, price)
+        coverage = None
+        financial_period = denominator or quarterly_sum
+        if metric != 'nav_per_share' and financial_period:
+            coverage = earnings_period_coverage(financial_period['period_end'], evaluation_date, metric_rows, price)
+            if coverage['status'] != 'covered':
+                reason = 'insufficient_financial_period_coverage'
         timing = None
         if denominator and reference.get('session_close_at'):
             timing = price_disclosure_order(reference, denominator['published_at'])
@@ -170,22 +195,26 @@ def evaluate_reit_valuation(observations: Sequence[Mapping[str, Any]], *, as_of:
             reason = 'denominator must be positive'
         inputs = denominator['inputs'] if denominator else []
         unit = 'percent' if metric == 'nav_per_share' else 'multiple'
-        result = _result(None, unit, 'missing', inputs, reason if current else price_status)
-        if not reason and (current or (reference_only and timing in ('close_after_disclosure', 'close_at_disclosure'))):
+        result = _result(None, unit, 'missing', inputs, reason if is_current_price else price_status)
+        if not reason and (is_current_price or (reference_only and timing in ('close_after_disclosure', 'close_at_disclosure'))):
             ratio = _number(price['value']) / _number(denominator['value'])
             value = (ratio - 1) * 100 if metric == 'nav_per_share' else ratio
             formula = '(price / NAV per share - 1) * 100' if metric == 'nav_per_share' else 'price / annual or TTM per share'
             calculated = _result(value, unit, 'calculated', [dict(price), *inputs], formula=formula)
-            if current:
+            if is_current_price:
                 result = calculated
             else:
                 out.setdefault('reference_multiples', {})[metric] = {
                     **calculated, 'price_basis': price_status, 'price_date': reference['price_date'],
-                    'denominator': denominator, 'price_timing': timing,
+                    'denominator': denominator, 'price_timing': timing, 'financial_as_of': close_at,
+                    'financial_period_coverage': coverage, 'quarterly_per_share_sum': quarterly_sum,
                 }
         if timing:
             result['price_timing'] = timing
-        result.update(denominator=denominator, quarterly_per_share_sum=quarterly_sum)
+        result.update(denominator=denominator, quarterly_per_share_sum=quarterly_sum,
+                      financial_as_of=reference.get('session_close_at') if reference_only else as_of)
+        if coverage:
+            result['financial_period_coverage'] = coverage
         out['multiples'][metric] = result
     for scenario in scenarios:
         s = dict(scenario)

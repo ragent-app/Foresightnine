@@ -84,3 +84,83 @@ def test_forwarding_row_locks_availability_to_latest_supporting_input():
     rows = extract_reit_disclosures([d], '2026-02-20', 1045609)
     assert len(rows) == 1 and rows[0]['filing_published_at'] == d['published_at']
     assert evaluate_reit_diagnostics(rows, as_of='2026-02-18T10:09:59Z')['reported'] == []
+
+
+def test_simulated_filing_and_quote_cannot_enter_real_dossier():
+    from app.research_reit import analyze_reit_documents
+    html = """<p>The Company is a real estate investment trust. We own and operate industrial properties.</p>
+    <table><tr><th></th><th>Year ended December 31, 2025</th></tr>
+    <tr><td>Diluted FFO per common share</td><td>4.00</td></tr></table>"""
+    filing = doc(html)
+    close = dict(cik=filing['cik'], value='40', exchange='NYSE', unit='USD_per_share',
+                 source_ref='test-close', published_at='2026-02-13', period_end='2026-02-13',
+                 share_class='common', share_basis='diluted', split_basis='as_traded')
+
+    def dossier(documents, prices):
+        return analyze_reit_documents(cik=filing['cik'], sic='6798', as_of='2026-02-13',
+                                      documents=documents, price=prices)
+
+    simulated = {**filing, 'is_simulated': True, 'accession': 'simulated'}
+    fake_close = {**close, 'is_simulated': True, 'value': '999'}
+    result = dossier([simulated], fake_close)
+    assert not result['qualification']['eligible']
+    assert result['observations'] == []
+    assert extract_reit_disclosures([simulated], '2026-02-13', filing['cik']) == []
+    assert dossier([filing], fake_close)['valuation']['price_reference']['status'] == 'simulated_source'
+    mixed = dossier([filing, simulated], [fake_close, close])
+    assert [r['value'] for r in mixed['observations']] == ['4.00']
+    assert mixed['valuation']['price_reference']['value'] == '40'
+
+
+def test_simulated_normalized_fact_and_share_evidence_are_isolated():
+    from app.research_reit_diagnostics import evaluate_reit_diagnostics, evaluate_reit_valuation
+    html = """<table><tr><th></th><th>Year ended December 31, 2025</th></tr>
+    <tr><td>Diluted FFO per common share</td><td>4.00</td></tr></table>"""
+    filing = doc(html)
+    cutoff = '2026-02-13'
+    row, = extract_reit_disclosures([filing], cutoff, filing['cik'])
+    support = dict(cik=row['cik'], accession=row['accession'], target_ref=row['source_ref'],
+                   period_end=row['period_end'], source_ref='share-note', published_at=row['published_at'],
+                   share_class='common', share_basis='diluted', split_basis='post-split', scope='common',
+                   definition='issuer FFO', is_simulated=True)
+    enriched, = extract_reit_disclosures([{**filing, 'share_basis_evidence': [support]}], cutoff, filing['cik'])
+    assert enriched['split_basis'] is None
+    sim = {**row, 'split_basis': 'post-split', 'is_simulated': True}
+    assert evaluate_reit_diagnostics([sim], as_of=cutoff)['reported'] == []
+    assert evaluate_reit_valuation([sim], as_of=cutoff)['multiples']['ffo_per_share']['denominator'] is None
+
+
+def test_historical_guidance_column_is_not_reported_as_actual():
+    from app.research_reit import analyze_reit_documents
+    html = """<p>The Company is a real estate investment trust. We own and operate industrial properties.</p>
+    <table><tr><th></th><th>Prior guidance for the year ended December 31, 2025</th>
+    <th>Actual results for the year ended December 31, 2025</th></tr>
+    <tr><td>Diluted FFO per common share</td><td>4.00</td><td>3.25</td></tr></table>"""
+    report = analyze_reit_documents(cik='1045609', sic='6798', as_of='2026-02-13', documents=[doc(html)])
+    assert [(v['kind'], v['value']) for v in report['diagnostics']['reported']] == [('reported', '3.25')]
+
+    # Callers of the normalized entry must see the same result with explicit guidance.
+    from app.research_reit_diagnostics import evaluate_reit_diagnostics, evaluate_reit_valuation
+    actual = {**report['observations'][0], 'split_basis': 'common-2025'}
+    guidance = {**actual, 'kind': 'guidance', 'value': '4.00', 'published_at': '2026-02-13T18:00:00-05:00'}
+    assert [v['value'] for v in evaluate_reit_diagnostics([actual, guidance], as_of='2026-02-13')['reported']] == ['3.25']
+    denominator = evaluate_reit_valuation([actual, guidance], as_of='2026-02-13')['multiples']['ffo_per_share']['denominator']
+    assert denominator['value'] == '3.25'
+
+
+def test_grouped_guidance_columns_and_forecast_caption():
+    html = """<table><tr><th></th><th colspan="2">Prior projections</th><th>Actual</th></tr>
+    <tr><th></th><th>Three months ended December 31, 2025</th><th>Year ended December 31, 2025</th>
+    <th>Year ended December 31, 2025</th></tr>
+    <tr><td>Diluted FFO per common share</td><td>1.50</td><td>4.00</td><td>3.25</td></tr></table>
+    <table><caption>Management forecast</caption><tr><th></th><th>Year ended December 31, 2025</th></tr>
+    <tr><td>Diluted FFO per common share</td><td>8.00</td></tr></table>"""
+    assert [r['value'] for r in extract_reit_disclosures([doc(html)], '2026-02-13', '1045609')] == ['3.25']
+
+
+def test_rowspan_keeps_actual_and_guidance_headers_on_their_own_columns():
+    html = """<table><tr><th rowspan="2">Measure</th><th colspan="2">Year ended December 31, 2025</th></tr>
+    <tr><th>Actual results</th><th>Prior guidance</th></tr>
+    <tr><td>Diluted FFO per common share</td><td>3.25</td><td>4.00</td></tr></table>"""
+    rows = extract_reit_disclosures([doc(html)], '2026-02-13', '1045609')
+    assert [r['value'] for r in rows] == ['3.25']

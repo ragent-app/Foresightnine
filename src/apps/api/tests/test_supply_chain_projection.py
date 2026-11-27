@@ -107,7 +107,7 @@ def test_offline_relationship_guidance_and_private_share_class_exposure():
     assert not evaluated.gaps
     signal = evaluated.readthrough
     assert signal.change == Decimal("20")
-    evaluation = portfolio_factor_from_readthrough(signal, version=1, recorded_at=CUTOFF)
+    evaluation = portfolio_factor_from_readthrough(signal, version=1, recorded_at=CUTOFF, trusted_relation=relation)
     link = evaluation.observation
     assert link.evidence_refs == tuple(dict.fromkeys(e.evidence_id for e in (
         relation.evidence, previous.evidence, current.evidence, *signal.calendar_evidence)))
@@ -165,7 +165,7 @@ def test_portfolio_readthrough_keeps_an_independent_calendar_as_a_required_sourc
                                   relations=[source], coverage=[], previous=observations[0], current=observations[1],
                                   as_of=CUTOFF)
     assert not result.gaps
-    evaluation = portfolio_factor_from_readthrough(result.readthrough, version=1, recorded_at=CUTOFF)
+    evaluation = portfolio_factor_from_readthrough(result.readthrough, version=1, recorded_at=CUTOFF, trusted_relation=source)
     link = evaluation.observation
     assert len(link.evidence_refs) == 4
     assert [s.ref_id for s in evaluation.sources].count(fiscal.evidence_id) == 1
@@ -177,3 +177,97 @@ def test_portfolio_readthrough_keeps_an_independent_calendar_as_a_required_sourc
     after_denial = calculate_exposure("owner", "real", CUTOFF, [portfolio], factor_links=[link],
                                       trusted_evaluations=[restricted])
     assert after_denial.factor_pct == {} and after_denial.position_exposures[0].evidence_gaps == (link.event_id,)
+
+
+def test_a_confirmed_readthrough_cannot_be_reassigned_to_an_unrelated_holding():
+    from dataclasses import replace
+
+    relation, = extract_sample("We use suppliers such as Alpha to produce our storage units.",
+                               [IssuerAlias("Alpha", "1", ALIAS_DATE)]).relationships
+    old = spending("0000000002-23-000002", datetime(2023, 2, 1, tzinfo=UTC), "100")
+    new = spending("0000000002-23-000003", datetime(2023, 4, 1, tzinfo=UTC), "120")
+    signal = evaluate_readthrough(supplier_cik="1", customer_cik="2", product=relation.product,
+                                  relations=[relation], coverage=[], previous=old, current=new,
+                                  as_of=CUTOFF).readthrough
+    portfolio = PortfolioSnapshot("owner", "real", 1, ALIAS_DATE, ALIAS_DATE, (
+        Position("EXAMPLE:Alpha", "0000000001", "15"), Position("EXAMPLE:Other", "0000000099", "40"),
+    ))
+
+    def exposure(sig):
+        proof = portfolio_factor_from_readthrough(sig, version=1, recorded_at=CUTOFF, trusted_relation=relation)
+        result = calculate_exposure("owner", "real", CUTOFF, [portfolio], factor_links=[proof.observation],
+                                    trusted_evaluations=[proof])
+        return result.factor_pct[proof.observation.factor_id]
+
+    assert exposure(signal) == Decimal("15")
+    with pytest.raises(ValueError, match="relation_identity_mismatch"):
+        exposure(replace(signal, supplier_cik="0000000099"))
+    tampered = replace(signal, supplier_cik="0000000099", signal_id="supply_recomputed",
+                       original_relationship=replace(relation, supplier_cik="0000000099"))
+    with pytest.raises(ValueError, match="relation_record_mismatch"):
+        exposure(tampered)
+    with pytest.raises(ValueError, match="trusted_relation_missing"):
+        portfolio_factor_from_readthrough(signal, version=1, recorded_at=CUTOFF)
+
+
+
+def test_each_name_in_joint_supplier_disclosure_has_its_own_target():
+    from dataclasses import replace
+
+    alpha, beta = extract_sample(
+        "We use suppliers such as Alpha and Beta to produce our storage units.",
+        [IssuerAlias("Alpha", "1", ALIAS_DATE), IssuerAlias("Beta", "99", ALIAS_DATE)],
+    ).relationships
+    old = spending("0000000002-23-000002", datetime(2023, 2, 1, tzinfo=UTC), "100")
+    new = spending("0000000002-23-000003", datetime(2023, 4, 1, tzinfo=UTC), "120")
+    signals = []
+    for relation in (alpha, beta):
+        result = evaluate_readthrough(supplier_cik=relation.supplier_cik, customer_cik="2",
+                                      product=relation.product, relations=[alpha, beta], coverage=[],
+                                      previous=old, current=new, as_of=CUTOFF)
+        assert not result.gaps
+        signals.append(result.readthrough)
+        slot = relation.named_counterparty
+        assert relation.evidence.content[slot.start:slot.end] == slot.name
+        proof = portfolio_factor_from_readthrough(result.readthrough, version=1, recorded_at=CUTOFF,
+                                                  trusted_relation=relation)
+        assert proof.observation.subject_id == slot.cik
+        assert f"supplier CIK={slot.cik} name_chars={slot.start}:{slot.end}" in proof.sources[0].location
+    assert alpha.evidence == beta.evidence
+    with pytest.raises(ValueError, match="relation_record_mismatch"):
+        portfolio_factor_from_readthrough(replace(signals[0], supplier_cik=beta.supplier_cik, signal_id=signals[1].signal_id),
+                                          version=1, recorded_at=CUTOFF, trusted_relation=beta)
+
+
+def test_supplier_filed_relation_binds_discloser_and_named_customer():
+    from dataclasses import replace
+    from app.research_supply_chain import NamedCounterparty, Relationship
+
+    text = "We supply Customer Co with storage units."
+    customer_name = "Customer Co"
+    name_start = text.index(customer_name)
+    source = Evidence(
+        cik="1", accession="0000000001-23-000001", filed_date=date(2023, 1, 2), accepted_at=None,
+        source_url=filing_fields("1", "0000000001-23-000001", "annual.htm")["source_url"], content=text,
+        content_sha256=sha256(text.encode()).hexdigest(), start=0, end=len(text), quote=text,
+        research_allowed=True, display_allowed=True, form="10-K",
+    )
+    name = NamedCounterparty(customer_name, "2", name_start, name_start + len(customer_name), ALIAS_DATE, "customer")
+    supplier_filing = Relationship("1", "2", "1", "storage units", "storage units", "active", source,
+                                   identity_resolved=True, relation_verified=True, named_counterparty=name)
+    old = spending("0000000002-23-000002", datetime(2023, 2, 1, tzinfo=UTC), "100")
+    new = spending("0000000002-23-000003", datetime(2023, 4, 1, tzinfo=UTC), "120")
+    result = evaluate_readthrough(supplier_cik="1", customer_cik="2", product="storage units",
+                                  relations=[supplier_filing], coverage=[], previous=old, current=new, as_of=CUTOFF)
+    assert not result.gaps
+    proof = portfolio_factor_from_readthrough(result.readthrough, version=1, recorded_at=CUTOFF,
+                                              trusted_relation=supplier_filing)
+    assert proof.observation.subject_id == "0000000001"
+    with pytest.raises(ValueError, match="capex_customer_mismatch|relation_identity_mismatch"):
+        portfolio_factor_from_readthrough(replace(result.readthrough, customer_cik="0000000009"),
+                                          version=1, recorded_at=CUTOFF, trusted_relation=supplier_filing)
+    for wrong in (replace(name, start=0), replace(name, known_at=datetime(2025, 1, 1, tzinfo=UTC))):
+        bad_relation = replace(supplier_filing, named_counterparty=wrong)
+        with pytest.raises(ValueError, match="relation_counterparty_unverified"):
+            portfolio_factor_from_readthrough(replace(result.readthrough, original_relationship=bad_relation),
+                                              version=1, recorded_at=CUTOFF, trusted_relation=bad_relation)

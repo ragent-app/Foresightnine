@@ -5,7 +5,7 @@ from datetime import date, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from .fin_data.models import normalize_exchange
+from .fin_data.models import is_real_source, normalize_exchange
 from .research_clock import (
     EXCHANGES, holidays_modelled, is_trading_day, last_completed_session, session_close_at, us_equity_instant,
 )
@@ -27,6 +27,9 @@ def select_reit_close(
     visible = []
     for item in candidates:
         if not isinstance(item, Mapping):
+            continue
+        if not is_real_source(item):
+            failures.add('simulated_source')
             continue
         raw_exchange = item.get('exchange')
         exchange = normalize_exchange(raw_exchange) if isinstance(raw_exchange, str) else None
@@ -87,7 +90,7 @@ def select_reit_close(
                     item['share_basis'], item['split_basis'])
         visible.append((day, published, identity, value, quote, ref))
     if not visible:
-        for reason in ('invalid_close', 'publication_unconfirmed', 'exchange_calendar_unavailable'):
+        for reason in ('invalid_close', 'publication_unconfirmed', 'exchange_calendar_unavailable', 'simulated_source'):
             if reason in failures:
                 return {}, {**unavailable, 'status': reason}
         return {}, {**unavailable, 'status': 'missing_close'}

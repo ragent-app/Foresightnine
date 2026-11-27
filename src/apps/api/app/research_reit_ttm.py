@@ -1,4 +1,5 @@
 """Select the latest reported or reconstructible FFO/AFFO denominator, retaining its evidence."""
+from calendar import monthrange
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import date, timedelta, timezone
@@ -16,11 +17,13 @@ def _public_time(value: str):
 
 
 def _filing_available(row: Fact) -> bool:
-    original = row.get('filing_published_at')
-    if not original:
-        return True
+    # The normalized fact's effective publication must cover every supporting
+    # document. Later currency or share evidence cannot be backdated to the filing.
     try:
-        return _public_time(original) <= _public_time(row['published_at'])
+        effective = _public_time(row['published_at'])
+        return all(_public_time(row[field]) <= effective
+                   for field in ('filing_published_at', 'currency_published_at', 'share_evidence_published_at')
+                   if row.get(field))
     except (ValueError, TypeError):
         return False
 
@@ -48,6 +51,46 @@ def valuation_issuer_rows(rows: Sequence[Fact], price: Fact) -> list[Fact]:
     return [r for r in rows if issuer(r.get('cik')) == target]
 
 
+def _comparable_operating_fact(row: Fact, price: Fact) -> bool:
+    """Common-holder operating results can establish a newer issuer fiscal period."""
+    metric = row['metric_id']
+    amount = metric.removesuffix('_per_share')
+    if amount not in ('ffo', 'affo', 'net_income') or row['scope'] != 'common' or not row.get('period_start'):
+        return False
+    expected_basis = 'gaap' if amount == 'net_income' else amount
+    expected_unit = 'USD_per_share' if metric.endswith('_per_share') else 'USD'
+    if row['basis'] != expected_basis or row['unit'] != expected_unit or row.get('kind') not in (None, 'actual', 'reported'):
+        return False
+    if any(price.get(k) and row.get(k) and price[k] != row[k] for k in ('security_id', 'share_class', 'share_basis')):
+        return False
+    start = date.fromisoformat(row['period_start'])
+    end = date.fromisoformat(row['period_end'])
+    days = (end - start).days + 1
+    return any(lo <= days <= hi for lo, hi in ((77, 98), (165, 196), (255, 287), (360, 371)))
+
+
+def earnings_period_coverage(period_end: str, evaluation_date: date, rows: Sequence[Fact], price: Fact) -> dict:
+    """For US quarterly reporters allow a quarter's progression plus a further quarter of filing lag.
+
+    This six-calendar-month outer bound is a coverage convention. Later publication of
+    a restatement does not renew the economic period. Earlier observable operating
+    results for a newer comparable period supersede the old endpoint immediately.
+    """
+    end = date.fromisoformat(period_end)
+    year, month0 = divmod(end.year * 12 + end.month - 1 + 6, 12)
+    month = month0 + 1
+    through = date(year, month, min(end.day, monthrange(year, month)[1]))
+    latest = max((r['period_end'] for r in rows if _comparable_operating_fact(r, price)), default=period_end)
+    if latest > period_end:
+        status = 'newer_comparable_operating_period'
+    elif evaluation_date > through:
+        status = 'outside_six_calendar_month_window'
+    else:
+        status = 'covered'
+    return {'status': status, 'period_end': period_end, 'evaluation_date': evaluation_date.isoformat(),
+            'current_through': through.isoformat(), 'latest_comparable_period_end': latest}
+
+
 def _series_key(row: Fact) -> tuple:
     return (
         str(row.get('cik', '')).zfill(10), row['scope'], row.get('share_class'),
@@ -64,7 +107,8 @@ def _latest_matching(rows: Sequence[Fact], metric: str, price: Fact) -> tuple[Fa
     unit = {'weighted_average_shares': 'shares', metric: 'USD_per_share', amount_id: 'USD'}
     matches = [
         r for r in rows
-        if r['unit'] == unit[r['metric_id']]
+        if (not price.get('security_id') or not r.get('security_id') or r['security_id'] == price['security_id'])
+        and r['unit'] == unit[r['metric_id']]
         and (r['basis'] == amount_id or
              (r['metric_id'] == 'weighted_average_shares' and isinstance(r.get('applies_to'), (list, tuple)) and amount_id in r['applies_to']))
         and r['scope'] == 'common' and r.get('share_basis') in ('basic', 'diluted')
@@ -107,24 +151,46 @@ def reit_ttm_denominator(rows: Sequence[Fact], metric: str, price: Fact) -> tupl
     funds = [r for r in rows if r['metric_id'] in (metric, amount_id)]
     if not funds:
         return None, None, 'missing compatible evidence'
-    latest_end = max(r['period_end'] for r in funds)
+    period_ends = sorted({r['period_end'] for r in funds if _comparable_operating_fact(r, price)}, reverse=True)
+    if not period_ends:
+        return None, None, 'missing compatible evidence'
     shares = [r for r in rows if r['metric_id'] == 'weighted_average_shares'
               and (r['basis'] == amount_id or (isinstance(r.get('applies_to'), (list, tuple)) and amount_id in r['applies_to']))]
     groups: dict[tuple[str, Period], list[Fact]] = defaultdict(list)
     windows: dict[date, set[Period]] = defaultdict(set)
-    annual = []
+    annual_by_end: dict[str, list[Fact]] = defaultdict(list)
     for r in funds + shares:
         if not r.get('period_start'):
             continue
         start, end = date.fromisoformat(r['period_start']), date.fromisoformat(r['period_end'])
         days = (end - start).days + 1
         period_kind = r.get('period_kind')
-        if r['metric_id'] == metric and r['period_end'] == latest_end and 360 <= days <= 371 and period_kind in (None, 'year', 'annual', 'ttm'):
-            annual.append(r)
+        if r['metric_id'] == metric and 360 <= days <= 371 and period_kind in (None, 'year', 'annual', 'ttm'):
+            annual_by_end[r['period_end']].append(r)
         if 77 <= days <= 98 and period_kind in (None, 'quarter'):
             groups[r['metric_id'], (start, end)].append(r)
             if r['metric_id'] != 'weighted_average_shares':
                 windows[end].add((start, end))
+    latest_sum, latest_reason = None, ''
+    for end in period_ends:
+        denominator, period_sum, reason = _denominator_at_period(
+            end, metric, price, annual_by_end[end], groups, windows,
+        )
+        if end == period_ends[0]:
+            latest_sum, latest_reason = period_sum, reason
+            if denominator:
+                return denominator, period_sum, reason
+        elif denominator:
+            # A prior valid denominator remains inspectable while the latest period is incomplete.
+            return {**denominator, 'latest_period_gap': latest_reason}, latest_sum, 'insufficient_financial_period_coverage'
+    return None, latest_sum, latest_reason
+
+
+def _denominator_at_period(
+    latest_end: str, metric: str, price: Fact, annual: Sequence[Fact],
+    groups: Mapping[tuple[str, Period], list[Fact]], windows: Mapping[date, set[Period]],
+) -> tuple[dict | None, dict | None, str]:
+    amount_id = metric.removesuffix('_per_share')
     reported, reason = _latest_matching(annual, metric, price)
     if reported:
         return _summary(Decimal(reported['value']), 'reported_annual_or_ttm', 'reported per share', [reported]), None, ''
@@ -148,7 +214,7 @@ def reit_ttm_denominator(rows: Sequence[Fact], metric: str, price: Fact) -> tupl
     def series(metric_id: str) -> tuple[list[Fact], str]:
         selected = []
         for period in periods:
-            point, reason = _latest_matching(groups[metric_id, period], metric, price)
+            point, reason = _latest_matching(groups.get((metric_id, period), ()), metric, price)
             if point is None:
                 return [], f'{metric_id} {period[1]}: {reason}'
             selected.append(point)

@@ -15,8 +15,14 @@ import re
 from typing import Any, Mapping, Sequence
 
 from ...research_clock import us_equity_instant
+from ..models import is_real_source
 
 _RULES = json.loads(Path(__file__).with_name('v4b_reit_rules.json').read_text())
+_NON_ACTUAL = re.compile(
+    r'\b(?:guidance|outlook|forecast(?:s|ed)?|estimat(?:e|es|ed)|project(?:ion|ions|ed)|targets?)\b',
+    re.I,
+)
+_ACTUAL = re.compile(r'\bactual(?:s)?\b', re.I)
 _MONTHS = {name.lower(): n for n, name in enumerate(('January February March April May June July August September October November December').split(), 1)}
 _DATE = re.compile(r'\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan\.?|Feb\.?|Mar\.?|Apr\.?|Jun\.?|Jul\.?|Aug\.?|Sep\.?|Sept\.?|Oct\.?|Nov\.?|Dec\.?)\s+(\d{1,2}),?\s+(20\d{2})\b', re.I)
 
@@ -34,6 +40,8 @@ def _documents(documents: Sequence[Mapping[str, Any]], as_of: str, issuer_cik: s
         return []
     out = []
     for doc in documents:
+        if not is_real_source(doc):
+            continue
         cik = str(doc.get('cik', ''))
         published = _instant(doc.get('published_at'))
         if not re.fullmatch(r"[0-9]{1,10}", cik) or int(cik) != int(issuer_cik) or not doc.get('accession') or not doc.get('source_ref') or not published or published > cutoff:
@@ -45,14 +53,16 @@ def _documents(documents: Sequence[Mapping[str, Any]], as_of: str, issuer_cik: s
 class _Parser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.tables: list[list[list[tuple[str, int]]]] = []
+        self.tables: list[list[list[tuple[str, int, int]]]] = []
         self.table_contexts: list[str] = []
+        self.captions: list[str] = []
+        self._caption: list[str] | None = None
         self.text: list[str] = []
         self._depth = 0
-        self._table: list[list[tuple[str, int]]] = []
-        self._row: list[tuple[str, int]] | None = None
+        self._table: list[list[tuple[str, int, int]]] = []
+        self._row: list[tuple[str, int, int]] | None = None
         self._cell: list[str] | None = None
-        self._span = 1
+        self._span = self._rowspan = 1
         self._hidden = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -63,22 +73,29 @@ class _Parser(HTMLParser):
             self._depth += 1
             if self._depth == 1:
                 self._table = []
+                self.captions.append('')
                 self.table_contexts.append(' '.join(self.text[-50:])[-1000:])
+        elif self._depth == 1 and tag == 'caption':
+            self._caption = []
         elif self._depth == 1 and tag == 'tr':
             self._row = []
         elif self._depth == 1 and tag in ('td', 'th') and self._row is not None:
             self._cell = []
             try:
                 self._span = max(1, min(100, int(attrs_d.get('colspan') or '1')))
+                self._rowspan = max(1, min(100, int(attrs_d.get('rowspan') or '1')))
             except ValueError:
-                self._span = 1
+                self._span = self._rowspan = 1
 
     def handle_endtag(self, tag: str) -> None:
         if tag in ('script', 'style') and self._hidden:
             self._hidden -= 1
         if self._depth == 1 and tag in ('td', 'th') and self._cell is not None and self._row is not None:
-            self._row.append((' '.join(' '.join(self._cell).split()), self._span))
+            self._row.append((' '.join(' '.join(self._cell).split()), self._span, self._rowspan))
             self._cell = None
+        elif self._depth == 1 and tag == 'caption' and self._caption is not None:
+            self.captions[-1] = ' '.join(self._caption)
+            self._caption = None
         elif self._depth == 1 and tag == 'tr' and self._row is not None:
             self._table.append(self._row)
             self._row = None
@@ -90,6 +107,8 @@ class _Parser(HTMLParser):
     def handle_data(self, data: str) -> None:
         if not self._hidden:
             self.text.append(data)
+            if self._caption is not None:
+                self._caption.append(data)
             if self._cell is not None:
                 self._cell.append(data)
 
@@ -173,7 +192,7 @@ def _apply_share_evidence(row: dict[str, Any], doc: Mapping[str, Any], as_of: st
     cutoff = _instant(as_of)
     usable = []
     for item in entries:
-        if not isinstance(item, Mapping):
+        if not isinstance(item, Mapping) or not is_real_source(item):
             continue
         published = _instant(item.get('published_at'))
         if not published or published > cutoff:
@@ -202,6 +221,29 @@ def _apply_share_evidence(row: dict[str, Any], doc: Mapping[str, Any], as_of: st
         row['published_at'] = item['published_at']
 
 
+def _table_grid(table: list[list[tuple[str, int, int]]]) -> list[list[str]]:
+    """Align multi-row headings before attributing dates and guidance labels to cells."""
+    grid = []
+    spanning: dict[int, tuple[int, str]] = {}
+    for ri, row in enumerate(table):
+        spanning = {col: cell for col, cell in spanning.items() if cell[0] > ri}
+        occupied = {col: value for col, (_, value) in spanning.items()}
+        ci = 0
+        for text, width, height in row:
+            while ci in occupied:
+                ci += 1
+            repeat = _number(text) is None or re.fullmatch(r'20\d{2}', text)
+            for col in range(ci, ci + width):
+                if col in occupied:
+                    return []  # overlapping spans do not identify an unambiguous data column
+                occupied[col] = text if repeat or col == ci else ''
+                if height > 1:
+                    spanning[col] = (ri + height, text if repeat else '')
+            ci += width
+        grid.append([occupied.get(col, '') for col in range(max(occupied, default=-1) + 1)])
+    return grid
+
+
 def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str, issuer_cik: str | int) -> list[dict[str, Any]]:
     """Extract reported table cells with explicit period, scale and source locator."""
     results = []
@@ -211,8 +253,21 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
             offset = doc.get('table_index_offset', 0)
             if not isinstance(offset, int) or offset < 0:
                 continue
-            grid = [[item for text, span in row for item in ([text] + ([''] * (span - 1)) if _number(text) is not None and not re.fullmatch(r'20\d{2}', text) else [text] * span)] for row in table]
+            grid = _table_grid(table)
+            non_actual_table = bool(_NON_ACTUAL.search(parser.captions[ti]))
+            non_actual_columns: dict[int, bool] = {}
             for ri, row in enumerate(grid):
+                # EDGAR uses both td and th for multilevel column headings. Track each
+                # column separately so an adjacent guidance column cannot disqualify actuals.
+                if not any(_number(c) is not None and not re.fullmatch(r'20\d{2}', c) for c in row):
+                    if row and (_NON_ACTUAL.search(row[0]) or _ACTUAL.search(row[0])):
+                        non_actual_table = bool(_NON_ACTUAL.search(row[0]))
+                        non_actual_columns.clear()
+                    for ci, header in enumerate(row):
+                        if _NON_ACTUAL.search(header):
+                            non_actual_columns[ci] = True
+                        elif _ACTUAL.search(header):
+                            non_actual_columns[ci] = False
                 label = next((cell for cell in row if cell and _number(cell) is None and cell not in ('$', '%', '(', ')')), '')
                 # The denominator must explicitly name its fund measure and its share scale.
                 shares_for = []
@@ -220,7 +275,7 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
                 if (shares_scale and re.search(r'weighted[- ]average|shares used in computing', label, re.I)
                         and re.search(r'\bshares\b', label, re.I) and re.search(r'\b(?:basic|diluted)\b', label, re.I)):
                     shares_for = [fund for fund in ('ffo', 'affo') if re.search(r'\b' + fund + r'\b', label, re.I)]
-                if not label or len(label) > 200 or re.search(r'\b(?:guidance|forecast|estimate)\b', label, re.I):
+                if not label or len(label) > 200 or _NON_ACTUAL.search(label):
                     continue
                 if shares_for:
                     metric = 'weighted_average_shares'
@@ -242,7 +297,7 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
                 basis = 'affo' if metric.startswith('affo') else 'core_ffo' if re.search(r'\bcore\b', label, re.I) else 'normalized_ffo' if re.search(r'\bnormalized\b', label, re.I) else 'ffo' if metric.startswith('ffo') else 'gaap' if metric in ('net_income', 'property_depreciation', 'property_sale_gain') else 'reported'
                 for ci, cell in enumerate(row):
                     val = _number(cell)
-                    if val is None:
+                    if val is None or non_actual_columns.get(ci, non_actual_table):
                         continue
                     cell_unit = 'percent' if '%' in cell or (ci + 1 < len(row) and row[ci + 1].strip() == '%') else unit
                     currency = str(doc.get('currency', '')).upper()

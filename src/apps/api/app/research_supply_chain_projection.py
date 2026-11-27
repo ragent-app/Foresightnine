@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, time
-from decimal import Decimal
 from typing import Sequence
 from zoneinfo import ZoneInfo
 
@@ -13,7 +12,9 @@ from .fin_data.adapters.sec_edgar import cik10
 from .research_portfolio_exposure import FactorLink, PortfolioEvidence, RuleEvaluation
 from .research_signals import deterministic_signal_id
 from .research_supply_chain import (
-    CapexObservation, Evidence, Readthrough, Relationship, _period_check, readthrough_period_gap,
+    parse_annual_capex_statement,
+    CapexObservation, Evidence, NamedCounterparty, Readthrough, Relationship, _period_check,
+    readthrough_capex_gap, readthrough_relationship_gap,
 )
 
 
@@ -82,12 +83,14 @@ def extract_named_suppliers(
     section = filing.sections.get("item_1_business")
     if section is None:
         return SupplierExtraction((), ("business_section_missing",))
-    directory_by_name: dict[str, set[str]] = {}
+    directory_by_name: dict[str, dict[str, datetime]] = {}
     for entry in directory:
         if entry.known_at.utcoffset() is None:
             raise ValueError("issuer alias known_at requires a timezone")
         if entry.known_at <= as_of:
-            directory_by_name.setdefault(entry.name.casefold().strip(), set()).add(cik10(entry.cik))
+            by_cik = directory_by_name.setdefault(entry.name.casefold().strip(), {})
+            issuer = cik10(entry.cik)
+            by_cik[issuer] = min(entry.known_at, by_cik.get(issuer, entry.known_at))
     relations: list[Relationship] = []
     gaps: list[str] = []
     for match in _SUPPLIERS.finditer(filing.clean_text, section.char_start, section.char_end):
@@ -108,28 +111,25 @@ def extract_named_suppliers(
         product = match["product"].strip()
         # The phrase matched above is a single list of suppliers. No partial-name
         # matching: e.g. an unrelated parent sharing a substring stays unresolved.
-        for name in _JOIN.split(match["names"]):
-            ids = directory_by_name.get(name.casefold().strip(), set())
+        cursor = match.start("names")
+        for raw_name in _JOIN.split(match["names"]):
+            name = raw_name.strip()
+            name_start = filing.clean_text.index(name, cursor, match.end("names"))
+            cursor = name_start + len(name)
+            ids = directory_by_name.get(name.casefold(), {})
             if len(ids) != 1 or customer in ids:
                 gaps.append("supplier_identity_unresolved")
                 continue
+            supplier, mapped_at = next(iter(ids.items()))
             relations.append(Relationship(
-                supplier_cik=next(iter(ids)), customer_cik=customer, discloser_cik=customer,
+                supplier_cik=supplier, customer_cik=customer, discloser_cik=customer,
                 product=product, purpose=product, status="active", evidence=evidence,
                 identity_resolved=True, relation_verified=True,
+                named_counterparty=NamedCounterparty(name, supplier, name_start, cursor, mapped_at, "supplier"),
             ))
     if not relations and not gaps:
         gaps.append("named_supplier_clause_missing")
     return SupplierExtraction(tuple(relations), tuple(dict.fromkeys(gaps)))
-
-
-_CAPEX = re.compile(
-    r"(?:capital expenditures?)(?P<guidance> guidance)? for "
-    r"(?P<purpose>[a-z][a-z -]{1,95}?) (?P<verb>is|was|were|are|totaled) "
-    r"(?P<currency>[A-Z]{3}) (?P<amount>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?) "
-    r"(?P<unit>thousand|million|billion) (?:for|in) (?:fiscal(?: year)?\s+|FY\s*|calendar year\s+)(?P<year>\d{4})\.?",
-    re.IGNORECASE,
-)
 
 
 def capex_from_annual_statement(
@@ -143,42 +143,40 @@ def capex_from_annual_statement(
     """
     if evidence.check(as_of) or evidence.form not in ("10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A"):
         return None
-    match = _CAPEX.fullmatch(evidence.quote.strip())
-    if (match is None or int(match["year"]) != fiscal_year
-            or match["currency"] != reporting_currency or not re.fullmatch(r"[A-Z]{3}", reporting_currency)):
+    terms = parse_annual_capex_statement(evidence)
+    if terms is None or terms.named_subject or terms.year != fiscal_year or terms.currency != reporting_currency:
         return None
-    purpose = match["purpose"].strip()
-    if _UNCERTAIN.search(purpose):
-        return None
-    guidance = bool(match["guidance"])
-    if not guidance and match["verb"].lower() not in ("was", "were", "totaled"):
-        return None
-    kind = "guidance" if guidance else "actual"
+    kind = terms.kind
     _, error = _period_check(evidence, period_start, period_end, calendar_evidence, as_of, kind)
     if error:
         return None
     return CapexObservation(
         customer_cik=cik10(evidence.cik), kind=kind,
-        period_start=period_start, period_end=period_end, purpose=purpose,
-        currency=match["currency"].upper(), unit=match["unit"].lower(),
-        amount=Decimal(match["amount"].replace(",", "")), evidence=evidence, purpose_verified=True,
+        period_start=period_start, period_end=period_end, purpose=terms.purpose,
+        currency=terms.currency, unit=terms.unit, amount=terms.amount, evidence=evidence, purpose_verified=True,
         calendar_evidence=calendar_evidence,
     )
 
 
 def portfolio_factor_from_readthrough(
-    signal: Readthrough, *, version: int, recorded_at: datetime,
+    signal: Readthrough, *, version: int, recorded_at: datetime, trusted_relation: Relationship | None = None,
 ) -> RuleEvaluation:
     """Supply a factor link and the independently located SEC inputs used by its rule.
 
+    Load trusted_relation from the issuer-resolved relation store or original extraction,
+    independently of the submitted signal. A missing or mismatched edge is rejected.
     The caller stores the link and keeps this evaluation with the checked evidence.
     Replaying the link without a trusted evaluation leaves the factor unverified.
     """
     if recorded_at.utcoffset() is None:
         raise ValueError("recorded_at requires a timezone")
-    period_gap = readthrough_period_gap(signal, recorded_at)
-    if period_gap:
-        raise ValueError(period_gap)
+    capex_gap = readthrough_capex_gap(signal, recorded_at)
+    if capex_gap:
+        raise ValueError(capex_gap)
+    relation_gap = readthrough_relationship_gap(signal, trusted_relation, recorded_at)
+    if relation_gap:
+        raise ValueError(relation_gap)
+    counterparty = trusted_relation.named_counterparty
     anchors = (signal.relation_evidence, signal.previous_evidence, signal.current_evidence,
                *signal.calendar_evidence)
     evidence: dict[str, PortfolioEvidence] = {}
@@ -186,16 +184,19 @@ def portfolio_factor_from_readthrough(
         reason = item.check(recorded_at)
         if reason:
             raise ValueError(reason)
+        location = f"{item.accession} sha256={item.content_sha256} chars={item.start}:{item.end}"
+        if item == signal.relation_evidence:
+            location += (f" {counterparty.role} CIK={cik10(counterparty.cik)}"
+                         f" name_chars={counterparty.start}:{counterparty.end}")
         record = PortfolioEvidence(
-            ref_id=item.evidence_id, source_id=item.source_url,
-            location=f"{item.accession} sha256={item.content_sha256} chars={item.start}:{item.end}",
+            ref_id=item.evidence_id, source_id=item.source_url, location=location,
             public_at=_known_at(item), known_at=recorded_at, mode="real", verified=True,
             research_allowed=item.research_allowed, display_allowed=item.display_allowed,
         )
         if record.ref_id in evidence and evidence[record.ref_id] != record:
             raise ValueError("conflicting_source_version")
         evidence[record.ref_id] = record
-    effective_at = max(record.public_at for record in evidence.values())
+    effective_at = max(counterparty.known_at, *(record.public_at for record in evidence.values()))
     factor_id = deterministic_signal_id("customer_capex", signal.customer_cik, signal.purpose, signal.kind)
     link = FactorLink(
         event_id=deterministic_signal_id("supply_chain", signal.supplier_cik, signal.product, factor_id),
@@ -204,7 +205,7 @@ def portfolio_factor_from_readthrough(
         evidence_refs=tuple(evidence),
     )
     return RuleEvaluation(
-        link, "sec_customer_capex_readthrough", "1",
+        link, "sec_customer_capex_readthrough", "2",
         "An active supplier relationship and a comparable change in customer CapEx "
         "for the same purpose link the supplier to the customer-spending factor.",
         tuple(evidence.values()),

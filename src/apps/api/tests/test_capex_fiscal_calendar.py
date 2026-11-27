@@ -131,3 +131,73 @@ def test_reference_to_prior_guidance_is_not_a_new_forecast():
     old = anchor("Capital expenditure guidance for storage units was USD 100 million for calendar year 2025.",
                  filed="2025-04-01")
     assert extract(old, 2025, "2025-01-01", "2025-12-31") is None
+
+
+def _quoted_observations():
+    def item(value, filed, sequence):
+        quote = f"Capital expenditure guidance for storage units is USD {value} million for calendar year 2025."
+        return extract(anchor(quote, filed=filed, sequence=sequence), 2025, "2025-01-01", "2025-12-31")
+    return item(100, "2025-02-01", 2), item(120, "2025-04-01", 3)
+
+
+def test_observation_amount_is_bound_to_source_even_when_structured_value_is_changed():
+    from decimal import Decimal
+    old, new = _quoted_observations()
+    assert compare(old, new).readthrough.change == 20
+    altered = compare(old, replace(new, amount=Decimal("900")))
+    assert altered.readthrough is None
+    assert altered.gaps == ("capex_amount_mismatch",)
+
+
+def test_factor_projection_rechecks_capex_inputs_and_derived_change():
+    from decimal import Decimal
+    import pytest
+    from app.research_supply_chain_projection import portfolio_factor_from_readthrough
+    old, new = _quoted_observations()
+    from tests.test_supply_chain_projection import ALIAS_DATE, IssuerAlias, extract_sample
+    relation, = extract_sample("We use suppliers such as Alpha to produce our storage units.",
+                               [IssuerAlias("Alpha", "1", ALIAS_DATE)]).relationships
+    signal = evaluate_readthrough(supplier_cik="1", customer_cik="2", product="storage units",
+        relations=[relation], coverage=[], previous=old, current=new, as_of=CUTOFF).readthrough
+    options = dict(version=1, recorded_at=CUTOFF, trusted_relation=relation)
+    assert portfolio_factor_from_readthrough(signal, **options).observation
+    for modifications in (
+        dict(current_amount=Decimal("900"), change=Decimal("800"), change_percent=Decimal("800")),
+        dict(previous_amount=Decimal("1")), dict(change=Decimal("800")), dict(change_percent=Decimal("4")),
+        dict(currency="EUR"), dict(unit="billion"), dict(purpose="servers"),
+    ):
+        with pytest.raises(ValueError, match="capex_"):
+            portfolio_factor_from_readthrough(replace(signal, **modifications), **options)
+
+
+def test_matching_structured_currency_unit_and_purpose_still_need_source_support():
+    old, new = _quoted_observations()
+    for field, value, gap in (("currency", "EUR", "capex_currency_or_unit_mismatch"),
+                              ("unit", "billion", "capex_currency_or_unit_mismatch"),
+                              ("purpose", "servers", "capex_purpose_mismatch")):
+        rel = Relationship("1", "2", "1", "storage units", value if field == "purpose" else "storage units",
+                           "active", anchor("Supplier disclosure.", cik="1", form="10-K"), True, True)
+        result = evaluate_readthrough(supplier_cik="1", customer_cik="2", product="storage units",
+            relations=[rel], coverage=[], previous=replace(old, **{field: value}),
+            current=replace(new, **{field: value}), as_of=CUTOFF)
+        assert result.readthrough is None and result.gaps == (gap,)
+
+
+def test_annual_amount_must_be_a_single_unconditional_point_in_the_original_sentence():
+    from decimal import Decimal
+    old, new = _quoted_observations()
+    quote = new.evidence.quote
+    for prefix, span, suffix in (
+        ("If approved, ", quote, ""),
+        ("", quote[:-1], " if approved."),
+        ("", quote.replace("120", "120 to 900"), ""),
+        ("", quote.replace("USD 120", "up to USD 120"), ""),
+    ):
+        full = anchor(prefix + span + suffix, filed="2025-04-01")
+        clipped = replace(full, start=len(prefix), end=len(prefix + span), quote=span)
+        assert extract(clipped, 2025, "2025-01-01", "2025-12-31") is None
+        assert compare(old, replace(new, evidence=clipped)).gaps == ("capex_statement_unverified",)
+    printed = anchor(quote.replace("120", "1,234.50"), filed="2025-04-01")
+    current = extract(printed, 2025, "2025-01-01", "2025-12-31")
+    assert current.amount == Decimal("1234.50")
+    assert compare(old, current).readthrough.change == Decimal("1134.50")

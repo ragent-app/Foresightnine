@@ -120,7 +120,11 @@ def test_customer_disclosure_and_no_change():
     customer_ev = evidence('2', '0000000002-26-000003', datetime(2026, 9, 1, tzinfo=UTC), 'supplier')
     args['relations'] = [replace(rel, discloser_cik='2', evidence=customer_ev)]
     assert evaluate_readthrough(**args).readthrough is not None
-    args['current'] = replace(args['current'], amount=args['previous'].amount)
+    current = args['current']
+    repeated = current.evidence.content.replace("150", "100")
+    same = replace(current.evidence, content=repeated, quote=repeated, end=len(repeated),
+                   content_sha256=sha256(repeated.encode()).hexdigest())
+    args['current'] = replace(current, amount=args['previous'].amount, evidence=same)
     assert evaluate_readthrough(**args).gaps == ('no_change',)
 
 def test_unknown_same_day_and_untrusted_url():
