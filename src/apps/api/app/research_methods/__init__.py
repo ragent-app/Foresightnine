@@ -19,6 +19,8 @@ from typing import Any, Literal, Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ..research_sector_plugins import SECTOR_METHODS, qualified_method
+
 PACKS_DIR = Path(__file__).parent / 'packs'
 MAX_PACK_CHARS = 3500
 MAX_INDUSTRY_PACK_CHARS = 4500
@@ -70,7 +72,7 @@ INDUSTRY_PACK_IDS: tuple[str, ...] = (
     'kpi_internet_ads',
     'kpi_consumer_retail',
     'kpi_pharma_biotech',
-    'kpi_us_large_banks',
+    *(method.pack_id for method in SECTOR_METHODS.values()),
 )
 
 # Disjoint SEC SIC ranges mapped to the 5 non-financial L2 industry KPI packs.
@@ -722,16 +724,10 @@ def compose_earnings_method_pack(
 ) -> ComposedEarningsMethodPack:
     """Compose the L1 ``earnings_review`` backbone with a deterministic L2 industry KPI pack.
 
-    Selection precedence:
-    1. If ``sic`` falls in a gated financial sector (Banks, Insurance, REITs, or 6200-6799):
-       - When ``active_sector_plugin == 'us_large_bank_v4a'``, keep ``is_sector_gated=True``
-         and layer the specialized ``kpi_us_large_banks`` L2 pack (``selection_source='sector_plugin'``),
-         while rejecting non-bank overrides (e.g., ``kpi_saas_cloud``).
-       - Otherwise, all L2 packs remain blocked (explicit override raises ``ValueError``;
-         auto-match returns ``industry_pack=None`` with ``is_sector_gated=True``).
-    2. Otherwise (non-financial SIC), bank packs are rejected (e.g., ``7372 + kpi_us_large_banks``),
-       and an explicit non-financial ``industry_pack_id`` overrides SIC auto-matching.
-    3. Otherwise, ``match_industry_pack_by_sic(sic)`` deterministically selects the L2 pack (or ``None``).
+    Financial SICs keep industrial metrics gated. Only a previously qualified plugin
+    can select its own method pack. Other industries use the explicit override or
+    the regular SIC mapping. With no issuer SIC, callers can explicitly preview
+    a pack in isolation.
     """
     base_pack = get_pack('earnings_review')
     if base_pack is None:
@@ -748,15 +744,15 @@ def compose_earnings_method_pack(
     selection_source: Literal['none', 'sic_auto', 'explicit_override', 'sector_gated', 'sector_plugin'] = 'none'
 
     if is_sector_gated:
-        if active_sector_plugin == 'us_large_bank_v4a':
-            if cleaned_override is not None and cleaned_override != 'kpi_us_large_banks':
+        method = qualified_method(active_sector_plugin, sic_code)
+        if method:
+            if cleaned_override is not None and cleaned_override != method.pack_id:
                 raise ValueError(
-                    f'Cannot apply non-financial industry pack {cleaned_override!r} to bank plugin SEC SIC '
-                    f'{sic_code} ({sector_category}).'
+                    f'Cannot apply {cleaned_override!r} to qualified sector plugin {active_sector_plugin!r}.'
                 )
-            industry_pack = get_industry_pack('kpi_us_large_banks')
+            industry_pack = get_industry_pack(method.pack_id)
             if industry_pack is None:
-                raise RuntimeError('Matched bank plugin pack kpi_us_large_banks could not be loaded.')
+                raise RuntimeError(f'Matched sector method pack {method.pack_id!r} could not be loaded.')
             selection_source = 'sector_plugin'
         else:
             if cleaned_override is not None:
@@ -766,7 +762,7 @@ def compose_earnings_method_pack(
                 )
             selection_source = 'sector_gated'
     elif cleaned_override is not None:
-        if sic_code is not None and cleaned_override == 'kpi_us_large_banks':
+        if sic_code is not None and any(cleaned_override == method.pack_id for method in SECTOR_METHODS.values()):
             raise ValueError(
                 f'Cannot apply financial industry pack {cleaned_override!r} to non-financial SEC SIC '
                 f'{sic_code}.'
