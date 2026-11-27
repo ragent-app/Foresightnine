@@ -16,7 +16,7 @@ def select_reit_close(
 ) -> tuple[dict, dict]:
     """Return the selected quote plus its eligibility for current valuation.
 
-    A history represents one security and quote basis. Same-session revisions are
+    A history represents one security. Its share units may change after a split. Revisions are
     ordered by publication time. A visible stale/halted/historical quote is
     returned for inspection only. Future prices are never exposed.
     """
@@ -86,8 +86,7 @@ def select_reit_close(
             failures.add('invalid_close')
             continue
         cik = str(item['cik']).zfill(10) if item.get('cik') is not None else None
-        identity = (exchange, item.get('security_id'), cik, item['share_class'],
-                    item['share_basis'], item['split_basis'])
+        identity = (exchange, item.get('security_id'), cik, item['share_class'], item['share_basis'])
         visible.append((day, published, identity, value, quote, ref))
     if not visible:
         for reason in ('invalid_close', 'publication_unconfirmed', 'exchange_calendar_unavailable', 'simulated_source'):
@@ -98,7 +97,7 @@ def select_reit_close(
         return {}, {'status': 'mixed_quote_identity', 'as_of': as_of}
     latest = max((row[0], row[1]) for row in visible)
     finalists = [row for row in visible if row[:2] == latest]
-    if len({(row[3], row[5]['status'], row[4].get('split_epoch')) for row in finalists}) != 1:
+    if len({(row[3], row[5]['status'], row[4]['split_basis'], row[4].get('split_epoch')) for row in finalists}) != 1:
         return {}, {'status': 'conflicting_closes', 'as_of': as_of}
     _, _, _, _, quote, ref = min(finalists, key=lambda row: row[4]['source_ref'])
     return quote, ref

@@ -1,8 +1,6 @@
 {
-  "version": "1",
+  "version": "2",
   "metrics": [
-    ["affo", "adjusted funds from operations|\\baffo\\b"],
-    ["ffo", "funds from operations|\\bffo\\b"],
     ["same_store_noi", "same[- ](?:store|property).*net operating income|same[- ](?:store|property).*\\bnoi\\b"],
     ["noi", "net operating income|\\bnoi\\b"],
     ["net_income", "net (?:income|earnings)(?: attributable to (?:common )?(?:stockholders|shareholders))?$"],

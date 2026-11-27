@@ -164,3 +164,92 @@ def test_rowspan_keeps_actual_and_guidance_headers_on_their_own_columns():
     <tr><td>Diluted FFO per common share</td><td>3.25</td><td>4.00</td></tr></table>"""
     rows = extract_reit_disclosures([doc(html)], '2026-02-13', '1045609')
     assert [r['value'] for r in rows] == ['3.25']
+
+
+def test_external_guidance_and_pro_forma_headings_keep_the_actual_column():
+    body = """<tr><th></th><th>Year ended December 31, 2025</th></tr>
+    <tr><td>Diluted FFO per common share</td><td>{}</td></tr>"""
+    html = ("<p>Management’s prior guidance</p><table><caption>Per share</caption>" + body.format("4.00") + "</table>"
+            "<h3>Pro forma results</h3><p>Amounts per share</p><table>" + body.format("6.00") + "</table>"
+            "<h3>Actual results</h3><table>" + body.format("3.25") + "</table>"
+            "<table><tr><th></th><th>Pro forma year ended December 31, 2025</th>"
+            "<th>Actual year ended December 31, 2025</th></tr>"
+            "<tr><td>Diluted FFO per common share</td><td>7.00</td><td>3.25</td></tr></table>")
+    assert [r['value'] for r in extract_reit_disclosures([doc(html)], '2026-02-13', '1045609')] == ['3.25', '3.25']
+
+
+def test_repeated_period_headers_start_a_new_section_in_the_same_table():
+    html = """<table><tr><th></th><th>Year ended December 31, 2025</th></tr>
+    <tr><td>Diluted FFO per common share</td><td>4.00</td></tr>
+    <tr><th></th><th>Three months ended</th></tr><tr><td></td><td>September 30, 2025</td></tr>
+    <tr><td>Diluted FFO per common share</td><td>0.50</td></tr></table>"""
+    rows = extract_reit_disclosures([doc(html)], '2026-02-13', '1045609')
+    assert [(r['value'], r['period_start'], r['period_end'], r['period_kind']) for r in rows] == [
+        ('4.00', '2025-01-01', '2025-12-31', 'annual'), ('0.50', '2025-07-01', '2025-09-30', 'quarter'),
+    ]
+
+
+def test_forecast_prose_for_one_table_does_not_suppress_following_financial_tables():
+    # Realty Income's annual report introduces its EBITDA reconciliation before its FFO tables.
+    html = """<div>The following is a reconciliation of net income (which we believe is the most comparable
+    U.S. GAAP measure) to Adjusted EBITDA and Annualized Pro Forma EBITDA calculations for the periods indicated below (in millions):</div>
+    <table><tr><td></td><td>Year ended December 31, 2025</td></tr><tr><td>Net income</td><td>15</td></tr>
+    <tr><td>Net income attributable to common stockholders</td><td>13</td></tr></table>
+    <div>The following summarizes our FFO (in millions, except per share data):</div>
+    <table><tr><td></td><td>Year ended December 31, 2025</td></tr>
+    <tr><td>FFO per common share (1)</td><td>4.25</td></tr></table>"""
+    rows = extract_reit_disclosures([doc(html)], '2026-02-13', '1045609')
+    assert [(r['metric_id'], r['value']) for r in rows] == [('net_income', '15000000'), ('ffo_per_share', '4.25')]
+
+
+def _issuer_valuation_filing(table):
+    return doc("<p>The Company is a real estate investment trust. We own and operate industrial properties.</p>" + table,
+               published_at='2026-01-15T15:00:00Z')
+
+
+def _share_note(filing, row, basis, source, published, definition):
+    return dict(cik=filing['cik'], accession=filing['accession'], target_ref=row['source_ref'],
+                period_end=row['period_end'], scope='common', share_class='common', share_basis='diluted',
+                split_basis=basis, definition=definition, published_at=published, source_ref=source)
+
+
+def _dossier_with_close(filing, day, **changes):
+    from app.research_reit import analyze_reit_documents
+    close = dict(cik=filing['cik'], value='40', exchange='NYSE', unit='USD_per_share',
+                 period_end=day, published_at=day, source_ref='test-close', share_class='common',
+                 share_basis='diluted', split_basis='original-units', **changes)
+    return analyze_reit_documents(cik=filing['cik'], sic='6798', as_of='2026-02-02',
+                                  documents=[filing], price=close)
+
+
+def test_nav_note_targets_only_its_disclosed_cell_and_reaches_issuer_valuation():
+    filing = _issuer_valuation_filing("""<table><tr><td></td><td>As of December 31, 2025</td></tr>
+        <tr><td>Net asset value per common share, diluted</td><td>20</td></tr>
+        <tr><td>Net asset value per common share, diluted</td><td>100</td></tr></table>""")
+    target, other = extract_reit_disclosures([filing], '2026-02-02', filing['cik'])
+    note = _share_note(filing, target, 'original-units', 'nav-cell-note', '2026-01-16', 'NAV for diluted common shares')
+    report = _dossier_with_close({**filing, 'share_basis_evidence': [note]}, '2026-02-02')
+    multiple = report['valuation']['multiples']['nav_per_share']
+    assert multiple['value'] == '100' and multiple['unit'] == 'percent'
+    assert multiple['denominator']['inputs'][0]['source_ref'] == target['source_ref']
+    assert [(r['source_ref'], r['split_basis']) for r in report['observations']] == [
+        (target['source_ref'], 'original-units'), (other['source_ref'], None),
+    ]
+
+
+def test_later_share_note_preserves_evidence_at_a_historical_or_halted_close():
+    filing = _issuer_valuation_filing("""<table><tr><td></td><td>Year ended December 31, 2025</td></tr>
+        <tr><td>Diluted FFO per common share</td><td>5</td></tr></table>""")
+    target, = extract_reit_disclosures([filing], '2026-02-02', filing['cik'])
+    pre = _share_note(filing, target, 'original-units', 'note-before-close', '2026-01-20', 'issuer diluted FFO')
+    post = _share_note(filing, target, 'restated-units', 'note-after-close', '2026-02-01', 'issuer diluted FFO')
+    for status in ({'reference_type': 'historical'}, {'trading_status': 'halted'}):
+        def research(*notes):
+            return _dossier_with_close({**filing, 'share_basis_evidence': notes}, '2026-01-30', **status)
+        assert research(pre)['valuation']['reference_multiples']['ffo_per_share']['value'] == '8'
+        report = research(pre, post)
+        fact = report['diagnostics']['reported'][0]['inputs'][0]
+        assert fact['share_evidence_ref'] == 'note-after-close' and fact['split_basis'] == 'restated-units'
+        historical = report['valuation']['reference_multiples']['ffo_per_share']
+        assert historical['value'] == '8' and historical['denominator']['inputs'][0]['share_evidence_ref'] == 'note-before-close'
+        assert 'reference_multiples' not in research(post)['valuation']

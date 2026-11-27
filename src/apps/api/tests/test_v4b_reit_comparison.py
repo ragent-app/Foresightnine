@@ -70,3 +70,31 @@ def test_peer_redefinition_supersedes_prior_basis():
     assert qualified.median == Decimal("1.75")
     restated = compare_reit_peers(primary, entries, as_of=dt(3))
     assert restated.excluded == {"0000000003": "incompatible_basis"} and restated.median is None
+
+
+def test_newer_retail_disclosure_does_not_replace_industrial_peer():
+    subject = obs('1', '2')
+    first = obs('2', '4')
+    industrial = obs('3', '6')
+    retail = replace(industrial, value=Decimal('7'), property_type='retail',
+                     published=dt(3), source_ref='filing-3#retail')
+    options = dict(floor_pp=Decimal('-2'), hysteresis_pp=Decimal('0.5'))
+    before = compare_reit_peers(subject, [first, industrial], as_of=dt(3))
+    assert before.median == Decimal('5')
+    after = compare_reit_peers(subject, [first, industrial, retail], as_of=dt(3))
+    assert after.median == Decimal('5')
+    assert after.included == (first, industrial)
+    assert reit_peer_watch(after, **options) == 'alert'
+
+
+def test_same_value_cannot_verify_a_call_with_a_different_noi_definition():
+    claim = obs('5', '3.5', source_ref='call#claim', cohort='2025-same-store',
+                peer_definition='cash-noi-excludes-development')
+    verified = replace(claim, source_ref='filing#actual', published=dt(4))
+    assert match_reit_call(claim, [verified], as_of=dt(5)).status == 'supported'
+    for mismatch in (replace(verified, peer_definition='cash-noi-includes-development'),
+                     replace(verified, peer_definition=''),
+                     replace(verified, property_type='retail')):
+        assert match_reit_call(claim, [mismatch], as_of=dt(5)).status == 'unverified'
+    assert match_reit_call(replace(claim, peer_definition=''),
+                           [replace(verified, peer_definition='')], as_of=dt(5)).status == 'unverified'

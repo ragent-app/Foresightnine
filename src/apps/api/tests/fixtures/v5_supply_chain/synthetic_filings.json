@@ -1,7 +1,7 @@
 {
   "notice": "Synthetic text for offline behavior tests; not an SEC filing or real-world evidence.",
   "supplier": "Supplier states Customer Co represented 20% of total revenue and buys servers.",
-  "old": "Customer Co expects data center capital expenditure of USD 100 million for calendar year 2026.",
-  "new": "Customer Co now expects data center capital expenditure of USD 150 million for calendar year 2026.",
+  "old": "We expect data center capital expenditure of USD 100 million for calendar year 2026.",
+  "new": "We now expect data center capital expenditure of USD 150 million for calendar year 2026.",
   "later": "Supplier discusses operations without naming Customer Co."
 }

@@ -36,13 +36,13 @@ class SupplierExtraction:
 # Capture a purchasing issuer's own, affirmative present-tense disclosure.
 # Comma-delimited explanatory clauses and conditional text are deliberately excluded.
 _SUPPLIERS = re.compile(
-    r"(?:^|(?<=[.!?])\s+|\n+)We (?:use|utilize) (?:suppliers|contract manufacturers)"
+    r"(?:^|(?<=[.!?])\s+|(?:\n[ \t]*){2,})We (?:use|utilize) (?:suppliers|contract manufacturers)"
     r"(?:, such as| such as| including) (?P<names>[^,;:\n]{2,300}),? to "
     r"(?:produce|manufacture|make|provide) (?:our )?(?P<product>[\w -]{2,100})\.(?=\s|$)",
     re.IGNORECASE,
 )
 _JOIN = re.compile(r"\s+and\s+", re.IGNORECASE)
-_UNCERTAIN = re.compile(r"\b(?:if|could|may|might|would|subject to|except|potential|historical|previously)\b", re.I)
+_UNCERTAIN = re.compile(r"\b(?:if|could|may|might|would|subject to|except|potential|historical|previously|hypothetical|assuming|suppose|scenario)\b", re.I)
 
 
 def _known_at(evidence: Evidence) -> datetime:
@@ -96,7 +96,12 @@ def extract_named_suppliers(
     for match in _SUPPLIERS.finditer(filing.clean_text, section.char_start, section.char_end):
         start = match.start() + len(match.group()) - len(match.group().lstrip())
         quote = filing.clean_text[start:match.end()]
-        if _UNCERTAIN.search(quote):
+        # A line break, including an HTML paragraph split after a comma or
+        # colon, can continue a conditional setup for the apparent assertion.
+        before = filing.clean_text[section.char_start:start].rstrip()
+        continued_condition = (before and before[-1] not in ".!?"
+                               and _UNCERTAIN.search(before.rsplit("\n", 1)[-1]))
+        if before.endswith((",", ":", ";", "—", "(")) or continued_condition or _UNCERTAIN.search(quote):
             gaps.append("relationship_requires_review")
             continue
         evidence = Evidence(
@@ -170,7 +175,7 @@ def portfolio_factor_from_readthrough(
     """
     if recorded_at.utcoffset() is None:
         raise ValueError("recorded_at requires a timezone")
-    capex_gap = readthrough_capex_gap(signal, recorded_at)
+    capex_gap = readthrough_capex_gap(signal, recorded_at, trusted_relation)
     if capex_gap:
         raise ValueError(capex_gap)
     relation_gap = readthrough_relationship_gap(signal, trusted_relation, recorded_at)

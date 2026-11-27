@@ -100,3 +100,57 @@ def test_same_sic_ordered_calls_keep_issuer_identity_separate():
         assert result["qualification"]["eligible"] is eligible
         if not eligible:
             assert result["active_sector_plugin"] is None and result["observations"] == []
+
+
+def test_realty_income_reconciliation_components_are_not_reported_ffo():
+    import gzip
+    exhibit = load_filing('O-EX-99.1')
+    annual = load_filing('O')
+    # Exact original SEC bytes [255337, 369388), tables 10 and 11 with their units.
+    assert exhibit['sha256'] == 'f520541f50677887b6da1eab71b6ceba6d067458f6c385b92a63838841a61894'
+    data = gzip.decompress((FIXTURES / 'O-ffo-reconciliation.html.gz').read_bytes())
+    assert hashlib.sha256(data).hexdigest() == '85bbc2a2ee1e1588586a67feccf700ad1a6647d37ed76c6227529627058c0fee'
+    exhibit.update(html=data.decode(), table_index_offset=9, slice_sha256=hashlib.sha256(data).hexdigest())
+    rows = extract_reit_disclosures([annual, exhibit], annual['published_at'], exhibit['cik'])
+    funds = [r for r in rows if r['metric_id'] in ('ffo', 'affo') and r['period_start'] == '2025-01-01']
+    labels = {r['raw_label'] for r in funds}
+    assert labels.isdisjoint({
+        'FFO adjustments allocable to noncontrolling interests', 'Cumulative adjustments to calculate Normalized FFO (1)',
+        'FFO after distributions', 'Normalized FFO after distributions', 'AFFO allocable to dilutive noncontrolling interests',
+    })
+    totals = {(r['raw_label'], r['value'], r['basis'], r['source_ref'].split('#')[1]) for r in funds}
+    assert ('FFO available to common stockholders', '3860323000', 'ffo', 'table=10&row=12&column=20') in totals
+    assert ('Normalized FFO available to common stockholders', '3884537000', 'normalized_ffo', 'table=10&row=18&column=20') in totals
+    assert ('AFFO available to common stockholders', '3885898000', 'affo', 'table=11&row=26&column=20') in totals
+
+
+@pytest.mark.parametrize('support_change', [{'mode': 'simulated'}, {'is_simulated': True}, {'cik': '1'}])
+def test_referenced_currency_source_must_match_real_issuer_evidence(support_change):
+    annual, exhibit = load_filing('O'), load_filing('O-EX-99.1')
+    rows = extract_reit_disclosures([exhibit, {**annual, **support_change}], annual['published_at'], exhibit['cik'])
+    assert not any(r['unit'].startswith('USD') for r in rows)
+
+
+def test_understated_currency_time_cannot_precede_the_referenced_annual_filing():
+    annual, exhibit = load_filing('O'), load_filing('O-EX-99.1')
+    exhibit['currency_published_at'] = exhibit['published_at']
+    docs = [exhibit, annual]
+    before = extract_reit_disclosures(docs, exhibit['published_at'], exhibit['cik'])
+    assert not any(r['unit'].startswith('USD') for r in before)
+    after = extract_reit_disclosures(docs, annual['published_at'], exhibit['cik'])
+    ffo = next(r for r in after if r['metric_id'] == 'ffo_per_share' and r['value'] == '4.25')
+    assert ffo['published_at'] == ffo['currency_published_at'] == annual['published_at']
+
+
+def test_dated_external_currency_needs_a_reference_and_cannot_override_conflicting_source_versions():
+    annual, exhibit = load_filing('O'), load_filing('O-EX-99.1')
+    cutoff, cik = annual['published_at'], exhibit['cik']
+    missing_ref = {**exhibit, 'currency_source_ref': ''}
+    wrong_hash = {**annual, 'sha256': '0' * 64}
+    for docs in ([missing_ref], [exhibit, annual, {**annual, 'mode': 'simulated'}],
+                 [wrong_hash, exhibit, annual], [annual, exhibit, wrong_hash]):
+        rows = extract_reit_disclosures(docs, cutoff, cik)
+        assert not any(r['unit'].startswith('USD') for r in rows)
+    # Outside this batch the adapter can still take an explicitly dated, pre-verified currency note.
+    approved = extract_reit_disclosures([exhibit], cutoff, cik)
+    assert any(r['metric_id'] == 'ffo_per_share' and r['value'] == '4.25' for r in approved)

@@ -360,6 +360,22 @@ def readthrough_relationship_gap(
     return None
 
 
+def _comparison_filing_gap(previous: Evidence, current: Evidence, kind: str) -> str | None:
+    """One SEC accession identifies one filing and acceptance instant."""
+    if previous.accession == current.accession:
+        if (previous.filed_date, previous.accepted_at) != (current.filed_date, current.accepted_at):
+            return 'capex_filing_version_conflict'
+        # Evidence.check restricts the archive path to issuer/accession/filename;
+        # an explicit default HTTPS port still denotes the same primary document.
+        if (previous.source_url.rsplit('/', 1)[-1] == current.source_url.rsplit('/', 1)[-1]
+                and previous.content_sha256 != current.content_sha256):
+            return 'capex_filing_version_conflict'
+    old_time, new_time = _key(previous)[0], _key(current)[0]
+    if old_time > new_time or (kind == 'guidance' and old_time == new_time):
+        return 'observation_order_invalid'
+    return None
+
+
 def readthrough_period_gap(signal: Readthrough, as_of: datetime) -> str | None:
     """Revalidate the fiscal dates and all calendar anchors before projection."""
     if signal.previous_period_start is None or signal.previous_period_end is None:
@@ -375,10 +391,9 @@ def readthrough_period_gap(signal: Readthrough, as_of: datetime) -> str | None:
         error = calendar.check(as_of)
         if error:
             return error
-    previous_publication = _key(signal.previous_evidence)[0]
-    current_publication = _key(signal.current_evidence)[0]
-    if previous_publication > current_publication or (signal.kind == "guidance" and previous_publication == current_publication):
-        return 'observation_order_invalid'
+    gap = _comparison_filing_gap(signal.previous_evidence, signal.current_evidence, signal.kind)
+    if gap:
+        return gap
     used = set()
     years = []
     for source, start, end in (
@@ -422,7 +437,7 @@ class CapexStatement:
     unit: str
     amount: Decimal
     year: int
-    named_subject: bool
+    named_subject: str | None
 
 
 _PURPOSE = r"(?P<purpose>[A-Za-z][A-Za-z -]{1,95}?)"
@@ -461,7 +476,7 @@ def parse_annual_capex_statement(source: Evidence) -> CapexStatement | None:
     if right and not text.endswith(".") and right[0] not in ".!?":
         return None
     match = _ANNUAL_CAPEX.fullmatch(text)
-    named_subject = False
+    named_subject = None
     if match:
         kind = "guidance" if match["guidance"] else "actual"
         verbs = ("is", "are") if kind == "guidance" else ("was", "were", "totaled")
@@ -472,7 +487,7 @@ def parse_annual_capex_statement(source: Evidence) -> CapexStatement | None:
         if not match:
             return None
         kind = "guidance"
-        named_subject = bool(match["named"])
+        named_subject = match["named"]
     purpose = match["purpose"].strip()
     if _UNCERTAIN_CAPEX_PURPOSE.search(purpose):
         return None
@@ -481,12 +496,24 @@ def parse_annual_capex_statement(source: Evidence) -> CapexStatement | None:
 
 
 def _capex_value_gap(source: Evidence, amount: Decimal, currency: str, unit: str,
-                     purpose: str, kind: str) -> str | None:
+                     purpose: str, kind: str, relation: Relationship | None = None) -> str | None:
     if source.form not in ('8-K', '8-K/A', '10-Q', '10-Q/A', '10-K', '10-K/A'):
         return 'capex_form_unsupported'
     terms = parse_annual_capex_statement(source)
     if terms is None:
         return 'capex_statement_unverified'
+    if terms.named_subject is not None:
+        # A third-person sentence may refer to a company other than the filer.
+        # Use the independently resolved customer name, as known at disclosure.
+        published_at = _key(source)[0]
+        name = relation.named_counterparty if relation is not None else None
+        if (name is None or name.role != 'customer' or relation.status != 'active'
+                or relation.identity_resolved is not True or relation.relation_verified is not True
+                or relation.evidence.form not in ('10-K', '10-K/A') or relation.evidence.check(published_at)
+                or _named_counterparty_gap(relation, published_at)
+                or _cik(name.cik) != _cik(source.cik)
+                or name.name.casefold() != terms.named_subject.casefold()):
+            return 'capex_issuer_unverified'
     if not isinstance(amount, Decimal) or not amount.is_finite() or terms.amount != amount:
         return 'capex_amount_mismatch'
     if (currency, unit) != (terms.currency, terms.unit):
@@ -510,14 +537,14 @@ def _capex_change(previous: Decimal, current: Decimal) -> tuple[Decimal, Decimal
     return difference, percentage
 
 
-def readthrough_capex_gap(signal: Readthrough, as_of: datetime) -> str | None:
+def readthrough_capex_gap(signal: Readthrough, as_of: datetime, trusted_relation: Relationship | None = None) -> str | None:
     """Recheck every source amount and its derived change before projection."""
     gap = readthrough_period_gap(signal, as_of)
     if gap:
         return gap
     for source, amount in ((signal.previous_evidence, signal.previous_amount),
                            (signal.current_evidence, signal.current_amount)):
-        gap = _capex_value_gap(source, amount, signal.currency, signal.unit, signal.purpose, signal.kind)
+        gap = _capex_value_gap(source, amount, signal.currency, signal.unit, signal.purpose, signal.kind, trusted_relation)
         if gap:
             return gap
     change, percentage = _capex_change(signal.previous_amount, signal.current_amount)
@@ -628,9 +655,9 @@ def evaluate_readthrough(*, supplier_cik: str, customer_cik: str, product: str,
         return Result(None, ('capex_kind_mismatch',))
     if not previous.currency.strip() or not previous.unit.strip() or previous.currency != current.currency or previous.unit != current.unit:
         return Result(None, ('currency_or_unit_mismatch',))
-    if (_key(previous.evidence)[0] > _key(current.evidence)[0]
-            or (previous.kind == 'guidance' and _key(previous.evidence)[0] == _key(current.evidence)[0])):
-        return Result(None, ('observation_order_invalid',))
+    gap = _comparison_filing_gap(previous.evidence, current.evidence, previous.kind)
+    if gap:
+        return Result(None, (gap,))
     if previous.kind == 'guidance':
         if (previous.period_start, previous.period_end) != (current.period_start, current.period_end):
             return Result(None, ('guidance_period_mismatch',))
@@ -642,7 +669,7 @@ def evaluate_readthrough(*, supplier_cik: str, customer_cik: str, product: str,
         year, error = _period_check(obs.evidence, obs.period_start, obs.period_end, obs.calendar_evidence, as_of, obs.kind)
         if error:
             return Result(None, (error,))
-        value_gap = _capex_value_gap(obs.evidence, obs.amount, obs.currency, obs.unit, obs.purpose, obs.kind)
+        value_gap = _capex_value_gap(obs.evidence, obs.amount, obs.currency, obs.unit, obs.purpose, obs.kind, rel)
         if value_gap:
             return Result(None, (value_gap,))
         years.append(year)

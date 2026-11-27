@@ -10,9 +10,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import TYPE_CHECKING, Literal, Mapping, Sequence
+from urllib.parse import urlsplit
+import re
+
+from .fin_data.adapters.sec_edgar import cik10
+from .fin_data.models import EntityRef, normalize_exchange
 
 if TYPE_CHECKING:
-    from .research_earnings_diagnostics import DiagnosticFlag
+    from .research_earnings_diagnostics import EarningsQualityDiagnosticsResult
 
 Mode = Literal['real', 'simulation']
 Scope = Literal['security', 'issuer']
@@ -193,6 +198,9 @@ class PortfolioEvidence:
     display_allowed: bool = False
     verified: bool = False
     invalidated_at: datetime | None = None
+    # Owner of the financial fact, distinct from the account owning its access.
+    # Verified source repositories use cik:########## or EXCHANGE:SYMBOL.
+    subject_entity_id: str | None = None
 
     def __post_init__(self) -> None:
         for value in (self.ref_id, self.source_id, self.location):
@@ -205,10 +213,13 @@ class PortfolioEvidence:
         if self.invalidated_at is not None:
             _time(self.invalidated_at)
 
-    def usable(self, account_id: str, mode: Mode, as_of: datetime) -> bool:
+    def in_replay_scope(self, account_id: str, mode: Mode, as_of: datetime) -> bool:
         return (self.owner_account_id in (None, account_id) and self.mode == mode
+                and self.public_at <= as_of and self.known_at <= as_of)
+
+    def usable(self, account_id: str, mode: Mode, as_of: datetime) -> bool:
+        return (self.in_replay_scope(account_id, mode, as_of) and self.verified is True
                 and self.research_allowed is True and self.display_allowed is True
-                and self.verified is True and self.public_at <= as_of and self.known_at <= as_of
                 and (self.invalidated_at is None or as_of < self.invalidated_at))
 
 
@@ -233,17 +244,72 @@ class RuleEvaluation:
         object.__setattr__(self, 'sources', tuple(self.sources))
 
 
+def _earnings_subject(entity_id: str | None) -> tuple[Scope, str] | None:
+    """Issuer vs listed-security identity from the authoritative result's entity ID."""
+    if not isinstance(entity_id, str):
+        return None
+    prefix, _, value = entity_id.partition(':')
+    if prefix.lower() == 'cik':
+        if not re.fullmatch(r'[0-9]{1,10}', value) or int(value) == 0:
+            return None
+        return 'issuer', cik10(value)
+    exchange = normalize_exchange(prefix)
+    if exchange and re.fullmatch(r'[^:\s]+', value):
+        return 'security', f'{exchange}:{value}'
+    return None
+
+
+def _fact_belongs_to(
+    fact: PortfolioEvidence, subject: tuple[Scope, str], issuer: tuple[Scope, str] | None,
+) -> bool:
+    declared = _earnings_subject(fact.subject_entity_id)
+    owners = {subject, issuer} - {None}
+    if fact.subject_entity_id is not None and declared not in owners:
+        return False
+    # A filing's canonical URL attests the submitting issuer independently of
+    # the label on the input fact. A listing requires an as-of directory match.
+    try:
+        url = urlsplit(fact.source_id)
+        port = url.port
+    except ValueError:
+        return False
+    if url.hostname == 'www.sec.gov' and url.path.startswith('/Archives/edgar/data/'):
+        if url.scheme != 'https' or url.username or url.password or port not in (None, 443):
+            return False
+        cik = url.path.split('/')[4]
+        return issuer is not None and _earnings_subject('cik:' + cik) == issuer
+    return declared in owners
+
+
 def diagnostic_from_flag(
-    flag: DiagnosticFlag, *, scope: Scope, subject_id: str, mode: Mode, version: int,
+    result: EarningsQualityDiagnosticsResult, flag_id: str, *, mode: Mode, version: int,
     known_at: datetime, effective_at: datetime, rule_version: str,
     facts: Mapping[str, PortfolioEvidence], owner_account_id: str | None = None,
+    resolved_listing: EntityRef | None = None,
 ) -> RuleEvaluation:
-    """Adapt a deterministic earnings flag and its trusted input-fact lookup.
+    """Resolve a rule and its subject from a trusted earnings result and its input facts.
 
-    Call with the subject from the enclosing earnings result. Missing or
-    mismatched fact IDs intentionally produce an incomplete, unusable proof.
+    The caller loads the result and fact records from the research repository.
+    Missing, cross-issuer or wrong-scope facts leave the proof incomplete.
+    A ticker without a resolved issuer or listing is insufficient for projection.
     """
+    subject = _earnings_subject(result.entity_id)
+    if subject is None:
+        raise ValueError('unresolved_earnings_subject')
+    # The repository supplies the independently resolved listing as of known_at.
+    # A listing result remains listing-scoped even if the company has multiple classes.
+    issuer = subject if subject[0] == 'issuer' else None
+    if resolved_listing is not None:
+        if (_earnings_subject(resolved_listing.entity_id) != subject or subject[0] != 'security'
+                or (resolved_listing.listing_date and resolved_listing.listing_date > known_at.date())):
+            raise ValueError('earnings_listing_mismatch')
+        issuer = _earnings_subject('cik:' + resolved_listing.identifiers.get('cik', ''))
+    matched = [flag for flag in result.flags if flag.flag_id == flag_id]
+    if len(matched) != 1:
+        raise ValueError('unresolved_earnings_flag')
+    flag = matched[0]
     refs = tuple(dict.fromkeys(flag.input_ids))
+    scope, subject_id = subject
     observation = Diagnostic(
         event_id=flag.flag_id, scope=scope, subject_id=subject_id, mode=mode, version=version,
         known_at=known_at, effective_at=effective_at, checked=True, red_flag=flag.severity == 'red',
@@ -251,7 +317,8 @@ def diagnostic_from_flag(
     )
     return RuleEvaluation(
         observation, flag.flag_id, rule_version, flag.threshold_rule,
-        tuple(facts[ref] for ref in refs if ref in facts and facts[ref].ref_id == ref),
+        tuple(facts[ref] for ref in refs if ref in facts and facts[ref].ref_id == ref
+              and _fact_belongs_to(facts[ref], subject, issuer)),
     )
 
 
@@ -266,6 +333,9 @@ def _resolve_evaluations(
         if (item.owner_account_id not in (None, account_id) or item.mode != mode
                 or item.known_at > as_of or item.effective_at > as_of):
             continue
+        if not all(s.in_replay_scope(account_id, mode, as_of) for s in evaluation.sources):
+            continue
+        # A known revocation or invalidation must still conflict with an old usable copy.
         if item in seen and seen[item] != evaluation:
             ambiguous.add(item)
         seen[item] = evaluation

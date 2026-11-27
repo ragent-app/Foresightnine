@@ -13,7 +13,8 @@ from typing import Any
 from .fin_data.models import is_real_source
 from .research_clock import us_equity_instant
 from .research_reit_prices import price_disclosure_order, select_reit_close
-from .research_reit_ttm import earnings_period_coverage, reit_ttm_denominator, valuation_issuer_rows
+from .research_reit_ttm import (comparable_split_units, earnings_period_coverage, financial_period_coverage,
+                                reit_ttm_denominator, valuation_issuer_rows)
 
 
 def _number(value: Any) -> Decimal:
@@ -51,6 +52,10 @@ def _rows(observations: Sequence[Mapping[str, Any]], as_of: str) -> tuple[list[d
                 raise ValueError('invalid observation dates')
             if pub > cutoff:
                 raise ValueError('not available at cutoff')
+            for field in ('filing_published_at', 'currency_published_at', 'share_evidence_published_at'):
+                support_time = row.get(field)
+                if support_time is not None and us_equity_instant(support_time) > pub:
+                    raise ValueError(field + ' later than observation availability')
             rows.append(row)
         except (ValueError, TypeError) as exc:
             rejected.append({'source_ref': row.get('source_ref'), 'reason': str(exc)})
@@ -136,9 +141,33 @@ def evaluate_reit_diagnostics(observations: Sequence[Mapping[str, Any]], *, as_o
     return {'as_of': as_of, 'reported': reported, 'derived': derived, 'rejected': rejected}
 
 
-def evaluate_reit_valuation(observations: Sequence[Mapping[str, Any]], *, as_of: str, price: Mapping[str, Any] | Sequence[Mapping[str, Any]] | None = None, scenarios: Sequence[Mapping[str, Any]] = ()) -> dict:
+def _unhedged_principal(rows: Sequence[Mapping[str, Any]]) -> Mapping[str, Any]:
+    """Use the latest reported net balance, including an expressly reported zero."""
+    def version(row):
+        return row['period_end'], us_equity_instant(row.get('filing_published_at') or row['published_at'])
+
+    balances = [r for r in rows if r['metric_id'] == 'net_floating_debt']
+    latest_version = max(map(version, balances), default=None)
+    latest = [r for r in balances if version(r) == latest_version]
+    if not latest or len({(_number(r['value']), r['unit'], r['scope'], r['basis']) for r in latest}) != 1:
+        raise ValueError('missing or conflicting net floating principal')
+    principal = min(latest, key=lambda r: r['source_ref'])
+    amount = _number(principal['value'])
+    if principal['unit'] != 'USD' or amount < 0 or (amount > 0 and any(r.get('unhedged') is not True for r in latest)):
+        raise ValueError('sourced unhedged floating principal required')
+    return principal
+
+
+def evaluate_reit_valuation(
+    observations: Sequence[Mapping[str, Any]], *, as_of: str,
+    price: Mapping[str, Any] | Sequence[Mapping[str, Any]] | None = None,
+    scenarios: Sequence[Mapping[str, Any]] = (),
+    historical_observations: Sequence[Mapping[str, Any]] | None = None,
+) -> dict:
     """Value using a sourced price and matched annual/TTM per-share observations.
 
+    Historical observations may be extracted separately from filings using the close as
+    cutoff, preserving share and currency evidence versions available on that date.
     Scenario mappings use type 'rate_shock' or 'nav'; every assumption requires a
     source_ref and explicitly defined inputs, and remains a scenario, not a fact.
     """
@@ -158,7 +187,10 @@ def evaluate_reit_valuation(observations: Sequence[Mapping[str, Any]], *, as_of:
         if close_at:
             close = us_equity_instant(close_at)
             evaluation_date = close.date()
-            metric_rows = [r for r in rows if us_equity_instant(r['published_at']) <= close]
+            if historical_observations is None:
+                metric_rows = [r for r in rows if us_equity_instant(r['published_at']) <= close]
+            else:
+                metric_rows, _ = _rows(historical_observations, close_at)
         else:
             metric_rows = []
     rows = valuation_issuer_rows(rows, price)
@@ -173,7 +205,7 @@ def evaluate_reit_valuation(observations: Sequence[Mapping[str, Any]], *, as_of:
             latest_filing = max((us_equity_instant(r.get('filing_published_at') or r['published_at']) for r in latest_period_nav), default=None)
             candidates = [r for r in latest_period_nav if us_equity_instant(r.get('filing_published_at') or r['published_at']) == latest_filing
                           and r['unit'] == 'USD_per_share' and r['scope'] == 'common'
-                          and (not price.get('split_epoch') or r.get('split_epoch') == price['split_epoch'])
+                          and comparable_split_units(r, price)
                           and all(r.get(k) and r[k] == price.get(k) for k in ('share_class', 'share_basis', 'split_basis'))]
             selected, reason = _latest_unique(candidates)
             denominator = None if not selected else {
@@ -184,8 +216,12 @@ def evaluate_reit_valuation(observations: Sequence[Mapping[str, Any]], *, as_of:
             denominator, quarterly_sum, reason = reit_ttm_denominator(metric_rows, metric, price)
         coverage = None
         financial_period = denominator or quarterly_sum
-        if metric != 'nav_per_share' and financial_period:
-            coverage = earnings_period_coverage(financial_period['period_end'], evaluation_date, metric_rows, price)
+        if financial_period:
+            if metric == 'nav_per_share':
+                # A subsequent earnings release alone does not remeasure these assets.
+                coverage = financial_period_coverage(financial_period['period_end'], evaluation_date)
+            else:
+                coverage = earnings_period_coverage(financial_period['period_end'], evaluation_date, metric_rows, price)
             if coverage['status'] != 'covered':
                 reason = 'insufficient_financial_period_coverage'
         timing = None
@@ -222,9 +258,7 @@ def evaluate_reit_valuation(observations: Sequence[Mapping[str, Any]], *, as_of:
             if not s.get('source_ref'):
                 raise ValueError('scenario assumption source required')
             if s.get('type') == 'rate_shock':
-                principal, reason = _latest_unique([r for r in rows if r['metric_id'] == 'net_floating_debt' and r['unit'] == 'USD' and r.get('unhedged') is True])
-                if reason or _number(principal['value']) < 0:
-                    raise ValueError('sourced unhedged floating principal required')
+                principal = _unhedged_principal(rows)
                 result = _result(_number(principal['value']) * _number(s.get('rate_change_percent')) / 100, 'USD', 'scenario', [principal, s], formula='unhedged principal * rate change / 100', refinancing_assumption=s.get('refinancing_assumption'))
             elif s.get('type') == 'nav':
                 # All components and share basis are explicit, including genuine zero.

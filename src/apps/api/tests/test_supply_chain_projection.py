@@ -263,6 +263,22 @@ def test_supplier_filed_relation_binds_discloser_and_named_customer():
     proof = portfolio_factor_from_readthrough(result.readthrough, version=1, recorded_at=CUTOFF,
                                               trusted_relation=supplier_filing)
     assert proof.observation.subject_id == "0000000001"
+    # This registered name comes from the supplier's 10-K and an independent
+    # identity mapping. The same customer's third-person wording is supportable.
+    def named_statement(obs, issuer_name):
+        text = f"{issuer_name} expects storage units capital expenditure of USD {obs.amount} million for calendar year 2023."
+        return replace(obs, evidence=replace(obs.evidence, content=text, quote=text, start=0, end=len(text),
+                                             content_sha256=sha256(text.encode()).hexdigest()))
+    for name_in_quote in ("Customer Co", "Rival Corp"):
+        named = evaluate_readthrough(supplier_cik="1", customer_cik="2", product="storage units",
+                                     relations=[supplier_filing], coverage=[], previous=named_statement(old, name_in_quote),
+                                     current=named_statement(new, name_in_quote), as_of=CUTOFF)
+        if name_in_quote == "Customer Co":
+            evaluated = portfolio_factor_from_readthrough(named.readthrough, version=1, recorded_at=CUTOFF,
+                                                          trusted_relation=supplier_filing)
+            assert evaluated.observation.subject_id == "0000000001"
+        else:
+            assert named.gaps == ("capex_issuer_unverified",)
     with pytest.raises(ValueError, match="capex_customer_mismatch|relation_identity_mismatch"):
         portfolio_factor_from_readthrough(replace(result.readthrough, customer_cik="0000000009"),
                                           version=1, recorded_at=CUTOFF, trusted_relation=supplier_filing)
@@ -271,3 +287,64 @@ def test_supplier_filed_relation_binds_discloser_and_named_customer():
         with pytest.raises(ValueError, match="relation_counterparty_unverified"):
             portfolio_factor_from_readthrough(replace(result.readthrough, original_relationship=bad_relation),
                                               version=1, recorded_at=CUTOFF, trusted_relation=bad_relation)
+
+
+def test_hypothetical_wrapped_sentence_does_not_establish_a_supplier():
+    r = extract_sample("In the following hypothetical production scenario,\nwe use suppliers such as Alpha to produce our storage units.",
+                       [IssuerAlias("Alpha", "1", ALIAS_DATE)])
+    assert not r.relationships
+
+
+@pytest.mark.parametrize("defect", ["third_party", "single_accession_revision"])
+def test_unattributed_or_conflicting_capex_cannot_reach_the_portfolio(defect):
+    from dataclasses import replace
+
+    rel, = extract_sample("We use suppliers such as Alpha to produce our storage units.",
+                          [IssuerAlias("Alpha", "1", ALIAS_DATE)]).relationships
+    acc1, acc2 = "0000000002-23-000002", "0000000002-23-000003"
+    old = spending(acc1, datetime(2023, 2, 1, tzinfo=UTC), "100")
+    new = spending(acc2, datetime(2023, 4, 1, tzinfo=UTC), "120")
+    kw = dict(supplier_cik="1", customer_cik="2", product=rel.product, relations=[rel], coverage=[], as_of=CUTOFF)
+    good = evaluate_readthrough(previous=old, current=new, **kw).readthrough
+    if defect == "third_party":
+        def rival(obs):
+            text = f"Rival Corp expects storage units capital expenditure of USD {obs.amount} million for calendar year 2023."
+            return replace(obs, evidence=replace(obs.evidence, content=text, quote=text, start=0, end=len(text),
+                                                 content_sha256=sha256(text.encode()).hexdigest()))
+        old, new = rival(old), rival(new)
+    else:
+        new = spending(acc1, datetime(2023, 4, 1, tzinfo=UTC), "120")
+    assert evaluate_readthrough(previous=old, current=new, **kw).readthrough is None
+    candidate = replace(good, previous_evidence=old.evidence, current_evidence=new.evidence)
+    with pytest.raises(ValueError):
+        portfolio_factor_from_readthrough(candidate, version=1, recorded_at=CUTOFF, trusted_relation=rel)
+
+
+def test_same_document_same_acceptance_allows_two_actual_comparative_periods():
+    from dataclasses import replace
+    from app.research_supply_chain import readthrough_capex_gap
+
+    rel, = extract_sample("We use suppliers such as Alpha to produce our storage units.",
+                          [IssuerAlias("Alpha", "1", ALIAS_DATE)]).relationships
+    submission = spending("0000000002-23-000002", datetime(2023, 2, 1, tzinfo=UTC), "100").evidence
+    quotes = [f"Capital expenditures for storage units totaled USD {amount} million for calendar year {year}."
+              for year, amount in [(2021, 100), (2022, 120)]]
+    body = "\n".join(quotes)
+    facts = []
+    for year, quote in zip((2021, 2022), quotes):
+        start = body.index(quote)
+        evidence = replace(submission, content=body, quote=quote, start=start, end=start + len(quote),
+                           content_sha256=sha256(body.encode()).hexdigest(), form="10-K")
+        facts.append(capex_from_annual_statement(evidence, fiscal_year=year, period_start=date(year, 1, 1),
+                                                 period_end=date(year, 12, 31), reporting_currency="USD", as_of=CUTOFF))
+    options = dict(supplier_cik="1", customer_cik="2", product=rel.product, relations=[rel], coverage=[], as_of=CUTOFF)
+    good = evaluate_readthrough(previous=facts[0], current=facts[1], **options).readthrough
+    assert good and good.change == 20
+    assert readthrough_capex_gap(good, CUTOFF) is None
+    assert portfolio_factor_from_readthrough(good, version=1, recorded_at=CUTOFF, trusted_relation=rel)
+    # Two independently valid hashes at one immutable document URL are a conflict.
+    wrong = body + "\nUnrelated appendix."
+    conflicting = replace(facts[1].evidence, content=wrong, content_sha256=sha256(wrong.encode()).hexdigest())
+    assert evaluate_readthrough(previous=facts[0], current=replace(facts[1], evidence=conflicting),
+                                **options).gaps == ("capex_filing_version_conflict",)
+    assert readthrough_capex_gap(replace(good, current_evidence=conflicting), CUTOFF) == "capex_filing_version_conflict"

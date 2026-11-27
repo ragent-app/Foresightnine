@@ -9,11 +9,11 @@ def row(metric, value, **kw):
 
 
 def price(**kw):
-    return dict(value='100', exchange='NYSE', unit='USD_per_share', period_end='2026-02-02', published_at='2026-02-02', source_ref='price', share_class='common', share_basis='diluted', split_basis='as_traded', **kw)
+    return dict(value='100', exchange='NYSE', unit='USD_per_share', period_end='2026-02-02', published_at='2026-02-02', source_ref='price', share_class='common', share_basis='diluted', split_basis='test-common-units-2025', **kw)
 
 
 def test_annual_multiples_require_share_basis_and_distinguish_ffo_affo():
-    common = dict(unit='USD_per_share', share_class='common', share_basis='diluted', split_basis='as_traded')
+    common = dict(unit='USD_per_share', share_class='common', share_basis='diluted', split_basis='test-common-units-2025')
     rows = [row('ffo_per_share', '4.25', basis='ffo', **common), row('affo_per_share', '4.28', basis='affo', **common), row('ffo_per_share', '1', basis='ffo', period_start='2025-10-01', **common)]
     result = evaluate_reit_valuation(rows, as_of='2026-02-02', price=price())['multiples']
     assert result['ffo_per_share']['value'].startswith('23.529')
@@ -23,7 +23,7 @@ def test_annual_multiples_require_share_basis_and_distinguish_ffo_affo():
 
 
 def test_zero_conflicts_and_future_revision():
-    common = dict(unit='USD_per_share', basis='ffo', share_class='common', share_basis='diluted', split_basis='as_traded')
+    common = dict(unit='USD_per_share', basis='ffo', share_class='common', share_basis='diluted', split_basis='test-common-units-2025')
     rows = [row('ffo_per_share', '0', **common), row('ffo_per_share', '5', published_at='2026-03-01', **common)]
     result = evaluate_reit_valuation(rows, as_of='2026-02-02', price=price())
     assert result['multiples']['ffo_per_share']['reason'] == 'denominator must be positive'
@@ -63,7 +63,7 @@ def test_pack_uses_registered_tools():
 
 
 def test_missing_price_new_period_and_equal_decimal_revisions():
-    common = dict(unit='USD_per_share', basis='ffo', share_class='common', share_basis='diluted', split_basis='as_traded')
+    common = dict(unit='USD_per_share', basis='ffo', share_class='common', share_basis='diluted', split_basis='test-common-units-2025')
     annual = row('ffo_per_share', '4.0', **common)
     equal = row('ffo_per_share', '4.00', source_ref='other', **common)
     assert evaluate_reit_valuation([annual], as_of='2026-02-02')['multiples']['ffo_per_share']['value'] is None

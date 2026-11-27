@@ -3,7 +3,7 @@ import pytest
 from app.research_reit_diagnostics import evaluate_reit_valuation
 
 
-SHARES = {'share_class': 'common', 'share_basis': 'diluted', 'split_basis': 'as_traded'}
+SHARES = {'share_class': 'common', 'share_basis': 'diluted', 'split_basis': 'test-common-units-2025'}
 FFO = {**SHARES, 'metric_id': 'ffo_per_share', 'value': '4', 'unit': 'USD_per_share',
        'period_start': '2025-01-01', 'period_end': '2025-12-31', 'published_at': '2026-01-22',
        'accession': 'test-filing', 'basis': 'ffo', 'scope': 'common', 'source_ref': 'filing#ffo'}

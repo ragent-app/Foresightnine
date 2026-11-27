@@ -5,6 +5,7 @@ from typing import Any
 
 from .fin_data.adapters.sec_reit_disclosure import classify_reit, extract_reit_disclosures
 from .research_reit_diagnostics import evaluate_reit_diagnostics, evaluate_reit_valuation
+from .research_reit_prices import select_reit_close
 
 
 def analyze_reit_documents(*, cik: str, sic: str | None, as_of: str,
@@ -24,9 +25,16 @@ def analyze_reit_documents(*, cik: str, sic: str | None, as_of: str,
     quotes = [price] if isinstance(price, Mapping) else price or ()
     price = [quote for quote in quotes if isinstance(quote, Mapping)
              and str(quote.get("cik", "")).zfill(10) == str(cik).zfill(10)]
+    _, reference = select_reit_close(price, as_of)
+    historical_rows = None
+    if reference['status'] in ('historical_reference', 'halted_reference') and reference.get('session_close_at'):
+        # Later documentation may revise the share/split basis for the very same filing cell.
+        # Recover the version actually visible at this close from its original sources.
+        historical_rows = extract_reit_disclosures(issuer_cik=cik, documents=documents, as_of=reference['session_close_at'])
     report.update(
         active_sector_plugin="us_reit_v4b", method_pack_id="kpi_us_reits",
         observations=rows, diagnostics=evaluate_reit_diagnostics(rows, as_of=as_of),
-        valuation=evaluate_reit_valuation(rows, as_of=as_of, price=price, scenarios=scenarios),
+        valuation=evaluate_reit_valuation(rows, as_of=as_of, price=price, scenarios=scenarios,
+                                          historical_observations=historical_rows),
     )
     return report

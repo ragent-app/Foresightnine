@@ -69,6 +69,17 @@ def _comparable_operating_fact(row: Fact, price: Fact) -> bool:
     return any(lo <= days <= hi for lo, hi in ((77, 98), (165, 196), (255, 287), (360, 371)))
 
 
+def financial_period_coverage(period_end: str, evaluation_date: date) -> dict:
+    """Six calendar months from the underlying measurement date, inclusive."""
+    end = date.fromisoformat(period_end)
+    year, month0 = divmod(end.year * 12 + end.month - 1 + 6, 12)
+    month = month0 + 1
+    through = date(year, month, min(end.day, monthrange(year, month)[1]))
+    return {'status': 'outside_six_calendar_month_window' if evaluation_date > through else 'covered',
+            'period_end': period_end, 'evaluation_date': evaluation_date.isoformat(),
+            'current_through': through.isoformat()}
+
+
 def earnings_period_coverage(period_end: str, evaluation_date: date, rows: Sequence[Fact], price: Fact) -> dict:
     """For US quarterly reporters allow a quarter's progression plus a further quarter of filing lag.
 
@@ -76,24 +87,16 @@ def earnings_period_coverage(period_end: str, evaluation_date: date, rows: Seque
     a restatement does not renew the economic period. Earlier observable operating
     results for a newer comparable period supersede the old endpoint immediately.
     """
-    end = date.fromisoformat(period_end)
-    year, month0 = divmod(end.year * 12 + end.month - 1 + 6, 12)
-    month = month0 + 1
-    through = date(year, month, min(end.day, monthrange(year, month)[1]))
+    coverage = financial_period_coverage(period_end, evaluation_date)
     latest = max((r['period_end'] for r in rows if _comparable_operating_fact(r, price)), default=period_end)
     if latest > period_end:
-        status = 'newer_comparable_operating_period'
-    elif evaluation_date > through:
-        status = 'outside_six_calendar_month_window'
-    else:
-        status = 'covered'
-    return {'status': status, 'period_end': period_end, 'evaluation_date': evaluation_date.isoformat(),
-            'current_through': through.isoformat(), 'latest_comparable_period_end': latest}
+        coverage['status'] = 'newer_comparable_operating_period'
+    return {**coverage, 'latest_comparable_period_end': latest}
 
 
 def _series_key(row: Fact) -> tuple:
     return (
-        str(row.get('cik', '')).zfill(10), row['scope'], row.get('share_class'),
+        str(row.get('cik', '')).zfill(10), row.get('security_id'), row['scope'], row.get('share_class'),
         row.get('share_basis'), row.get('split_basis'), row.get('split_epoch'), row.get('definition') or row['basis'],
     )
 
@@ -108,6 +111,7 @@ def _latest_matching(rows: Sequence[Fact], metric: str, price: Fact) -> tuple[Fa
     matches = [
         r for r in rows
         if (not price.get('security_id') or not r.get('security_id') or r['security_id'] == price['security_id'])
+        and (r.get('security_id') is None or isinstance(r['security_id'], (str, int)))
         and r['unit'] == unit[r['metric_id']]
         and (r['basis'] == amount_id or
              (r['metric_id'] == 'weighted_average_shares' and isinstance(r.get('applies_to'), (list, tuple)) and amount_id in r['applies_to']))
@@ -134,20 +138,29 @@ def _summary(value: Decimal, basis: str, formula: str, rows: Sequence[Fact]) -> 
     }
 
 
-def _cross_period_splits_match(row: Fact, price: Fact) -> bool:
+def comparable_split_units(row: Fact, price: Fact) -> bool:
     # "As traded" alone may name different unit sizes before/after a corporate
     # action. A named common denominator or an explicit shared split epoch is required.
     generic_bases = {'as_traded', 'as_reported', 'as_presented', 'reported', 'raw', 'unadjusted',
                      'adjusted', 'split_adjusted'}
-    if row['split_basis'].strip().lower().replace('-', '_').replace(' ', '_') not in generic_bases:
-        return True
-    epoch = row.get('split_epoch')
-    return bool(epoch and (not price or epoch == price.get('split_epoch')))
+    basis = row.get('split_basis')
+    if not isinstance(basis, str) or not basis.strip() or (price and price.get('split_basis') != basis):
+        return False
+    epoch, quoted_epoch = row.get('split_epoch'), price.get('split_epoch')
+    if quoted_epoch and epoch != quoted_epoch:
+        return False
+    if basis.strip().lower().replace('-', '_').replace(' ', '_') in generic_bases:
+        return bool(isinstance(epoch, str) and epoch.strip() and (not price or epoch == quoted_epoch))
+    return True
 
 
 def reit_ttm_denominator(rows: Sequence[Fact], metric: str, price: Fact) -> tuple[dict | None, dict | None, str]:
     """Rows are already cutoff-filtered. An annual or quarterly period must end at the latest financial date."""
     amount_id = metric.removesuffix('_per_share')
+    # Revisions of another security do not supersede filings for the quoted one.
+    # Scope before building either disclosure versions or possible fiscal windows.
+    if price.get('security_id'):
+        rows = [r for r in rows if not r.get('security_id') or r['security_id'] == price['security_id']]
     funds = [r for r in rows if r['metric_id'] in (metric, amount_id)]
     if not funds:
         return None, None, 'missing compatible evidence'
@@ -192,6 +205,8 @@ def _denominator_at_period(
 ) -> tuple[dict | None, dict | None, str]:
     amount_id = metric.removesuffix('_per_share')
     reported, reason = _latest_matching(annual, metric, price)
+    if reported and price and not comparable_split_units(reported, price):
+        return None, None, 'reported per-share and price require comparable split units'
     if reported:
         return _summary(Decimal(reported['value']), 'reported_annual_or_ttm', 'reported per share', [reported]), None, ''
     if annual and reason == 'conflicting evidence':
@@ -220,7 +235,7 @@ def _denominator_at_period(
             selected.append(point)
         if amount_id == 'affo' and any(not r.get('definition') for r in selected):
             return [], 'a comparable issuer AFFO definition is required across all four quarters'
-        if not _cross_period_splits_match(selected[0], price):
+        if not comparable_split_units(selected[0], price):
             return [], 'as-traded share units require a verified common split epoch across quarters and quote'
         if len({_series_key(r) for r in selected}) != 1:
             return [], 'quarterly issuer, share basis or fund definitions differ'

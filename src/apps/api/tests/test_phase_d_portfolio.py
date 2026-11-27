@@ -192,31 +192,6 @@ def test_older_different_or_fabricated_conclusion_cannot_borrow_a_valid_proof():
     assert result.unknown_pct == 40
 
 
-def test_earnings_flag_adapter_preserves_rule_version_and_source_locator():
-    from app.research_earnings_diagnostics import DiagnosticFlag
-
-    flag = DiagnosticFlag(flag_id='margin-pressure', group='margin_bridge', severity='red',
-                          metric_name='gross_margin_delta', observed_value=D('-4'), unit='pp',
-                          threshold_rule='gross margin decline exceeds 3 pp', summary='margin down',
-                          investigation_prompt='Inspect segment contribution.', input_ids=['rev-q1', 'rev-q2'])
-    fields = dict(scope='issuer', subject_id='i', mode='real', version=2,
-                  known_at=t(2), effective_at=t(1), rule_version='thresholds-4')
-    sources = {ref: PortfolioEvidence(ref, 'filing-123', 'financials:' + ref, t(1), t(2), 'real',
-                                       verified=True, display_allowed=True, research_allowed=True)
-               for ref in flag.input_ids}
-    batch = diagnostic_from_flag(flag, facts=sources, **fields)
-    result = calculate_exposure('a', 'real', t(2), [snapshot(Position('s', 'i', '40'))],
-                                [batch.observation], trusted_evaluations=[batch])
-    assert result.red_flag_pct == 40
-    audit, = result.position_exposures[0].evaluations
-    assert (audit.rule_id, audit.rule_version, audit.rule) == ('margin-pressure', 'thresholds-4', flag.threshold_rule)
-    assert audit.sources[1].location == 'financials:rev-q2'
-    missing = diagnostic_from_flag(flag, facts={'rev-q1': sources['rev-q1']}, **fields)
-    failed = calculate_exposure('a', 'real', t(2), [snapshot(Position('s', 'i', '40'))],
-                                [missing.observation], trusted_evaluations=[missing])
-    assert failed.unknown_pct == 40
-
-
 def test_rule_and_source_revisions_do_not_count_twice_or_survive_expiry():
     p = snapshot(Position('s', 'i', '40'))
     d = diagnostic('risk', 's', True)
@@ -233,6 +208,50 @@ def test_rule_and_source_revisions_do_not_count_twice_or_survive_expiry():
         replace(expiring, rule_version=' ')
 
 
+@pytest.mark.parametrize(('source_changes', 'conflicts_on_day_four'), [
+    ({'owner_account_id': 'a', 'known_at': t(4)}, True),
+    ({'owner_account_id': 'a', 'public_at': t(4)}, True),
+    ({'owner_account_id': 'b'}, False),
+    ({'mode': 'simulation'}, False),
+])
+def test_replay_considers_only_rule_evidence_in_scope_at_cutoff(source_changes, conflicts_on_day_four):
+    portfolio = snapshot(Position('s', 'i', '40'))
+    red, common = diagnostic('red', 's', True), link('common', 'i')
+    originals = [evidence_for(item) for item in (red, common)]
+    revisions = [replace(proof, rule_version='revision', sources=(replace(proof.sources[0], **source_changes),))
+                 for proof in originals]
+
+    def replay(day, batch):
+        return calculate_exposure('a', 'real', t(day), [portfolio], [red], [common], trusted_evaluations=batch)
+
+    baseline = replay(2, originals)
+    assert (baseline.red_flag_pct, baseline.unknown_pct, baseline.factor_pct) == (40, 0, {'customer:X': 40})
+    for batch in (originals + revisions, revisions + originals):
+        assert replay(2, batch) == baseline
+        later = replay(4, batch)
+        if conflicts_on_day_four:
+            assert (later.red_flag_pct, later.unknown_pct, later.factor_pct) == (0, 40, {})
+        else:
+            assert later == replay(4, originals)
+
+
+@pytest.mark.parametrize('source_changes', [
+    {'research_allowed': False}, {'display_allowed': False},
+    {'verified': False}, {'invalidated_at': t(2)},
+])
+def test_known_revocation_or_expiry_blocks_old_usable_copy_in_any_order(source_changes):
+    portfolio = snapshot(Position('s', 'i', '40'))
+    red = diagnostic('red', 's', True)
+    original = evidence_for(red)
+    changed = replace(original, sources=(replace(original.sources[0], known_at=t(2), **source_changes),))
+    for batch in ([original, changed], [changed, original]):
+        before = calculate_exposure('a', 'real', t(1), [portfolio], [red], trusted_evaluations=batch)
+        after = calculate_exposure('a', 'real', t(2), [portfolio], [red], trusted_evaluations=batch)
+        assert (before.red_flag_pct, before.unknown_pct) == (40, 0)
+        assert (after.red_flag_pct, after.unknown_pct) == (0, 40)
+        assert after.position_exposures[0].evidence_gaps == ('red',)
+
+
 def test_one_proven_green_cannot_hide_an_unresolved_direct_check():
     p = snapshot(Position('s', 'i', '40'))
     green, unsupported = diagnostic('green', 's'), diagnostic('red', 's', True)
@@ -241,3 +260,58 @@ def test_one_proven_green_cannot_hide_an_unresolved_direct_check():
     assert (result.unknown_pct, result.checked_pct, result.red_flag_pct) == (40, 0, 0)
     row, = result.position_exposures
     assert row.evidence_gaps == ('red',) and row.diagnostic_evidence == ('fact:green',)
+
+
+def _earnings_flag_sample(entity_id):
+    from app.research_earnings_diagnostics import EarningsQualityRequest, MetricValue, PeriodFinancials, earnings_quality_diagnostics
+
+    def metric(value, fact_id):
+        return MetricValue(value=value, fact_id=fact_id, unit="USD", currency="USD")
+    period = PeriodFinancials(period_label="2024Q1", period_type="quarter", operating_cash_flow=metric("-20", "ocf"),
+                              net_income=metric("100", "profit"))
+    earnings = earnings_quality_diagnostics(EarningsQualityRequest(entity_id=entity_id, current=period))
+    flag = next(f for f in earnings.flags if f.severity == "red")
+    facts = {ref: PortfolioEvidence(ref, "https://www.sec.gov/Archives/edgar/data/1/000000000124000001/report.htm",
+                                    "item8:" + ref, t(1), t(1), "real", research_allowed=True,
+                                    display_allowed=True, verified=True) for ref in flag.input_ids}
+    return earnings, flag, facts
+
+
+def test_direct_flag_must_not_transfer_to_an_unrelated_issuer():
+    earnings, flag, facts = _earnings_flag_sample("cik:0000000001")
+    portfolio = snapshot(Position("A", "0000000001", "15"), Position("Other", "0000000099", "40"))
+    def project(result, sources, portfolio=portfolio, **options):
+        proof = diagnostic_from_flag(result, flag.flag_id, mode="real", version=1, known_at=t(2),
+                                     effective_at=t(1), rule_version="thresholds-4", facts=sources, **options)
+        return calculate_exposure("a", "real", t(2), [portfolio], [proof.observation], trusted_evaluations=[proof])
+    accepted = project(earnings, facts)
+    assert accepted.red_flag_pct == 15
+    audit, = accepted.position_exposures[0].evaluations
+    assert (audit.rule_id, audit.rule_version, audit.rule) == (flag.flag_id, "thresholds-4", flag.threshold_rule)
+    assert {s.location for s in audit.sources} == {"item8:" + ref for ref in flag.input_ids}
+    unrelated, _, _ = _earnings_flag_sample("cik:0000000099")
+    invalid = project(unrelated, facts)
+    assert invalid.red_flag_pct == 0 and invalid.unknown_pct == 55
+    missing = dict(facts)
+    del missing[flag.input_ids[0]]
+    assert project(earnings, missing).unknown_pct == 55
+    conflict = {ref: replace(f, subject_entity_id="cik:99") for ref, f in facts.items()}
+    assert project(earnings, conflict).unknown_pct == 55
+    with pytest.raises(ValueError, match="unresolved_earnings_subject"):
+        project(_earnings_flag_sample(None)[0], facts)
+    with pytest.raises(ValueError, match="unresolved_earnings_flag"):
+        diagnostic_from_flag(earnings, "absent", mode="real", version=1, known_at=t(2),
+                             effective_at=t(1), rule_version="test", facts=facts)
+
+
+def test_security_scoped_flag_uses_independent_listing_to_check_issuer_facts():
+    from app.fin_data.models import EntityRef
+    earnings, flag, facts = _earnings_flag_sample("NYSE:SAMPLE")
+    mapping = EntityRef(entity_id="NYSE:SAMPLE", exchange="NYSE", symbol="SAMPLE", identifiers={"cik":"1"})
+    state = snapshot(Position("NYSE:SAMPLE", "0000000001", "15"), Position("NYSE:OTHER", "0000000001", "40"))
+    fields = dict(mode="real", version=1, known_at=t(2), effective_at=t(1), rule_version="test", facts=facts)
+    for identity, weight in ((mapping, 15), (None, 0), (mapping.model_copy(update={"identifiers":{"cik":"99"}}), 0)):
+        proof = diagnostic_from_flag(earnings, flag.flag_id, resolved_listing=identity, **fields)
+        assert proof.observation.scope == "security"
+        out = calculate_exposure("a", "real", t(2), [state], [proof.observation], trusted_evaluations=[proof])
+        assert out.red_flag_pct == weight

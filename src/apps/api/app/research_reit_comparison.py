@@ -72,9 +72,9 @@ def compare_reit_peers(primary: ReitObservation, observations: Sequence[ReitObse
     for cik, candidates in sorted(by_cik.items()):
         reason = "unpublished"
         visible = [r for r in candidates if r.published <= as_of]
-        for key in ("kind", "metric_id", "start", "end", "unit", "property_type", "scope", "basis", "peer_definition"):
-            # A new same-period disclosure may redefine the metric. Its predecessor
-            # may no longer stand in for the current peer after that restatement.
+        for key in ("kind", "metric_id", "start", "end", "property_type", "unit", "scope", "basis", "peer_definition"):
+            # Choose the latest disclosure for the matching property segment.
+            # A revision can change the measurement basis within that segment.
             if visible and key == "unit":
                 latest = max(row.published for row in visible)
                 visible = [row for row in visible if row.published == latest]
@@ -109,9 +109,12 @@ def match_reit_call(claim: ReitObservation, ledger: Sequence[ReitObservation], *
         raise ValueError("invalid as_of or tolerance")
     if (claim.kind != "actual" or claim.scope in {"unknown", "unspecified"}
             or claim.basis in {"unknown", "unspecified"}
-            or (claim.metric_id.startswith("same_store_") and not claim.cohort)):
+            or (claim.metric_id.startswith("same_store_") and (
+                not claim.cohort or claim.peer_definition in {"", "unknown", "unspecified"}
+            ))):
         return ReitCallMatch("unverified", ())
-    keys = ("kind", "cik", "metric_id", "start", "end", "unit", "scope", "basis", "cohort")
+    keys = ("kind", "cik", "metric_id", "start", "end", "unit", "scope", "basis", "cohort",
+            "property_type", "peer_definition")
     eligible = [
         r for r in ledger
         if r.published <= as_of

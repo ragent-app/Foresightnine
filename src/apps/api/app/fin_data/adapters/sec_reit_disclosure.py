@@ -6,6 +6,7 @@ latest filing fallback is performed. Ambiguous table cells are left unreported.
 from __future__ import annotations
 
 from calendar import monthrange
+from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
@@ -19,10 +20,23 @@ from ..models import is_real_source
 
 _RULES = json.loads(Path(__file__).with_name('v4b_reit_rules.json').read_text())
 _NON_ACTUAL = re.compile(
-    r'\b(?:guidance|outlook|forecast(?:s|ed)?|estimat(?:e|es|ed)|project(?:ion|ions|ed)|targets?)\b',
+    r'\b(?:guidance|outlook|forecast(?:s|ed)?|estimat(?:e|es|ed)|project(?:ion|ions|ed)|targets?|pro[ -]forma)\b',
     re.I,
 )
 _ACTUAL = re.compile(r'\bactual(?:s)?\b', re.I)
+# A total may have a share basis, common-holder attribution and footnote markers.
+# Reconciliation components, payout ratios and amounts after distributions have different definitions.
+_FUND_TOTAL = re.compile(
+    r'(?:(?:basic|diluted|normalized|core|Nareit) )*(?P<fund>adjusted funds from operations|funds from operations|affo|ffo)'
+    r'(?: (?:available|attributable) to common (?:stockholders|shareholders))?'
+    r'(?: per (?:(?:basic|diluted|common) )?(?:share|unit)(?:[, -]+(?:basic|diluted))?)?'
+    r'(?: \((?:(?:normalized|core) )?(?:affo|ffo)\))?(?:\s*\(\d+\))*', re.I,
+)
+_RECONCILIATION_SOURCE = re.compile(
+    r'\breconciliation (?:of|from) (?P<label>[a-z][a-z -]{1,90}?)\s*'
+    r'\((?P<description>[^()]*)\)\s+to\b', re.I,
+)
+_PERIOD_HEADING = re.compile(r'\b(?:ended|ending|as of|20\d{2})\b', re.I)
 _MONTHS = {name.lower(): n for n, name in enumerate(('January February March April May June July August September October November December').split(), 1)}
 _DATE = re.compile(r'\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan\.?|Feb\.?|Mar\.?|Apr\.?|Jun\.?|Jul\.?|Aug\.?|Sep\.?|Sept\.?|Oct\.?|Nov\.?|Dec\.?)\s+(\d{1,2}),?\s+(20\d{2})\b', re.I)
 
@@ -56,6 +70,10 @@ class _Parser(HTMLParser):
         self.tables: list[list[list[tuple[str, int, int]]]] = []
         self.table_contexts: list[str] = []
         self.captions: list[str] = []
+        self.table_headings: list[str] = []
+        self._outside: list[str] = []
+        self._heading = ''
+        self._section_heading = ''
         self._caption: list[str] | None = None
         self.text: list[str] = []
         self._depth = 0
@@ -73,6 +91,9 @@ class _Parser(HTMLParser):
             self._depth += 1
             if self._depth == 1:
                 self._table = []
+                self._finish_outside_block()
+                self.table_headings.append(self._heading or self._section_heading)
+                self._heading = ''
                 self.captions.append('')
                 self.table_contexts.append(' '.join(self.text[-50:])[-1000:])
         elif self._depth == 1 and tag == 'caption':
@@ -88,6 +109,8 @@ class _Parser(HTMLParser):
                 self._span = self._rowspan = 1
 
     def handle_endtag(self, tag: str) -> None:
+        if self._depth == 0 and tag in ('div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li'):
+            self._finish_outside_block(tag)
         if tag in ('script', 'style') and self._hidden:
             self._hidden -= 1
         if self._depth == 1 and tag in ('td', 'th') and self._cell is not None and self._row is not None:
@@ -104,9 +127,27 @@ class _Parser(HTMLParser):
                 self.tables.append(self._table)
             self._depth -= 1
 
+    def _finish_outside_block(self, tag: str = '') -> None:
+        text = ' '.join(' '.join(self._outside).split())
+        self._outside.clear()
+        # SEC exhibits commonly print the table title in a preceding paragraph.
+        # Neutral unit/unaudited notes can intervene between the heading and table.
+        if tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6'):
+            self._section_heading = text
+            self._heading = ''
+        elif text and len(text) <= 240:
+            if _NON_ACTUAL.search(text) or _ACTUAL.search(text):
+                # A preceding paragraph describes the next table, not subsequent tables.
+                self._heading = text
+            elif re.search(r'financial results|statements of |reconciliation of |results of operations', text, re.I):
+                self._heading = ''
+                self._section_heading = ''
+
     def handle_data(self, data: str) -> None:
         if not self._hidden:
             self.text.append(data)
+            if self._depth == 0:
+                self._outside.append(data)
             if self._caption is not None:
                 self._caption.append(data)
             if self._cell is not None:
@@ -244,30 +285,88 @@ def _table_grid(table: list[list[tuple[str, int, int]]]) -> list[list[str]]:
     return grid
 
 
+def _document_currency(doc: Mapping[str, Any], references: Mapping[str, list],
+                       available_ids: set[int], as_of: str) -> tuple[str, Any, Any, Any]:
+    """Resolve a separately dated currency note before using its denomination."""
+    own_ref = doc['source_ref']
+    ref = doc.get('currency_source_ref') or own_ref
+    declared = doc.get('currency_published_at')
+    missing = ('', None, None, doc['published_at'])
+    if not isinstance(ref, str):
+        return missing
+    dates = []
+    if declared is not None:
+        published = _instant(declared)
+        if not doc.get('currency_source_ref') or not published or published > _instant(as_of):
+            return missing
+        dates.append(declared)
+    if ref != own_ref:
+        matching = references.get(ref.partition('#')[0], [])
+        # Keep the pre-verified external reference contract when the original
+        # was not supplied. An included source's identity, mode and time prevail.
+        if not matching and not declared:
+            return missing
+        if any(id(item) not in available_ids for item in matching):
+            return missing
+        if (len({item['accession'] for item in matching}) > 1 or
+                len({item['sha256'] for item in matching if item.get('sha256')}) > 1):
+            return missing
+        dates.extend(item['published_at'] for item in matching)
+    support_time = max(dates, key=_instant) if dates else None
+    effective = max([doc['published_at'], *dates], key=_instant)
+    return str(doc.get('currency', '')).upper(), ref, support_time, effective
+
+
 def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str, issuer_cik: str | int) -> list[dict[str, Any]]:
     """Extract reported table cells with explicit period, scale and source locator."""
     results = []
-    for doc in _documents(documents, as_of, issuer_cik):
+    available = _documents(documents, as_of, issuer_cik)
+    available_ids = {id(doc) for doc in available}
+    references = defaultdict(list)
+    for document in documents:
+        if isinstance(document.get('source_ref'), str):
+            references[document['source_ref'].partition('#')[0]].append(document)
+    for doc in available:
+        denomination = _document_currency(doc, references, available_ids, as_of)
         parser = _parse(doc.get('html'))
         for ti, table in enumerate(parser.tables):
             offset = doc.get('table_index_offset', 0)
             if not isinstance(offset, int) or offset < 0:
                 continue
             grid = _table_grid(table)
-            non_actual_table = bool(_NON_ACTUAL.search(parser.captions[ti]))
+            title = parser.captions[ti]
+            if not (_NON_ACTUAL.search(title) or _ACTUAL.search(title)):
+                title = parser.table_headings[ti]
+            non_actual_table = bool(_NON_ACTUAL.search(title))
+            # A bridge to a projected measure may identify its reported starting
+            # measure by name. Only that exact row can override the table title.
+            reported_source_label = None
+            bridge = _RECONCILIATION_SOURCE.search(title)
+            if (non_actual_table and bridge and not _NON_ACTUAL.search(title[:bridge.end()])
+                    and re.search(r'\b(?:GAAP|reported|actual)\b', bridge['description'], re.I)):
+                reported_source_label = bridge['label'].strip().casefold()
+            period_headers = []
+            saw_data = False
             non_actual_columns: dict[int, bool] = {}
             for ri, row in enumerate(grid):
                 # EDGAR uses both td and th for multilevel column headings. Track each
                 # column separately so an adjacent guidance column cannot disqualify actuals.
                 if not any(_number(c) is not None and not re.fullmatch(r'20\d{2}', c) for c in row):
+                    if saw_data and any(_PERIOD_HEADING.search(header) for header in row):
+                        period_headers.clear()
+                        saw_data = False
+                    period_headers.append(row)
                     if row and (_NON_ACTUAL.search(row[0]) or _ACTUAL.search(row[0])):
                         non_actual_table = bool(_NON_ACTUAL.search(row[0]))
                         non_actual_columns.clear()
+                        reported_source_label = None
                     for ci, header in enumerate(row):
                         if _NON_ACTUAL.search(header):
                             non_actual_columns[ci] = True
                         elif _ACTUAL.search(header):
                             non_actual_columns[ci] = False
+                else:
+                    saw_data = True
                 label = next((cell for cell in row if cell and _number(cell) is None and cell not in ('$', '%', '(', ')')), '')
                 # The denominator must explicitly name its fund measure and its share scale.
                 shares_for = []
@@ -284,7 +383,11 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
                         continue
                     if re.search(r'\bffo\b', label, re.I) and re.search(r'\baffo\b', label, re.I):
                         continue
-                    metric = next((mid for mid, pat in _RULES['metrics'] if re.search(pat, label, re.I)), None)
+                    total = _FUND_TOTAL.fullmatch(label)
+                    if total:
+                        metric = 'affo' if total['fund'].lower() in ('affo', 'adjusted funds from operations') else 'ffo'
+                    else:
+                        metric = next((mid for mid, pat in _RULES['metrics'] if re.search(pat, label, re.I)), None)
                 if not metric:
                     continue
                 per_share = not shares_for and bool(re.search(r'per (?:common |diluted |basic )?(?:share|unit)', label, re.I))
@@ -297,21 +400,11 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
                 basis = 'affo' if metric.startswith('affo') else 'core_ffo' if re.search(r'\bcore\b', label, re.I) else 'normalized_ffo' if re.search(r'\bnormalized\b', label, re.I) else 'ffo' if metric.startswith('ffo') else 'gaap' if metric in ('net_income', 'property_depreciation', 'property_sale_gain') else 'reported'
                 for ci, cell in enumerate(row):
                     val = _number(cell)
-                    if val is None or non_actual_columns.get(ci, non_actual_table):
+                    default_non_actual = non_actual_table and label.casefold() != reported_source_label
+                    if val is None or non_actual_columns.get(ci, default_non_actual):
                         continue
                     cell_unit = 'percent' if '%' in cell or (ci + 1 < len(row) and row[ci + 1].strip() == '%') else unit
-                    currency = str(doc.get('currency', '')).upper()
-                    currency_ref = doc.get('currency_source_ref') or doc['source_ref']
-                    currency_time = doc.get('currency_published_at')
-                    effective_time = doc['published_at']
-                    if currency_time:
-                        published_currency = _instant(currency_time)
-                        cutoff = _instant(as_of)
-                        if (not published_currency or not cutoff or published_currency > cutoff
-                                or not doc.get('currency_source_ref')):
-                            currency = ''
-                        elif published_currency > _instant(effective_time):
-                            effective_time = currency_time
+                    currency, currency_ref, currency_time, effective_time = denomination
                     if not currency and re.search(r'\b(?:US|U\.S\.)\s+dollars?\b', context, re.I):
                         currency = 'USD'
                         currency_ref = doc['source_ref']
@@ -324,8 +417,7 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
                     cell_scale = scale if cell_unit == 'USD' else 1
                     if cell_unit == 'shares':
                         cell_scale = {'thousands': 1000, 'millions': 1000000, 'billions': 1000000000}[shares_scale[1].lower()]
-                    header_rows = grid[:min(6, ri)] + grid[max(6, ri-12):ri]
-                    headers = ' '.join(r[ci] for r in header_rows if ci < len(r) and r[ci] and (_number(r[ci]) is None or re.fullmatch(r'20\d{2}', r[ci])))
+                    headers = ' '.join(r[ci] for r in period_headers if ci < len(r) and r[ci])
                     # A local table or column currency overrides the issuer reporting currency.
                     if cell_unit != 'percent' and re.search(
                         r'\b(?:CAD|EUR|GBP|AUD|JPY|Canadian dollars?|Australian dollars?|euros?)\b|(?:C|A)\$|[€£¥]',
@@ -382,7 +474,7 @@ def extract_reit_disclosures(documents: Sequence[Mapping[str, Any]], as_of: str,
                     }
                     if shares_for:
                         fact['applies_to'] = shares_for
-                    if metric in ('weighted_average_shares', 'ffo', 'affo', 'ffo_per_share', 'affo_per_share'):
+                    if metric in ('weighted_average_shares', 'ffo', 'affo', 'ffo_per_share', 'affo_per_share', 'nav_per_share'):
                         _apply_share_evidence(fact, doc, as_of)
                     results.append(fact)
     return results
