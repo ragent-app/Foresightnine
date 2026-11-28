@@ -113,7 +113,7 @@ def _audit_bank_values(sym: str, data: dict[str, Any]) -> dict[str, Any]:
     val = data.get("valuation") or {}
     rep = _finite_decimal(bridge.get("tbvps_reported_usd"))
     std = _finite_decimal(bridge.get("tbvps_xbrl_std_usd"))
-    current_schema = disc.get("schema_version") == "v4a.3"
+    current_schema = disc.get("schema_version") == "v4a.4"
     rep_ok = current_schema and bridge.get("tbvps_reported_verified") is True and rep is not None and rep > 0
     std_ok = current_schema and bridge.get("tbvps_xbrl_std_verified") is True and std is not None and std > 0
     rot_ok = current_schema and disc.get("rotce_q_verified") is True and _finite_decimal(disc.get("rotce_q_reported_pct")) is not None

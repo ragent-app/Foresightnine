@@ -32,8 +32,11 @@ def prior_research_input(version: ResearchVersion) -> dict | None:
     if not content.turns:
         return None
     return {
+        'parent_version_id': version.version_id,
         'facts': [item.model_dump(mode='json') for item in content.facts],
         'calculations': [item.model_dump(mode='json') for item in content.calculations],
+        'turns': [{'turn_id': turn.turn_id, 'index': turn.index, 'question': turn.question,
+                   'calculation_ids': list(turn.calculation_ids)} for turn in content.turns],
         'claims': [item.model_dump(mode='json') for item in content.claims],
         'charts': [
             {

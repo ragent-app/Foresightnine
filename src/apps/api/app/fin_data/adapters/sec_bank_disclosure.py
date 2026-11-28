@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from html.parser import HTMLParser
 import os
 import re
 from typing import Any, Mapping, Sequence
@@ -36,8 +37,10 @@ from .sec_deep import (
     parse_filing_summary_xml,
     parse_r_html_table,
     sec_earnings_release,
+    strip_html_preserving_tables,
 )
 from .sec_edgar import cik10
+from .sec_periodic import select_periodic_submissions
 from .sec_events.pacing import (
     SecPacingLimiter,
     fetch_company_submissions,
@@ -200,7 +203,7 @@ class TbvpsReconciliationBridge(_FrozenBankModel):
 
 
 class BankDisclosureSnapshot(_FrozenBankModel):
-    schema_version: Literal["v4a.1", "v4a.2", "v4a.3"] = BANK_DISCLOSURE_VERSION
+    schema_version: Literal["v4a.1", "v4a.2", "v4a.3", "v4a.4"] = BANK_DISCLOSURE_VERSION
     cik: str
     symbol: str
     company_name: str
@@ -1381,6 +1384,24 @@ def parse_reg_capital_details_table(tables: Sequence[FilingTableData]) -> dict[s
 
             tag = (row.xbrl_tag or "").lower()
             lbl = row.label.lower()
+            # Capital tables may place approaches side by side for one date.
+            # Bind each explicit approach to its own column, never a minimum.
+            is_cet1_ratio = ("commonequitytieronecapitalratio" in tag or "tieronecommoncapitalratio" in tag or
+                             (("cet1" in lbl or "common equity tier 1" in lbl) and "ratio" in lbl))
+            if is_cet1_ratio and not re.search(r"minimum|required|requirement", " ".join((lbl, cur_block.lower(), tag))):
+                for capital_col in table.columns:
+                    h = capital_col.header.lower()
+                    if (capital_col.index >= len(row.cells) or (best_end and capital_col.period_end and capital_col.period_end != best_end)
+                            or re.search(r"minimum|required|requirement", h)):
+                        continue
+                    approach = "standardized" if "standardized" in h else "advanced" if "advanced" in h else None
+                    capital_cell = row.cells[capital_col.index]
+                    if (approach and capital_cell.numeric_value is not None
+                            and not (approach == "standardized" and ("advanced" in lbl or cur_approach == "advanced"))
+                            and not (approach == "advanced" and ("standardized" in lbl or cur_approach == "standardized"))):
+                        value = normalize_sec_ratio_pct(capital_cell.numeric_value, raw_text=capital_cell.raw_text)
+                        if Decimal("4") <= value <= Decimal("35"):
+                            out.setdefault(f"cet1_{approach}_pct", value)
             col_hdr_l = table.columns[best_col].header.lower() if best_col < len(table.columns) else ""
             is_req_context = any(
                 k in s for s in (lbl, cur_block.lower(), tag, col_hdr_l)
@@ -1405,7 +1426,7 @@ def parse_reg_capital_details_table(tables: Sequence[FilingTableData]) -> dict[s
                         # Prefer buffer-inclusive requirements (> 4.5%) over bare 4.5% Basel floor
                         if out.get("cet1_reg_min_pct") is None or (ratio_val > Decimal("4.5") and out["cet1_reg_min_pct"] <= Decimal("4.5")):
                             out["cet1_reg_min_pct"] = ratio_val
-                    elif cur_approach == "advanced" or "advanced" in lbl:
+                    elif cur_approach == "advanced" or "advanced" in lbl or "advanced" in col_hdr_l:
                         out.setdefault("cet1_advanced_pct", ratio_val)
                     elif cur_approach == "standardized" or "standardized" in lbl or "cet1_standardized_pct" not in out:
                         out.setdefault("cet1_standardized_pct", ratio_val)
@@ -1612,7 +1633,7 @@ def _period_table_metrics(period: EarningsReleasePeriod | None, target_end: date
             col = 0
             is_quarter = False
             duration_groups: list[str] = []
-            for row in [tbl.headers, *tbl.rows]:
+            for row in [*(tbl.header_rows or [tbl.headers]), *tbl.rows]:
                 # A single HTML table may contain multiple differently ordered sections.
                 # A new period header replaces, or invalidates, the preceding column map.
                 # Period-like headers always replace the prior binding, even when
@@ -1624,8 +1645,11 @@ def _period_table_metrics(period: EarningsReleasePeriod | None, target_end: date
                 year_header = year_count >= 2 or (year_count == 1 and bool(row and re.search(r"(?i)\b(?:year|annual)\b", row[0])))
                 section_header = bool(row and _BANK_DURATION.search(" ".join(row)))
                 if period_header or year_header or section_header:
-                    matches = [(i, _bank_target_quarter(cell, target_end)) for i, cell in enumerate(row[1:], 1)
-                               if _bank_target_quarter(cell, target_end) or date_re.fullmatch(cell.strip())]
+                    def period_text(cell: str) -> str:
+                        return re.sub(r"(?i)\s*\(?\b(?:USD|US dollars?|per share|percent)\b\)?\s*", " ", cell).strip()
+                    matches = [(i, _bank_target_quarter(period_text(cell), target_end)) for i, cell in enumerate(row[1:], 1)
+                               if (_bank_target_quarter(period_text(cell), target_end) or date_re.fullmatch(period_text(cell)))
+                               and not (i < len(duration_groups) and _BANK_NONQUARTER.search(duration_groups[i]))]
                     # Explicit annual/YTD durations cannot be treated as quarterly
                     # observations, even if a column also bears a quarter label.
                     nonquarter = _BANK_NONQUARTER.search(" ".join(row))
@@ -1669,7 +1693,10 @@ def _period_table_metrics(period: EarningsReleasePeriod | None, target_end: date
                     key = "bvps_usd"
                 elif is_quarter and re.fullmatch(r"return on (?:average )?tangible common equity(?:\s*[-–—]\s*non-gaap)?", label):
                     key = "rotce_q_pct"
-                elif re.fullmatch(r"(?:standardized (?:common equity tier 1|cet1)(?: capital)? ratio|(?:common equity tier 1|cet1)(?: capital)? ratio \(standardized\))", label):
+                elif (re.fullmatch(r"(?:standardized (?:common equity tier 1|cet1)(?: capital)? ratio|(?:common equity tier 1|cet1)(?: capital)? ratio \(standardized\))", label)
+                      or (re.fullmatch(r"(?:common equity tier 1|cet1)(?: capital)? ratio", label)
+                          and col < len(tbl.headers) and "standardized" in tbl.headers[col].lower()
+                          and not re.search(r"minimum|required|requirement|advanced", tbl.headers[col], re.I))):
                     key = "cet1_std_pct"
                 elif is_quarter and re.fullmatch(r"(?:net interest (?:margin|yield)|nim) \(fte\)(?:\s*[-–—]\s*non-gaap)?", label):
                     key = "nim_fte_pct"
@@ -1807,6 +1834,104 @@ def scan_10q_mda_bank_disclosures_from_text(clean_text: str) -> dict[str, Any]:
     return out
 
 
+def _primary_capital_table_metrics(table: ParsedHtmlTable, target_end: date) -> dict[str, Any]:
+    """Bind actual, parent-only capital ratios to an explicitly spanned date."""
+    rows = table.structured_rows
+    if not rows or not re.search(r"(?i)\bconsolidated\b.*\bregulatory capital ratios\b", " ".join(rows[0])):
+        return {}
+    date_text = target_end.strftime("%b").lower()
+    def is_target(s: str) -> bool:
+        s = s.lower().replace(".", "")
+        months = f"{date_text}|{target_end.strftime('%B').lower()}" + ("|sept" if target_end.month == 9 else "")
+        return bool(re.fullmatch(rf"(?:{months})\s+{target_end.day},?\s+{target_end.year}", s.strip()))
+    dates = [is_target(x) for x in rows[0]]
+    actual = [False] * len(dates)
+    scope = approach = ""
+    result: dict[str, Any] = {}
+    conflicts: set[str] = set()
+    for row in rows[1:]:
+        if not row:
+            continue
+        label = re.sub(r"\s+", " ", row[0]).strip().lower()
+        if any(re.fullmatch(r"(?i)capital ratios?", c.strip()) for c in row[1:]):
+            actual = [i < len(row) and bool(re.fullmatch(r"(?i)capital ratios?", row[i].strip())) for i in range(len(dates))]
+            continue
+        if label and not any(c.strip() for c in row[1:]):
+            if "consolidated" in label and "capital ratio" in label:
+                scope, approach = "consolidated", ""
+            elif "advanced" in label:
+                approach = "advanced"
+            elif "standardized" in label:
+                approach = "standardized"
+            elif "capital ratio" in label:
+                scope, approach = "", ""
+            continue
+        if scope != "consolidated" or approach not in ("standardized", "advanced") or not re.fullmatch(r"(?:cet1|common equity tier 1)(?: capital)? ratio", label):
+            continue
+        indices = [i for i in range(1, min(len(row), len(dates))) if dates[i] and actual[i]]
+        if len(indices) != 1:
+            continue
+        raw = row[indices[0]].strip()
+        if not re.fullmatch(r"\d{1,2}(?:\.\d+)?%", raw):
+            continue
+        value = Decimal(raw[:-1])
+        if not Decimal("4") <= value <= Decimal("35"):
+            continue
+        key = f"cet1_{approach}_pct"
+        if key in result and result[key] != value:
+            conflicts.add(key)
+        result[key] = value
+        result[key + "_table_evidence"] = {"column": rows[0][indices[0]], "row": row[0], "raw_value": raw, "scope": scope, "approach": approach}
+    for key in conflicts:
+        result.pop(key, None)
+        result.pop(key + "_table_evidence", None)
+    return result
+
+
+class _CapitalTableCollector(HTMLParser):
+    """Keep only one bounded table at a time while scanning the primary filing."""
+    def __init__(self, target_end: date):
+        super().__init__(convert_charrefs=False)
+        self.target_end, self.depth, self.parts, self.size = target_end, 0, [], 0
+        self.results: list[dict[str, Any]] = []
+
+    def _append(self, text: str) -> None:
+        self.size += len(text)
+        if self.size <= 2_000_000:
+            self.parts.append(text)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "table":
+            self.depth += 1
+        if self.depth:
+            self._append(self.get_starttag_text())
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self.depth:
+            return
+        self._append(f"</{tag}>")
+        if tag.lower() == "table":
+            self.depth -= 1
+            if self.depth == 0:
+                raw = "".join(self.parts)
+                if self.size <= 2_000_000 and re.search(r"(?is)consolidated.{0,300}regulatory.{0,100}capital.{0,100}ratios", re.sub(r"<[^>]+>", " ", raw)):
+                    _, tables = strip_html_preserving_tables(raw)
+                    self.results.extend(x for t in tables if (x := _primary_capital_table_metrics(t, self.target_end)))
+                self.parts, self.size = [], 0
+
+    def handle_data(self, data: str) -> None:
+        if self.depth:
+            self._append(data)
+
+    def handle_entityref(self, name: str) -> None:
+        if self.depth:
+            self._append(f"&{name};")
+
+    def handle_charref(self, name: str) -> None:
+        if self.depth:
+            self._append(f"&#{name};")
+
+
 def stream_scan_10q_mda_for_bank_gaps(
     doc_url: str,
     *,
@@ -1815,6 +1940,7 @@ def stream_scan_10q_mda_for_bank_gaps(
     policy: Any | None = None,
     transport: Any | None = None,
     stream_transport: Any | None = None,
+    target_end: date | None = None,
 ) -> dict[str, Any]:
     """Stream 10-Q/10-K primary HTML in 256KB chunks via ``sec_get_to_tempfile()`` without loading 15MB into RAM."""
     tmp_path, _ct, _sha = sec_get_to_tempfile(
@@ -1847,6 +1973,20 @@ def stream_scan_10q_mda_for_bank_gaps(
                 carry = text[-1200:]
                 if all(k in merged for k in ("tbvps_reported_usd", "rotce_q_reported_pct", "cet1_reg_min_pct")):
                     break
+        if target_end is not None:
+            collector = _CapitalTableCollector(target_end)
+            with open(tmp_path, "r", encoding="utf-8", errors="ignore") as fh:
+                while chunk := fh.read(262_144):
+                    collector.feed(chunk)
+            collector.close()
+            for key in ("cet1_standardized_pct", "cet1_advanced_pct"):
+                values = {r[key] for r in collector.results if key in r}
+                if len(values) == 1:
+                    merged[key] = values.pop()
+                    merged[key + "_table_evidence"] = {
+                        **next(r[key + "_table_evidence"] for r in collector.results if key in r),
+                        "content_sha256": _sha,
+                    }
     finally:
         try:
             os.unlink(tmp_path)
@@ -2015,17 +2155,18 @@ def fetch_bank_disclosure_snapshot(
     preloaded_10q_text: str | None = None,
     preloaded_catalog: FilingTableCatalog | None = None,
     force_refresh: bool = False,
+    selection_status: dict[str, Any] | None = None,
 ) -> tuple[BankDisclosureSnapshot | None, bool]:
     """Build or load cached ``BankDisclosureSnapshot`` combining XBRL + 10-Q R*.htm + 8-K + streaming MD&A."""
     cik_norm = cik10(getattr(snap, "cik", ""))
     sym_u = str(getattr(snap, "symbol", "")).strip().upper()
     as_of_key = as_of.isoformat() if as_of else "latest"
 
-    if not force_refresh and bank_cache is not None:
+    if not force_refresh and bank_cache is not None and as_of is None:
         cached_ptr = bank_cache.get(f"bank:{cik_norm}:{as_of_key}")
         if isinstance(cached_ptr, Mapping) and cached_ptr.get("schema_version") == BANK_DISCLOSURE_VERSION:
             try:
-                return BankDisclosureSnapshot.model_validate(cached_ptr), True
+                return BankDisclosureSnapshot.model_validate(cached_ptr).model_copy(update={"symbol": sym_u}), True
             except Exception:
                 pass
     if cache_only:
@@ -2037,67 +2178,29 @@ def fetch_bank_disclosure_snapshot(
         stream_transport=stream_transport,
         policy=policy,
     )
-    # Reuse submissions if supplied; else fetch once
+    # Keep archive metadata: recent submissions alone cannot answer historical queries.
     subs_res = submissions
     if subs_res is None:
-        subs_res = fetch_company_submissions(
-            cik_norm,
-            user_agent=user_agent,
-            max_pages=0,
-            limiter=limiter,
-            policy=policy,
-            transport=transport,
-            stream_transport=stream_transport,
-            use_ttl_cache=True,
+        subs_res, _ = sec_get_json(
+            f"https://data.sec.gov/submissions/CIK{cik_norm}.json", category="filings",
+            user_agent=user_agent, limiter=limiter, policy=policy, transport=transport,
+            stream_transport=stream_transport, large=True,
         )
-
-    # Identify newest periodic filing (10-Q or 10-K) <= as_of
-    periodic_row: Any = None
-    periodic_acc: str | None = None
-    periodic_form = "10-Q"
-    periodic_filed = str(getattr(snap, "latest_periodic_filed_at", None) or _utcnow().date().isoformat())
-    periodic_primary_doc: str | None = None
-    subs_rows = getattr(subs_res, "rows", None)
-    if subs_rows:
-        p_cands = [
-            r for r in subs_rows
-            if str(getattr(r, "form", "")).upper() in ("10-Q", "10-K", "10-Q/A", "10-K/A")
-            and (as_of is None or r.filed_at <= as_of)
-        ]
-        if p_cands:
-            p_cands.sort(key=lambda r: (r.filed_at, r.accession), reverse=True)
-            periodic_row = p_cands[0]
-            periodic_acc = periodic_row.accession
-            periodic_form = str(periodic_row.form or "10-Q").removesuffix("/A").upper()
-            if periodic_row.filed_at is not None:
-                periodic_filed = periodic_row.filed_at.isoformat()
-            periodic_primary_doc = periodic_row.primary_document
-    elif isinstance(subs_res, Mapping):
-        rec = (subs_res.get("filings") or {}).get("recent") if isinstance(subs_res.get("filings"), Mapping) else None
-        if isinstance(rec, Mapping):
-            accs = rec.get("accessionNumber") or []
-            forms = rec.get("form") or []
-            fdates = rec.get("filingDate") or []
-            pdocs = rec.get("primaryDocument") or []
-            p_raw_cands: list[tuple[date, str, str, str | None]] = []
-            for idx_s, acc_s in enumerate(accs):
-                fm_s = str(forms[idx_s] if idx_s < len(forms) else "").upper()
-                if fm_s not in ("10-Q", "10-K", "10-Q/A", "10-K/A"):
-                    continue
-                fd_d = _parse_date(fdates[idx_s] if idx_s < len(fdates) else None)
-                if fd_d is None or (as_of is not None and fd_d > as_of):
-                    continue
-                pd_s = str(pdocs[idx_s]) if idx_s < len(pdocs) and pdocs[idx_s] else None
-                p_raw_cands.append((fd_d, str(acc_s), fm_s.removesuffix("/A"), pd_s))
-            if p_raw_cands:
-                p_raw_cands.sort(key=lambda x: (x[0], x[1]), reverse=True)
-                fd_d, periodic_acc, periodic_form, periodic_primary_doc = p_raw_cands[0]
-                periodic_filed = fd_d.isoformat()
-
-    if periodic_acc is None:
-        periodic_acc = getattr(snap, "latest_periodic_accession", None)
-    if periodic_form not in ("10-Q", "10-K"):
-        periodic_form = "10-Q"
+    selection = select_periodic_submissions(
+        cik_norm, subs_res, as_of=as_of, forms=("10-Q", "10-K"),
+        user_agent=user_agent, limiter=limiter, policy=policy, transport=transport,
+        stream_transport=stream_transport,
+    )
+    # An unknown or incomplete archive cannot establish the newest eligible filing.
+    periodic_row = selection.row
+    if selection_status is not None:
+        selection_status.update(status=selection.status, gaps=list(selection.gaps))
+    if periodic_row is None or selection.status != "ok":
+        return None, False
+    periodic_acc = periodic_row.accession
+    periodic_form = periodic_row.form.upper().removesuffix("/A")
+    periodic_filed = periodic_row.filed_at.isoformat()
+    periodic_primary_doc = periodic_row.primary_document
 
     data_gaps: list[str] = []
     provenance_sources: list[dict[str, str]] = []
@@ -2375,19 +2478,25 @@ def fetch_bank_disclosure_snapshot(
     if need_tbvps_or_rote or need_regcap_min or need_cet1 or need_shares:
         if preloaded_10q_text:
             mda_metrics = scan_10q_mda_bank_disclosures_from_text(preloaded_10q_text)
-        elif periodic_acc and periodic_primary_doc:
+        if (not preloaded_10q_text or need_cet1) and periodic_acc and periodic_primary_doc:
             nodash_p = periodic_acc.replace("-", "")
             doc_url = f"https://www.sec.gov/Archives/edgar/data/{int(cik_norm)}/{nodash_p}/{periodic_primary_doc}"
             try:
-                mda_metrics = stream_scan_10q_mda_for_bank_gaps(
+                primary_metrics = stream_scan_10q_mda_for_bank_gaps(
                     doc_url,
                     user_agent=user_agent,
                     limiter=limiter,
                     policy=policy,
                     transport=transport,
                     stream_transport=stream_transport,
+                    target_end=period_end_date if need_cet1 else None,
                 )
+                mda_metrics.update(primary_metrics)
                 provenance_sources.append({"source": "10q_mda_stream_scan", "accession": periodic_acc, "url": doc_url})
+                table_evidence = primary_metrics.get("cet1_standardized_pct_table_evidence")
+                if table_evidence:
+                    provenance_sources.append({"source": "10q_capital_table", "accession": periodic_acc, "url": doc_url,
+                                               "period_end": period_end_date.isoformat(), **table_evidence})
             except Exception as exc_mda:
                 data_gaps.append(f"10q_mda_scan_failed:{type(exc_mda).__name__}")
 
@@ -2550,7 +2659,7 @@ def fetch_bank_disclosure_snapshot(
         cet1_standardized_pct=_qstr(cet1_std_final, 2),
         cet1_standardized_source=cet1_source,
         cet1_preliminary_8k_pct=_qstr(cet1_prelim_8k, 2),
-        cet1_advanced_pct=_qstr(rc_info.get("cet1_advanced_pct"), 2),
+        cet1_advanced_pct=_qstr(rc_info.get("cet1_advanced_pct") or mda_metrics.get("cet1_advanced_pct"), 2),
         cet1_reg_min_pct=_qstr(cet1_min_final, 2),
         cet1_scb_pct=_qstr(cet1_scb_final, 2),
         cet1_gsib_surcharge_pct=_qstr(cet1_gsib_final, 2),

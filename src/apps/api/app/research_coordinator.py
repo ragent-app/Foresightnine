@@ -109,7 +109,9 @@ class ResearchExecutionContext:
         estimate = dual.utf8_byte_upper_bound
         heuristic_estimate = dual.heuristic_tokens
         if explicit_input is not None and estimate > explicit_input:
-            raise ProviderFailure('provider_budget_exhausted', 'Estimated input exceeds the configured per-call budget.', retryable=False)
+            raise ProviderFailure('provider_budget_exhausted',
+                                  f'Conservative input estimate {estimate:,} exceeds the per-call limit {explicit_input:,}.',
+                                  retryable=False)
         capacity = getattr(provider, 'research_capacity', None)
         profile = capacity() if callable(capacity) else None
         profile_output = getattr(profile, 'output_tokens', None)
@@ -132,7 +134,9 @@ class ResearchExecutionContext:
                 raise ProviderFailure('provider_budget_unknown', 'Prior model usage is unknown.', retryable=False)
             remaining = self.budget.max_total_tokens - self.accounted_tokens
             if remaining <= estimate:
-                raise ProviderFailure('provider_budget_exhausted', 'Estimated input exhausts the task token budget.', retryable=False)
+                raise ProviderFailure('provider_budget_exhausted',
+                                      f'Conservative input estimate {estimate:,} leaves no output within the remaining {remaining:,} tokens.',
+                                      retryable=False)
             task_output = remaining - estimate
             output = min(output, task_output) if output is not None else task_output
         reservation = estimate + output if type(output) is int else None

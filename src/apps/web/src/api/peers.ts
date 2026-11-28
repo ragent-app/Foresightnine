@@ -95,6 +95,16 @@ export interface PeerComparisonMatrix {
   reverse_dcf_assumptions: string;
   companies: PeerCompanyMetrics[];
   peer_medians: Record<string, string | null>;
+  symbol_results?: {
+    symbol: string;
+    status: "ok" | "unavailable" | "duplicate";
+    reason?: string | null;
+    duplicate_of?: string | null;
+    gaps: string[];
+  }[];
+  peer_metric_sample_counts?: Record<string, number> | null;
+  bank_metric_sample_counts?: Record<string, number> | null;
+  bank_peer_medians?: Record<string, string | null> | null;
   comparability_warnings: ComparabilityWarning[];
   primary_coordinate_summary: string;
   primary_watch_trigger_metrics: Record<string, string | null>;

@@ -5,7 +5,7 @@ import json
 from types import SimpleNamespace
 
 from app.fin_data.adapters import sec_bank_disclosure
-from app.fin_data.adapters.sec_events.pacing import SecPacingLimiter
+from app.fin_data.adapters.sec_events.pacing import SecPacingError, SecPacingLimiter
 from app.research_fin_tools import BankValuationPeerToolRequest, FinDataToolbox
 from app.research_sources import ResearchSource
 from app.research_peer_compare import PeerCompanySnapshot
@@ -48,7 +48,7 @@ def _release(header, value):
 
 
 def test_html_disclosure_to_valuation_and_peer_excludes_invalid_bases(monkeypatch):
-    snapshots = {s: _snapshot(s, str(i).zfill(10)) for i, s in enumerate(('GOOD', 'PERCENT', 'OLD'), 1)}
+    snapshots = {s: _snapshot(s, str(i).zfill(10)) for i, s in enumerate(('GOOD', 'PERCENT', 'OLD', 'OFFLINE'), 1)}
     releases = {
         'GOOD': _release('<td>2Q25</td><td>3Q 25</td>', '$30.60'),
         'PERCENT': _release('<td>2Q25</td><td>3Q 25</td>', '12.5%'),
@@ -58,6 +58,8 @@ def test_html_disclosure_to_valuation_and_peer_excludes_invalid_bases(monkeypatc
     real_fetch = sec_bank_disclosure.fetch_bank_disclosure_snapshot
     observed = {}
     def fetch(*, snap, **kwargs):
+        if snap.symbol == 'OFFLINE':
+            raise SecPacingError('source_unavailable', 'offline', retryable=True)
         def transport(method, url, headers, body, timeout):
             if url.endswith('index.json'):
                 return SimpleNamespace(status_code=200, headers={'content-type': 'application/json'},
@@ -82,8 +84,8 @@ def test_html_disclosure_to_valuation_and_peer_excludes_invalid_bases(monkeypatc
         persist=persist, sec_events_limiter=SecPacingLimiter(rate_per_sec=9, burst=100))
     tb._latest_quote_usd_for_symbol = lambda sym, **kw: (Decimal('61.20'), '2025-10-20', 'fixed')
     result = tb.bank_valuation_and_peer_compare(BankValuationPeerToolRequest(primary_symbol='GOOD',
-        peer_symbols=['PERCENT', 'OLD'], as_of=date(2025, 10, 20), rationale='fixed offline integration')).result
-    assert result['status'] == 'ok', result
+        peer_symbols=['PERCENT', 'OLD', 'OFFLINE'], as_of=date(2025, 10, 20), rationale='fixed offline integration')).result
+    assert result['status'] == 'partial', result
     assert observed['GOOD'].tbvps_bridge.tbvps_reported_usd == '30.60'
     assert observed['PERCENT'].tbvps_bridge.tbvps_reported_usd is None
     assert observed['OLD'].tbvps_bridge.tbvps_reported_usd is None
@@ -93,5 +95,8 @@ def test_html_disclosure_to_valuation_and_peer_excludes_invalid_bases(monkeypatc
     assert 'p_to_tbv_primary' not in companies['PERCENT']
     assert 'p_to_tbv_primary' not in companies['OLD']
     assert Decimal(result['bank_peer_medians']['p_to_tbv_primary']) == Decimal('2')
+    assert result['bank_metric_sample_counts']['p_to_tbv_primary'] == 1
+    failed, = [row for row in result['symbol_results'] if row['symbol'] == 'OFFLINE']
+    assert failed['status'] == 'unavailable' and failed['reason'] == 'source_unavailable'
     assert Decimal(companies['PERCENT']['cet1_standardized_pct']) == Decimal('13')
     assert Decimal(companies['OLD']['cet1_standardized_pct']) == Decimal('13')

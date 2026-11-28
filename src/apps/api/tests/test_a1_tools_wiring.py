@@ -161,6 +161,32 @@ def test_registry_presentation_and_coverage_map_wiring() -> None:
     assert REASON_STATUS['no_earnings_releases'] == 'not_found'
 
 
+def test_source_only_arithmetic_has_a_fixed_small_tool_set_without_changing_schema_requirements():
+    from app.research_tool_presentation import (
+        DEFAULT_METADATA, DEFAULT_TOOLS, calculation_definitions, definition_metadata, use_calculation_tools,
+    )
+
+    def state(question, source_only=True):
+        return {'user': json.dumps({'question': question,
+                                    'available_capabilities': {'source_only_text': source_only}})}
+
+    pure = 'Calculate the difference in fund fees as Q2 minus Q3 using the attached file.'
+    assert use_calculation_tools(state(pure))
+    assert not use_calculation_tools(state(pure, source_only=False))
+    assert not use_calculation_tools(state(pure + ' Explain the cause and recommend a holding.'))
+    assert not use_calculation_tools({
+        **state(pure), 'user_instructions': [{'text': 'Also prepare a chart of the fees.'}],
+    })
+    definitions = calculation_definitions()
+    current = {tool.name: tool for tool in definitions}
+    default = {tool.name: tool for tool in DEFAULT_TOOLS}
+    assert {'read_sources', 'record_facts', 'calculate_financials', 'submit_research'} <= current.keys()
+    assert not {'acquire_sources', 'news_search', 'market_data'} & current.keys()
+    assert definition_metadata(definitions)[1] < DEFAULT_METADATA[1] / 3
+    for tool in definitions:
+        assert tool.input_schema.get('required') == default[tool.name].input_schema.get('required')
+
+
 # --------------------------------------------------------------------------- 2. Policy rules & EFTS scoping
 def test_policy_fmp_and_cik_scoped_efts_gates() -> None:
     pol = default_policy()

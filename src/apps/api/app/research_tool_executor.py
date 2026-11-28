@@ -38,6 +38,7 @@ from .research_charts import build_research_chart
 from .research_context_manager import _record_failed_attempt, _turn_batch_usage
 from .research_documents import page_for_offset, page_range_to_chars
 from .research_delivery import assess, incomplete
+from .research_historical_calculations import resolve_historical_calculation
 from .research_earnings_diagnostics import (
     EarningsQualityRequest,
     GuidanceAndNonGaapRequest,
@@ -2930,6 +2931,19 @@ def _exec_checkpoint_question_part(ctx: ToolExecutionContext, inv: _CallInvocati
         raise ValueError('question must be an exact excerpt of the user question')
     if not req.answer.strip() and not req.unresolved.strip():
         raise ValueError('Provide an answer or explain what is missing')
+    if req.answer.strip():
+        binding = resolve_historical_calculation(question, ctx.state, ctx.source_by_id, ctx.as_of)
+        if binding is None and req.question.strip() != question:
+            binding = resolve_historical_calculation(req.question, ctx.state, ctx.source_by_id, ctx.as_of)
+        if binding is not None and binding.status != 'recalculate':
+            if binding.status != 'matched':
+                raise ValueError(binding.message)
+            if set(req.calculation_ids) != {binding.calculation_id} or not set(req.fact_ids) <= set(binding.fact_ids):
+                raise ValueError('The answer must reference the historical calculation that matches the requested scope.')
+        if binding is not None and binding.status == 'recalculate' and any(
+            calc.get('calculation_id') in req.calculation_ids for calc in ctx.state.get('prior_calculations', [])
+        ):
+            raise ValueError('A recalculation requires a result produced for this request.')
     refs = []
     linked_calculations = []
     all_facts = {f.get('fact_id'): f for key in ('facts', 'prior_facts') for f in ctx.state.get(key, [])}
@@ -2990,6 +3004,37 @@ def _exec_checkpoint_question_part(ctx: ToolExecutionContext, inv: _CallInvocati
     parts.append(row)
     ctx.save()
     return ToolCallResult(result={'status': 'saved', 'question': row['question']}, summary={'kind': 'checkpoint_question_part', 'status': 'saved'})
+
+
+def _exec_read_prior_calculations(ctx: ToolExecutionContext, inv: _CallInvocation) -> ToolCallResult:
+    from .research_observations import verified_partial_calculation_ids
+    req = inv.req
+    rows = ctx.state.get('prior_calculations', [])
+    wanted = set(req.calculation_ids)
+    facts = {f.get('fact_id'): f for f in ctx.state.get('prior_facts', []) if isinstance(f, Mapping)}
+    turns = {t.get('turn_id'): {'turn_id': t.get('turn_id'), 'index': t.get('index')}
+             for t in ctx.state.get('prior_turns', []) if isinstance(t, Mapping)}
+    candidates = []
+    input_ids = set()
+    for calc in rows:
+        if not isinstance(calc, Mapping) or (wanted and calc.get('calculation_id') not in wanted):
+            continue
+        ids = [i.get('fact_id') for i in calc.get('inputs', []) if isinstance(i, Mapping)]
+        if not ids or any(i not in facts for i in ids):
+            continue
+        candidates.append((calc, ids))
+        input_ids.update(ids)
+    verified = verified_partial_calculation_ids(
+        {**ctx.state, 'facts': [], 'calculations': []}, ctx.source_by_id, ctx.as_of, fact_ids=input_ids,
+        calculation_ids={calc.get('calculation_id') for calc, _ in candidates},
+    )
+    valid = [(calc, ids) for calc, ids in candidates if calc.get('calculation_id') in verified]
+    page = [{'calculation': dict(calc), 'ordered_facts': [facts[i] for i in ids],
+             'turn': turns.get(calc.get('turn_id'))}
+            for calc, ids in valid[req.offset:req.offset + req.limit]]
+    return ToolCallResult(result={'calculations': page, 'total': len(valid),
+                                  'next_offset': req.offset + len(page) if req.offset + len(page) < len(valid) else None},
+                          summary={'kind': 'read_prior_calculations', 'count': len(page)})
 
 
 def _public_lookup_blocked(ctx: ToolExecutionContext, query: str) -> bool:
@@ -3189,6 +3234,10 @@ def _authorized_external_core_path(ctx: ToolExecutionContext) -> dict | None:
 
 def _exec_submit_research(ctx: ToolExecutionContext, inv: _CallInvocation) -> ToolCallResult:
     req = inv.req
+    # Submission carries the same checked bindings as the incremental tool.
+    from dataclasses import replace
+    for part in req.question_parts:
+        _exec_checkpoint_question_part(ctx, replace(inv, req=part))
     instructions = {item['sequence']: item for item in ctx.state.get('user_instructions', [])
                     if isinstance(item, dict) and type(item.get('sequence')) is int}
     # If this candidate cannot be delivered as a reviewed answer, the user still sees the
@@ -3339,7 +3388,8 @@ def _exec_submit_research(ctx: ToolExecutionContext, inv: _CallInvocation) -> To
     markers = re.findall(r'\[\[claim:([A-Za-z0-9_-]{1,100})\]\]', req.report)
     if any(marker not in claim_ids for marker in markers):
         raise ValueError('Claim markers must reference a current, verified claim.')
-    if not claims and req.status == 'completed' and not ctx.state.get('prior_cited_claims'):
+    if not claims and req.status == 'completed' and not ctx.state.get('prior_cited_claims') and not any(
+            p.get('references') for p in ctx.state.get('question_parts', [])):
         raise ValueError('At least one source-backed claim is required for completed research.')
     validate_persisted_tool_batch('submit_research', claims)
     prior_claims = eligible_prior_claims(ctx.state, ctx.source_by_id, lambda source: source_eligibility([source], ctx.as_of)[0][1] == 'eligible')
@@ -3657,6 +3707,7 @@ def _exec_submit_research(ctx: ToolExecutionContext, inv: _CallInvocation) -> To
     # unvalidated free-form report text is not delivered as a conclusion.
     writer_report = (ctx.state.get('_writer_draft') or {}).get('report', '')
     draft_report = '' if report or writer_report.strip() == (partial_notes or '').strip() else writer_report
+    historical = resolve_historical_calculation(ctx.question, ctx.state, ctx.source_by_id, ctx.as_of)
     ctx.state['submission'] = {
         'status': status,
         'report': report,
@@ -3667,6 +3718,8 @@ def _exec_submit_research(ctx: ToolExecutionContext, inv: _CallInvocation) -> To
         'gaps': gaps,
         'stopping_reason': req.stopping_reason,
         'instruction_reviews': instruction_reviews,
+        **({'historical_binding': historical.binding, 'historical_calculation_id': historical.calculation_id}
+           if status == 'completed' and historical is not None and historical.binding else {}),
     }
     ctx.state['pending'] = None
     submission_event = {'kind': 'submission', 'stopping_reason': req.stopping_reason, 'status': status}
@@ -3705,6 +3758,7 @@ def _exec_submit_research(ctx: ToolExecutionContext, inv: _CallInvocation) -> To
 ToolHandler = Callable[[ToolExecutionContext, _CallInvocation], ToolCallResult]
 
 TOOL_HANDLERS: dict[str, ToolHandler] = {
+    'read_prior_calculations': _exec_read_prior_calculations,
     'read_sources': _exec_read_sources,
     'outline_source': _exec_outline_source,
     'search_source': _exec_search_source,

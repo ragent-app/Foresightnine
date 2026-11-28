@@ -74,9 +74,10 @@ def _period_key(s: str) -> tuple[int, str] | None:
     half = re.search(r'(?:h([12])|([12])h)', t)
     if half:
         return int(year.group()), 'h' + next(x for x in half.groups() if x)
-    quarter = re.search(r'(?:q([1-4])|([1-4])q|第([一二三四1-4])季度)', t)
+    quarter = re.search(r'(?:q([1-4])|([1-4])q|第?([一二三四1-4])季度)', t)
     if quarter:
-        return int(year.group()), 'q' + next(x for x in quarter.groups() if x)
+        numeral = next(x for x in quarter.groups() if x).translate(str.maketrans('一二三四', '1234'))
+        return int(year.group()), 'q' + numeral
     if any(x in t for x in ('half', 'h1', 'h2', '半年', '6months', 'sixmonths', 'ytd', '累计')):
         return int(year.group()), 'cumulative'
     if any(x in t for x in ('fy', 'annual', 'year', '年度', '年报', '全年')) or re.fullmatch(r'(?:19|20)\d{2}年?', t):

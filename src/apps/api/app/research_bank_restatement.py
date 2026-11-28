@@ -65,7 +65,7 @@ def _same_published_value(saved, verified: Decimal) -> bool:
 
 def _rechecked_disclosure(snapshot: Mapping) -> dict | None:
     bank = snapshot.get("bank_disclosure") or {}
-    if bank.get("schema_version") != "v4a.2":
+    if bank.get("schema_version") not in ("v4a.2", "v4a.3"):
         return None
     verified = _replay_saved_supplement(snapshot, bank)
     provenance = {key: evidence for key, (_, evidence) in verified.items()}
@@ -100,11 +100,11 @@ def _rechecked_disclosure(snapshot: Mapping) -> dict | None:
 def needs_bank_restatement(snapshot: Mapping) -> bool:
     bank = snapshot.get("bank_disclosure") or {}
     valuation = snapshot.get("bank_valuation") or {}
-    if bank.get("schema_version") == "v4a.2" and (
-        not valuation or valuation.get("basis_validation_version") == "v1"
+    if bank.get("schema_version") in ("v4a.2", "v4a.3") and (
+        not valuation or valuation.get("basis_validation_version") in ("v1", "v2")
     ):
-        # The change from .2 to .3 concerns the stored supplement cells only.
-        # An independent standardised basis remains valid for this frozen edition.
+        # Recheck the stored supplement cells. A historical edition keeps
+        # its independently sourced valuation basis and disclosure coverage.
         used = {k: v for k, v in _saved_values(bank).items() if v is not None}
         if not used:
             return False

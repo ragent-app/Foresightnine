@@ -357,6 +357,13 @@ class CheckpointQuestionPartRequest(BaseModel):
     citations: list[DraftCitation] = Field(default_factory=list, max_length=10, description='Exact quotations for qualitative answers.')
 
 
+class PriorCalculationRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    calculation_ids: list[str] = Field(default_factory=list, max_length=30, description='Exact calculation IDs; empty lists eligible prior calculations in pages.')
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=20, ge=1, le=50)
+
+
 class DraftCitation(BaseModel):
     model_config = ConfigDict(extra='forbid')
     source_id: str = Field(min_length=1)
@@ -408,6 +415,7 @@ class SubmitRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     report: str = Field(min_length=1, max_length=100000, description=REPORT_FORMAT_GUIDANCE)
     claims: list[Claim]
+    question_parts: list[CheckpointQuestionPartRequest] = Field(default_factory=list, max_length=20, description='Bind exact question excerpts to the fact and calculation IDs answering them, including prior calculations.')
     source_free_answers: list[SourceFreeAnswer] = Field(default_factory=list, max_length=20, description='Labeled general concept explanations or explicitly assumed scenarios, never unsupported current facts.')
     limitations: list[str] = Field(max_length=499)
     stopping_reason: str = Field(min_length=1)
@@ -838,6 +846,9 @@ class ToolSpec:
 
 
 TOOL_SPECS: tuple[ToolSpec, ...] = (
+    ToolSpec(name='read_prior_calculations', input_model=PriorCalculationRequest,
+             description='Read full authorized prior calculation receipts and ordered source-bound inputs. Specify IDs or page through available records; summaries can omit older records.',
+             compaction_role='protected'),
     ToolSpec(
         name='read_sources',
         description=(

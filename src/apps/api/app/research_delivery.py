@@ -5,16 +5,75 @@ import logging
 from typing import Any
 
 from . import research_run_insights as insights
+from .research_historical_calculations import (
+    ORDERED_SUBTRACTION, _normalized, metric_label, resolve_historical_calculation, unit_compatible,
+)
 from .research_partial_answer import question_parts as checkpoint_parts, _part_key
 
 log = logging.getLogger(__name__)
 
 
+def _arithmetic_requirement(question: str, fact_ids: tuple[str, ...], calculation_id: str) -> dict:
+    return {'id': 'req-' + sha256(question.encode()).hexdigest()[:16], 'question': question,
+            'status': 'satisfied', 'reason': '已复算指定顺序及来源记录；来源语义尚未独立核验。',
+            'references': [{'fact_id': fid} for fid in fact_ids] + [{'calculation_id': calculation_id}],
+            'core': True, 'kind': 'explicit_arithmetic'}
+
+
+def _explicit_arithmetic(question: str, state: dict, source_by_id: dict, as_of: Any) -> dict | None:
+    """Resolve an explicitly ordered calculation against verified evidence."""
+    historical = resolve_historical_calculation(question, state, source_by_id, as_of)
+    if historical is not None:
+        if historical.status == 'matched':
+            return _arithmetic_requirement(question, historical.fact_ids, historical.calculation_id)
+        if historical.status != 'recalculate':
+            return None
+
+    from .research_evidence_requirements import _period_key
+    from .research_observations import verified_partial_calculation_ids
+    if re.search(r"\b(?:why|explain|interpret|recommend|forecast|risk|compare|outlook|and|also|discuss|summari[sz]e|list|analy[sz]e|assess|describe|evaluate|do not|don['’]t|not|exclude)\b|原因|解释|建议|预测|风险|比较|分析|以及|并且|不要|不再|排除|[;；]", question, re.I):
+        return None
+    matches = list(ORDERED_SUBTRACTION.finditer(question))
+    if len(matches) != 1:
+        return None
+    desired = [_period_key(v) for v in matches[0].groups()]
+    facts = {f.get('fact_id'): f for key in ('prior_facts', 'facts') for f in state.get(key, []) if isinstance(f, dict)}
+    candidates = []
+    for calc in state.get('calculations', []):
+        if not isinstance(calc, dict) or calc.get('formula_id') not in ('difference', 'subtract') or not unit_compatible(question, calc):
+            continue
+        pair = [facts.get(i.get('fact_id')) for i in calc.get('inputs', []) if isinstance(i, dict)]
+        if len(pair) != 2 or any(not f for f in pair) or [_period_key(str(f.get('period', ''))) for f in pair] != desired:
+            continue
+        label = metric_label(pair[0])
+        if (not label or label != metric_label(pair[1]) or label not in _normalized(question)
+                or not pair[0].get('unit') or pair[0].get('unit') != pair[1].get('unit')
+                or pair[0].get('currency') != pair[1].get('currency')):
+            continue
+        cid = calc.get('calculation_id')
+        ids = tuple(f['fact_id'] for f in pair)
+        if cid in verified_partial_calculation_ids(state, source_by_id, as_of, fact_ids=set(ids), calculation_ids={cid}):
+            candidates.append(_arithmetic_requirement(question, ids, cid))
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def assess(question: str, state: dict, source_by_id: dict, *, as_of: Any = None, claims: list | tuple = ()) -> list[dict]:
     try:
-        rows = insights.assess_core_requirements(question, state, source_by_id, as_of=as_of, claims=claims)
+        historical = resolve_historical_calculation(question, state, source_by_id, as_of)
+        if historical is not None and historical.status in ('conflict', 'needs_review'):
+            return [{'id': 'req-' + sha256(question.encode()).hexdigest()[:16], 'question': question,
+                     'status': 'missing', 'reason': historical.message, 'references': [],
+                     'core': True, 'kind': 'historical_calculation_unresolved'}]
+        if historical is not None and historical.status == 'matched':
+            rows = [_arithmetic_requirement(question, historical.fact_ids, historical.calculation_id)]
+        else:
+            rows = insights.assess_core_requirements(question, state, source_by_id, as_of=as_of, claims=claims)
         if not rows:
             raise ValueError('empty requirement assessment')
+        if historical is None or historical.status == 'recalculate':
+            mechanical = _explicit_arithmetic(question, state, source_by_id, as_of)
+            if mechanical and not claims and len([r for r in rows if r.get('core', True)]) == 1:
+                rows = [mechanical]
         instructions = [i for i in state.get('user_instructions', []) if isinstance(i, dict)]
         sequence = max((i.get('sequence', 0) for i in instructions if type(i.get('sequence')) is int), default=0)
         for plan in state.get('requirement_plan', []):
@@ -97,7 +156,8 @@ def assemble_parts(question: str, state: dict, source_by_id: dict, eligible_ids:
         answer = ' '.join(c['text'] for c in referenced_claims if c and c.get('text'))
         if not answer and status == 'satisfied' and len({r.get('source_id') for r in refs if r.get('source_id') in eligible_ids}) >= 2 and 'conflict' in requirement.get('reason', '').casefold():
             answer = '所列资料存在可核对的数值差异。'
-        if not answer and not refs and checkpoint and any(r.get('calculation_id') for r in checkpoint.get('references', [])):
+        if (not answer and not refs and checkpoint and requirement.get('kind') != 'historical_calculation_unresolved'
+                and any(r.get('calculation_id') for r in checkpoint.get('references', []))):
             # Preserve the checkpoint's explicit calculation identity for the
             # runtime to reconstruct a source-checked partial answer.
             refs = [dict(r) for r in checkpoint['references']]

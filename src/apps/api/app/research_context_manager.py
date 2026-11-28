@@ -1229,7 +1229,7 @@ def _prior_research(
             continue
         cid = c.get('calculation_id')
         input_ids = tuple(item['fact_id'] for item in c.get('inputs', []) if isinstance(item, Mapping) and 'fact_id' in item)
-        sig = (c.get('formula_id'), str(c.get('value')), c.get('unit'), input_ids)
+        sig = (c.get('turn_id'), c.get('formula_id'), str(c.get('value')), c.get('unit'), input_ids)
         if (isinstance(cid, str) and cid in seen_calc_ids) or sig in seen_calc_sigs:
             continue
         if isinstance(cid, str) and cid:
@@ -1237,7 +1237,7 @@ def _prior_research(
         seen_calc_sigs.add(sig)
         row = {
             'calculation_id': c['calculation_id'], 'formula_id': c['formula_id'], 'value': c['value'],
-            'unit': c['unit'], 'input_fact_ids': list(input_ids),
+            'unit': c['unit'], 'input_fact_ids': list(input_ids), 'turn_id': c.get('turn_id'),
         }
         if c.get('return_context'):
             row['return_context'] = c['return_context']
@@ -1400,13 +1400,16 @@ def _prior_research(
     prior_tables = [t for t in (prior.get('tables') or []) if isinstance(t, Mapping) and isinstance(t.get('table_id'), str)] if all_sources_unchanged else []
     summary['tables'] = prior_tables[-50:]
     prior_state = {
+        'prior_parent_version_id': prior.get('parent_version_id'),
         'prior_table_ids': [t['table_id'] for t in prior_tables],
-        'prior_facts': [{key: f.get(key) for key in ('fact_id', 'label', 'value', 'unit', 'currency', 'period', 'source_id',
-                                                      'character_start', 'character_end', 'quotation')} for f in facts_pool],
+        'prior_facts': [{key: value for key, value in f.items() if value is not None} for f in facts_all],
         # Keep the full deterministic receipt in runtime state: rounding,
         # formula version and other fields are needed to revalidate historical
         # results. The separately constructed model summary remains bounded.
-        'prior_calculations': [dict(c) for c in calcs_pool],
+        'prior_calculations': [dict(c) for c in calcs_all],
+        'prior_turns': [{'turn_id': t.get('turn_id'), 'index': t.get('index'), 'question': t.get('question'),
+                         'calculation_ids': t.get('calculation_ids', [])}
+                        for t in prior.get('turns', []) if isinstance(t, Mapping)],
         'prior_claim_ids': [c['claim_id'] for c in claims_all],
         'prior_claims': [dict(c) for c in claims_pool if isinstance(c, Mapping) and isinstance(c.get('claim_id'), str) and c.get('citations') and all(isinstance(cit, Mapping) and cit.get('source_id') in eligible for cit in c['citations'])],
         'prior_claims_meta': [

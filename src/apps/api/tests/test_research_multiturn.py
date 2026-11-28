@@ -1021,3 +1021,172 @@ def test_calculation_identity_survives_turns_checkpoint_and_export(env):
     api.research_sources.repository.put(sid, hidden)
     displayed = env.client.get(f'{env.path}/versions/{version}', headers=env.headers).json()
     assert '-20.00' not in json.dumps(displayed, ensure_ascii=False)
+
+
+@pytest.mark.parametrize(('stop_reason', 'metric'), [
+    ('budget', 'tangible book value per common share'),
+    ('invalid', 'quarterly fund distribution per share'),
+])
+def test_signed_subtraction_prior_turn_receipt_and_export(env, stop_reason, metric):
+    from hashlib import sha256
+    sid = env.source_id
+    original = api.research_sources.repository.get(sid)
+    text = f'{metric.capitalize()}: Q2 2026 12.00 USD. Q3 2026 12.46 USD.'
+    api.research_sources.repository.put(sid, original.model_copy(update={'text': text, 'content_sha256': sha256(text.encode()).hexdigest()}))
+    q1 = f'Using the attached source, calculate the signed difference in {metric} as Q2 2026 minus Q3 2026. Show the amount in USD per share.'
+    q2 = f'Using the same facts, calculate the change in {metric} as Q3 2026 minus Q2 2026. Show the amount in USD per share.'
+    q3 = 'What was the saved calculation from the first turn, Q2 2026 minus Q3 2026? Give that historical amount in USD per share with its original source.'
+    limits = {'max_total_tokens': 45_000, 'max_search_calls': 0, 'auto_fetch_official': False}
+    periods = {period: period for period in ('Q2 2026', 'Q3 2026')}
+    if stop_reason == 'budget':
+        periods = {'Q2 2026': '2Q26 (June 30, 2026)', 'Q3 2026': '3Q26 (September 30, 2026)'}
+    def record(messages, kwargs):
+        return turn('record_facts', {'rationale': 'record', 'facts': [
+            {'source_id': sid, 'label': f'{metric}, {periods[period]}', 'period': periods[period],
+             'unit': 'USD per share', 'currency': 'USD', 'value': value, 'quotation': quote}
+            for period, value, quote in [('Q2 2026', 12, 'Q2 2026 12.00 USD.'), ('Q3 2026', 12.46, 'Q3 2026 12.46 USD.')]]}, 'facts')
+    def calculate(first, second, prior):
+        def step(messages, kwargs):
+            records = prior_of(messages)['facts'] if prior else tool_results(messages)[-1]['facts']
+            ids = {f['period']: f['fact_id'] for f in records}
+            return turn('calculate_financials', {'rationale': 'ordered subtraction', 'calculations': [
+                {'formula': 'difference', 'first_fact_id': ids[periods[first]], 'second_fact_id': ids[periods[second]]}]}, 'calc')
+        return step
+    def submit_calc(question):
+        def step(messages, kwargs):
+            calc = tool_results(messages)[-1]['calculations'][0]
+            return turn('submit_research', {'report': calc['value'] + ' USD per share', 'claims': [], 'limitations': [],
+                'stopping_reason': 'done', 'question_parts': [{'question': question, 'answer': calc['value'] + ' USD per share',
+                'calculation_ids': [calc['calculation_id']]}]}, 'submit')
+        return step
+    # The first run either exhausts its budget or receives a settled invalid
+    # response after the receipt, before a model submission can be made.
+    def invalid(messages, kwargs):
+        error = ProviderFailure('invalid_provider_output', 'invalid response', retryable=False, reported_tokens=7)
+        error.provider_response_received = True
+        raise error
+    steps = [read_all(sid), record, calculate('Q2 2026', 'Q3 2026', False)]
+    if stop_reason == 'invalid':
+        steps.append(invalid)
+    env.install(Scripted(*steps))
+    env.run({'question_override': q1, 'max_model_calls': len(steps), **limits})
+    first = env.latest()['content']['calculations'][-1]
+    assert first['value'] == '-0.46'
+    assert env.latest()['content']['turns'][-1]['status'] == 'completed', json.dumps(env.latest()['content']['turns'][-1])
+    assert not any(g['code'] == 'provider_error' for g in env.latest()['content']['turns'][-1]['gaps'])
+    env.install(Scripted(calculate('Q3 2026', 'Q2 2026', True), submit_calc(q2)))
+    env.run({'question_override': q2, 'max_model_calls': 2, **limits})
+    assert env.latest()['content']['calculations'][-1]['value'] == '0.46'
+    assert env.latest()['content']['turns'][-1]['status'] == 'completed'
+    def fetch(messages, kwargs):
+        return turn('read_prior_calculations', {'calculation_ids': [first['calculation_id']]}, 'receipt')
+    def finish(messages, kwargs):
+        receipt = tool_results(messages)[-1]['calculations'][0]
+        assert receipt['turn']['index'] == 1
+        return turn('submit_research', {'report': '-0.46 USD per share', 'claims': [], 'limitations': [],
+              'stopping_reason': 'done', 'question_parts': [{'question': q3, 'answer': '-0.46 USD per share',
+              'calculation_ids': [receipt['calculation']['calculation_id']]}]}, 'submit')
+    third_provider = Scripted(fetch, finish)
+    env.install(third_provider)
+    env.run({'question_override': q3, 'max_model_calls': 2, **limits})
+    assert third_provider.calls == 0
+    version = env.latest()
+    last = version['content']['turns'][-1]
+    assert last['status'] == 'completed'
+    displayed = (last.get('report') or '') + (last.get('partial_notes') or '') + json.dumps(last['question_parts'])
+    assert '-0.46' in displayed
+    assert any(ref.get('calculation_id') == first['calculation_id'] for part in last['question_parts'] for ref in part['references'])
+    assert last['usage']['reported_tokens'] == 0
+    exported = env.client.get(f"{env.path}/versions/{version['version_id']}/export", headers=env.headers)
+    assert exported.status_code == 200
+    assert exported.json()['version']['content']['turns'][-1] == last
+    no_model = Scripted()
+    env.install(no_model)
+    env.run({'question_override': 'Show saved calculation ' + first['calculation_id'] + '.', 'max_model_calls': 2})
+    exact = env.latest()['content']['turns'][-1]
+    assert no_model.calls == 0 and exact['status'] == 'completed' and '-0.46' in exact['report']
+
+    def assert_no_wrong_answer():
+        v = env.latest()
+        latest = v['content']['turns'][-1]
+        assert latest['status'] == 'partial'
+        assert not latest['report'] and not latest['draft_report']
+        assert all(not part['answer'] and not part['references'] for part in latest['question_parts'])
+        exported = env.client.get(f"{env.path}/versions/{v['version_id']}/export", headers=env.headers)
+        assert exported.status_code == 200
+        assert exported.json()['version']['content']['turns'][-1] == latest
+        return latest
+
+    # The model cannot publish the right amount attached to the wrong metric.
+    different_metric = 'What was the saved dividend per share calculation from the first turn, Q2 2026 minus Q3 2026?'
+    def wrong_submission(messages, kwargs):
+        return turn('submit_research', {'report': '-0.46 USD per share', 'claims': [], 'limitations': [],
+            'stopping_reason': 'done', 'question_parts': [{'question': different_metric, 'answer': '-0.46 USD per share',
+            'calculation_ids': [first['calculation_id']]}]}, 'wrong')
+    attempted = Scripted(wrong_submission)
+    env.install(attempted)
+    env.run({'question_override': different_metric, 'max_model_calls': 1, **limits})
+    assert attempted.calls == 1
+    rejected = assert_no_wrong_answer()
+    assert any(e.get('name') == 'submit_research' and e.get('status') == 'invalid' for e in rejected['events'])
+
+    # ID plus an incompatible direction or turn must produce clarification
+    # before using the model. Resolving it selects only the newly requested ID.
+    reverse = env.latest()['content']['calculations'][1]
+    if stop_reason == 'invalid':
+        from threading import Event
+        entered, release = Event(), Event()
+        def delayed_submission(messages, kwargs):
+            entered.set()
+            assert release.wait(10)
+            return wrong_submission(messages, kwargs)
+        during = Scripted(delayed_submission)
+        env.install(during)
+        started = env.start({'question_override': different_metric, 'max_model_calls': 1, **limits})
+        assert started.status_code == 202, started.text
+        op = started.json()['operation']['operation_id']
+        try:
+            assert entered.wait(10)
+            inputs = env.client.get(f'{env.path}/runs/{op}/inputs', headers=env.headers).json()
+            response = env.client.post(f"{env.path}/turns/{inputs['turn']['turn_id']}/instructions",
+                headers={**env.headers, 'Idempotency-Key': uuid4().hex},
+                json={'text': f"Show saved calculation {reverse['calculation_id']}."})
+            assert response.status_code == 201, response.text
+        finally:
+            release.set()
+        assert env.wait(op)['status'] == 'completed'
+        revised = env.latest()['content']['turns'][-1]
+        assert during.calls == 1 and revised['status'] == 'completed'
+        assert {ref['calculation_id'] for part in revised['question_parts'] for ref in part['references']
+                if ref['calculation_id']} == {reverse['calculation_id']}
+
+        recalculate = f"Recalculate {metric} as Q3 2026 minus Q2 2026 using calculation {first['calculation_id']}."
+        recompute = Scripted(calculate('Q3 2026', 'Q2 2026', True), submit_calc(recalculate))
+        env.install(recompute)
+        env.run({'question_override': recalculate, 'max_model_calls': 2, **limits})
+        latest = env.latest()['content']
+        new_calc = latest['calculations'][-1]
+        assert recompute.calls == 2 and latest['turns'][-1]['status'] == 'completed'
+        assert new_calc['value'] == '0.46' and new_calc['calculation_id'] not in {first['calculation_id'], reverse['calculation_id']}
+
+    conflicts = [
+        f"Show the saved calculation {first['calculation_id']} for Q3 2026 minus Q2 2026.",
+        f"Show the saved calculation {first['calculation_id']} from the second turn.",
+    ]
+    for question in conflicts:
+        env.install(no_model)
+        op = env.run({'question_override': question, 'max_model_calls': 2, **limits})
+        waiting = assert_no_wrong_answer()
+        assert waiting['reason'] == 'awaiting_user' and no_model.calls == 0
+        path = f"{env.path}/turns/{waiting['turn_id']}/instructions"
+        instruction = env.client.post(path, headers={**env.headers, 'Idempotency-Key': uuid4().hex},
+            json={'text': f"Show saved calculation {reverse['calculation_id']}."})
+        assert instruction.status_code == 201, instruction.text
+        continued = env.client.post(f'{env.path}/runs/{op}/continue', headers={**env.headers, 'Idempotency-Key': uuid4().hex}, json={})
+        assert continued.status_code == 202, continued.text
+        assert env.wait(continued.json()['operation']['operation_id'])['status'] == 'completed'
+        resolved = env.latest()['content']['turns'][-1]
+        assert resolved['status'] == 'completed' and '0.46' in resolved['report'] and '-0.46' not in resolved['report']
+        assert {ref['calculation_id'] for part in resolved['question_parts'] for ref in part['references']
+                if ref['calculation_id']} == {reverse['calculation_id']}
+        assert no_model.calls == 0

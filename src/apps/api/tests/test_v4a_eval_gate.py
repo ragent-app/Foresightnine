@@ -7,7 +7,7 @@ from scripts.eval_v4a_banks import EvalFailure, _audit_bank_values
 
 def test_gate_separates_safe_missing_coverage_from_invalid_valuation() -> None:
     data = {
-        "disclosure": {"schema_version": "v4a.3", "tbvps_bridge": {}},
+        "disclosure": {"schema_version": "v4a.4", "tbvps_bridge": {}},
         "diagnostics": {"cet1_buffer_bps": "100"},
         "valuation": {"price_usd": "50", "primary_tbvps_basis": "unavailable", "sensitivity_matrix": []},
     }
@@ -28,7 +28,7 @@ def test_gate_separates_safe_missing_coverage_from_invalid_valuation() -> None:
 
 def test_gate_uses_sec_stt_reference() -> None:
     data = {
-        "disclosure": {"schema_version": "v4a.3", "period_end_date": "2026-09-30",
+        "disclosure": {"schema_version": "v4a.4", "period_end_date": "2026-09-30",
                        "rotce_q_verified": True, "rotce_q_reported_pct": "25.1",
                        "tbvps_bridge": {"tbvps_reported_verified": True, "tbvps_reported_usd": "59.69"}},
         "diagnostics": {"rotce_q_pct": "25.1"},
@@ -45,7 +45,7 @@ def test_gate_uses_sec_stt_reference() -> None:
 
 
 def test_gate_accepts_negative_gordon_valuation_with_verified_rotce() -> None:
-    data = {"disclosure": {"schema_version": "v4a.3", "rotce_q_verified": True,
+    data = {"disclosure": {"schema_version": "v4a.4", "rotce_q_verified": True,
                             "rotce_q_reported_pct": "-0.5", "tbvps_bridge": {}},
             "diagnostics": {"rotce_q_pct": "-0.5"},
             "valuation": {"primary_tbvps_basis": "unavailable", "current_rotce_pct": "-0.5",

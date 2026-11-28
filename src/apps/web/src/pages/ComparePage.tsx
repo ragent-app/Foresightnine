@@ -62,6 +62,15 @@ const QUALITY_BADGE: Record<QualityLight, { label: string; cls: string }> = {
   not_applicable: { label: "金融豁免", cls: "peer-light peer-light-na" },
 };
 
+const PEER_MEMBER_GAPS: Readonly<Record<string, string>> = {
+  ticker_not_found: "未识别该代码，请核对当前交易代码",
+  no_periodic_filing: "截止日前无已核实的定期报告",
+  bank_disclosure_unavailable: "银行披露资料不可用",
+  source_unavailable: "数据源暂不可用",
+  partial: "历史资料未取齐",
+  security_price_identity_unverified: "未核实该代码在截止日对应的证券，暂缺依赖股价的指标",
+};
+
 function formatMetricCell(raw: unknown, unit: MetricRowSpec["unit"]): string {
   if (raw === null || raw === undefined || raw === "") return "—";
   const num = Number(raw);
@@ -361,6 +370,29 @@ export function ComparePage() {
             </div>
           </section>
 
+          {matrix.symbol_results?.some((member) => member.status !== "ok" || member.gaps?.length) ? (
+            <section className="peer-warnings-box" aria-label="标的纳入情况">
+              {matrix.symbol_results.filter((member) => member.status !== "ok" || member.gaps?.length).map((member) => (
+                <p key={member.symbol} className="peer-warning">
+                  <strong>{member.symbol}</strong>{" "}
+                  {member.status === "duplicate"
+                    ? `与 ${member.duplicate_of ?? "已有标的"} 对应同一发行人，本次合并统计`
+                    : member.status === "ok"
+                      ? member.gaps.map((gap) => PEER_MEMBER_GAPS[gap] ?? "部分资料未核实").join("；")
+                      : (PEER_MEMBER_GAPS[member.reason ?? ""] ?? "本次缺少可比资料，未纳入统计")}
+                </p>
+              ))}
+            </section>
+          ) : null}
+
+          {matrix.bank_metric_sample_counts && matrix.bank_peer_medians ? (
+            <p className="peer-footnote">
+              同行 P/TBV 中位数 {formatMetricCell(matrix.bank_peer_medians.p_to_tbv_primary, "x")}
+              {" · "}有效样本 {matrix.bank_metric_sample_counts.p_to_tbv_primary ?? 0}
+              {matrix.symbol_results?.length ? `/${matrix.symbol_results.length}` : ""}
+            </p>
+          ) : null}
+
           {matrix.comparability_warnings.length > 0 ? (
             <section className="peer-warnings-box" aria-label="可比性告警">
               {matrix.comparability_warnings.map((w, idx) => (
@@ -447,7 +479,14 @@ export function ComparePage() {
                               </td>
                             );
                           })}
-                          <td className="peer-col-median">{formatMetricCell(medVal, spec.unit)}</td>
+                          <td className="peer-col-median">
+                            {formatMetricCell(medVal, spec.unit)}
+                            {matrix.peer_metric_sample_counts?.[kStr] !== undefined ? (
+                              <div className="peer-cell-meta">
+                                {matrix.peer_metric_sample_counts[kStr]} 个有效样本
+                              </div>
+                            ) : null}
+                          </td>
                         </tr>
                       );
                     })}

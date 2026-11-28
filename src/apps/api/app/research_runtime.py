@@ -4,10 +4,12 @@ from __future__ import annotations
 from .research_partial_answer import merge_checkpoint_parts
 
 from .research_delivery import assess as assess_delivery, assemble_parts, incomplete as incomplete_delivery
+from .research_historical_calculations import resolve_historical_calculation, saved_historical_binding_valid
 from .research_report_grounding import recover_draft_claims, eligible_prior_claims
 
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from hashlib import sha256
 import inspect
 import json
 import logging
@@ -73,8 +75,11 @@ from .research_market_analytics import analyze_market_series
 from .research_news_tool import DiscoverCallableProvider, run_news_search
 from .research_ocr import OcrOutcome
 from .research_source_policy import source_eligibility
-from .research_tool_presentation import (DEFAULT_TOOLS as TOOLS, DEFAULT_METADATA,
-                                         definitions as tool_definitions, definition_metadata)
+from .research_tool_presentation import (
+    CALCULATION_SYSTEM, DEFAULT_TOOLS as TOOLS, DEFAULT_METADATA, calculation_definitions,
+    calculation_prompt,
+    definitions as tool_definitions, definition_metadata, use_calculation_tools,
+)
 from .research_sources import ResearchSource
 from .research_statement_extraction import extract_statements
 from .research_tables import build_research_table
@@ -650,8 +655,10 @@ def _invoke_model_turn(
     if not callable(getattr(model, 'complete_turn', None)):
         return 'outcome', outcome_fn('partial', 'native_tools_unavailable', gaps=[gap('native_tools_unavailable')]), submission_retries, stream_call_seq, active_call_seq
 
+    narrow = use_calculation_tools(state)
+    system_prompt = CALCULATION_SYSTEM if narrow else SYSTEM
     try:
-        offered = tool_definitions(state, model)
+        offered = calculation_definitions() if narrow else tool_definitions(state, model)
     except ProviderFailure as error:
         return 'outcome', outcome_fn('partial', error.code, gaps=[provider_gap(error)]), submission_retries, stream_call_seq, active_call_seq
     digest, tool_chars = DEFAULT_METADATA if offered is TOOLS else definition_metadata(offered)
@@ -662,7 +669,7 @@ def _invoke_model_turn(
             state,
             model,
             context,
-            system_chars=len(SYSTEM),
+            system_chars=len(system_prompt),
             tools_chars=tool_chars,
         ),
         force=False,
@@ -678,20 +685,19 @@ def _invoke_model_turn(
                 ext_src_by_id = ext_loader(ext_ids)
         except Exception:
             ext_src_by_id = None
-    turn = build_model_turn_input(
-        state=state,
-        source_by_id=source_by_id,
-        system_prompt=SYSTEM,
-        tools=offered,
-        library=library_box[0] if library_box else None,
-        has_fin_data=fin_data is not None,
-        external_source_by_id=ext_src_by_id,
-    )
-    tail_note = getattr(turn, 'tail_note', None)
-    wire = json.dumps({'user': turn.user, 'user_instructions': getattr(turn, 'user_instructions', ()),
-                       **({'tail_note': tail_note} if tail_note else {})}, ensure_ascii=False)
-    try:
+    def prepare():
+        turn = build_model_turn_input(
+            state=state, source_by_id=source_by_id, system_prompt=system_prompt, tools=offered,
+            library=library_box[0] if library_box else None,
+            has_fin_data=fin_data is not None, external_source_by_id=ext_src_by_id,
+        )
+        if narrow:
+            turn = calculation_prompt(turn)
+        tail_note = turn.tail_note
+        wire = json.dumps({'user': turn.user, 'user_instructions': turn.user_instructions,
+                           **({'tail_note': tail_note} if tail_note else {})}, ensure_ascii=False)
         estimator = getattr(model, 'estimate_turn_input', None)
+        dual_estimator = getattr(model, 'estimate_turn_input_dual', None)
         if callable(estimator):
             class NativeBudgetProvider:
                 def __getattr__(self, name: str) -> Any:
@@ -701,9 +707,21 @@ def _invoke_model_turn(
                     return estimator(turn)
 
             budget_provider = NativeBudgetProvider()
+            if callable(dual_estimator):
+                budget_provider.estimate_research_input_dual = lambda *_: dual_estimator(turn)
         else:
             budget_provider = model
-        reservation, output_cap = context.prepare_model_call(budget_provider, wire, SYSTEM)
+        reservation, output_cap = context.prepare_model_call(budget_provider, wire, system_prompt)
+        return turn, reservation, output_cap
+
+    try:
+        try:
+            turn, reservation, output_cap = prepare()
+        except ProviderFailure as error:
+            if error.code != 'provider_budget_exhausted' or len(state.get('history', ())) < 2:
+                raise
+            compact_runtime_history(state, keep_recent=1, force=True, reason='budget_admission')
+            turn, reservation, output_cap = prepare()
         call_id = str(context.diagnostic_context.get('operation_id') or 'research') + ':research-agent:' + uuid4().hex
         before = context.start_model(call_id, reservation)
         names = [tool.name for tool in offered]
@@ -1203,6 +1221,11 @@ def run_research_agent(
         draft_report: str = '',
     ) -> RuntimeOutcome:
         derived: list[dict] = []
+        historical = resolve_historical_calculation(question, state, source_by_id, as_of)
+        scoped_history = historical is not None and historical.status != 'recalculate'
+        if status == 'partial' and scoped_history and historical.status != 'matched':
+            partial_notes = None
+            draft_report = ''
         if status == 'partial':
             if state.get('search_invalid_response'):
                 derived.append(gap('search_response_invalid'))
@@ -1230,10 +1253,12 @@ def run_research_agent(
             from .research_observations import structured_partial_notes
             refs = [ref for part in state.get('question_parts', []) if isinstance(part, Mapping)
                     and part.get('question') and part['question'] in question
-                    for ref in part.get('references', []) if isinstance(ref, Mapping)]
-            selected_calcs = {c.get('calculation_id') for c in state.get('calculations', []) if isinstance(c, Mapping)}
+                    for ref in part.get('references', []) if isinstance(ref, Mapping)
+                    and (not scoped_history or historical.status == 'matched'
+                         and ref.get('calculation_id') in (None, historical.calculation_id))]
+            selected_calcs = {c.get('calculation_id') for c in state.get('calculations', []) if not scoped_history and isinstance(c, Mapping)}
             selected_calcs.update(r['calculation_id'] for r in refs if r.get('calculation_id'))
-            selected_facts = {f.get('fact_id') for f in state.get('facts', []) if isinstance(f, Mapping)}
+            selected_facts = {f.get('fact_id') for f in state.get('facts', []) if not scoped_history and isinstance(f, Mapping)}
             selected_facts.update(r['fact_id'] for r in refs if r.get('fact_id'))
             selected_facts.update(i.get('fact_id') for key in ('calculations', 'prior_calculations')
                                   for c in state.get(key, []) if isinstance(c, Mapping) and c.get('calculation_id') in selected_calcs
@@ -1271,6 +1296,32 @@ def run_research_agent(
         previous_claims = eligible_prior_claims(state, source_by_id, lambda source: _is_source_eligible(source, as_of))
         display_claims = [*outcome_claims, *previous_claims]
         requirements = assess_delivery(question, state, source_by_id, as_of=as_of, claims=display_claims)
+        # A uniquely scoped, explicitly ordered computation can be delivered
+        # after the writer runs out of calls without inventing writer prose.
+        # Never use this path for cancellation, uncertain external calls,
+        # supplementary instructions, or compound/unassessed requirements.
+        mechanical_completion = False
+        settled_invalid = (reason == 'invalid_provider_output' and not state.get('pending')
+                           and bool(state.get('model_receipts'))
+                           and state['model_receipts'][-1].get('settlement') == 'settled')
+        if (status == 'partial' and (reason in {'provider_budget_exhausted', 'token_budget_exhausted', 'no_submission', 'deterministic_prior'} or settled_invalid)
+                and (not state.get('user_instructions') or reason == 'deterministic_prior') and len(requirements) == 1
+                and requirements[0].get('kind') == 'explicit_arithmetic'
+                and requirements[0].get('status') == 'satisfied'):
+            from .research_observations import structured_partial_notes
+            refs = requirements[0]['references']
+            arithmetic = structured_partial_notes(state, source_by_id, as_of,
+                fact_ids={r['fact_id'] for r in refs if r.get('fact_id')},
+                calculation_ids={r['calculation_id'] for r in refs if r.get('calculation_id')})
+            if arithmetic:
+                status, report = 'completed', arithmetic
+                mechanical_completion = True
+                # The writer stopping for this budget/no-submission reason
+                # no longer represents an unanswered task. Keep separate
+                # source/reconciliation gaps and the original run events.
+                unique = [item for item in unique if not (item in (gaps or [])
+                          and item.get('code') in ('provider_error', 'no_submission', 'provider_budget_exhausted', 'token_budget_exhausted'))]
+                coverage_raw = insights.run_coverage_map(state, source_by_id, library_coverage=library_cov, gaps=unique[:500])
         parts = assemble_parts(question, state, source_by_id, {s.source_id for s in sources if _is_source_eligible(s, as_of)}, requirements, display_claims)
         if status == 'completed' and (incomplete_delivery(requirements) or any(p.get('core', True) and p.get('requirements') and p.get('status') != 'answered' for p in parts)):
             status = 'partial'
@@ -1290,7 +1341,7 @@ def run_research_agent(
         for part in parts:
             refs = part.get('references') or []
             if part.get('answer') and not any(r.get('claim_id') in supported for r in refs):
-                deterministic = (state.get('submission') or {}).get('deterministic_report') and report
+                deterministic = (mechanical_completion or (state.get('submission') or {}).get('deterministic_report')) and report
                 fact_ids = {r.get('fact_id') for r in refs if r.get('fact_id')}
                 calc_ids = {r.get('calculation_id') for r in refs if r.get('calculation_id')}
                 for calc in [*state.get('calculations', []), *state.get('prior_calculations', [])]:
@@ -1317,6 +1368,7 @@ def run_research_agent(
         draft_report = draft_report or latest_draft(state)
         # Only when the writer's own wording would otherwise be lost.
         if (status == 'partial' and reason != 'awaiting_user' and not report.strip()
+                and not (scoped_history and historical.status != 'matched')
                 and draft_report.strip() != (partial_notes or '').strip()):
             draft_report = displayable_draft(draft_report, outcome_claims + previous_claims, state)
         else:
@@ -1365,6 +1417,9 @@ def run_research_agent(
     if state.get('submission'):
         submission = state['submission']
         sub_status = submission.get('status', 'completed')
+        if sub_status == 'completed' and not saved_historical_binding_valid(question, state, source_by_id, as_of):
+            return outcome('partial', 'historical_calculation_binding_changed',
+                           gaps=[gap('historical_calculation_binding_changed', '历史计算与当前请求或来源的绑定需要重新核对。')])
         return outcome(
             sub_status,
             'submitted',
@@ -1377,6 +1432,57 @@ def run_research_agent(
         )
     if state.get('pending') and state['pending'].get('kind') not in ('tool_batch', 'model_returned'):
         return outcome('partial', 'external_result_unknown', gaps=[gap('external_result_unknown')])
+
+    def deliver_historical() -> RuntimeOutcome | None:
+        if state.get('pending'):
+            return None
+        historical = resolve_historical_calculation(question, state, source_by_id, as_of)
+        instruction_sequence = max((row['sequence'] for row in state.get('user_instructions', [])), default=0)
+        if historical is not None and historical.status == 'conflict' and sync_instructions is not None:
+            state['model_instruction_sequence'] = instruction_sequence
+            state['clarification'] = {
+                'question': historical.message,
+                'why_it_matters': '计算 ID 与请求条件对应不同结果。',
+                'requirement_id': 'req-' + sha256(question.encode()).hexdigest()[:16],
+            }
+            state['events'].append({'kind': 'clarification', 'status': 'awaiting_user'})
+            save()
+            return outcome('partial', 'awaiting_user')
+        if historical is not None and historical.status == 'matched':
+            delivered = outcome('partial', 'deterministic_prior')
+            context.ensure_running()
+            if delivered.status == 'completed':
+                state['model_instruction_sequence'] = instruction_sequence
+                state['submission'] = {'status': delivered.status, 'report': delivered.report,
+                                       'deterministic_report': True, 'claims': delivered.claims,
+                                       'gaps': delivered.gaps, 'stopping_reason': 'Verified prior calculation.',
+                                       'partial_notes': None, 'draft_report': '', 'historical_binding': historical.binding,
+                                       'historical_calculation_id': historical.calculation_id,
+                                       'instruction_reviews': [{'sequence': instruction_sequence, 'status': 'linked_for_review',
+                                                                'references': [{'calculation_id': historical.calculation_id}]}]
+                                       if instruction_sequence else []}
+                submission_event = {'kind': 'submission', 'status': 'completed',
+                                    'stopping_reason': 'Verified prior calculation.'}
+                state['events'].append(submission_event)
+                try:
+                    changed = bool(sync_instructions is not None and sync_instructions(state, 'submit'))
+                except Exception:
+                    state.pop('submission', None)
+                    state['events'].remove(submission_event)
+                    raise
+                if not changed:
+                    save()
+                    return delivered
+                state.pop('submission', None)
+                state['events'].remove(submission_event)
+                save()
+        return None
+
+    context.ensure_running()
+    if sync_instructions is not None:
+        sync_instructions(state, 'model')
+    if (historical_outcome := deliver_historical()) is not None:
+        return historical_outcome
 
     if not callable(getattr(model, 'complete_turn', None)) and callable(getattr(model, 'complete', None)):
         model = ChatResearchAdapter(model)
@@ -1461,6 +1567,8 @@ def run_research_agent(
         else:
             if sync_instructions is not None:
                 sync_instructions(state, 'model')
+            if state.get('user_instructions') and (historical_outcome := deliver_historical()) is not None:
+                return historical_outcome
             state['model_instruction_sequence'] = max(
                 (item.get('sequence', 0) for item in state.get('user_instructions', [])
                  if isinstance(item, Mapping) and type(item.get('sequence')) is int),

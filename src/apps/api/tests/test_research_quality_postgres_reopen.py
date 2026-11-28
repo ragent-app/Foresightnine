@@ -272,3 +272,147 @@ assert c.delete('/v1/auth/local/account',headers=h).status_code==200
         if process.poll() is None:
             process.kill()
             process.communicate(timeout=10)
+
+
+@pytest.mark.skipif(not os.getenv('FORESIGHTNINE_DISPOSABLE_POSTGRES_DSN'), reason='disposable PostgreSQL not configured')
+def test_signed_prior_calculation_submission_survives_sigkill(tmp_path):
+    """A third-turn bound historical result recovers without provider replay."""
+    import time
+    state, marker, calls = (tmp_path / name for name in ('signed-state.json', 'signed-save', 'signed-calls'))
+    env = dict(os.environ, FORESIGHTNINE_STORAGE_MODE='postgres', FORESIGHTNINE_LOCAL_AUTH_MODE='mock',
+               FORESIGHTNINE_POSTGRES_DSN=os.environ['FORESIGHTNINE_DISPOSABLE_POSTGRES_DSN'],
+               QUALITY_REOPEN_STATE=str(state), QUALITY_SAVE_MARKER=str(marker), QUALITY_CALLS=str(calls))
+    root = Path(__file__).resolve().parents[3]
+    first = r'''
+import json,os,sys,time
+from pathlib import Path
+from threading import Event
+from types import SimpleNamespace
+from uuid import uuid4
+sys.path.insert(0,'apps/api')
+import app.main as api
+from fastapi.testclient import TestClient
+from tests.test_research_runtime import turn
+c=TestClient(api.app)
+r=c.post('/v1/auth/local/register',json={'email':uuid4().hex+'@example.test','password':'correct horse battery staple!'})
+assert r.status_code==201,r.text
+h={'Authorization':'Bearer '+r.json()['access_token']}
+text='Tangible book value per common share: Q2 2026 12.00 USD. Q3 2026 12.46 USD.'
+r=c.post('/v2/research/sources',headers=h,json={'title':'Report','text':text,'permissions':{'store':True,'model_input':True,'display':True,'export':True}})
+assert r.status_code==201,r.text
+sid=r.json()['source_id'];q1='Calculate tangible book value per common share as Q2 2026 minus Q3 2026.'
+q2='Calculate tangible book value per common share as Q3 2026 minus Q2 2026.'
+q3='What was the saved calculation from the first turn, Q2 2026 minus Q3 2026? Give the historical amount in USD per share.'
+r=c.post('/v2/research/topics',headers=h,json={'question':q1,'source_ids':[sid]});assert r.status_code==201,r.text
+path='/v2/research/topics/'+r.json()['topic_id'];parent=r.json()['versions'][0]['version_id']
+class Provider:
+ name='signed-kill';policy=SimpleNamespace(timeout_seconds=20,max_input_tokens=None,max_output_tokens=2048)
+ def __init__(self,steps):self.steps=steps;self.calls=0
+ def complete(self,messages,tools,**kwargs):
+  with open(os.environ['QUALITY_CALLS'],'a') as f:f.write('called\n')
+  step=self.steps[self.calls];self.calls+=1;return step(messages)
+def results(m):return [json.loads(x['content']) for x in m if x['role']=='tool']
+def submit(q,calc):return turn('submit_research',{'report':calc['value']+' USD per share','claims':[],'limitations':[],'stopping_reason':'done',
+ 'question_parts':[{'question':q,'answer':calc['value']+' USD per share','calculation_ids':[calc['calculation_id']]}]},'submit')
+def record(m):
+ facts=[{'source_id':sid,'label':'tangible book value per common share','value':v,'unit':'USD per share','currency':'USD','period':p,'quotation':x}
+  for v,p,x in [('12.00','Q2 2026','Q2 2026 12.00 USD.'),('12.46','Q3 2026','Q3 2026 12.46 USD.')]]
+ return turn('record_facts',{'facts':facts,'rationale':'record'},'facts')
+def calc(a,b,prior):
+ def step(m):
+  facts=json.loads(m[1]['content'])['prior_research']['facts'] if prior else results(m)[-1]['facts']
+  ids={x['period']:x['fact_id'] for x in facts}
+  return turn('calculate_financials',{'rationale':'ordered difference','calculations':[{'formula':'difference','first_fact_id':ids[a],'second_fact_id':ids[b]}]},'calc')
+ return step
+def run(question,steps):
+ global parent
+ api.challenge_provider=Provider(steps)
+ payload={'parent_version_id':parent,'discover_sources':False,'question_override':question,'max_model_calls':len(steps)}
+ r=c.post(path+'/runs',headers={**h,'Idempotency-Key':uuid4().hex},json=payload);assert r.status_code==202,r.text
+ op=r.json()['operation']['operation_id']
+ for _ in range(400):
+  status=c.get(path+'/runs/'+op,headers=h).json()['operation']['status']
+  if status in ('completed','failed','cancelled'):break
+  time.sleep(.05)
+ assert status=='completed',status
+ v=c.get(path,headers=h).json()['versions'][-1];parent=v['version_id'];return v
+v=run(q1,[lambda m:turn('read_sources',{'reads':[{'source_id':sid}],'rationale':'read'},'read'),record,calc('Q2 2026','Q3 2026',False),lambda m:submit(q1,results(m)[-1]['calculations'][0])])
+old=v['content']['calculations'][-1];assert old['value']=='-0.46'
+v=run(q2,[calc('Q3 2026','Q2 2026',True),lambda m:submit(q2,results(m)[-1]['calculations'][0])]);assert v['content']['calculations'][-1]['value']=='0.46'
+def hold(self,parent,content):
+ Path(os.environ['QUALITY_SAVE_MARKER']).write_text('entered');Event().wait(60);raise AssertionError('expected kill')
+api.ResearchVersionChain.save=hold
+api.challenge_provider=Provider([lambda m:turn('read_prior_calculations',{'calculation_ids':[old['calculation_id']]},'receipt'),
+ lambda m:submit(q3,results(m)[-1]['calculations'][0]['calculation'])])
+payload={'parent_version_id':parent,'discover_sources':False,'question_override':q3,'max_model_calls':2,'max_total_tokens':45000}
+r=c.post(path+'/runs',headers={**h,'Idempotency-Key':'signed-kill-start'},json=payload);assert r.status_code==202,r.text
+with open(os.environ['QUALITY_REOPEN_STATE'],'w') as f:json.dump({'auth':h['Authorization'],'path':path,'parent':parent,
+ 'operation':r.json()['operation']['operation_id'],'calculation_id':old['calculation_id']},f)
+Event().wait(60);raise AssertionError('expected kill')
+'''
+    second = r'''
+import json,os,sys,time
+from datetime import timedelta
+sys.path.insert(0,'apps/api')
+import app.main as api
+from fastapi.testclient import TestClient
+with open(os.environ['QUALITY_REOPEN_STATE']) as f:s=json.load(f)
+c=TestClient(api.app);h={'Authorization':s['auth']};path=s['path'];op=s['operation']
+class NoReplay:
+ name='signed-kill'
+ from types import SimpleNamespace
+ policy=SimpleNamespace(timeout_seconds=20,max_input_tokens=None,max_output_tokens=2048)
+ def complete(self,*args,**kwargs):
+  with open(os.environ['QUALITY_CALLS'],'a') as f:f.write('unexpected\n')
+  raise AssertionError('provider must not be replayed')
+api.challenge_provider=NoReplay()
+saved_input=api.RESEARCH_RUN_INPUTS.get(op)
+cp=saved_input['runtime_checkpoint'];assert cp['submission']['deterministic_report'] and cp['submission']['status']=='completed',cp
+assert cp['submission']['historical_calculation_id']==s['calculation_id']
+assert cp['prior_parent_version_id']==s['parent']
+assert api.operations.recover_expired_leases(now=api.lifecycle_clock.now()+timedelta(seconds=301))>=1
+def assert_blocked():
+ r=c.get(path+'/runs/'+op+'/recovery-status',headers=h);assert r.status_code==200 and not r.json()['can_deliver'],r.text
+ r=c.post(path+'/runs/'+op+'/recover',headers={**h,'Idempotency-Key':'signed-kill-rejected'},json={});assert r.status_code==409,r.text
+altered={**cp,'submission':{**cp['submission'],'historical_calculation_id':'calc-wrong'}}
+api.RESEARCH_RUN_INPUTS.put(op,{**saved_input,'runtime_checkpoint':altered})
+assert_blocked()
+api.RESEARCH_RUN_INPUTS.put(op,saved_input)
+sid=cp['_sources'][0]['source_id']
+src=api.research_sources.repository.get(sid)
+api.research_sources.repository.put(sid,src.model_copy(update={'permissions':src.permissions.model_copy(update={'display':False})}))
+assert_blocked()
+api.research_sources.repository.put(sid,src)
+r=c.get(path+'/runs/'+op+'/recovery-status',headers=h);assert r.status_code==200 and r.json()['can_deliver'],r.text
+r=c.post(path+'/runs/'+op+'/recover',headers={**h,'Idempotency-Key':'signed-kill-recover'},json={});assert r.status_code==202,r.text
+recovered=r.json()['operation']['operation_id']
+for _ in range(400):
+ status=c.get(path+'/runs/'+recovered,headers=h).json()['operation']['status']
+ if status in ('completed','failed','cancelled'):break
+ time.sleep(.05)
+assert status=='completed',status
+version=c.get(path,headers=h).json()['versions'][-1];assert version['parent_version_id']==s['parent']
+last=version['content']['turns'][-1];assert last['status']=='completed' and '-0.46' in last['report'],last
+assert last['usage']['model_calls']==last['usage']['reported_tokens']==0,last['usage']
+assert any(ref.get('calculation_id')==s['calculation_id'] for part in last['question_parts'] for ref in part['references']),last
+assert any(x['calculation_id']==s['calculation_id'] and x['value']=='-0.46' for x in version['content']['calculations'])
+export=c.get(path+'/versions/'+version['version_id']+'/export',headers=h);assert export.status_code==200 and export.json()['version']['content']==version['content'],export.text
+with open(os.environ['QUALITY_CALLS']) as f:assert f.read().splitlines()==['called']*6
+assert c.delete('/v1/auth/local/account',headers=h).status_code==200
+'''
+    process = subprocess.Popen([sys.executable, '-c', first], cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        deadline = time.monotonic() + 75
+        while time.monotonic() < deadline and not (marker.exists() and state.exists()):
+            if process.poll() is not None:
+                stdout, stderr = process.communicate()
+                raise AssertionError(f'worker exited before fault point: {stdout}\n{stderr}')
+            time.sleep(.05)
+        assert marker.exists() and state.exists(), 'worker did not reach final-save fault point'
+        process.kill(); process.communicate(timeout=10)
+        assert process.returncode < 0
+        result = subprocess.run([sys.executable, '-c', second], cwd=root, env=env, capture_output=True, text=True, timeout=90)
+        assert result.returncode == 0, result.stderr
+    finally:
+        if process.poll() is None:
+            process.kill(); process.communicate(timeout=10)

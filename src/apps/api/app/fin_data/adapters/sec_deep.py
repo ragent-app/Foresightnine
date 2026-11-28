@@ -118,6 +118,11 @@ class _Frozen(BaseModel):
 class ParsedHtmlTable(_Frozen):
     title: str | None = None
     headers: list[str] = Field(default_factory=list)
+    # Aligned source header rows for consumers that need period/approach scope.
+    # ``headers`` and markdown remain the flattened presentation.
+    header_rows: list[list[str]] = Field(default_factory=list)
+    # Source spans expanded for analysis, aligned with header_rows + rows.
+    structured_rows: list[list[str]] = Field(default_factory=list)
     rows: list[list[str]] = Field(default_factory=list)
     raw_markdown: str = ""
     is_nongaap: bool = False
@@ -564,6 +569,7 @@ class _GridCell:
     xbrl_tag: str | None = None
     row_class: str = ""
     cell_classes: frozenset[str] = frozenset()
+    span_text: str = ""
 
 
 def _parse_span(value: str | None) -> int:
@@ -897,6 +903,7 @@ def _expand_table_grid(raw_table: _RawTable) -> list[list[_GridCell]]:
                         xbrl_tag=raw_cell.xbrl_tag if not is_cont else None,
                         row_class=raw_cell.row_class,
                         cell_classes=raw_cell.cell_classes,
+                        span_text=text if is_cont else "",
                     )
             c_idx += raw_cell.colspan
 
@@ -913,6 +920,16 @@ def _expand_table_grid(raw_table: _RawTable) -> list[list[_GridCell]]:
     return normalized
 
 
+def _is_html_header_row(row: list[_GridCell]) -> bool:
+    if not any(c.is_header for c in row):
+        return False
+    # A <th> row label does not make a row of numeric <td> values a header.
+    return not any(
+        not c.is_header and re.fullmatch(r"[\$\(]?[+-]?\d[\d,]*(?:\.\d+)?[\)%]?", c.text.strip())
+        and not re.fullmatch(r"(?:19|20)\d{2}", c.text.strip()) for c in row[1:]
+    )
+
+
 def _merge_currency_and_prune_spacers(grid: list[list[_GridCell]]) -> list[list[_GridCell]]:
     """Merge split ``$``/``)``/``%`` cells and drop SEC spacer columns without misaligning headers."""
     if not grid:
@@ -924,7 +941,7 @@ def _merge_currency_and_prune_spacers(grid: list[list[_GridCell]]) -> list[list[
 
     # Identify header row boundary (leading rows with <th> or no numeric data when table has multiple rows)
     header_end = 0
-    while header_end < num_rows and any(c.is_header for c in rows[header_end]):
+    while header_end < num_rows and _is_html_header_row(rows[header_end]):
         header_end += 1
 
     # Merge split currency prefixes ("$" + "1,234") and trailing closing/percent markers ("(1,234" + ")")
@@ -1013,7 +1030,7 @@ def _table_grid_to_parsed(
     if not grid:
         return None
     header_rows = 0
-    while header_rows < len(grid) and any(c.is_header for c in grid[header_rows]):
+    while header_rows < len(grid) and _is_html_header_row(grid[header_rows]):
         header_rows += 1
     if header_rows == 0 and len(grid) > 1:
         # Infer header if row 0 has text and no pure numeric data while row 1+ has numbers
@@ -1056,6 +1073,8 @@ def _table_grid_to_parsed(
     return ParsedHtmlTable(
         title=title,
         headers=headers,
+        header_rows=[[c.text for c in row] for row in grid[:header_rows]],
+        structured_rows=[[c.text or c.span_text for c in row] for row in grid],
         rows=body_rows,
         raw_markdown=md,
         is_nongaap=is_nongaap,

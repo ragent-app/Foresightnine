@@ -264,3 +264,68 @@ def test_source_text_cannot_impersonate_verified_calculation_and_missing_visibil
     req = CheckpointQuestionPartRequest(question='Earlier difference?', answer='-20.00 units', calculation_ids=['bad'])
     with pytest.raises(ValueError, match='cannot be verified'):
         _exec_checkpoint_question_part(ctx, SimpleNamespace(req=req))
+
+
+def test_explicit_signed_receipt_uses_its_turn_and_rejects_reverse_or_revoked_source():
+    from types import SimpleNamespace
+    from app.research_calculations import calculate, CalculationRequest
+    from app.research_delivery import _explicit_arithmetic, assess
+    from app.research_tool_executor import ToolExecutionContext, _exec_read_prior_calculations
+    from app.research_tools_registry import PriorCalculationRequest
+    src = source()
+    src.text = 'Tangible book value per common share: Q2 2026 12.00 USD. Q3 2026 12.46 USD.'
+    src.content_sha256 = sha256(src.text.encode()).hexdigest()
+    facts = []
+    for fid, quote, value, period in [('q2', 'Q2 2026 12.00 USD.', '12.00', 'Q2 2026'),
+                                      ('q3', 'Q3 2026 12.46 USD.', '12.46', 'Q3 2026')]:
+        start = src.text.index(quote)
+        facts.append({'fact_id': fid, 'source_id': 's1', 'quotation': quote, 'character_start': start,
+                      'character_end': start + len(quote), 'value': value, 'unit': 'USD per share',
+                      'currency': 'USD', 'period': period, 'label': 'tangible book value per common share, ' + period})
+    inputs = [{k: f[k] for k in ('fact_id', 'value', 'unit', 'currency', 'period')} for f in facts]
+    def make(cid, a, b, owner):
+        return {'calculation_id': cid, 'turn_id': owner, **calculate(CalculationRequest(formula='difference', first=a, second=b))}
+    old = make('old', inputs[0], inputs[1], 't1')
+    reverse = make('reverse', inputs[1], inputs[0], 't2')
+    question = 'What was the saved calculation from the first turn, Q2 2026 minus Q3 2026? Give the tangible book value per common share in USD per share with its original source.'
+    state = {'prior_facts': facts, 'prior_calculations': [old, reverse], 'prior_turns': [{'turn_id': 't1', 'index': 1}],
+             'source_hashes': {'s1': src.content_sha256}, 'prior_read_ranges': [{'source_id': 's1', 'start': 0, 'end': len(src.text)}],
+             'question_parts': [{'question': question, 'references': [{'calculation_id': 'old'}]}]}
+    result = _explicit_arithmetic(question, state, {'s1': src}, None)
+    assert result and result['references'][-1]['calculation_id'] == 'old'
+    state['prior_claim_ids'] = ['prior-claim']
+    rows = assess(question, state, {'s1': src}, claims=[{'claim_id': 'prior-claim', 'text': 'Reported figures.'}])
+    assert rows[0]['kind'] == 'explicit_arithmetic' and rows[0]['status'] == 'satisfied'
+    duplicate = {**old, 'calculation_id': 'calc-same-amount'}
+    state['prior_calculations'].append(duplicate)
+    assert _explicit_arithmetic(question, state, {'s1': src}, None) is None
+    by_id = _explicit_arithmetic('Show saved calculation calc-same-amount.', state, {'s1': src}, None)
+    assert by_id and by_id['references'][-1] == {'calculation_id': 'calc-same-amount'}
+    state['prior_calculations'].remove(duplicate)
+    assert old['value'] == '-0.46' and reverse['value'] == '0.46'
+    ctx = ToolExecutionContext(question=question, state=state, sources=[src], source_by_id={'s1': src},
+                               context=context(), as_of=None, seen=set())
+    receipt = _exec_read_prior_calculations(ctx, SimpleNamespace(req=PriorCalculationRequest(calculation_ids=['old']))).result
+    assert receipt['calculations'][0]['turn']['index'] == 1
+    assert [f['fact_id'] for f in receipt['calculations'][0]['ordered_facts']] == ['q2', 'q3']
+    old['calculation_id'] = 'calc-exact'
+    assert _explicit_arithmetic('Show saved calculation calc-exact.', state, {'s1': src}, None)['references'][-1] == {'calculation_id': 'calc-exact'}
+    assert _explicit_arithmetic('Show calc-exact and recommend an investment.', state, {'s1': src}, None) is None
+    assert _explicit_arithmetic('Do not show calc-exact.', state, {'s1': src}, None) is None
+    assert _explicit_arithmetic('Show calc-exact in EUR.', state, {'s1': src}, None) is None
+    old['value'] = '0.46'
+    assert _explicit_arithmetic('Show saved calculation calc-exact.', state, {'s1': src}, None) is None
+    old['value'] = '-0.46'
+    state['question_parts'] = []
+    for f in facts:
+        f['label'] = '每股有形账面价值'
+    state['prior_turns'][0]['question'] = '计算每股有形账面价值。'
+    assert _explicit_arithmetic('第 1 轮保存的 2026 年第二季度减去 2026 年第三季度是多少？', state, {'s1': src}, None)
+    assert _explicit_arithmetic('第 二 轮保存的 Q2 2026 minus Q3 2026 是多少？', state, {'s1': src}, None) is None
+    state['prior_turns'].append({'turn_id': 't2', 'index': 2, 'question': '计算每股有形账面价值。'})
+    found = _explicit_arithmetic('From turn 2, show Q3 2026 minus Q2 2026.', state, {'s1': src}, None)
+    assert found and found['references'][-1] == {'calculation_id': 'reverse'}
+    state['question_parts'] = [{'question': question, 'references': [{'calculation_id': 'reverse'}]}]
+    assert _explicit_arithmetic(question, state, {'s1': src}, None) is None
+    src.permissions.display = False
+    assert not _exec_read_prior_calculations(ctx, SimpleNamespace(req=PriorCalculationRequest())).result['calculations']

@@ -459,6 +459,8 @@ class BankValuationPeerToolRequest(BaseModel):
         max_length=5,
         description='Optional 1-5 US bank peer tickers; omit to use curated us_large_banks peer group.',
     )
+    symbol_ciks: dict[str, str] = Field(default_factory=dict, max_length=6,
+        description='Optional ticker-to-CIK mapping for issuers with independently known SEC identities.')
     tbvps_basis: Literal['reported_market_convention', 'xbrl_standardized'] = Field(
         default='reported_market_convention',
         description='Primary TBVPS convention for P/TBV and ROTCE.',
@@ -468,6 +470,13 @@ class BankValuationPeerToolRequest(BaseModel):
     as_of: date | None = Field(default=None, description='Optional point-in-time cutoff date (inclusive).')
     cache_only: bool = Field(default=False, description='When true, read only from cached snapshots.')
     rationale: str = Field(min_length=1, max_length=500, description='Why Gordon P/TBV and US bank peer benchmarking are needed.')
+
+    @field_validator('symbol_ciks')
+    @classmethod
+    def validate_symbol_ciks(cls, value: dict[str, str]) -> dict[str, str]:
+        if any(not re.fullmatch(r'[0-9]{1,10}', cik) for cik in value.values()):
+            raise ValueError('symbol_ciks values must be numeric SEC CIKs of at most 10 digits.')
+        return {symbol.strip().upper(): cik10(cik) for symbol, cik in value.items()}
 
 
 # --------------------------------------------------------------------------- outcome
@@ -2055,7 +2064,6 @@ class FinDataToolbox:
             fetch_bank_disclosure_snapshot,
             qualify_bank_sector_applicability,
         )
-        from .fin_data.adapters.sec_events.pacing import fetch_company_submissions
         from .research_bank_diagnostics import evaluate_bank_diagnostics
         from .research_peer_compare import load_or_fetch_company_snapshot
 
@@ -2110,34 +2118,25 @@ class FinDataToolbox:
                 'message': f'{sym} does not qualify for V4a bank diagnostics ({qual.reason}).',
             })
 
-        subs = None
-        if not req.cache_only:
-            try:
-                subs = fetch_company_submissions(
-                    snap.cik,
-                    user_agent=self._sec_ua,
-                    max_pages=0,
-                    limiter=events_limiter,
-                    policy=self._policy,
-                    transport=self._sec_transport,
-                )
-            except SecPacingError:
-                subs = None
-
-        disclosure, cache_hit = fetch_bank_disclosure_snapshot(
-            snap=snap,
-            user_agent=self._sec_ua or 'ForesightNine/1.0 research@foresightnine.local',
-            limiter=events_limiter,
-            bank_cache=self._bank_disclosure_cache,
-            submissions=subs,
-            as_of=req.as_of,
-            cache_only=req.cache_only,
-            policy=self._policy,
-            transport=self._sec_transport,
-            stream_transport=self._sec_stream,
-        )
+        selection: dict[str, Any] = {}
+        try:
+            disclosure, cache_hit = fetch_bank_disclosure_snapshot(
+                snap=snap,
+                selection_status=selection,
+                user_agent=self._sec_ua or 'ForesightNine/1.0 research@foresightnine.local',
+                limiter=events_limiter,
+                bank_cache=self._bank_disclosure_cache,
+                as_of=req.as_of,
+                cache_only=req.cache_only,
+                policy=self._policy,
+                transport=self._sec_transport,
+                stream_transport=self._sec_stream,
+            )
+        except SecPacingError as error:
+            return FinToolOutcome({'status': 'unavailable', 'reason': error.reason, 'message': str(error)})
         if disclosure is None:
-            return FinToolOutcome({'status': 'unavailable', 'reason': 'bank_disclosure_unavailable', 'message': f'Could not load V4a bank disclosure for {sym}.'})
+            return FinToolOutcome({'status': 'unavailable', 'reason': selection.get('status', 'bank_disclosure_unavailable'),
+                'gaps': selection.get('gaps', []), 'message': f'Could not load V4a bank disclosure for {sym}.'})
 
         diag = evaluate_bank_diagnostics(disclosure, as_of=req.as_of)
         seg_rows = (
@@ -2222,6 +2221,7 @@ class FinDataToolbox:
             'bank_valuation_and_peer_compare',
             req.primary_symbol.strip().upper(),
             peers,
+            json.dumps(req.symbol_ciks, sort_keys=True, separators=(',', ':')),
             req.tbvps_basis,
             str(req.coe_pct),
             str(req.terminal_g_pct),
@@ -2241,6 +2241,7 @@ class FinDataToolbox:
         from .research_bank_diagnostics import evaluate_bank_diagnostics, evaluate_bank_valuation
         from .research_peer_compare import (
             PeerBankMetrics,
+            PeerSymbolResult,
             assemble_bank_peer_matrix,
             compute_company_metrics_from_snapshot,
             load_or_fetch_company_snapshot,
@@ -2289,11 +2290,15 @@ class FinDataToolbox:
         bank_rows: list[PeerBankMetrics] = []
         primary_val = None
         non_bank_syms: list[str] = []
+        member_results: list[PeerSymbolResult] = []
+        seen_ciks: dict[str, str] = {}
 
         for sym in symbols:
+            known_cik = req.symbol_ciks.get(sym)
             try:
                 snap, _hit = load_or_fetch_company_snapshot(
                     symbol=sym,
+                    cik=known_cik,
                     user_agent=self._sec_ua,
                     limiter=events_limiter,
                     snapshot_cache=self._peer_snapshot_cache,
@@ -2303,15 +2308,27 @@ class FinDataToolbox:
                     stream_transport=self._sec_stream,
                     policy=self._policy,
                 )
-            except SecPacingError:
+            except SecPacingError as error:
+                member_results.append(PeerSymbolResult(symbol=sym, status='unavailable', reason=error.reason))
                 continue
             if snap is None:
+                member_results.append(PeerSymbolResult(symbol=sym, status='unavailable', reason='snapshot_unavailable'))
                 continue
+            cik = cik10(snap.cik)
+            identity = 'caller_cik' if known_cik else 'current_ticker_index'
+            if cik in seen_ciks:
+                member_results.append(PeerSymbolResult(symbol=sym, status='duplicate', cik=cik, identity_source=identity,
+                    duplicate_of=seen_ciks[cik]))
+                continue
+            seen_ciks[cik] = sym
             qual = qualify_bank_sector_applicability(sic=snap.sic, snap=snap, as_of=req.as_of)
             if not qual.is_bank_v4a:
                 non_bank_syms.append(f"{sym} ({qual.reason})")
                 continue
-            p_dec, p_date, p_src = self._latest_quote_usd_for_symbol(sym, ref_date=ref_date)
+            if known_cik:
+                p_dec, p_date, p_src = None, None, None
+            else:
+                p_dec, p_date, p_src = self._latest_quote_usd_for_symbol(sym, ref_date=ref_date)
             legacy_rows.append(
                 compute_company_metrics_from_snapshot(
                     snap,
@@ -2322,19 +2339,29 @@ class FinDataToolbox:
                     fpi_meta=fpi_meta_map.get(sym),
                 )
             )
-            disclosure, _bhit = fetch_bank_disclosure_snapshot(
-                snap=snap,
-                user_agent=self._sec_ua or 'ForesightNine/1.0 research@foresightnine.local',
-                limiter=events_limiter,
-                bank_cache=self._bank_disclosure_cache,
-                as_of=req.as_of,
-                cache_only=req.cache_only,
-                policy=self._policy,
-                transport=self._sec_transport,
-                stream_transport=self._sec_stream,
-            )
+            selection: dict[str, Any] = {}
+            try:
+                disclosure, _ = fetch_bank_disclosure_snapshot(
+                    snap=snap,
+                    selection_status=selection,
+                    user_agent=self._sec_ua or 'ForesightNine/1.0 research@foresightnine.local',
+                    limiter=events_limiter,
+                    bank_cache=self._bank_disclosure_cache,
+                    as_of=req.as_of,
+                    cache_only=req.cache_only,
+                    policy=self._policy,
+                    transport=self._sec_transport,
+                    stream_transport=self._sec_stream,
+                )
+            except SecPacingError as error:
+                selection['status'] = error.reason
+                disclosure = None
+            gaps = [*selection.get('gaps', []), *(['security_price_identity_unverified'] if known_cik else [])]
             if disclosure is None:
+                member_results.append(PeerSymbolResult(symbol=sym, status='unavailable', cik=cik, identity_source=identity,
+                    reason=selection.get('status', 'bank_disclosure_unavailable'), gaps=gaps))
                 continue
+            member_results.append(PeerSymbolResult(symbol=sym, status='ok', cik=cik, identity_source=identity, gaps=gaps))
             diag = evaluate_bank_diagnostics(disclosure, as_of=req.as_of)
             val = evaluate_bank_valuation(
                 disclosure,
@@ -2396,8 +2423,11 @@ class FinDataToolbox:
                 'reason': 'financial_sic_mixed',
                 'message': f"US bank peer comparison requires all peers to pass V4a bank qualification; non-bank issuers: {', '.join(non_bank_syms)}",
             })
-        if len(bank_rows) < 2:
-            return FinToolOutcome({'status': 'unavailable', 'reason': 'sec_snapshots_unavailable', 'message': 'Could not load at least 2 qualified V4a bank snapshots.'})
+        represented = [member.model_dump(mode='json', exclude_none=True) for member in member_results]
+        if not bank_rows:
+            return FinToolOutcome({'status': 'unavailable', 'reason': 'sec_snapshots_unavailable',
+                'message': 'Could not load any qualified bank disclosures.', 'symbol_results': represented})
+        comparison_partial = len(bank_rows) < 2 or any(member.status == 'unavailable' for member in member_results)
 
         matrix = assemble_bank_peer_matrix(
             primary_symbol=prim,
@@ -2424,6 +2454,8 @@ class FinDataToolbox:
             )
         lines_txt.append("")
         lines_txt.append(f"## Bank Peer Medians: {json.dumps(matrix.bank_peer_medians, ensure_ascii=False)}")
+        lines_txt.append(f"Metric sample counts: {json.dumps(matrix.bank_metric_sample_counts, ensure_ascii=False)}")
+        lines_txt.append(f"Member results: {json.dumps(represented, ensure_ascii=False)}")
         digest_text = "\n".join(lines_txt)
         digest_sha = sha256(digest_text.encode('utf-8')).hexdigest()
         pub_dt = datetime(ref_date.year, ref_date.month, ref_date.day, tzinfo=timezone.utc)
@@ -2456,12 +2488,14 @@ class FinDataToolbox:
 
         return FinToolOutcome(
             {
-                'status': 'ok',
+                'status': 'partial' if comparison_partial else 'ok',
                 'source_id': source.source_id,
                 'title': source.title,
                 'primary_symbol': matrix.primary_symbol,
                 'primary_coordinate_summary': matrix.primary_coordinate_summary,
                 'bank_peer_medians': matrix.bank_peer_medians,
+                'bank_metric_sample_counts': matrix.bank_metric_sample_counts,
+                'symbol_results': represented,
                 'bank_gordon_assumptions': matrix.bank_gordon_assumptions,
                 'primary_valuation': primary_val.model_dump(mode='json', exclude_none=True) if primary_val else None,
                 'bank_companies': [b.model_dump(mode='json', exclude_none=True) for b in matrix.bank_companies],

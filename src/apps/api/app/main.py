@@ -4180,6 +4180,11 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
         allowed_hosts = fetch_allowed_hosts()
         retrieval_active = retrieval_permitted and topic.request.as_of is None and request.max_cost_usd is None
         capabilities: dict[str, Any] = {
+            'source_only_text': (
+                request.discover_sources is False and not retrieval_permitted
+                and request.max_search_calls == 0 and bool(sources)
+                and all(len(s.text) <= 16_000 and s.response_content_type != 'application/pdf' for s in sources)
+            ),
             'search_available': bool(run_news_providers),
             'news_search_available': bool(run_news_providers),
             'search_library_available': True,
@@ -4385,6 +4390,8 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
         if admitted_continuation.get('runtime') is not None:
             resumed = admitted_continuation['runtime']
             resumed.pop('clarification', None)
+            if not resumed.get('submission'):
+                resumed['prior_parent_version_id'] = request.parent_version_id
             if (resumed.get('stopped') == 'no_progress'
                     and TURN_RECORDS[identity[-1]]['sequence'] > resumed.get('model_instruction_sequence', 0)):
                 resumed.pop('stopped', None)
@@ -4665,11 +4672,16 @@ def get_research_recovery_status(topic_id: str, operation_id: str, http_request:
                 provider.policy = replace(provider.policy, max_input_tokens=saved_request.max_input_tokens_per_call)
             sources = [research_sources.get(account.account_id, row['source_id']) for row in checkpoint['_sources']]
             question = saved_request.question_override or topic.request.question or DOCUMENT_OVERVIEW_QUESTION
+            from .research_historical_calculations import saved_historical_binding_valid
+            submission = checkpoint.get('submission') or {}
             if (inputs.get('runtime_binding') != _runtime_provider_binding(provider, http_request)
                 or _stored_form(checkpoint['_sources']) != _stored_form(_research_source_fingerprints(sources))
                 or inputs.get('question_sha256') != sha256(question.encode('utf-8')).hexdigest()
                 or inputs.get('scope_sha256') != (sha256(topic.request.scope.encode('utf-8')).hexdigest() if topic.request.scope else None)
                 or inputs.get('as_of') != (topic.request.as_of.isoformat() if topic.request.as_of else None)
+                or (submission.get('status') == 'completed' and not saved_historical_binding_valid(
+                    question, checkpoint, {s.source_id: s for s in sources}, topic.request.as_of,
+                    parent_version_id=inputs['parent_version_id']))
                 or (latest.version_id != inputs['parent_version_id'] and
                     (latest.review != 'draft' or _agent_turn_for(latest, operation_id) is None))):
                 reason = 'changed'
@@ -4755,11 +4767,15 @@ def _continue_research_for_account(topic_id: str, operation_id: str, response: R
     try:
         continuation_request = ResearchRunRequest.model_validate(inputs['runtime_request'])
         source_ids = [item['source_id'] for item in checkpoint['_sources']]
-        for source_id in source_ids:
-            research_sources.get(account.account_id, source_id)
+        source_by_id = {sid: research_sources.get(account.account_id, sid) for sid in source_ids}
     except (ValueError, TypeError, KeyError, SourceNotFound) as error:
         raise ApiProblem(409, 'lifecycle_conflict', 'The saved runtime inputs are unavailable.') from error
     parent = topic.versions[-1]
+    from .research_historical_calculations import saved_historical_binding_valid
+    if (checkpoint.get('submission') or {}).get('status') == 'completed' and not saved_historical_binding_valid(
+        inputs['question'], checkpoint, source_by_id, topic.request.as_of, parent_version_id=inputs['parent_version_id'],
+    ):
+        raise ApiProblem(409, 'lifecycle_conflict', 'The saved historical calculation no longer matches the request or source.')
     saved_turn = _agent_turn_for(parent, operation_id)
     if checkpoint.get('submission') and saved_turn is not None and saved_turn.status == 'completed':
         raise ApiProblem(409, 'lifecycle_conflict', 'This research submission was already saved.')
@@ -4967,6 +4983,14 @@ def _reconcile_research_attempt(operation_id: str, work: dict, *, now: datetime 
                 except SourceNotFound:
                     current_sources = []
                 if _stored_form(source_records) != _stored_form(_research_source_fingerprints(current_sources)):
+                    _update_turn_status(topic_id, operation_id, 'failed')
+                    RESEARCH_WORK.delete(operation_id)
+                    return
+                from .research_historical_calculations import saved_historical_binding_valid
+                if (cp.get('submission') or {}).get('status') == 'completed' and not saved_historical_binding_valid(
+                    inputs['question'], cp, {s.source_id: s for s in current_sources}, topic.request.as_of,
+                    parent_version_id=inputs['parent_version_id'],
+                ):
                     _update_turn_status(topic_id, operation_id, 'failed')
                     RESEARCH_WORK.delete(operation_id)
                     return
@@ -9077,6 +9101,7 @@ class PeerCompareApiRequest(BaseModel):
 
     primary_symbol: str = Field(min_length=1, max_length=16)
     symbols: list[str] | None = Field(default=None, max_length=6)
+    symbol_ciks: dict[str, str] | None = None
     as_of: date | None = None
     cache_only: bool = False
     exclude_non_comparable_from_median: bool = True
@@ -9413,6 +9438,7 @@ def _run_peer_compare_core(
     bank_coe_pct: Decimal = Decimal("10.0"),
     bank_terminal_g_pct: Decimal = Decimal("3.0"),
     hook_dict: Mapping[str, Any] | None = None,
+    symbol_ciks: Mapping[str, str] | None = None,
 ) -> PeerComparisonMatrix:
     t0 = monotonic()
     hooks = hook_dict or {}
@@ -9428,10 +9454,14 @@ def _run_peer_compare_core(
     cache_hits = 0
     cache_misses = 0
     loaded_by_sym: dict[str, tuple[Any, Any, Decimal | None]] = {}
+    unverified_quote_symbols: set[str] = set()
+    symbol_outcomes: dict[str, dict[str, Any]] = {}
+    source_errors: list[SecPacingError] = []
 
     def _load_one(sym: str) -> tuple[str, Any, Any, Decimal | None, bool]:
         snap, hit = load_or_fetch_company_snapshot(
             symbol=sym,
+            cik=(symbol_ciks or {}).get(sym),
             user_agent=user_agent,
             limiter=limiter,
             snapshot_cache=snap_cache,
@@ -9443,7 +9473,12 @@ def _run_peer_compare_core(
         )
         if snap is None:
             return sym, None, None, None, False
-        if "quote_resolver" in hooks and callable(hooks["quote_resolver"]):
+        # An explicit CIK resolves the issuer, but by itself cannot assert that
+        # the submitted ticker is the same security at the requested date.
+        if (symbol_ciks or {}).get(sym) and not (manual_prices or {}).get(sym):
+            unverified_quote_symbols.add(sym)
+            p_dec, p_date, p_src = None, None, None
+        elif "quote_resolver" in hooks and callable(hooks["quote_resolver"]):
             p_dec, p_date, p_src = hooks["quote_resolver"](sym, as_of)
         else:
             p_dec, p_date, p_src = _resolve_peer_quote_usd(
@@ -9475,8 +9510,8 @@ def _run_peer_compare_core(
 
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=min(4, len(symbols))) as pool:
-        futs = [pool.submit(_load_one, s) for s in symbols]
-        for fut in futs:
+        futs = {pool.submit(_load_one, symbol): symbol for symbol in symbols}
+        for fut, symbol in futs.items():
             try:
                 sym_k, snap_obj, m_row, px_val, is_hit = fut.result()
                 if m_row is not None and snap_obj is not None:
@@ -9485,10 +9520,41 @@ def _run_peer_compare_core(
                         cache_hits += 1
                     else:
                         cache_misses += 1
+                else:
+                    symbol_outcomes[sym_k] = {"symbol": sym_k, "status": "unavailable", "reason": "snapshot_unavailable"}
             except SecPacingError as err:
-                if err.reason == "ticker_not_found":
-                    continue
-                raise _handle_sec_pacing_error(err) from err
+                symbol_outcomes[symbol] = {"symbol": symbol, "status": "unavailable", "reason": err.reason}
+                if err.reason != "ticker_not_found":
+                    source_errors.append(err)
+
+    if not loaded_by_sym and source_errors:
+        raise _handle_sec_pacing_error(source_errors[0]) from source_errors[0]
+
+    seen_ciks: dict[str, str] = {}
+    for sym in symbols:
+        if sym not in loaded_by_sym:
+            continue
+        cik_key = cik10(loaded_by_sym[sym][0].cik)
+        if cik_key in seen_ciks:
+            del loaded_by_sym[sym]
+            symbol_outcomes[sym] = {"symbol": sym, "status": "duplicate", "cik": cik_key, "duplicate_of": seen_ciks[cik_key]}
+        else:
+            seen_ciks[cik_key] = sym
+            symbol_outcomes[sym] = {
+                "symbol": sym, "status": "ok", "cik": cik_key,
+                **({"gaps": ["security_price_identity_unverified"]} if sym in unverified_quote_symbols else {}),
+            }
+    from .research_peer_compare import PeerSymbolResult
+
+    def member_results() -> list[PeerSymbolResult]:
+        results = []
+        for symbol in symbols:
+            outcome = symbol_outcomes[symbol]
+            identity_source = None
+            if outcome.get("cik"):
+                identity_source = "caller_cik" if (symbol_ciks or {}).get(symbol) else "current_ticker_index"
+            results.append(PeerSymbolResult.model_validate({**outcome, "identity_source": identity_source}))
+        return results
 
     ordered_snaps = [loaded_by_sym[s][0] for s in symbols if s in loaded_by_sym]
     ordered_rows = [loaded_by_sym[s][1] for s in symbols if s in loaded_by_sym]
@@ -9498,23 +9564,31 @@ def _run_peer_compare_core(
     all_bank_v4a = bool(ordered_snaps) and all(q.is_bank_v4a for q in quals)
 
     if all_bank_v4a:
+        bank_selection_status: dict[str, dict[str, Any]] = {}
         def _load_bank_metric(idx_item: tuple[Any, Decimal | None]) -> PeerBankMetrics | None:
             sn, px_d = idx_item
             disc_loader = hooks.get("disclosure_loader")
-            if callable(disc_loader):
-                disc, bhit = disc_loader(sn, as_of=as_of, cache_only=cache_only)
-            else:
-                disc, bhit = fetch_bank_disclosure_snapshot(
-                    snap=sn,
-                    user_agent=user_agent,
-                    limiter=limiter,
-                    bank_cache=bank_cache,
-                    as_of=as_of,
-                    cache_only=cache_only,
-                    policy=policy,
-                    transport=transport,
-                    stream_transport=stream_transport,
-                )
+            selection_info: dict[str, Any] = {}
+            bank_selection_status[sn.cik] = selection_info
+            try:
+                if callable(disc_loader):
+                    disc, _ = disc_loader(sn, as_of=as_of, cache_only=cache_only)
+                else:
+                    disc, _ = fetch_bank_disclosure_snapshot(
+                        snap=sn,
+                        selection_status=selection_info,
+                        user_agent=user_agent,
+                        limiter=limiter,
+                        bank_cache=bank_cache,
+                        as_of=as_of,
+                        cache_only=cache_only,
+                        policy=policy,
+                        transport=transport,
+                        stream_transport=stream_transport,
+                    )
+            except SecPacingError as error:
+                selection_info.update(status=error.reason)
+                return None
             if disc is None:
                 return None
             diag = evaluate_bank_diagnostics(disc, as_of=as_of)
@@ -9567,25 +9641,35 @@ def _run_peer_compare_core(
             )
 
         with ThreadPoolExecutor(max_workers=min(4, len(ordered_snaps))) as bpool:
-            bank_rows = [r for r in bpool.map(_load_bank_metric, zip(ordered_snaps, ordered_prices)) if r is not None]
-        if len(bank_rows) == len(ordered_snaps):
-            elapsed_ms = int((monotonic() - t0) * 1000)
-            return assemble_bank_peer_matrix(
-                primary_symbol=primary_symbol,
-                rows=ordered_rows,
-                bank_rows=bank_rows,
-                tbvps_display_mode=tbvps_basis,
-                coe_pct=bank_coe_pct,
-                terminal_g_pct=bank_terminal_g_pct,
-                as_of=as_of,
-                exclude_non_comparable_from_median=exclude_non_comparable_from_median,
-                cache_hits=cache_hits,
-                cache_misses=cache_misses,
-                elapsed_ms=elapsed_ms,
-            )
+            bank_results = list(bpool.map(_load_bank_metric, zip(ordered_snaps, ordered_prices)))
+        bank_rows = [r for r in bank_results if r is not None]
+        for sn, row in zip(ordered_snaps, bank_results):
+            if row is None:
+                for sym in symbols:
+                    if sym in loaded_by_sym and loaded_by_sym[sym][0] is sn:
+                        selection = bank_selection_status[sn.cik]
+                        symbol_outcomes[sym].update(
+                            status="unavailable", reason=selection.get("status", "bank_disclosure_unavailable"),
+                            gaps=[*symbol_outcomes[sym].get("gaps", []), *selection.get("gaps", [])],
+                        )
+        elapsed_ms = int((monotonic() - t0) * 1000)
+        matrix = assemble_bank_peer_matrix(
+            primary_symbol=primary_symbol,
+            rows=ordered_rows,
+            bank_rows=bank_rows,
+            tbvps_display_mode=tbvps_basis,
+            coe_pct=bank_coe_pct,
+            terminal_g_pct=bank_terminal_g_pct,
+            as_of=as_of,
+            exclude_non_comparable_from_median=exclude_non_comparable_from_median,
+            cache_hits=cache_hits,
+            cache_misses=cache_misses,
+            elapsed_ms=elapsed_ms,
+        )
+        return matrix.model_copy(update={"symbol_results": member_results()})
 
     elapsed_ms = int((monotonic() - t0) * 1000)
-    return assemble_peer_matrix(
+    matrix = assemble_peer_matrix(
         primary_symbol=primary_symbol,
         rows=ordered_rows,
         as_of=as_of,
@@ -9594,6 +9678,7 @@ def _run_peer_compare_core(
         cache_misses=cache_misses,
         elapsed_ms=elapsed_ms,
     )
+    return matrix.model_copy(update={"symbol_results": member_results()})
 
 
 @app.post(
@@ -9618,6 +9703,8 @@ def compare_research_peers(
     if prim not in raw_syms:
         raw_syms = [prim, *raw_syms]
     symbols = list(dict.fromkeys(raw_syms))[:6]
+    if any(not re.fullmatch(r"[0-9]{1,10}", v) for v in (request.symbol_ciks or {}).values()):
+        raise ApiProblem(422, "invalid_request", "symbol_ciks values must be numeric SEC CIKs of at most 10 digits.")
     if len(symbols) < 2:
         raise ApiProblem(422, "invalid_request", "At least 2 unique symbols are required for peer comparison.")
     try:
@@ -9634,6 +9721,7 @@ def compare_research_peers(
         account_id=account.account_id,
         primary_symbol=prim,
         symbols=symbols,
+        symbol_ciks={k.strip().upper(): v for k, v in (request.symbol_ciks or {}).items()},
         as_of=request.as_of,
         cache_only=request.cache_only,
         exclude_non_comparable_from_median=request.exclude_non_comparable_from_median,
@@ -9886,12 +9974,14 @@ def _run_bank_analyze_core(
         )
 
     disc_loader = hooks.get("disclosure_loader")
+    selection: dict[str, Any] = {}
     if callable(disc_loader):
         disclosure, hit = disc_loader(snap, as_of=as_of, cache_only=cache_only, force_refresh=force_refresh)
     else:
         try:
             disclosure, hit = fetch_bank_disclosure_snapshot(
                 snap=snap,
+                selection_status=selection,
                 user_agent=user_agent,
                 limiter=limiter,
                 bank_cache=bank_cache,
@@ -9905,10 +9995,17 @@ def _run_bank_analyze_core(
         except SecPacingError as err:
             raise _handle_sec_pacing_error(err) from err
     if disclosure is None:
-        raise ApiProblem(404, "not_found", f"Bank disclosure snapshot unavailable for {sym_u}.")
+        if selection.get("status") == "partial":
+            raise ApiProblem(503, "internal_error", f"Historical SEC submissions could not be verified for {sym_u}.",
+                retryable=True, details=[ErrorDetail(location="sec_edgar", message=g) for g in selection.get("gaps", [])])
+        reason = selection.get("status", "bank_disclosure_unavailable")
+        raise ApiProblem(404, "not_found", f"Bank disclosure snapshot unavailable for {sym_u}.",
+            details=[ErrorDetail(location="sec_edgar", message=reason)])
 
     manual_map = {sym_u: manual_price} if manual_price else None
-    if callable(hooks.get("quote_resolver")):
+    if cik_norm and not manual_map:
+        p_dec = None
+    elif callable(hooks.get("quote_resolver")):
         p_dec, _p_dt, _p_src = hooks["quote_resolver"](sym_u, as_of)
     else:
         p_dec, _p_dt, _p_src = _resolve_peer_quote_usd(

@@ -95,6 +95,7 @@ def _structured_partial_observations(state: Mapping[str, Any], sources: Mapping[
     verified_calculations = set()
     lines = []
     seen = set()
+    excerpts = []
     for fact in facts:
         sid = fact.get('source_id')
         source = sources.get(sid)
@@ -120,11 +121,18 @@ def _structured_partial_observations(state: Mapping[str, Any], sources: Mapping[
         # adjacent condition is not silently presented as absent.
         read = max(ranges, key=lambda r: min(end + 150, r['end']) - max(start - 150, r['start']))
         left, right = max(read['start'], start - 150), min(read['end'], end + 150)
-        context = source.text[left:right].replace('\n', ' ')
-        key = (sid, left, right)
-        if key not in seen:
-            lines.append(f"[{sid} {left}:{right}] “{context}”")
-            seen.add(key)
+        excerpts.append((sid, left, right))
+    # Merge only overlapping ranges from the same source. This retains all
+    # surrounding conditions while avoiding repeated passages for nearby facts.
+    merged = []
+    for sid, left, right in sorted(excerpts):
+        if merged and merged[-1][0] == sid and left <= merged[-1][2]:
+            merged[-1] = (sid, merged[-1][1], max(right, merged[-1][2]))
+        else:
+            merged.append((sid, left, right))
+    for sid, left, right in merged:
+        context = sources[sid].text[left:right].replace('\n', ' ')
+        lines.append(f"[{sid} {left}:{right}] “{context}”")
     safe_ids = {f['fact_id'] for f in selected}
     # Shared inputs do not imply that a historical calculation answers this
     # question. Prior calculations must be selected by their own identity.
@@ -140,7 +148,9 @@ def _structured_partial_observations(state: Mapping[str, Any], sources: Mapping[
             continue
         if calc.get('calculation_id'):
             verified_calculations.add(calc['calculation_id'])
-        line = f"{calc.get('formula_id')}: {calc.get('value')} {calc.get('unit') or ''} ({', '.join(ids)})".strip()
+        operands = ', '.join(f"{i.get('period') or '?'}: {i.get('value')} {i.get('unit') or ''} [{i.get('fact_id')}]".strip()
+                             for i in calc.get('inputs', []) if isinstance(i, Mapping))
+        line = f"{calc.get('formula_id')}: {calc.get('value')} {calc.get('unit') or ''} ({', '.join(ids)}) — {operands}".strip()
         if line not in seen:
             lines.append(line)
             seen.add(line)

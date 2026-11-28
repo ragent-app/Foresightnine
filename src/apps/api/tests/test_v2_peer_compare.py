@@ -511,6 +511,7 @@ def test_v2_api_suggest_groups_compare_and_brief_end_to_end(monkeypatch: Any) ->
             companyfacts_doc=cf,
         )
         api_main.PEER_COMPANY_SNAPSHOTS.put(f"snap:{cik}", snap.model_dump(mode="json"))
+        api_main.PEER_COMPANY_SNAPSHOTS.put(f"sym:{sym}", {"symbol": sym, "cik": cik})
 
     class _FakeBriefRunner:
         def invoke(self, _req: Any) -> Any:

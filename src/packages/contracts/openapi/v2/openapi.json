@@ -1296,11 +1296,12 @@
             "title": "Rwa Standardized Usd"
           },
           "schema_version": {
-            "default": "v4a.3",
+            "default": "v4a.4",
             "enum": [
               "v4a.1",
               "v4a.2",
-              "v4a.3"
+              "v4a.3",
+              "v4a.4"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -7670,6 +7671,16 @@
       "ParsedHtmlTable": {
         "additionalProperties": false,
         "properties": {
+          "header_rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Header Rows",
+            "type": "array"
+          },
           "headers": {
             "items": {
               "type": "string"
@@ -7695,6 +7706,16 @@
               "type": "array"
             },
             "title": "Rows",
+            "type": "array"
+          },
+          "structured_rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Structured Rows",
             "type": "array"
           },
           "title": {
@@ -8750,6 +8771,20 @@
             "title": "Primary Symbol",
             "type": "string"
           },
+          "symbol_ciks": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Ciks"
+          },
           "symbols": {
             "anyOf": [
               {
@@ -8875,6 +8910,13 @@
             ],
             "title": "Bank Gordon Assumptions"
           },
+          "bank_metric_sample_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Bank Metric Sample Counts",
+            "type": "object"
+          },
           "bank_peer_medians": {
             "anyOf": [
               {
@@ -8962,6 +9004,13 @@
             "title": "Peer Medians",
             "type": "object"
           },
+          "peer_metric_sample_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Peer Metric Sample Counts",
+            "type": "object"
+          },
           "primary_coordinate_summary": {
             "default": "",
             "title": "Primary Coordinate Summary",
@@ -8990,6 +9039,13 @@
             "title": "Reverse Dcf Assumptions",
             "type": "string"
           },
+          "symbol_results": {
+            "items": {
+              "$ref": "#/components/schemas/PeerSymbolResult"
+            },
+            "title": "Symbol Results",
+            "type": "array"
+          },
           "tbvps_display_mode": {
             "default": "reported_market_convention",
             "enum": [
@@ -9004,6 +9060,85 @@
           "primary_symbol"
         ],
         "title": "PeerComparisonMatrix",
+        "type": "object"
+      },
+      "PeerSymbolResult": {
+        "additionalProperties": false,
+        "properties": {
+          "cik": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cik"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Of"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "identity_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "caller_cik",
+                  "current_ticker_index"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity Source"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable",
+              "duplicate"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "status"
+        ],
+        "title": "PeerSymbolResult",
         "type": "object"
       },
       "PeriodFinancials": {

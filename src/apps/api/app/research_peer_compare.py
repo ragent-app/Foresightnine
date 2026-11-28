@@ -408,11 +408,22 @@ class PeerBankMetrics(_FrozenPeerModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class PeerSymbolResult(_FrozenPeerModel):
+    symbol: str
+    status: Literal["ok", "unavailable", "duplicate"]
+    reason: str | None = None
+    cik: str | None = None
+    identity_source: Literal["caller_cik", "current_ticker_index"] | None = None
+    duplicate_of: str | None = None
+    gaps: list[str] = Field(default_factory=list)
+
+
 class PeerComparisonMatrix(_FrozenPeerModel):
     """Complete 0-LLM Layer 1 peer comparison output."""
 
     comparison_id: str = Field(default_factory=lambda: _new_id("cmp"))
     primary_symbol: str
+    symbol_results: list[PeerSymbolResult] = Field(default_factory=list)
     as_of: str | None = None
     exclude_non_comparable_from_median: bool = True
     reverse_dcf_assumptions: str = "Uniform WACC 10.0% / Terminal Growth 3.0% / 5Y explicit horizon (excludes company-specific beta)"
@@ -420,8 +431,10 @@ class PeerComparisonMatrix(_FrozenPeerModel):
     bank_basis_validation_version: str | None = None
     companies: list[PeerCompanyMetrics] = Field(default_factory=list)
     peer_medians: dict[str, str | None] = Field(default_factory=dict)
+    peer_metric_sample_counts: dict[str, int] = Field(default_factory=dict)
     bank_companies: list[PeerBankMetrics] | None = None
     bank_peer_medians: dict[str, str | None] | None = None
+    bank_metric_sample_counts: dict[str, int] = Field(default_factory=dict)
     bank_gordon_assumptions: str | None = None
     tbvps_display_mode: Literal["reported_market_convention", "xbrl_standardized"] = "reported_market_convention"
     comparability_warnings: list[ComparabilityWarning] = Field(default_factory=list)
@@ -790,7 +803,7 @@ def load_or_fetch_company_snapshot(
             if isinstance(hit, Mapping):
                 snap = PeerCompanySnapshot.model_validate(hit)
                 if snap.projection_version >= min_projection_version:
-                    return snap, True
+                    return snap.model_copy(update={"symbol": sym_u}), True
             return None, False
         # Avoid full-table scan when ticker map already has CIK in memory
         with _TICKER_MAP_LOCK:
@@ -802,7 +815,7 @@ def load_or_fetch_company_snapshot(
                 if isinstance(hit, Mapping):
                     snap = PeerCompanySnapshot.model_validate(hit)
                     if snap.projection_version >= min_projection_version:
-                        return snap, True
+                        return snap.model_copy(update={"symbol": sym_u}), True
         # O(1) symbol -> cik pointer written on snapshot save
         sym_alias = snapshot_cache.get(f"sym:{sym_u}")
         if isinstance(sym_alias, Mapping) and isinstance(sym_alias.get("cik"), str):
@@ -810,7 +823,7 @@ def load_or_fetch_company_snapshot(
             if isinstance(hit, Mapping):
                 snap = PeerCompanySnapshot.model_validate(hit)
                 if snap.projection_version >= min_projection_version:
-                    return snap, True
+                    return snap.model_copy(update={"symbol": sym_u}), True
             return None, False
         # Never full-table scan Postgres in cache_only mode; allow lightweight scan only on small InMemory test repos
         from .storage import InMemoryDocumentRepository
@@ -819,7 +832,7 @@ def load_or_fetch_company_snapshot(
                 if isinstance(val, Mapping) and str(val.get("symbol") or "").upper() == sym_u:
                     snap = PeerCompanySnapshot.model_validate(val)
                     if snap.projection_version >= min_projection_version:
-                        return snap, True
+                        return snap.model_copy(update={"symbol": sym_u}), True
         return None, False
 
     if cik is None:
@@ -861,7 +874,7 @@ def load_or_fetch_company_snapshot(
             if cached_snap.projection_version >= _CURRENT_PROJECTION_VERSION and (
                 latest_acc is None or cached_snap.latest_periodic_accession == latest_acc
             ):
-                return cached_snap, True
+                return cached_snap.model_copy(update={"symbol": sym_u}), True
 
     # Gate 2: per-CIK Singleflight + BoundedSemaphore(2) streaming companyfacts parse
     with _singleflight_lock(cik_norm):
@@ -873,7 +886,7 @@ def load_or_fetch_company_snapshot(
                 if cached_snap.projection_version >= _CURRENT_PROJECTION_VERSION and (
                     latest_acc is None or cached_snap.latest_periodic_accession == latest_acc
                 ):
-                    return cached_snap, True
+                    return cached_snap.model_copy(update={"symbol": sym_u}), True
 
         url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik_norm}.json"
         from .fin_data.adapters.sec_events.pacing import sec_get_to_tempfile
@@ -960,8 +973,12 @@ def load_or_fetch_company_snapshot(
             del cf_doc
 
         if snapshot_cache is not None:
-            snapshot_cache.put(cache_key, snap.model_dump(mode="json"))
-            snapshot_cache.put(f"sym:{sym_u}", {"cik": cik_norm, "symbol": sym_u})
+            # A caller's historical alias can label their response, while the
+            # shared ticker index is populated only by SEC ticker resolution.
+            cache_snapshot = snap if cik is None else snap.model_copy(update={"symbol": ""})
+            snapshot_cache.put(cache_key, cache_snapshot.model_dump(mode="json"))
+            if cik is None:
+                snapshot_cache.put(f"sym:{sym_u}", {"cik": cik_norm, "symbol": sym_u})
         return snap, False
 
 
@@ -1511,9 +1528,6 @@ def assemble_peer_matrix(
 
     # Compute peer medians (respecting exclude_non_comparable_from_median)
     median_pool = [r for r in rows if (r.is_comparable_for_median or not exclude_non_comparable_from_median)]
-    if not median_pool:
-        median_pool = list(rows)
-
     all_metric_keys = (*_HIGHER_IS_BETTER, *_LOWER_IS_CHEAPER)
     medians_dec: dict[str, Decimal | None] = {}
     medians_str: dict[str, str | None] = {}
@@ -1550,7 +1564,7 @@ def assemble_peer_matrix(
         enriched_rows.append(r.model_copy(update={"ranks": ranks, "vs_median": vs_med}))
 
     # Build 1-line primary coordinate summary & stable Direction B WatchTrigger metric_keys
-    prim_row = next((r for r in enriched_rows if r.symbol == prim_u), enriched_rows[0] if enriched_rows else None)
+    prim_row = next((r for r in enriched_rows if r.symbol == prim_u), None)
     coord_bits: list[str] = []
     trigger_metrics: dict[str, str | None] = {
         "peer_reverse_dcf_spread_bps": None,
@@ -1575,7 +1589,7 @@ def assemble_peer_matrix(
                 trigger_metrics["peer_reverse_dcf_spread_bps"] = format(bps, "f")
                 label = "溢价" if bps >= 0 else "折价"
                 coord_bits.append(f"Reverse-DCF 隐含增速较中位数{label} {bps:+} bps")
-    coord_summary = " · ".join(coord_bits) if coord_bits else f"{prim_u} 同业坐标已计算（{len(enriched_rows)} 家）"
+    coord_summary = " · ".join(coord_bits) if coord_bits else (f"{prim_u} 同业坐标已计算（{len(enriched_rows)} 家）" if prim_row else f"{prim_u} 数据不可用；可用同业 {len(enriched_rows)} 家")
 
     return PeerComparisonMatrix(
         primary_symbol=prim_u,
@@ -1583,6 +1597,7 @@ def assemble_peer_matrix(
         exclude_non_comparable_from_median=exclude_non_comparable_from_median,
         companies=enriched_rows,
         peer_medians=medians_str,
+        peer_metric_sample_counts={mk: sum(_dec(getattr(r, mk, None)) is not None for r in median_pool) for mk in all_metric_keys},
         comparability_warnings=warnings,
         primary_coordinate_summary=coord_summary,
         primary_watch_trigger_metrics=trigger_metrics,
@@ -1665,7 +1680,7 @@ def assemble_bank_peer_matrix(
                 vs_med[mk] = f"{diff:+.0f}" if mk == "cet1_buffer_bps" else f"{diff:+.2f}"
         enriched_bank.append(br.model_copy(update={"ranks": ranks, "vs_median": vs_med}))
 
-    prim_b = next((r for r in enriched_bank if r.symbol == prim_u), enriched_bank[0] if enriched_bank else None)
+    prim_b = next((r for r in enriched_bank if r.symbol == prim_u), None)
     coord_bits: list[str] = []
     trig: dict[str, str | None] = {
         "peer_ptbv_vs_median_x": None,
@@ -1693,6 +1708,7 @@ def assemble_bank_peer_matrix(
             "bank_basis_validation_version": BANK_VALUATION_VERSION,
             "bank_companies": enriched_bank,
             "bank_peer_medians": medians_str,
+            "bank_metric_sample_counts": {mk: sum(_dec(getattr(r, mk, None)) is not None for r in bank_rows) for mk in all_keys},
             "bank_gordon_assumptions": (
                 f"Gordon P/TBV=(ROTCE-g)/(K_e-g) | Uniform K_e={_fmt_dec(coe_pct, 1)}%, "
                 f"g={_fmt_dec(terminal_g_pct, 1)}%, TBVPS={tbvps_display_mode}"
