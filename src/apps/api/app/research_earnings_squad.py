@@ -59,6 +59,7 @@ from .model_protocol import ModelToolCall, ModelToolDefinition, ModelUsage
 from .phase3 import ProviderFailure
 from .research_budget import ResearchExecutionBudget
 from .research_coordinator import ResearchExecutionContext
+from .research_sector_plugins import SECTOR_METHODS, SectorPluginId, qualified_method
 from .research_earnings_diagnostics import (
     DiagnosticFlag,
     EarningsQualityDiagnosticsResult,
@@ -1234,8 +1235,8 @@ def _resolve_method_pack_context_cached(
 ) -> dict[str, Any]:
     """Resolve and cache L1 earnings backbone + L2 industry/sector KPI pack (D2 plugin-aware)."""
     sector = evaluate_sec_sic_gate(sic_key)
-    bank_plugin_active = active_sector_plugin == "us_large_bank_v4a"
-    if sector.is_gated and not bank_plugin_active:
+    method = qualified_method(active_sector_plugin, sector.sic_code)
+    if sector.is_gated and method is None:
         return {
             "l1_pack_id": "earnings_review",
             "l2_pack_id": None,
@@ -1245,8 +1246,10 @@ def _resolve_method_pack_context_cached(
         }
 
     matched_l2: str | None = preferred_pack_id
-    if bank_plugin_active and not matched_l2:
-        matched_l2 = "kpi_us_large_banks"
+    if method:
+        matched_l2 = method.pack_id
+    elif any(matched_l2 == entry.pack_id for entry in SECTOR_METHODS.values()):
+        matched_l2 = None
     composed: Any = None
     rm_loaded = False
     try:
@@ -1273,8 +1276,11 @@ def _resolve_method_pack_context_cached(
                 matched_l2 = pack_id
                 break
 
-    if bank_plugin_active:
-        reason = f"V4a US Major Bank Plugin activated ({active_sector_plugin}); attached L2 pack {matched_l2}."
+    if method and composed is None:
+        matched_l2 = None
+        reason = f"Method pack for {active_sector_plugin} is unavailable."
+    elif method:
+        reason = f"Qualified sector plugin {active_sector_plugin} selected L2 pack {matched_l2}."
     else:
         reason = (
             f"Matched L2 industry pack {matched_l2} for SIC {sector.sic_code}."
@@ -1285,7 +1291,7 @@ def _resolve_method_pack_context_cached(
         "l1_pack_id": "earnings_review",
         "l2_pack_id": matched_l2,
         "reason": reason,
-        "recommended_alternatives": list(sector.recommended_alternatives) if bank_plugin_active else [],
+        "recommended_alternatives": list(sector.recommended_alternatives) if method else [],
         "composed_pack": composed,
     }
 
@@ -3143,17 +3149,15 @@ def _render_l1_l2_pack_for_worker(
 ) -> dict[str, Any]:
     """Resolve and render L1 (earnings_review) + L2 (kpi_*) checklists & KPIs for Stage 2 workers."""
     plugin = getattr(snapshot.sector_applicability, "active_sector_plugin", None)
-    bank_plugin_active = plugin == "us_large_bank_v4a"
-    effective_preferred = (
-        (l2_pack_id or "kpi_us_large_banks")
-        if bank_plugin_active
-        else (None if snapshot.sector_applicability.is_gated else l2_pack_id)
-    )
     sic_key = str(snapshot.sic_code).strip() if snapshot.sic_code is not None else None
+    method = qualified_method(plugin, sic_key)
+    effective_preferred = l2_pack_id
+    if snapshot.sector_applicability.is_gated:
+        effective_preferred = method.pack_id if method else None
     cached = _render_l1_l2_pack_cached(
         sic_key,
         effective_preferred,
-        snapshot.sector_applicability.is_gated and not bank_plugin_active,
+        snapshot.sector_applicability.is_gated and method is None,
         plugin,
     )
     return {**cached, "worker_role": worker_role}
@@ -5159,7 +5163,7 @@ class EarningsSquadOrchestrator:
                             sector_app = sector_app.model_copy(
                                 update={
                                     "bank_subtype": qual.bank_subtype,
-                                    "active_sector_plugin": "us_large_bank_v4a",
+                                    "active_sector_plugin": SectorPluginId.US_LARGE_BANK.value,
                                 }
                             )
                             b_sid = f"src_bank_v4a_{cik}"
@@ -5492,7 +5496,7 @@ class EarningsSquadOrchestrator:
             '["l1_pack_id", "selected_l2_pack_id", "selected_l2_pack_reason", "tasks", "cross_worker_hypotheses", "planning_notes", "instruction_sequence"]\n'
             "- Field types:\n"
             "  * l1_pack_id: string (\"earnings_review\")\n"
-            "  * selected_l2_pack_id: string or null (MUST be null when sector_applicability.is_gated is true AND sector_applicability.active_sector_plugin is null; MUST be \"kpi_us_large_banks\" when active_sector_plugin == \"us_large_bank_v4a\")\n"
+            "  * selected_l2_pack_id: string or null (use the deterministic suggested_l2_pack_id, including null for an unqualified gated issuer)\n"
             "  * selected_l2_pack_reason: string explaining sector KPI pack choice or SIC gate\n"
             "  * tasks: array of 1 to 3 unique WorkerTask objects for worker_segments, worker_forensics, worker_guidance\n"
             "  * cross_worker_hypotheses: array of concise strings\n"

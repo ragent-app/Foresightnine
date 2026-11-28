@@ -1,0 +1,387 @@
+{
+  "samples": [
+    {
+      "accessionNumber": "0000917251-26-000013",
+      "filingDate": "2026-02-10",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-10T21:06:40.000Z",
+      "form": "10-K",
+      "primaryDocument": "adc-20251231.htm",
+      "cik": 917251,
+      "ticker": "ADC",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/917251/000091725126000013/adc-20251231.htm",
+      "sic": "6798",
+      "issuer": "AGREE REALTY CORP",
+      "sha256": "0f9a69b090f77e7e35d363134c286baff78b4854db23101d86a4abb7bdc69aa9",
+      "retrieved_at": "2026-11-27T10:24:32.201467+00:00",
+      "fixture": "ADC.html",
+      "slice_sha256": "a16121f473eecac81db8c949583f446fe2fa45c9697fc9494bb237aecef8f67b",
+      "ranges": [
+        {
+          "byte_start": 316584,
+          "byte_end_exclusive": 317530,
+          "location": "text containing \"The Company is a fully integrated REIT primarily focused\""
+        },
+        {
+          "byte_start": 347728,
+          "byte_end_exclusive": 348353,
+          "location": "text containing \"We are primarily focused on the long-term, fee simple ownership\""
+        }
+      ],
+      "expected_eligible": true
+    },
+    {
+      "accessionNumber": "0001053507-26-000035",
+      "filingDate": "2026-02-24",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-24T21:08:23.000Z",
+      "form": "10-K",
+      "primaryDocument": "amt-20251231.htm",
+      "cik": 1053507,
+      "ticker": "AMT",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1053507/000105350726000035/amt-20251231.htm",
+      "sic": "6798",
+      "issuer": "AMERICAN TOWER CORP /MA/",
+      "sha256": "fb0dcec8802b7be1c6f8b2c21f274d5c9ad4259473f464e36a8b60b4c17aec0c",
+      "retrieved_at": "2026-11-27T10:24:29.132496+00:00",
+      "fixture": "AMT.html",
+      "slice_sha256": "971a552fc5ba6cbc4480437ab8a6c33ca7e6b609c4ea2352363837f1a7b2bc4d",
+      "ranges": [
+        {
+          "byte_start": 498361,
+          "byte_end_exclusive": 499289,
+          "location": "text containing \"We operate as a real estate investment trust\""
+        },
+        {
+          "byte_start": 724951,
+          "byte_end_exclusive": 725835,
+          "location": "text containing \"we owned and operated a portfolio of 149,686\""
+        }
+      ],
+      "expected_eligible": true
+    },
+    {
+      "accessionNumber": "0001104659-26-015365",
+      "filingDate": "2026-02-13",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-13T22:18:21.000Z",
+      "form": "10-K",
+      "primaryDocument": "dlr-20251231x10k.htm",
+      "cik": 1297996,
+      "ticker": "DLR",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1297996/000110465926015365/dlr-20251231x10k.htm",
+      "sic": "6798",
+      "issuer": "DIGITAL REALTY TRUST, INC.",
+      "sha256": "5bb29b249e7ded2225edbdcf18c3339a6cd26cbd9eb61b79924f76e0928c124d",
+      "retrieved_at": "2026-11-27T10:24:26.148940+00:00",
+      "fixture": "DLR.html",
+      "slice_sha256": "cd6d15e9c09ffd247119a7d13da90b314cc681513b4dc29b0dbadd143242a90d",
+      "ranges": [
+        {
+          "byte_start": 662482,
+          "byte_end_exclusive": 663341,
+          "location": "text containing \"The Parent is a REIT for U.S.\""
+        },
+        {
+          "byte_start": 723890,
+          "byte_end_exclusive": 724296,
+          "location": "text containing \"we owned or had investments in properties\""
+        }
+      ],
+      "expected_eligible": true
+    },
+    {
+      "accessionNumber": "0000049600-26-000010",
+      "filingDate": "2026-02-11",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-11T21:16:42.000Z",
+      "form": "10-K",
+      "primaryDocument": "egp-20251231.htm",
+      "cik": 49600,
+      "ticker": "EGP",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/49600/000004960026000010/egp-20251231.htm",
+      "sic": "6798",
+      "issuer": "EASTGROUP PROPERTIES INC",
+      "sha256": "47125907a0cd13f9b0634f2638b2ec7cafef56402f924467e88ec9b73b313632",
+      "retrieved_at": "2026-11-27T10:24:30.714663+00:00",
+      "fixture": "EGP.html",
+      "slice_sha256": "236507ae7a25f5ed9e0ab46457f0d1fcfd6c0c9048c99def6a26b1ba83186c61",
+      "ranges": [
+        {
+          "byte_start": 954226,
+          "byte_end_exclusive": 955353,
+          "location": "text containing \"is an internally-managed equity REIT first organized\""
+        }
+      ],
+      "expected_eligible": true
+    },
+    {
+      "accessionNumber": "0001101239-26-000032",
+      "filingDate": "2026-02-11",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-11T21:15:08.000Z",
+      "form": "10-K",
+      "primaryDocument": "eqix-20251231.htm",
+      "cik": 1101239,
+      "ticker": "EQIX",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1101239/000110123926000032/eqix-20251231.htm",
+      "sic": "6798",
+      "issuer": "EQUINIX INC",
+      "sha256": "3b60c74123b380f174f78571c340961b95651cd5d78ba46af13d119fb450fce7",
+      "retrieved_at": "2026-11-27T10:24:24.557261+00:00",
+      "fixture": "EQIX.html",
+      "slice_sha256": "86e5aa5ddaa3842866866370993d7989fc208d284bd15ca87f2c311d56a2553a",
+      "ranges": [
+        {
+          "byte_start": 407317,
+          "byte_end_exclusive": 408323,
+          "location": "text containing \"Equinix was incorporated on June 22\""
+        },
+        {
+          "byte_start": 528612,
+          "byte_end_exclusive": 530392,
+          "location": "text containing \"While we own certain of our IBX data centers\""
+        },
+        {
+          "byte_start": 2074622,
+          "byte_end_exclusive": 2075267,
+          "location": "text containing \"are presented in our reporting currency\""
+        }
+      ],
+      "expected_eligible": true
+    },
+    {
+      "accessionNumber": "0001070750-26-000054",
+      "filingDate": "2026-02-25",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-25T20:33:14.000Z",
+      "form": "10-K",
+      "primaryDocument": "hst-20251231.htm",
+      "cik": 1070750,
+      "ticker": "HST",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1070750/000107075026000054/hst-20251231.htm",
+      "sic": "6798",
+      "issuer": "HOST HOTELS & RESORTS, INC.",
+      "sha256": "318da8f8a991ee1f2ed687fe2ffeb1a250327c2bf577d10ced19803e967f0bb5",
+      "retrieved_at": "2026-11-27T10:24:33.757142+00:00",
+      "fixture": "HST.html",
+      "slice_sha256": "41a06e26aca3ea50c443f13c9a1482000e7fb91d9fd6661fcb0c06f44d736a8f",
+      "ranges": [
+        {
+          "byte_start": 336390,
+          "byte_end_exclusive": 337790,
+          "location": "text containing \"Host Inc. is a real estate investment trust, or REIT\""
+        },
+        {
+          "byte_start": 462997,
+          "byte_end_exclusive": 463489,
+          "location": "text containing \"we owned a portfolio of 76 hotels\""
+        }
+      ],
+      "expected_eligible": true
+    },
+    {
+      "accessionNumber": "0000726728-26-000011",
+      "filingDate": "2026-02-25",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-24T22:44:51.000Z",
+      "form": "10-K",
+      "primaryDocument": "o-20251231.htm",
+      "cik": 726728,
+      "ticker": "O",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm",
+      "sic": "6798",
+      "issuer": "REALTY INCOME CORP",
+      "sha256": "27baee2f776eb892a09f1546a1e4a0f93569866b29e0482d948e9c5ea946a148",
+      "retrieved_at": "2026-11-27T10:24:27.640468+00:00",
+      "fixture": "O.html",
+      "slice_sha256": "812a0f514a5d808f6050b00b5bea3ff42ceaea414859f55ad16d7ce491eeabab",
+      "ranges": [
+        {
+          "byte_start": 475519,
+          "byte_end_exclusive": 476218,
+          "location": "text containing \"As a net lease real estate investment trust\""
+        },
+        {
+          "byte_start": 923107,
+          "byte_end_exclusive": 923327,
+          "location": "text containing \"we owned or held interests in 15,511 properties\""
+        },
+        {
+          "byte_start": 1848522,
+          "byte_end_exclusive": 1848995,
+          "location": "text containing \"Unless otherwise indicated, all dollar amounts\""
+        }
+      ],
+      "expected_eligible": true
+    },
+    {
+      "accessionNumber": "0001193125-26-051453",
+      "filingDate": "2026-02-13",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-13T21:21:28.000Z",
+      "form": "10-K",
+      "primaryDocument": "pld-20251231.htm",
+      "cik": 1045609,
+      "ticker": "PLD",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm",
+      "sic": "6798",
+      "issuer": "Prologis, Inc.",
+      "sha256": "0d07fe2f13134e25fbec3701d4ffb7af3365307b15c4599b32e5210ca14c45e6",
+      "retrieved_at": "2026-11-27T10:24:23.066894+00:00",
+      "fixture": "PLD.html",
+      "slice_sha256": "2c17165419d93eedb0e030e104b6f40f3b7743ac6601e4c362ab573e134e18b8",
+      "ranges": [
+        {
+          "byte_start": 561670,
+          "byte_end_exclusive": 562213,
+          "location": "text containing \"The Parent is a real estate investment trust\""
+        },
+        {
+          "byte_start": 708174,
+          "byte_end_exclusive": 708541,
+          "location": "text containing \"we owned or had investments in, on a wholly owned basis\""
+        }
+      ],
+      "expected_eligible": true
+    },
+    {
+      "accessionNumber": "0001138118-26-000005",
+      "filingDate": "2026-02-12",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-12T22:24:07.000Z",
+      "form": "10-K",
+      "primaryDocument": "cbre-20251231.htm",
+      "cik": 1138118,
+      "ticker": "CBRE",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1138118/000113811826000005/cbre-20251231.htm",
+      "sic": "6500",
+      "issuer": "CBRE GROUP, INC.",
+      "sha256": "71a43c01fc66308721bdd22552392d6f42919dbc321aef1ef3ac1bb63f1ec3ad",
+      "retrieved_at": "2026-11-27T10:24:36.745572+00:00",
+      "fixture": "CBRE.html",
+      "slice_sha256": "6fe5ce7b7722f6aeee941125c817d23915c3dae39da216e69528ec6263c292b8",
+      "ranges": [
+        {
+          "byte_start": 1084420,
+          "byte_end_exclusive": 1085035,
+          "location": "text containing \"Our wholly-owned subsidiary CBRE Capital Markets\""
+        }
+      ],
+      "expected_eligible": false
+    },
+    {
+      "accessionNumber": "0001048286-26-000007",
+      "filingDate": "2026-02-10",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-10T18:35:55.000Z",
+      "form": "10-K",
+      "primaryDocument": "mar-20251231.htm",
+      "cik": 1048286,
+      "ticker": "MAR",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1048286/000104828626000007/mar-20251231.htm",
+      "sic": "7011",
+      "issuer": "MARRIOTT INTERNATIONAL INC /MD/",
+      "sha256": "bd5b0eff89aeafaef6ed7b6e7f5575c43c157f9926f7b535686eeefa6c2bf7cb",
+      "retrieved_at": "2026-11-27T10:24:38.185337+00:00",
+      "fixture": "MAR.html",
+      "slice_sha256": "23a416b4fe8c854a5163e01cedaf568e92c92865cd6675b683d7b5ecc458da70",
+      "ranges": [
+        {
+          "byte_start": 389818,
+          "byte_end_exclusive": 390132,
+          "location": "text containing \"At year-end 2025, we had 2,017 company-operated properties\""
+        }
+      ],
+      "expected_eligible": false
+    },
+    {
+      "accessionNumber": "0001043219-26-000013",
+      "filingDate": "2026-02-12",
+      "reportDate": "2025-12-31",
+      "acceptanceDateTime": "2026-02-12T21:17:07.000Z",
+      "form": "10-K",
+      "primaryDocument": "nly-20251231.htm",
+      "cik": 1043219,
+      "ticker": "NLY",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1043219/000104321926000013/nly-20251231.htm",
+      "sic": "6798",
+      "issuer": "ANNALY CAPITAL MANAGEMENT INC",
+      "sha256": "362a994cd3a3579454051668bddf26ebf9bdbb2c1f0494574f210d48a64da392",
+      "retrieved_at": "2026-11-27T10:24:35.268434+00:00",
+      "fixture": "NLY.html",
+      "slice_sha256": "f478de01681e9d38b8a8e270ca52f9dedf48d43bdadbac716d1e7b24e49e6d6c",
+      "ranges": [
+        {
+          "byte_start": 359381,
+          "byte_end_exclusive": 360043,
+          "location": "text containing \"We are a leading diversified capital manager with investment\""
+        },
+        {
+          "byte_start": 2609355,
+          "byte_end_exclusive": 2610326,
+          "location": "text containing \"The Company owns a portfolio of real estate related investments\""
+        }
+      ],
+      "expected_eligible": false
+    },
+    {
+      "accessionNumber": "0001101239-26-000030",
+      "filingDate": "2026-02-11",
+      "reportDate": "2026-02-11",
+      "acceptanceDateTime": "2026-02-11T21:11:15.000Z",
+      "form": "8-K",
+      "cik": 1101239,
+      "ticker": "EQIX",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1101239/000110123926000030/february112026pressrelease-.htm",
+      "sha256": "f38d1f859c0d9aaa36c1e29335c4e635e9bb5215bcea703bb478a99482e5275e",
+      "retrieved_at": "2026-11-27T10:25:23.542343+00:00",
+      "fixture": "EQIX-EX-99.1.html",
+      "slice_sha256": "488e9bf4ac25b9446e3fad56113c1875a0619502a86c81c4edd662164c8b2ede",
+      "ranges": [
+        {
+          "byte_start": 593527,
+          "byte_end_exclusive": 612880,
+          "location": "table[12] (zero-based)"
+        }
+      ],
+      "expected_eligible": null,
+      "table_index_zero_based": 12
+    },
+    {
+      "accessionNumber": "0000726728-26-000009",
+      "filingDate": "2026-02-24",
+      "reportDate": "2026-02-24",
+      "acceptanceDateTime": "2026-02-24T21:08:00.000Z",
+      "form": "8-K",
+      "cik": 726728,
+      "ticker": "O",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/726728/000072672826000009/o-991q42025.htm",
+      "sha256": "f520541f50677887b6da1eab71b6ceba6d067458f6c385b92a63838841a61894",
+      "retrieved_at": "2026-11-27T10:25:28.112365+00:00",
+      "fixture": "O-EX-99.1.html",
+      "slice_sha256": "e57aa763f0bb7a8f6b75ab31719ce9138a585d64392d0588a02f60425d8c456b",
+      "ranges": [
+        {
+          "byte_start": 13472,
+          "byte_end_exclusive": 35975,
+          "location": "table[1] (zero-based)"
+        }
+      ],
+      "expected_eligible": null,
+      "table_index_zero_based": 1
+    }
+  ],
+  "expected_fy_2025": {
+    "O": {
+      "ffo_per_share": "4.25",
+      "affo_per_share": "4.28"
+    },
+    "EQIX": {
+      "ffo_per_share_diluted": "27.19",
+      "affo_per_share_diluted": "38.33",
+      "ffo_per_share_basic": "27.26",
+      "affo_per_share_basic": "38.42"
+    }
+  }
+}

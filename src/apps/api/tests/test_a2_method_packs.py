@@ -125,7 +125,7 @@ def test_l2_industry_packs_load_validate_and_match_expected_kpis():
 
     packs = load_industry_packs()
     assert set(packs) == set(INDUSTRY_PACK_IDS)
-    assert len(packs) == 6
+    assert len(packs) == 8
 
     expected_kpis = {
         'kpi_saas_cloud': {'rpo_crpo', 'deferred_revenue_billings', 'nrr_expansion', 'rule_of_40_fcf_ex_sbc'},
@@ -133,6 +133,8 @@ def test_l2_industry_packs_load_validate_and_match_expected_kpis():
         'kpi_internet_ads': {'users_arpu_take_rate', 'ad_volume_vs_price', 'ai_capex_depreciation', 'tac_margin'},
         'kpi_consumer_retail': {'sssg_traffic_ticket', 'store_count_unit_econ', 'gm_pricing_vs_promo', 'inventory_turnover_dio'},
         'kpi_pharma_biotech': {'pipeline_clinical_milestones', 'product_concentration_loe', 'rd_burn_cash_runway', 'gross_to_net_payer_mix'},
+        'kpi_us_insurers': {'underwriting', 'life', 'valuation'},
+        'kpi_us_reits': {'reit_ffo_affo', 'reit_same_store_noi', 'reit_debt', 'reit_valuation'},
         'kpi_us_large_banks': {'nii_nim_ppnr_efficiency', 'cet1_buffer_and_htm_overhang', 'credit_cost_and_reserve_coverage', 'rotce_tbvps_and_gordon_ptbv'},
     }
 
@@ -335,3 +337,25 @@ def test_tool_available_in_run_handles_a1_tools():
     assert tool_available_in_run('earnings_quality_diagnostics', {}) is True
     assert tool_available_in_run('guidance_and_nongaap_reconciler', {}) is True
     assert tool_available_in_run('valuation_and_implied_expectations', {}) is True
+
+
+@pytest.mark.parametrize(('sic', 'plugin', 'pack'), [
+    ('6798', 'us_reit_v4b', 'kpi_us_reits'),
+    ('6331', 'us_insurer_v4c', 'kpi_us_insurers'),
+])
+def test_sector_method_requires_matching_issuer_qualification(sic, plugin, pack):
+    from app.research_earnings_squad import resolve_method_pack_context
+
+    qualified = compose_earnings_method_pack(sic, active_sector_plugin=plugin)
+    assert qualified.is_sector_gated
+    assert qualified.industry_pack_id == pack
+    assert qualified.selection_source == 'sector_plugin'
+    assert resolve_method_pack_context(sic, active_sector_plugin=plugin)['l2_pack_id'] == pack
+    assert resolve_method_pack_context(sic)['l2_pack_id'] is None
+    assert resolve_method_pack_context('6211', active_sector_plugin=plugin)['l2_pack_id'] is None
+    assert resolve_method_pack_context(None, preferred_pack_id=pack)['l2_pack_id'] is None
+    for other_sic in ('7372', '6411'):
+        with pytest.raises(ValueError):
+            compose_earnings_method_pack(other_sic, pack)
+    with pytest.raises(ValueError):
+        compose_earnings_method_pack(sic, pack)

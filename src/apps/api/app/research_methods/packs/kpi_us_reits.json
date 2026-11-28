@@ -1,0 +1,21 @@
+{
+ "id": "kpi_us_reits",
+ "version": "1.0.0",
+ "layer": "l2_industry_kpi",
+ "parent_pack_id": "earnings_review",
+ "title_zh": "美国权益型 REIT 研究指标",
+ "title_en": "US Equity REIT Research Metrics",
+ "sector_scope": "Qualified US equity REITs with property operations evidence",
+ "sic_major_groups": ["67"],
+ "kpis": [
+  {"id":"reit_ffo_affo", "name_en":"FFO and AFFO", "name_zh":"FFO 与 AFFO", "definition_and_formula":"Retain each issuer's reported FFO, Core or Normalized FFO and AFFO separately, including per-share basis and reconciliation; calculate a bridge only with complete signed components and matched attribution.", "preferred_tools":["sec_earnings_release","sec_filing_tables","calculate_financials"], "where_to_look":"Issuer supplemental reconciliation and 10-K/10-Q notes", "red_flags":["Reconciliation or share basis missing", "FFO and AFFO definitions differ between issuers"], "required":true},
+  {"id":"reit_same_store_noi", "name_en":"Same-store NOI", "name_zh":"同店 NOI", "definition_and_formula":"(Current same-store NOI / prior same-store NOI - 1) * 100 only for matching cohort, definition, scope and comparable periods with a positive base; separately retain reported growth.", "preferred_tools":["sec_earnings_release","sec_filing_tables","calculate_financials"], "where_to_look":"Issuer supplemental same-store pool definitions", "red_flags":["Cohort or definition changed", "Prior base missing or nonpositive"], "required":true},
+  {"id":"reit_debt", "name_en":"Debt maturity and floating-rate exposure", "name_zh":"债务到期与浮息风险", "definition_and_formula":"Report maturities and hedges; weighted maturity needs a complete principal schedule; interest shock = evidenced unhedged floating principal * rate change.", "preferred_tools":["sec_filing_tables","calculate_financials"], "where_to_look":"Debt and derivative notes and issuer supplemental", "red_flags":["Unhedged exposure or refinancing assumption unavailable"], "required":true},
+  {"id":"reit_valuation", "name_en":"P/FFO, P/AFFO and NAV", "name_zh":"P/FFO、P/AFFO 与 NAV", "definition_and_formula":"Use a sourced price and matching share class, dilution, split and annual or TTM denominator; NAV requires sourced per-share disclosure or explicit complete NOI, cap rate, equity bridge and shares scenario.", "preferred_tools":["market_data","sec_earnings_release","calculate_financials"], "where_to_look":"Price history, reconciliations and NAV disclosures", "red_flags":["Quarterly denominator used as annual", "Share or split basis unknown", "NAV bridge incomplete"], "required":true}
+ ],
+ "filing_focus":["FFO and AFFO reconciliations and share counts", "Same-store cohort definitions", "Debt maturity, floating exposure and hedges"],
+ "counter_evidence_angles":[{"angle":"Reported FFO growth may not translate into recurring AFFO", "evidence_anchor":"Issuer reconciliation and maintenance capital expenditure", "next_quarter_trigger":"AFFO per share weakens"}],
+ "unit_and_period_checks":["USD base units and USD per share must not be mixed", "Separate quarterly, cumulative, annual and TTM flows", "Retain share class, dilution, split and issuer definitions"],
+ "reconciliation":[{"metric":"FFO", "source_classes":["Issuer supplemental reconciliation", "10-K income statement"], "note":"Match attribution and account for signed adjustments including property disposals, JV and noncontrolling interests."}],
+ "limits":["SIC alone does not qualify an equity REIT.", "Scenarios are assumptions, not observed evidence; incomplete inputs stay missing."]
+}

@@ -1,0 +1,11 @@
+{
+  "source_url": "https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm",
+  "accession": "0001193125-26-051453",
+  "cik": "1045609",
+  "form": "10-K",
+  "published_at": "2026-02-13T21:21:28.000Z",
+  "source_sha256": "0d07fe2f13134e25fbec3701d4ffb7af3365307b15c4599b32e5210ca14c45e6",
+  "slice_sha256": "013efcc4efebc171b78433274fe0ff2bef2716297b528f58c7833881f1821c24",
+  "locator": "table 48; original scale note reproduced immediately before table",
+  "expected": "2025 common net earnings 3,322,349 thousand USD; year ending 2025-12-31"
+}

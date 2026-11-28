@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .fin_data.models import StatementLine
 from .research_calculations import CalculationError, UnitScaleSpec, parse_unit_scale
+from .research_sector_plugins import SectorPluginId
 
 
 MetricStatus = Literal["computed", "unavailable", "disabled_by_sector"]
@@ -547,7 +548,7 @@ class DiagnosticMetric(BaseModel):
 class SectorApplicability(BaseModel):
     """SEC SIC sector gate assessment explaining disabled non-financial metrics."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", use_enum_values=True)
 
     sic_code: str | None = None
     sic_description: str | None = None
@@ -557,7 +558,7 @@ class SectorApplicability(BaseModel):
     recommended_alternatives: list[str] = Field(default_factory=list)
     explanation: str
     bank_subtype: BankSubtypeOptional | None = None
-    active_sector_plugin: Literal["us_large_bank_v4a"] | None = None
+    active_sector_plugin: SectorPluginId | None = None
 
 
 def evaluate_sec_sic_gate(
