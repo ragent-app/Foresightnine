@@ -166,6 +166,8 @@ export interface ChangeInboxItem {
   report_date?: string | null;
   fiscal_period_key?: string | null;
   has_confirmed_ledger?: boolean;
+  snapshot_id?: string | null;
+  parent_snapshot_id?: string | null;
   created_at: string;
   updated_at: string;
 }

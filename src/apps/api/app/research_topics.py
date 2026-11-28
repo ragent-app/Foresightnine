@@ -385,6 +385,7 @@ class ResearchTurn(BaseModel):
     user_instructions: list[SavedResearchInstruction] = Field(default_factory=list)
     method_packs: list[MethodPackRef] = Field(default_factory=list)
     attributions: list[TurnAttribution] = Field(default_factory=list)
+    pinned_snapshot_id: str | None = None
 
 
 class ResearchContent(BaseModel):

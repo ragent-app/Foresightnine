@@ -37,6 +37,8 @@ import { CitationSheet } from "./topic/Citation";
 import { GovernanceAuditBar } from "./topic/GovernanceAuditBar";
 import { PeerCoordinateBar } from "./topic/PeerCoordinateBar";
 import { ThesisLedgerBar } from "./topic/ThesisLedgerBar";
+import { ContinuousComparisonView } from "./topic/ContinuousComparisonView";
+import { useContinuousSnapshots } from "../api/continuous";
 import { TopicContext, type FocusCitation, type LiveRun, type PanelState, type TopicView } from "./topic/context";
 import { InterruptedTurn, LiveTurn, TopicConclusion, TurnView, type AnswerTools, type TurnActions } from "./topic/Conversation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -243,8 +245,32 @@ function parseInspectLocation(location?: string | null): readonly [number, numbe
 
 export function TopicPage() {
   const { topicId = "" } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const callAuditDeepLink = searchParams.get("panel") === "call-audit";
+  const selectedSnapshotId = searchParams.get("snapshot");
+  const continuousQuery = useContinuousSnapshots(topicId, Boolean(topicId));
+  const continuousLatestId = continuousQuery.data?.latest_snapshot_id ?? null;
+  const pinnedSnapshotId =
+    selectedSnapshotId &&
+    continuousLatestId &&
+    selectedSnapshotId !== continuousLatestId &&
+    continuousQuery.data?.snapshots.some((s) => s.snapshot_id === selectedSnapshotId)
+      ? selectedSnapshotId
+      : null;
+  const handleSelectSnapshot = useCallback(
+    (snapshotId: string | null) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (snapshotId) next.set("snapshot", snapshotId);
+          else next.delete("snapshot");
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
   const [attachedTrigger, setAttachedTrigger] = useState<AttachedSourceTrigger | null>(null);
   const topicIdRef = useRef(topicId);
   topicIdRef.current = topicId;
@@ -984,6 +1010,7 @@ export function TopicPage() {
       parent_version_id: parentVersionId,
       question_override: question,
       ...runRequestFields(options),
+      ...(pinnedSnapshotId ? { pinned_snapshot_id: pinnedSnapshotId } : {}),
       ...(focus ? { focus_citation: { claim_id: focus.claimId, citation_index: focus.citationIndex } } : {}),
     };
     startTurn.mutate(body, {
@@ -1330,6 +1357,14 @@ export function TopicPage() {
   }, []);
 
   const tokens: ComposerToken[] = [
+    ...(pinnedSnapshotId
+      ? [{
+          key: "pinned-snapshot",
+          label: `锁定历史快照 ${pinnedSnapshotId.slice(0, 12)}`,
+          removeLabel: "解除锁定回到最新快照",
+          onRemove: () => handleSelectSnapshot(null),
+        }]
+      : []),
     ...(focus ? [{ key: "focus", label: `深挖引用 ${focus.n}`, removeLabel: "移除深挖", onRemove: () => setFocus(null) }] : []),
     ...optionTokens(options, setOptions),
   ];
@@ -1408,6 +1443,14 @@ export function TopicPage() {
                 ) : null}
               </header>
               <TopicConclusion turns={turns} />
+              {continuousQuery.data && continuousQuery.data.snapshots.length > 0 ? (
+                <ContinuousComparisonView
+                  topicId={topicId}
+                  history={continuousQuery.data}
+                  selectedSnapshotId={selectedSnapshotId}
+                  onSelectSnapshot={handleSelectSnapshot}
+                />
+              ) : null}
               <CallVerificationBar
                 topicId={topicId}
                 sourceIds={version?.source_ids ?? []}
@@ -1625,7 +1668,7 @@ export function TopicPage() {
                 addDisabled={locked}
                 onDropFiles={(files) => { if (files[0]) setPanel({ kind: "add", initial: { tab: "file", file: files[0] } }); }}
                 label="追问"
-                placeholder={awaitingUser ? "补充这项信息…" : squadStatus === "running" ? "向 Lead 发送中场调度指令…" : activeRun ? "追加研究要求…" : "继续追问…"}
+                placeholder={awaitingUser ? "补充这项信息…" : squadStatus === "running" ? "向 Lead 发送中场调度指令…" : activeRun ? "追加研究要求…" : pinnedSnapshotId ? `基于锁定快照 ${pinnedSnapshotId.slice(0, 12)} 提问…` : "继续追问…"}
                 submitLabel="发送"
                 disabled={startTurn.isPending && !activeRun && squadStatus !== "running"}
                 onStop={live ? () => {

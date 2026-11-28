@@ -125,6 +125,8 @@ class ChangeInboxItem(_FrozenRadarModel):
     report_date: str | None = None
     fiscal_period_key: str | None = None
     has_confirmed_ledger: bool | None = None
+    snapshot_id: str | None = None
+    parent_snapshot_id: str | None = None
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
 

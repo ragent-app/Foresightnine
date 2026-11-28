@@ -1399,6 +1399,8 @@ def _prior_research(
     # Table metadata is bounded; full cells remain in durable content.
     prior_tables = [t for t in (prior.get('tables') or []) if isinstance(t, Mapping) and isinstance(t.get('table_id'), str)] if all_sources_unchanged else []
     summary['tables'] = prior_tables[-50:]
+    if isinstance(prior.get('pinned_continuous_snapshot'), Mapping):
+        summary['pinned_continuous_snapshot'] = dict(prior['pinned_continuous_snapshot'])
     prior_state = {
         'prior_parent_version_id': prior.get('parent_version_id'),
         'prior_table_ids': [t['table_id'] for t in prior_tables],

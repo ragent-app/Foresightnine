@@ -1,0 +1,74 @@
+[row 8] Reconciliation from Reported to Managed Basis | 7
+[row 9] Segment & Corporate Results - Managed Basis | 8
+[row 24] 4Q25 Change | 2025 Change
+[row 25] SELECTED INCOME STATEMENT DATA | 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 26] Reported Basis
+[row 32] Managed Basis (b)
+[row 45] Common shares at period-end | 2,696.2 | 2,722.2 | 2,749.7 | 2,779.1 | 2,797.6 | (1) | (4) | 2,696.2 | 2,797.6 | (4)
+[row 47] Tangible book value per share (“TBVPS”) (a) | 107.56 | 105.70 | 103.40 | 100.36 | 97.30 | 2 | 11 | 107.56 | 97.30 | 11
+[row 51] Return on tangible common equity (“ROTCE”) (a) | 18 | 20 | 21 | 21 | 21 | 20 | 22
+[row 54] Common equity Tier 1 (“CET1”) capital ratio (e) | 14.5 | % | (g)(h) | 14.8 | % | 15.1 | % | 15.4 | % | 15.7 | % | 14.5 | % | (g)(h) | 15.7 | %
+[row 63] 4Q25 Change | 2025 Change
+[row 64] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 107] 4Q25 Change | 2025 Change
+[row 108] REVENUE | 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 121] Net interest income | 24,995 | 23,966 | 23,209 | 23,273 | 23,350 | 4 | 7 | 95,443 | 92,583 | 3
+[row 140] Return on tangible common equity (b)(c) | 18 | 20 | 21 | 21 | 21 | 20 | 22
+[row 196] 4Q25 Change | 2025 Change
+[row 197] AVERAGE BALANCES | 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 252] RECONCILIATION FROM REPORTED TO MANAGED BASIS
+[row 255] 4Q25 Change | 2025 Change
+[row 256] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 265] NET INTEREST INCOME
+[row 266] Net interest income - reported | $ | 24,995 | $ | 23,966 | $ | 23,209 | $ | 23,273 | $ | 23,350 | 4 | 7 | $ | 95,443 | $ | 92,583 | 3
+[row 268] Net interest income - managed | $ | 25,108 | $ | 24,071 | $ | 23,314 | $ | 23,375 | $ | 23,471 | 4 | 7 | $ | 95,868 | $ | 93,060 | 3
+[row 289] SEGMENT & CORPORATE RESULTS - MANAGED BASIS
+[row 292] 4Q25 Change | 2025 Change
+[row 293] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 334] CET1 capital | $ | 288,483 | (c) | $ | 287,297 | $ | 283,854 | $ | 279,791 | $ | 275,513 | — | % | 5 | %
+[row 338] CET1 capital ratio | 14.5 | % | (c)(e) | 14.8 | % | 15.1 | % | 15.4 | % | 15.7 | %
+[row 342] CET1 capital | $ | 288,483 | (c) | $ | 287,297 | $ | 283,854 | $ | 279,791 | $ | 275,513 | — | 5
+[row 346] CET1 capital ratio | 14.1 | % | (c)(e) | 14.9 | % | 15.2 | % | 15.6 | % | 15.8 | %
+[row 356] MEMO: CET1 CAPITAL ROLLFORWARD
+[row 357] Standardized/Advanced CET1 capital, beginning balance | $ | 287,297 | $ | 283,854 | $ | 279,791 | $ | 275,513 | $ | 272,964 | 1 | 5 | $ | 275,513 | $ | 250,585 | 10 | %
+[row 367] Changes related to other CET1 capital adjustments | (1,367) | (c) | (18) | (217) | (498) | (13) | NM | NM | (2,100) | (c) | (385) | (445)
+[row 368] Change in Standardized/Advanced CET1 capital | 1,186 | (c) | 3,443 | 4,063 | 4,278 | 2,549 | (66) | (53) | 12,970 | (c) | 24,928 | (48)
+[row 369] Standardized/Advanced CET1 capital, ending balance | $ | 288,483 | (c) | $ | 287,297 | $ | 283,854 | $ | 279,791 | $ | 275,513 | — | 5 | $ | 288,483 | (c) | $ | 275,513 | 5
+[row 398] 4Q25 Change | 2025 Change
+[row 399] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 433] 4Q25 Change | 2025 Change
+[row 434] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 443] Net interest income | 14,841 | 14,856 | 14,395 | 14,142 | 13,868 | — | 7 | 58,234 | 54,858 | 6
+[row 469] 4Q25 Change | 2025 Change
+[row 470] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 497] 4Q25 Change | 2025 Change
+[row 498] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 532] 4Q25 Change | 2025 Change
+[row 533] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 567] 4Q25 Change | 2025 Change
+[row 568] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 578] Net interest income | 7,021 | 6,080 | 5,743 | 5,844 | 5,872 | 15 | 20 | 24,688 | 21,861 | 13
+[row 615] 4Q25 Change | 2025 Change
+[row 616] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 652] 4Q25 Change | 2025 Change
+[row 653] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 677] 4Q25 Change | 2025 Change
+[row 678] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 702] 4Q25 Change | 2025 Change
+[row 703] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 710] Net interest income | 1,678 | 1,729 | 1,687 | 1,738 | 1,701 | (3) | (1) | 6,832 | 6,555 | 4
+[row 738] 4Q25 Change | 2025 Change
+[row 739] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 814] 4Q25 Change | 2025 Change
+[row 815] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 822] Net interest income | 1,568 | 1,406 | 1,489 | 1,651 | 2,030 | 12 | (23) | 6,114 | 9,786 | (38)
+[row 918] 4Q25 Change | 2025 Change
+[row 919] 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 989] 4Q25 Change | 2025 Change
+[row 990] (in millions, except rates) | 4Q25 | 3Q25 | 2Q25 | 1Q25 | 4Q24 | 3Q25 | 4Q24 | 2025 | 2024 | 2024
+[row 991] Net interest income - reported | $ | 24,995 | $ | 23,966 | $ | 23,209 | $ | 23,273 | $ | 23,350 | 4 | % | 7 | % | $ | 95,443 | $ | 92,583 | 3 | %
+[row 993] Net interest income - managed basis | $ | 25,108 | $ | 24,071 | $ | 23,314 | $ | 23,375 | $ | 23,471 | 4 | 7 | $ | 95,868 | $ | 93,060 | 3
+[row 994] Less: Markets net interest income | 1,251 | 680 | 561 | 785 | 457 | 84 | 174 | 3,277 | 641 | 411
+[row 995] Net interest income excluding Markets | $ | 23,857 | $ | 23,391 | $ | 22,753 | $ | 22,590 | $ | 23,014 | 2 | 4 | $ | 92,591 | $ | 92,419 | —
+[row 999] Net yield on average interest-earning assets - managed basis (a) | 2.54 | % | 2.45 | % | 2.43 | % | 2.58 | % | 2.61 | % | 2.50 | % | 2.63 | %
+[row 1004] Noninterest revenue - managed basis | $ | 21,659 | $ | 23,049 | $ | 22,366 | $ | 22,639 | $ | 20,267 | (6) | 7 | $ | 89,713 | $ | 87,533 | 2

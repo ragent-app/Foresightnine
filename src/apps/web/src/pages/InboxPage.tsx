@@ -244,9 +244,17 @@ function InboxCard({
         {item.topic_id ? (
           <Link
             className="inbox-link-btn"
-            to={v3aAuditUrl ?? `/research/${encodeURIComponent(item.topic_id)}`}
+            to={
+              item.snapshot_id
+                ? `/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.snapshot_id)}`
+                : (v3aAuditUrl ?? `/research/${encodeURIComponent(item.topic_id)}`)
+            }
           >
-            {item.source_channel === "call_commitment_verify" ? "查看核验面板 →" : "查看完整底稿 →"}
+            {item.source_channel === "call_commitment_verify"
+              ? "查看核验面板 →"
+              : item.snapshot_id
+                ? "查看对应对比快照 →"
+                : "查看完整底稿 →"}
           </Link>
         ) : null}
       </div>

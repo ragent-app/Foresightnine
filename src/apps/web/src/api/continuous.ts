@@ -1,0 +1,310 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "./http";
+import { queryKeys } from "./queries";
+
+export type RecommendationTier = "prefer" | "conditional" | "low_appeal" | "needs_verification";
+export type CheckStatus = "checked_changed" | "checked_unchanged" | "check_failed";
+export type ProposalStatus = "pending" | "accepted" | "rejected" | "kept_dissent";
+
+export interface ContinuousMetricDatum {
+  name: string;
+  value: string;
+  unit: string;
+  currency?: string | null;
+  period_label: string;
+  definition: string;
+  source_id: string;
+  quotation?: string | null;
+  location?: string | null;
+}
+
+export interface CompanyFactBundleRef {
+  bundle_id: string;
+  entity_id: string;
+  cik: string;
+  symbol: string;
+  company_name: string;
+  sector_plugin?: string | null;
+  disclosure_rule_version: string;
+  accession: string;
+  form_type: string;
+  period_end_date: string;
+  period_label: string;
+  disclosed_at: string;
+  obtained_at: string;
+  revised_at?: string | null;
+  source_ids: string[];
+  content_sha256: string;
+  operating_metrics: ContinuousMetricDatum[];
+  counter_evidence: string[];
+  open_gaps: string[];
+  tbvps_reported_usd?: string | null;
+  tbvps_reported_basis?: string | null;
+  tbvps_xbrl_std_usd?: string | null;
+  rotce_pct?: string | null;
+  cet1_pct?: string | null;
+  cet1_reg_min_pct?: string | null;
+  cet1_buffer_bps?: string | null;
+  dividends_per_share_annual_usd?: string | null;
+  nii_q_usd?: string | null;
+  exportable: boolean;
+}
+
+export interface ReferencePriceAnchor {
+  symbol: string;
+  price_usd?: string | null;
+  price_date?: string | null;
+  session_close_at?: string | null;
+  published_at?: string | null;
+  exchange: string;
+  provider: string;
+  license_scope: string;
+  is_simulated: boolean;
+  split_basis: string;
+  dividend_basis: string;
+  price_disclosure_order: string;
+  status: string;
+  source_ref?: string | null;
+  exportable: boolean;
+}
+
+export interface HoldingPeriodScenario {
+  scenario_name: "base" | "downside" | "upside";
+  horizon_months: number;
+  currency: string;
+  tbvps_basis: string;
+  starting_tbvps_usd: string;
+  rotce_assumption_pct: string;
+  coe_pct: string;
+  terminal_g_pct: string;
+  projected_ending_tbvps_usd: string;
+  target_ptbv_multiple: string;
+  multiple_rationale: string;
+  ending_price_usd: string;
+  period_cash_dividends_per_share_usd: string;
+  dividend_rationale: string;
+  price_return_pct: string;
+  dividend_yield_pct: string;
+  total_return_pct: string;
+  formula_version: string;
+}
+
+export interface FlipCondition {
+  condition_id: string;
+  kind: "price_threshold" | "metric_threshold" | "disclosure_event";
+  target_symbol: string;
+  metric_key: string;
+  operator: "lt" | "lte" | "gt" | "gte" | "eq" | "event";
+  threshold_value: string;
+  unit: string;
+  description: string;
+  effect_summary: string;
+}
+
+export interface CandidateAssessment {
+  symbol: string;
+  cik: string;
+  company_name: string;
+  fact_bundle: CompanyFactBundleRef;
+  reference_price?: ReferencePriceAnchor | null;
+  scenarios: HoldingPeriodScenario[];
+  recommendation_tier: RecommendationTier;
+  relative_to: string[];
+  decisive_reasons: string[];
+  strongest_counterpoint: string;
+  missing_inputs: string[];
+  reused_from_snapshot_id?: string | null;
+}
+
+export interface DualPriceDecomposition {
+  symbol: string;
+  old_price_usd?: string | null;
+  new_price_usd?: string | null;
+  old_base_return_pct?: string | null;
+  new_facts_at_old_price_return_pct?: string | null;
+  new_facts_at_new_price_return_pct?: string | null;
+  fundamental_effect_pp?: string | null;
+  price_effect_pp?: string | null;
+  ranking_at_old_price: string[];
+  ranking_at_new_price: string[];
+}
+
+export interface MetricChangeEntry {
+  symbol: string;
+  metric_name: string;
+  old_value?: string | null;
+  new_value?: string | null;
+  unit: string;
+  source_id?: string | null;
+  impact_note: string;
+}
+
+export interface SnapshotDiff {
+  parent_snapshot_id?: string | null;
+  trigger_kind: string;
+  conclusion_changed: boolean;
+  ranking_changed: boolean;
+  old_ranking: string[];
+  new_ranking: string[];
+  affected_symbols: string[];
+  reused_symbols: string[];
+  report_period_mismatch_notes: string[];
+  metric_changes: MetricChangeEntry[];
+  assumption_impacts: string[];
+  dual_price_decompositions: DualPriceDecomposition[];
+  explanation: string;
+  check_status: CheckStatus;
+  check_error?: string | null;
+  last_successful_check_at?: string | null;
+}
+
+export interface PendingJudgmentProposal {
+  proposal_id: string;
+  target_claim_id: string;
+  target_kind: "confirmed_thesis" | "holding_reason";
+  symbol: string;
+  old_statement: string;
+  proposed_statement: string;
+  evidence_refs: string[];
+  rationale: string;
+  status: ProposalStatus;
+  decided_at?: string | null;
+  decision_note?: string | null;
+}
+
+export interface ContinuousResearchSnapshot {
+  schema_version: "v1";
+  snapshot_id: string;
+  topic_id: string;
+  version_id?: string | null;
+  parent_snapshot_id?: string | null;
+  account_id: string;
+  as_of: string;
+  created_at: string;
+  trigger_kind: string;
+  question: string;
+  horizon_months: number;
+  currency: string;
+  candidates: CandidateAssessment[];
+  ranking_order: string[];
+  flip_conditions: FlipCondition[];
+  comparability_warnings: string[];
+  update_diff?: SnapshotDiff | null;
+  pending_proposals: PendingJudgmentProposal[];
+  tracking_status: "untracked" | "tracked";
+  source_event_keys: string[];
+  reused_operating_research: boolean;
+  exportable: boolean;
+  is_simulated: boolean;
+}
+
+export interface ContinuousTopicHistoryView {
+  topic_id: string;
+  tracking_status: "untracked" | "tracked";
+  latest_snapshot_id?: string | null;
+  latest_check_status?: CheckStatus | null;
+  latest_check_error?: string | null;
+  last_successful_check_at?: string | null;
+  snapshots: ContinuousResearchSnapshot[];
+  latest_snapshot?: ContinuousResearchSnapshot | null;
+}
+
+export interface ContinuousTrackingResponse {
+  topic_id: string;
+  tracking_status: "untracked" | "tracked";
+  subscription_ids: string[];
+}
+
+const enc = encodeURIComponent;
+
+export function listContinuousSnapshots(
+  topicId: string,
+  signal?: AbortSignal,
+): Promise<ContinuousTopicHistoryView> {
+  return apiRequest<ContinuousTopicHistoryView>(
+    `/v2/research/topics/${enc(topicId)}/continuous/snapshots`,
+    signal ? { signal } : {},
+  );
+}
+
+export function getContinuousSnapshot(
+  topicId: string,
+  snapshotId: string,
+  signal?: AbortSignal,
+): Promise<ContinuousResearchSnapshot> {
+  return apiRequest<ContinuousResearchSnapshot>(
+    `/v2/research/topics/${enc(topicId)}/continuous/snapshots/${enc(snapshotId)}`,
+    signal ? { signal } : {},
+  );
+}
+
+export async function exportContinuousSnapshotMarkdown(
+  topicId: string,
+  snapshotId: string,
+): Promise<string> {
+  const response = await apiRequest<Response>(
+    `/v2/research/topics/${enc(topicId)}/continuous/snapshots/${enc(snapshotId)}/export?format=markdown`,
+    { raw: true, accept: "text/markdown" },
+  );
+  return response.text();
+}
+
+export function decideContinuousProposal(
+  topicId: string,
+  snapshotId: string,
+  proposalId: string,
+  body: { decision: "accept" | "reject" | "keep_dissent"; decision_note?: string | null },
+): Promise<ContinuousResearchSnapshot> {
+  return apiRequest<ContinuousResearchSnapshot>(
+    `/v2/research/topics/${enc(topicId)}/continuous/snapshots/${enc(snapshotId)}/proposals/${enc(proposalId)}/decide`,
+    { method: "POST", body },
+  );
+}
+
+export function setContinuousTracking(
+  topicId: string,
+  enabled: boolean,
+): Promise<ContinuousTrackingResponse> {
+  return apiRequest<ContinuousTrackingResponse>(
+    `/v2/research/topics/${enc(topicId)}/continuous/tracking`,
+    { method: "POST", body: { enabled } },
+  );
+}
+
+export const continuousQueryKey = (topicId: string) => ["continuous-snapshots", topicId] as const;
+
+export function useContinuousSnapshots(topicId: string, enabled = true) {
+  return useQuery({
+    queryKey: continuousQueryKey(topicId),
+    queryFn: ({ signal }) => listContinuousSnapshots(topicId, signal),
+    enabled: Boolean(topicId && enabled),
+  });
+}
+
+export function useContinuousProposalDecision(topicId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      snapshotId: string;
+      proposalId: string;
+      decision: "accept" | "reject" | "keep_dissent";
+      decision_note?: string | null;
+    }) => decideContinuousProposal(topicId, vars.snapshotId, vars.proposalId, vars),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: continuousQueryKey(topicId) });
+      void qc.invalidateQueries({ queryKey: ["thesis-ledger", topicId] });
+      void qc.invalidateQueries({ queryKey: queryKeys.topic(topicId) });
+    },
+  });
+}
+
+export function useContinuousTrackingMutation(topicId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => setContinuousTracking(topicId, enabled),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: continuousQueryKey(topicId) });
+      void qc.invalidateQueries({ queryKey: ["radar-subscriptions"] });
+    },
+  });
+}

@@ -54,6 +54,8 @@ class ResearchRunRequest(BaseModel):
     discard_review_edits: bool = Field(default=False, strict=True)
     # Optional override for default-entry US earnings squad auto-routing (None = automatic).
     allow_auto_squad: bool | None = Field(default=None, strict=True)
+    # Optional historical continuous snapshot id to pin Q&A context strictly to that snapshot.
+    pinned_snapshot_id: str | None = Field(default=None, min_length=1, max_length=120)
 
     @field_validator("selected_source_ids")
     @classmethod

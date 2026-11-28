@@ -1,0 +1,148 @@
+{
+  "fixture_version": "continuous_v1.0",
+  "created_date": "2026-11-28",
+  "cutoffs": {
+    "T0": {
+      "as_of": "2025-11-05T16:30:00-05:00",
+      "price_date": "2025-11-05"
+    },
+    "T1": {
+      "as_of": "2026-01-13T16:30:00-05:00",
+      "price_date": "2026-01-13"
+    }
+  },
+  "sources": {
+    "jpm_3q25_ex99_2": {
+      "symbol": "JPM",
+      "cik": "0000019617",
+      "accession": "0001628280-25-044845",
+      "form": "8-K",
+      "exhibit": "EX-99.2",
+      "period_label": "2025-Q3",
+      "period_end": "2025-09-30",
+      "disclosed_at": "2025-10-14T10:30:00Z",
+      "periodic_10q_accession": "0001628280-25-048859",
+      "periodic_10q_disclosed_at": "2025-11-04T21:18:08Z",
+      "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828025044845/a3q25erfex992supplement.htm",
+      "raw_html_bytes": 3308470,
+      "raw_html_sha256": "91f60ef1bd0ec0b0927c92335c5e85638ebb220d9ddeb046ee7b9f8525ec6019",
+      "excerpt_file": "excerpts/jpm_3q25_ex99_2.txt",
+      "excerpt_sha256": "b7fb828c35be63cdf50330e9aa916675e8e18b7010ba530d84a244339d87ead0",
+      "excerpt_bytes": 6019
+    },
+    "bac_3q25_ex99_3": {
+      "symbol": "BAC",
+      "cik": "0000070858",
+      "accession": "0000070858-25-000390",
+      "form": "8-K",
+      "exhibit": "EX-99.3",
+      "period_label": "2025-Q3",
+      "period_end": "2025-09-30",
+      "disclosed_at": "2025-10-15T10:50:29Z",
+      "periodic_10q_accession": "0000070858-25-000405",
+      "periodic_10q_disclosed_at": "2025-10-31T20:36:23Z",
+      "url": "https://www.sec.gov/Archives/edgar/data/70858/000007085825000390/bac-09302025ex993.htm",
+      "raw_html_bytes": 3272256,
+      "raw_html_sha256": "1e22fe784fd9bf42823b4ae927e271f62c9017ed4dbe9da57f851de2a11ddd8f",
+      "excerpt_file": "excerpts/bac_3q25_ex99_3.txt",
+      "excerpt_sha256": "ba5863354418e1a65a11dfdff43a8f066cdb6a00443076eae129e28002af5147",
+      "excerpt_bytes": 6405
+    },
+    "jpm_4q25_ex99_2": {
+      "symbol": "JPM",
+      "cik": "0000019617",
+      "accession": "0001628280-26-001902",
+      "form": "8-K",
+      "exhibit": "EX-99.2",
+      "period_label": "2025-Q4",
+      "period_end": "2025-12-31",
+      "disclosed_at": "2026-01-13T11:41:09Z",
+      "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026001902/a4q25erfex992supplement.htm",
+      "raw_html_bytes": 3318823,
+      "raw_html_sha256": "3dcbf5987e0fb78908bc1268168f6f221846e539f69c39dbe1bfb46da161b617",
+      "excerpt_file": "excerpts/jpm_4q25_ex99_2.txt",
+      "excerpt_sha256": "5161b55ca1e29c58b0e5723f9450f527debbfc778959c76137da33f63bf7634f",
+      "excerpt_bytes": 6055
+    }
+  },
+  "quotes_file": "quotes.json",
+  "quotes_sha256": "31abab6154f501b4aae6be75edd69f87dbe11ec5eec5a5f5c3e9f0e037f43380",
+  "verified_metrics": {
+    "JPM_T0_3Q25": {
+      "source_key": "jpm_3q25_ex99_2",
+      "period_label": "2025-Q3",
+      "period_end_date": "2025-09-30",
+      "disclosed_at": "2025-11-04T21:18:08Z",
+      "tbvps_reported_usd": "105.70",
+      "rotce_pct": "20.00",
+      "cet1_pct": "14.80",
+      "cet1_reg_min_pct": "12.30",
+      "cet1_buffer_bps": "250",
+      "dividends_per_share_annual_usd": "5.55",
+      "nii_q_usd": "23966000000",
+      "exact_quotes": {
+        "tbvps": "[row 47] Tangible book value per share (“TBVPS”) (a) | 105.70 | 103.40 | 100.36 | 97.30 | 96.42 | 2 | 10 | 105.70 | 96.42 | 10",
+        "rotce": "[row 51] Return on tangible common equity (“ROTCE”) (a) | 20 | 21 | 21 | 21 | 19 | 21 | 23",
+        "cet1": "[row 54] Common equity Tier 1 (“CET1”) capital ratio (e) | 14.8 | % | (f) | 15.1 | % | 15.4 | % | 15.7 | % | 15.3 | % | 14.8 | % | (f) | 15.3 | %"
+      }
+    },
+    "BAC_T0_3Q25": {
+      "source_key": "bac_3q25_ex99_3",
+      "period_label": "2025-Q3",
+      "period_end_date": "2025-09-30",
+      "disclosed_at": "2025-10-31T20:36:23Z",
+      "tbvps_reported_usd": "28.39",
+      "tbvps_xbrl_std_usd": "28.27",
+      "rotce_pct": "15.43",
+      "cet1_pct": "11.60",
+      "cet1_reg_min_pct": "10.00",
+      "cet1_buffer_bps": "160",
+      "dividends_per_share_annual_usd": "1.06",
+      "nii_q_usd": "15233000000",
+      "exact_quotes": {
+        "tbvps": "[row 70] Tangible book value per share of common stock (2) | 28.39 | 26.25 | 28.39 | 27.71 | 27.12 | 26.58 | 26.25",
+        "rotce": "[row 65] Return on average tangible common shareholders’ equity (2) | 14.27 | 13.02 | 15.43 | 13.40 | 13.94 | 12.63 | 12.76",
+        "cet1": "[row 239] Common equity tier 1 capital ratio | 11.6 | % | 11.5 | % | 11.8 | %"
+      }
+    },
+    "JPM_T1_4Q25": {
+      "source_key": "jpm_4q25_ex99_2",
+      "period_label": "2025-Q4",
+      "period_end_date": "2025-12-31",
+      "disclosed_at": "2026-01-13T11:41:09Z",
+      "tbvps_reported_usd": "107.56",
+      "rotce_pct": "18.00",
+      "cet1_pct": "14.50",
+      "cet1_reg_min_pct": "12.30",
+      "cet1_buffer_bps": "220",
+      "dividends_per_share_annual_usd": "5.80",
+      "nii_q_usd": "24995000000",
+      "exact_quotes": {
+        "tbvps": "[row 47] Tangible book value per share (“TBVPS”) (a) | 107.56 | 105.70 | 103.40 | 100.36 | 97.30 | 2 | 11 | 107.56 | 97.30 | 11",
+        "rotce": "[row 51] Return on tangible common equity (“ROTCE”) (a) | 18 | 20 | 21 | 21 | 21 | 20 | 22",
+        "cet1": "[row 54] Common equity Tier 1 (“CET1”) capital ratio (e) | 14.5 | % | (g)(h) | 14.8 | % | 15.1 | % | 15.4 | % | 15.7 | % | 14.5 | % | (g)(h) | 15.7 | %"
+      }
+    }
+  },
+  "simulated_price_controls": {
+    "t0_jpm_discount_flip": {
+      "symbol": "JPM",
+      "cik": "0000019617",
+      "exchange": "NYSE",
+      "period_end": "2025-11-05",
+      "published_at": "2025-11-05T16:15:00-05:00",
+      "value": "240.00",
+      "unit": "USD_per_share",
+      "session": "regular",
+      "is_final": true,
+      "reference_type": "close",
+      "trading_status": "trading",
+      "share_class": "common",
+      "share_basis": "primary_common",
+      "split_basis": "split_adjusted_unadjusted_div",
+      "is_simulated": true,
+      "mode": "simulated",
+      "source_ref": "sim_control:JPM:2025-11-05:240.00"
+    }
+  }
+}

@@ -1,0 +1,61 @@
+[row 5] Net Interest Income and Noninterest Income | 4
+[row 44] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 47] Net interest income | $ | 44,346 | $ | 41,701 | $ | 15,233 | $ | 14,670 | $ | 14,443 | $ | 14,359 | $ | 13,967
+[row 59] Average diluted common shares issued and outstanding | 7,724.7 | 7,965.0 | 7,627.1 | 7,651.6 | 7,770.8 | 7,843.7 | 7,902.1
+[row 65] Return on average tangible common shareholders’ equity (2) | 14.27 | 13.02 | 15.43 | 13.40 | 13.94 | 12.63 | 12.76
+[row 66] Return on average tangible shareholders’ equity (2) | 13.47 | 12.23 | 14.49 | 12.58 | 13.29 | 11.78 | 12.20
+[row 67] Efficiency ratio | 63.83 | 65.36 | 61.73 | 64.93 | 64.93 | 66.23 | 65.02
+[row 70] Tangible book value per share of common stock (2) | 28.39 | 26.25 | 28.39 | 27.71 | 27.12 | 26.58 | 26.25
+[row 79] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 81] Net interest income
+[row 84] Net interest income | 44,346 | 41,701 | 15,233 | 14,670 | 14,443 | 14,359 | 13,967
+[row 109] Average common shares issued and outstanding | 7,574.5 | 7,894.7 | 7,466.0 | 7,581.2 | 7,677.9 | 7,738.4 | 7,818.0
+[row 110] Average diluted common shares issued and outstanding | 7,724.7 | 7,965.0 | 7,627.1 | 7,651.6 | 7,770.8 | 7,843.7 | 7,902.1
+[row 113] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 126] Net Interest Income and Noninterest Income
+[row 128] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 130] Net interest income
+[row 144] Net interest income | $ | 44,346 | $ | 41,701 | $ | 15,233 | $ | 14,670 | $ | 14,443 | $ | 14,359 | $ | 13,967
+[row 235] Common equity tier 1 capital | $ | 202,875 | $ | 201,200 | $ | 199,805
+[row 239] Common equity tier 1 capital ratio | 11.6 | % | 11.5 | % | 11.8 | %
+[row 243] Common equity tier 1 capital | $ | 202,875 | $ | 201,200 | $ | 199,805
+[row 247] Common equity tier 1 capital ratio | 13.1 | % | 13.0 | % | 13.5 | %
+[row 273] Common equity tier 1 capital | 202,875 | 201,200 | 199,805
+[row 287] Third Quarter 2025 | Second Quarter 2025 | Third Quarter 2024
+[row 331] Net interest income/yield on earning assets (5) | $ | 15,387 | 2.01 | % | $ | 14,815 | 1.94 | % | $ | 14,114 | 1.92 | %
+[row 383] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 386] Net interest income | $ | 44,790 | $ | 42,166 | $ | 15,387 | $ | 14,815 | $ | 14,588 | $ | 14,513 | $ | 14,114
+[row 389] Efficiency ratio | 63.49 | 64.96 | 61.39 | 64.58 | 64.59 | 65.83 | 64.64
+[row 394] Third Quarter 2025
+[row 396] Net interest income | $ | 15,387 | $ | 8,988 | $ | 1,800 | $ | 3,141 | $ | 1,484 | $ | (26)
+[row 423] Net interest income | $ | 14,815 | $ | 8,726 | $ | 1,762 | $ | 3,081 | $ | 1,267 | $ | (21)
+[row 454] Net interest income | $ | 14,114 | $ | 8,278 | $ | 1,709 | $ | 3,230 | $ | 898 | $ | (1)
+[row 485] Net interest income | $ | 44,790 | $ | 26,219 | $ | 5,327 | $ | 9,373 | $ | 3,940 | $ | (69)
+[row 512] Net interest income | $ | 42,166 | $ | 24,593 | $ | 5,216 | $ | 9,965 | $ | 2,349 | $ | 43
+[row 541] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 543] Net interest income | $ | 26,219 | $ | 24,593 | $ | 8,988 | $ | 8,726 | $ | 8,505 | $ | 8,485 | $ | 8,278
+[row 556] Efficiency ratio | 52.25 | 53.50 | 49.92 | 51.48 | 55.53 | 52.89 | 53.12
+[row 574] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 624] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 626] Net interest income | $ | 5,327 | $ | 5,216 | $ | 1,800 | $ | 1,762 | $ | 1,765 | $ | 1,753 | $ | 1,709
+[row 638] Efficiency ratio | 75.96 | 75.64 | 73.22 | 77.36 | 77.44 | 73.93 | 75.32
+[row 656] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 682] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 684] Net interest income | $ | 9,373 | $ | 9,965 | $ | 3,141 | $ | 3,081 | $ | 3,151 | $ | 3,270 | $ | 3,230
+[row 697] Efficiency ratio | 51.91 | 49.82 | 48.72 | 53.97 | 53.27 | 48.44 | 51.27
+[row 715] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 760] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 762] Net interest income | $ | 3,940 | $ | 2,349 | $ | 1,484 | $ | 1,267 | $ | 1,189 | $ | 1,026 | $ | 898
+[row 775] Efficiency ratio | 61.27 | 61.40 | 62.59 | 63.63 | 57.89 | 72.39 | 61.17
+[row 801] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 812] Net interest income | $ | 3,493 | $ | 1,868 | $ | 1,340 | $ | 1,119 | $ | 1,034 | $ | 876 | $ | 744
+[row 821] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 823] Net interest income | $ | (69) | $ | 43 | $ | (26) | $ | (21) | $ | (22) | $ | (21) | $ | (1)
+[row 869] Third Quarter 2025
+[row 986] ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 1017] ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 1102] Nine Months EndedSeptember 30 | ThirdQuarter2025 | SecondQuarter2025 | FirstQuarter2025 | FourthQuarter2024 | ThirdQuarter2024
+[row 1132] Ending common shares issued and outstanding | 7,329.4 | 7,688.8 | 7,329.4 | 7,436.7 | 7,560.1 | 7,610.9 | 7,688.8
+[row 1134] Tangible book value per share of common stock
+[row 1136] Ending common shares issued and outstanding | 7,329.4 | 7,688.8 | 7,329.4 | 7,436.7 | 7,560.1 | 7,610.9 | 7,688.8
+[row 1137] Tangible book value per share of common stock | $ | 28.39 | $ | 26.25 | $ | 28.39 | $ | 27.71 | $ | 27.12 | $ | 26.58 | $ | 26.25

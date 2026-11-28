@@ -287,6 +287,22 @@ from .research_radar_scheduler import (
     PeerWatchConfig,
     run_p1b_radar_sweep,
     summarize_radar_health,
+    upsert_inbox_item_with_folding,
+)
+from .research_continuous import (
+    CandidateAssessment,
+    CheckStatus,
+    CompanyFactBundleRef,
+    ContinuousResearchSnapshot,
+    ContinuousTopicHistoryView,
+    ReferencePriceAnchor,
+    TriggerKind,
+    apply_continuous_update,
+    build_initial_continuous_snapshot,
+    build_pinned_snapshot_context,
+    decide_judgment_proposal,
+    pinned_snapshot_source_ids,
+    render_continuous_snapshot_markdown,
 )
 
 _DEFAULT_FETCH_OFFICIAL_TEXT = fetch_official_text
@@ -752,6 +768,12 @@ V3A_ENTITY_ALIASES = build_repository(storage_config, "v3a_entity_aliases")
 V3A_ACCOUNT_MANIFEST = build_repository(storage_config, "v3a_account_manifest")
 V3A_CALL_AUDIT_STATES = build_repository(storage_config, "v3a_call_audit_states")
 SEC_10Q_REDLINE_CACHE = build_repository(storage_config, "sec_10q_redline_cache")
+CONTINUOUS_RESEARCH_SNAPSHOTS = build_repository(
+    storage_config,
+    "continuous_research_snapshots",
+    value_loader=ContinuousResearchSnapshot.model_validate,
+)
+CONTINUOUS_RESEARCH_EVENTS = build_repository(storage_config, "continuous_research_events")
 (
     SESSIONS,
     THESES,
@@ -1025,6 +1047,8 @@ def reset_state() -> None:
     GUIDANCE_CREDIBILITY_LEDGER.clear()
     GOVERNANCE_L2_CACHE.clear()
     RUNTIME_MAINTENANCE_LEASES.clear()
+    CONTINUOUS_RESEARCH_SNAPSHOTS.clear()
+    CONTINUOUS_RESEARCH_EVENTS.clear()
     with _ACTIVE_CALL_AUDIT_LOCK:
         for entry in _ACTIVE_CALL_AUDIT_RUNS.values():
             ev = entry.get("cancel_event")
@@ -2074,7 +2098,8 @@ def _delete_research_run_inputs(owner_id: str) -> None:
     for key, _ in owner_items(TURN_STATUS, owner_id):
         TURN_STATUS.delete(key)
     for repo in (RESEARCH_WORK, TURN_RECORDS, EARNINGS_SQUAD_STATES, EARNINGS_SQUAD_CHECKPOINTS,
-                 THESIS_LEDGERS, WATCH_SUBSCRIPTIONS, CHANGE_INBOX_ITEMS, PEER_COMPARE_CACHE):
+                 THESIS_LEDGERS, WATCH_SUBSCRIPTIONS, CHANGE_INBOX_ITEMS, PEER_COMPARE_CACHE,
+                 CONTINUOUS_RESEARCH_SNAPSHOTS, CONTINUOUS_RESEARCH_EVENTS):
         for key, _record in list(account_items(repo, owner_id)):
             repo.delete(key)
     for key, _record in list(owner_items(RESEARCH_RUN_INPUTS, owner_id)):
@@ -3925,11 +3950,30 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
                      'replaces_turn_id': request.replace_turn_id if rebase_base is not None else None,
                      'question': effective_question, 'question_origin': question_origin,
                      'focus_citation': request.focus_citation.model_dump() if request.focus_citation else None,
+                     'pinned_snapshot_id': request.pinned_snapshot_id,
                      'started_at': lifecycle_clock.now().isoformat(), 'parent_version_id': request.parent_version_id,
                      'operation_ids': []}
+    pinned_snapshot: ContinuousResearchSnapshot | None = None
+    effective_pinned_id = request.pinned_snapshot_id or (
+        turn_meta.get('pinned_snapshot_id') if isinstance(turn_meta.get('pinned_snapshot_id'), str) else None
+    )
+    if effective_pinned_id:
+        snap_obj = CONTINUOUS_RESEARCH_SNAPSHOTS.get(effective_pinned_id)
+        if (
+            not isinstance(snap_obj, ContinuousResearchSnapshot)
+            or snap_obj.account_id != account.account_id
+            or snap_obj.topic_id != topic_id
+        ):
+            raise ApiProblem(404, "not_found", "Pinned continuous research snapshot not found.")
+        pinned_snapshot = snap_obj
+        turn_meta['pinned_snapshot_id'] = snap_obj.snapshot_id
+        allowed_pinned_sids = pinned_snapshot_source_ids(snap_obj)
+        source_ids = [sid for sid in source_ids if sid in allowed_pinned_sids]
+        sources = [s for s in sources if s.source_id in allowed_pinned_sids]
     # Default-entry deterministic auto-routing to Scheme 2 US Earnings Buy-Side Squad.
     should_check_auto_squad = (
-        continuation_input is None
+        pinned_snapshot is None
+        and continuation_input is None
         and request.replace_turn_id is None
         and request.focus_citation is None
         and request.max_model_calls != 0
@@ -4343,6 +4387,17 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
                     reason=str(event['reason']),
                 )
         def _prior_with_failed_sources(version_obj: Any) -> dict | None:
+            if pinned_snapshot is not None:
+                pinned_ver = (
+                    next((item for item in topic.versions if item.version_id == pinned_snapshot.version_id), None)
+                    if pinned_snapshot.version_id
+                    else None
+                )
+                prior_data = prior_research_input(pinned_ver) if pinned_ver is not None else None
+                if prior_data is None:
+                    prior_data = {}
+                prior_data['pinned_continuous_snapshot'] = build_pinned_snapshot_context(pinned_snapshot)
+                return prior_data
             prior_data = prior_research_input(version_obj)
             # R2-D5: Inject <=2,500-char verified V3a call digest on Turn 1 AND all follow-up turns
             v3a_digest = _build_topic_v3a_digest_for_account(
@@ -4411,20 +4466,29 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
                 current_title, generated = research_topics.title_state(account.account_id, topic_id)
                 if not current_title or (generated and renaming):
                     title_question = str(turn_meta.get('question') or '') or None
+            pinned_as_of = topic.request.as_of
+            if pinned_snapshot is not None and topic.request.as_of is not None:
+                try:
+                    snap_dt = datetime.fromisoformat(pinned_snapshot.as_of)
+                    pinned_as_of = min(topic.request.as_of, snap_dt) if snap_dt.tzinfo else topic.request.as_of
+                except ValueError:
+                    pinned_as_of = topic.request.as_of
             outcome = run_research_agent(question=effective_question, sources=sources, model=provider,
                 title_question=title_question,
                 on_title=lambda title: research_topics.set_generated_title(
                     account.account_id, topic_id, title, replace_generated=renaming),
-                context=context, discover=discover, acquire=acquire if retrieval_permitted else None,
+                context=context,
+                discover=False if pinned_snapshot is not None else discover,
+                acquire=acquire if (retrieval_permitted and pinned_snapshot is None) else None,
                 fin_data=fin_data, capabilities=capabilities,
-                news_providers=run_news_providers,
+                news_providers=run_news_providers if pinned_snapshot is None else None,
                 issuer_docs=(IssuerDocuments(remaining_seconds=lambda: context.budget.deadline - context.now(),
                                              ensure_running=context.ensure_running, reserve_call=context.reserve_search,
-                                             now=lifecycle_clock.now) if retrieval_active else None),
+                                             now=lifecycle_clock.now) if (retrieval_active and pinned_snapshot is None) else None),
                 checkpoint=save_runtime, sync_instructions=sync_instructions, initial_state=admitted_continuation.get('runtime'),
                 on_submission=lambda: setattr(http_request.state, 'model_submission_started', True),
                 on_stream_event=publish_stream_event,
-                as_of=topic.request.as_of,
+                as_of=pinned_as_of,
                 clock=None if resuming_checkpoint else research_clock,
                 now=lifecycle_clock.now, ocr_pages=ocr_pages_callback,
                 prior=None if resuming_checkpoint else _prior_with_failed_sources(parent_now), focus=focus)
@@ -14237,6 +14301,612 @@ def methodology() -> MethodologyResponse:
         disclosure="Research scenario and portfolio simulation only; not investment advice and no broker execution.",
         probability_display="interval_first",
         client_computation=True,
+    )
+
+
+class ContinuousCandidateInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fact_bundle: CompanyFactBundleRef
+    reference_price: ReferencePriceAnchor | None = None
+
+
+class ContinuousSnapshotCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str | None = Field(default=None, max_length=10000)
+    as_of: str = Field(min_length=4, max_length=64)
+    horizon_months: int = Field(default=12, ge=1, le=120)
+    currency: str = Field(default="USD", max_length=16)
+    candidates: list[ContinuousCandidateInput] = Field(min_length=1, max_length=8)
+    tracking_status: Literal["untracked", "tracked"] = "untracked"
+    source_event_keys: list[str] = Field(default_factory=list)
+
+
+class ContinuousUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    parent_snapshot_id: str | None = Field(default=None, min_length=1, max_length=120)
+    as_of: str = Field(min_length=4, max_length=64)
+    trigger_kind: TriggerKind = "filing_update"
+    canonical_event_key: str | None = Field(default=None, max_length=240)
+    updated_bundles: dict[str, CompanyFactBundleRef] | None = None
+    updated_prices: dict[str, ReferencePriceAnchor] | None = None
+    check_error: str | None = Field(default=None, max_length=1000)
+    confirmed_claims: list[dict[str, Any]] | None = None
+
+
+class ContinuousUpdateResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    snapshot: ContinuousResearchSnapshot
+    deduplicated: bool = False
+    check_status: CheckStatus
+    inbox_item_id: str | None = None
+
+
+class ContinuousRepriceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    parent_snapshot_id: str | None = Field(default=None, min_length=1, max_length=120)
+    as_of: str = Field(min_length=4, max_length=64)
+    prices: dict[str, ReferencePriceAnchor] = Field(min_length=1)
+    is_simulated: bool = True
+
+
+class ContinuousProposalDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["accept", "reject", "keep_dissent"]
+    decision_note: str | None = Field(default=None, max_length=1000)
+
+
+class ContinuousTrackingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    lookback_days: int = Field(default=30, ge=1, le=180)
+    check_interval_minutes: int = Field(default=360, ge=5, le=10080)
+
+
+class ContinuousTrackingResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    topic_id: str
+    tracking_status: Literal["untracked", "tracked"]
+    subscription_ids: list[str] = Field(default_factory=list)
+
+
+def _topic_check_key(account_id: str, topic_id: str) -> str:
+    return f"topic_check:{account_id}:{topic_id}"
+
+
+def _topic_continuous_snapshots(account_id: str, topic_id: str) -> list[ContinuousResearchSnapshot]:
+    snaps = [
+        val
+        for _k, val in account_items(CONTINUOUS_RESEARCH_SNAPSHOTS, account_id)
+        if isinstance(val, ContinuousResearchSnapshot) and val.topic_id == topic_id
+    ]
+    snaps.sort(key=lambda s: (s.created_at, s.snapshot_id))
+    return snaps
+
+
+def _get_continuous_snapshot_or_404(
+    account_id: str,
+    topic_id: str,
+    snapshot_id: str,
+) -> ContinuousResearchSnapshot:
+    snap = CONTINUOUS_RESEARCH_SNAPSHOTS.get(snapshot_id)
+    if not isinstance(snap, ContinuousResearchSnapshot) or snap.account_id != account_id or snap.topic_id != topic_id:
+        raise ApiProblem(404, "not_found", "Continuous research snapshot not found.")
+    return snap
+
+
+def _resolve_parent_continuous_snapshot(
+    account_id: str,
+    topic_id: str,
+    parent_snapshot_id: str | None,
+) -> ContinuousResearchSnapshot:
+    if parent_snapshot_id:
+        return _get_continuous_snapshot_or_404(account_id, topic_id, parent_snapshot_id)
+    snaps = _topic_continuous_snapshots(account_id, topic_id)
+    if not snaps:
+        raise ApiProblem(404, "not_found", "No continuous research snapshot exists for this topic.")
+    non_sim = [s for s in snaps if not s.is_simulated]
+    return non_sim[-1] if non_sim else snaps[-1]
+
+
+def _snapshot_sources_exportable(account_id: str, snapshot: ContinuousResearchSnapshot) -> bool:
+    if not snapshot.exportable:
+        return False
+    for sid in pinned_snapshot_source_ids(snapshot):
+        try:
+            src = research_sources.get(account_id, sid)
+            if src.permissions.export is False:
+                return False
+        except SourceNotFound:
+            continue
+    return True
+
+
+def _append_continuous_research_version(
+    account_id: str,
+    topic_id: str,
+    snapshot: ContinuousResearchSnapshot,
+    *,
+    note: str,
+) -> str:
+    topic = research_topics.get(account_id, topic_id)
+    head = topic.versions[-1]
+    updated_content = head.content.model_copy(deep=True)
+    updated_content.summary = (
+        f"[{snapshot.trigger_kind}] Ranking: {' > '.join(snapshot.ranking_order)} "
+        f"({snapshot.horizon_months}m {snapshot.currency})"
+    )
+    updated_topic = research_topics.add_version(
+        account_id,
+        topic_id,
+        VersionInput(
+            parent_version_id=head.version_id,
+            content=updated_content,
+            review=head.review,
+            note=note[:500],
+        ),
+        source_ids=sorted(pinned_snapshot_source_ids(snapshot)),
+        created_by="agent",
+    )
+    return updated_topic.versions[-1].version_id
+
+
+@app.post(
+    "/v2/research/topics/{topic_id}/continuous/snapshots",
+    response_model=ContinuousResearchSnapshot,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def create_continuous_snapshot(
+    topic_id: str,
+    request: ContinuousSnapshotCreateRequest,
+    http_request: Request,
+) -> ContinuousResearchSnapshot:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        topic = research_topics.get(account.account_id, topic_id)
+    except TopicNotFound as error:
+        raise ApiProblem(404, "not_found", "Research topic not found.") from error
+    question = (request.question or topic.request.question or f"Compare {', '.join(c.fact_bundle.symbol for c in request.candidates)}").strip()
+    snap = build_initial_continuous_snapshot(
+        topic_id=topic_id,
+        account_id=account.account_id,
+        question=question,
+        as_of=request.as_of,
+        candidates=[(c.fact_bundle, c.reference_price) for c in request.candidates],
+        horizon_months=request.horizon_months,
+        currency=request.currency,
+        tracking_status=request.tracking_status,
+        source_event_keys=request.source_event_keys,
+    )
+    if not _snapshot_sources_exportable(account.account_id, snap):
+        snap = snap.model_copy(update={"exportable": False})
+    version_id = _append_continuous_research_version(
+        account.account_id,
+        topic_id,
+        snap,
+        note=f"Continuous T0 snapshot {snap.snapshot_id}",
+    )
+    snap = snap.model_copy(update={"version_id": version_id})
+    CONTINUOUS_RESEARCH_SNAPSHOTS.put(snap.snapshot_id, snap)
+    CONTINUOUS_RESEARCH_EVENTS.put(
+        _topic_check_key(account.account_id, topic_id),
+        {
+            "account_id": account.account_id,
+            "topic_id": topic_id,
+            "tracking_status": snap.tracking_status,
+            "latest_check_status": "checked_changed",
+            "latest_check_error": None,
+            "last_successful_check_at": snap.created_at,
+        },
+    )
+    return snap
+
+
+@app.get(
+    "/v2/research/topics/{topic_id}/continuous/snapshots",
+    response_model=ContinuousTopicHistoryView,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def list_continuous_snapshots_endpoint(
+    topic_id: str,
+    http_request: Request,
+) -> ContinuousTopicHistoryView:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        research_topics.get(account.account_id, topic_id)
+    except TopicNotFound as error:
+        raise ApiProblem(404, "not_found", "Research topic not found.") from error
+    snaps = _topic_continuous_snapshots(account.account_id, topic_id)
+    check_meta = CONTINUOUS_RESEARCH_EVENTS.get(_topic_check_key(account.account_id, topic_id)) or {}
+    latest = snaps[-1] if snaps else None
+    tracking = str(check_meta.get("tracking_status") or (latest.tracking_status if latest else "untracked"))
+    return ContinuousTopicHistoryView(
+        topic_id=topic_id,
+        tracking_status="tracked" if tracking == "tracked" else "untracked",
+        latest_snapshot_id=latest.snapshot_id if latest else None,
+        latest_check_status=check_meta.get("latest_check_status"),
+        latest_check_error=check_meta.get("latest_check_error"),
+        last_successful_check_at=check_meta.get("last_successful_check_at") or (latest.created_at if latest else None),
+        snapshots=snaps,
+        latest_snapshot=latest,
+    )
+
+
+@app.get(
+    "/v2/research/topics/{topic_id}/continuous/snapshots/{snapshot_id}",
+    response_model=ContinuousResearchSnapshot,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def get_continuous_snapshot_endpoint(
+    topic_id: str,
+    snapshot_id: str,
+    http_request: Request,
+) -> ContinuousResearchSnapshot:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        research_topics.get(account.account_id, topic_id)
+    except TopicNotFound as error:
+        raise ApiProblem(404, "not_found", "Research topic not found.") from error
+    return _get_continuous_snapshot_or_404(account.account_id, topic_id, snapshot_id)
+
+
+@app.get(
+    "/v2/research/topics/{topic_id}/continuous/snapshots/{snapshot_id}/export",
+    responses=ERROR_RESPONSES,
+)
+def export_continuous_snapshot_endpoint(
+    topic_id: str,
+    snapshot_id: str,
+    http_request: Request,
+    format: Literal["json", "markdown"] = "json",
+) -> Response:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        research_topics.get(account.account_id, topic_id)
+    except TopicNotFound as error:
+        raise ApiProblem(404, "not_found", "Research topic not found.") from error
+    snap = _get_continuous_snapshot_or_404(account.account_id, topic_id, snapshot_id)
+    if not _snapshot_sources_exportable(account.account_id, snap):
+        raise ApiProblem(403, "invalid_request", "This snapshot references a source whose license prohibits export.")
+    if format == "markdown":
+        return PlainTextResponse(
+            render_continuous_snapshot_markdown(snap),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Cache-Control": "no-store"},
+        )
+    return JSONResponse(snap.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+
+
+@app.post(
+    "/v2/research/topics/{topic_id}/continuous/updates",
+    response_model=ContinuousUpdateResponse,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def apply_continuous_update_endpoint(
+    topic_id: str,
+    request: ContinuousUpdateRequest,
+    http_request: Request,
+) -> ContinuousUpdateResponse:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        research_topics.get(account.account_id, topic_id)
+    except TopicNotFound as error:
+        raise ApiProblem(404, "not_found", "Research topic not found.") from error
+    parent = _resolve_parent_continuous_snapshot(account.account_id, topic_id, request.parent_snapshot_id)
+
+    merged_claims: list[dict[str, Any]] = list(request.confirmed_claims or [])
+    confirmed_ledger = _latest_confirmed_ledger(account.account_id, topic_id)
+    if confirmed_ledger is not None:
+        existing_ids = {str(c.get("claim_id") or "") for c in merged_claims}
+        for clm in confirmed_ledger.claims:
+            if clm.status != "superseded" and clm.claim_id not in existing_ids:
+                merged_claims.append(
+                    {
+                        "claim_id": clm.claim_id,
+                        "statement": clm.statement,
+                        "symbol": confirmed_ledger.symbol or "",
+                        "kind": "confirmed_thesis",
+                    }
+                )
+
+    updated_snap, deduplicated = apply_continuous_update(
+        parent,
+        as_of=request.as_of,
+        trigger_kind=request.trigger_kind,
+        canonical_event_key=request.canonical_event_key,
+        updated_bundles=request.updated_bundles,
+        updated_prices=request.updated_prices,
+        confirmed_claims=merged_claims or None,
+        check_error=request.check_error,
+    )
+    check_key = _topic_check_key(account.account_id, topic_id)
+    prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
+
+    if deduplicated:
+        return ContinuousUpdateResponse(
+            snapshot=parent,
+            deduplicated=True,
+            check_status="checked_unchanged",
+            inbox_item_id=None,
+        )
+
+    if request.check_error:
+        CONTINUOUS_RESEARCH_EVENTS.put(
+            check_key,
+            {
+                **prev_meta,
+                "account_id": account.account_id,
+                "topic_id": topic_id,
+                "tracking_status": prev_meta.get("tracking_status") or parent.tracking_status,
+                "latest_check_status": "check_failed",
+                "latest_check_error": request.check_error,
+                "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
+            },
+        )
+        return ContinuousUpdateResponse(
+            snapshot=updated_snap,
+            deduplicated=False,
+            check_status="check_failed",
+            inbox_item_id=None,
+        )
+
+    if not _snapshot_sources_exportable(account.account_id, updated_snap):
+        updated_snap = updated_snap.model_copy(update={"exportable": False})
+    version_id = _append_continuous_research_version(
+        account.account_id,
+        topic_id,
+        updated_snap,
+        note=f"Continuous update {updated_snap.snapshot_id} ({updated_snap.trigger_kind})",
+    )
+    updated_snap = updated_snap.model_copy(update={"version_id": version_id})
+    CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated_snap.snapshot_id, updated_snap)
+    diff = updated_snap.update_diff
+    c_status: CheckStatus = diff.check_status if diff is not None else "checked_unchanged"
+    CONTINUOUS_RESEARCH_EVENTS.put(
+        check_key,
+        {
+            **prev_meta,
+            "account_id": account.account_id,
+            "topic_id": topic_id,
+            "tracking_status": prev_meta.get("tracking_status") or updated_snap.tracking_status,
+            "latest_check_status": c_status,
+            "latest_check_error": None,
+            "last_successful_check_at": request.as_of,
+        },
+    )
+
+    inbox_item_id: str | None = None
+    if diff is not None and (diff.conclusion_changed or updated_snap.pending_proposals) and not updated_snap.is_simulated:
+        primary_sym = diff.affected_symbols[0] if diff.affected_symbols else (updated_snap.candidates[0].symbol if updated_snap.candidates else "")
+        cand = next((c for c in updated_snap.candidates if c.symbol == primary_sym), updated_snap.candidates[0])
+        thread_key = request.canonical_event_key or f"continuous:{topic_id}:{cand.fact_bundle.accession}"
+        inbox_item = ChangeInboxItem(
+            account_id=account.account_id,
+            topic_id=topic_id,
+            cik=cand.cik,
+            symbol=cand.symbol,
+            company_name=cand.company_name,
+            source_channel="earnings_delta",
+            event_thread_key=thread_key,
+            accession=cand.fact_bundle.accession,
+            headline=(
+                f"[{cand.symbol}] Ranking flipped to {' > '.join(diff.new_ranking)}"
+                if diff.ranking_changed
+                else f"[{cand.symbol}] {cand.fact_bundle.period_label} incremental update ({updated_snap.snapshot_id})"
+            ),
+            summary=diff.explanation[:1500] or "Incremental research update recorded.",
+            impact_level="high" if (diff.ranking_changed or updated_snap.pending_proposals) else "medium",
+            direction="mixed" if diff.ranking_changed else "neutral",
+            affected_pillars=["valuation", "profitability"],
+            linked_claim_ids=[p.target_claim_id for p in updated_snap.pending_proposals],
+            scorecard_diff=diff.model_dump(mode="json"),
+            disclosed_at=cand.fact_bundle.disclosed_at,
+            report_date=cand.fact_bundle.period_end_date,
+            fiscal_period_key=cand.fact_bundle.period_label,
+            has_confirmed_ledger=confirmed_ledger is not None,
+            snapshot_id=updated_snap.snapshot_id,
+            parent_snapshot_id=parent.snapshot_id,
+        )
+        persisted_item, _is_new = upsert_inbox_item_with_folding(inbox_item, _account_inbox_items(account.account_id))
+        CHANGE_INBOX_ITEMS.put(persisted_item.inbox_item_id, persisted_item)
+        inbox_item_id = persisted_item.inbox_item_id
+
+    return ContinuousUpdateResponse(
+        snapshot=updated_snap,
+        deduplicated=False,
+        check_status=c_status,
+        inbox_item_id=inbox_item_id,
+    )
+
+
+@app.post(
+    "/v2/research/topics/{topic_id}/continuous/reprice",
+    response_model=ContinuousResearchSnapshot,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def reprice_continuous_snapshot_endpoint(
+    topic_id: str,
+    request: ContinuousRepriceRequest,
+    http_request: Request,
+) -> ContinuousResearchSnapshot:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        research_topics.get(account.account_id, topic_id)
+    except TopicNotFound as error:
+        raise ApiProblem(404, "not_found", "Research topic not found.") from error
+    parent = _resolve_parent_continuous_snapshot(account.account_id, topic_id, request.parent_snapshot_id)
+    enforced_prices = {
+        sym.upper(): (
+            anchor.model_copy(update={"is_simulated": True, "provider": "simulated_control" if anchor.provider == "twelve_data" else anchor.provider})
+            if request.is_simulated and not anchor.is_simulated
+            else anchor
+        )
+        for sym, anchor in request.prices.items()
+    }
+    repriced, _dedup = apply_continuous_update(
+        parent,
+        as_of=request.as_of,
+        trigger_kind="price_control_sim" if request.is_simulated else "price_update",
+        updated_bundles=None,
+        updated_prices=enforced_prices,
+    )
+    if not _snapshot_sources_exportable(account.account_id, repriced):
+        repriced = repriced.model_copy(update={"exportable": False})
+    version_id = _append_continuous_research_version(
+        account.account_id,
+        topic_id,
+        repriced,
+        note=f"Continuous reprice {repriced.snapshot_id} (simulated={repriced.is_simulated})",
+    )
+    repriced = repriced.model_copy(update={"version_id": version_id})
+    CONTINUOUS_RESEARCH_SNAPSHOTS.put(repriced.snapshot_id, repriced)
+    return repriced
+
+
+@app.post(
+    "/v2/research/topics/{topic_id}/continuous/snapshots/{snapshot_id}/proposals/{proposal_id}/decide",
+    response_model=ContinuousResearchSnapshot,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def decide_continuous_proposal_endpoint(
+    topic_id: str,
+    snapshot_id: str,
+    proposal_id: str,
+    request: ContinuousProposalDecisionRequest,
+    http_request: Request,
+) -> ContinuousResearchSnapshot:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        research_topics.get(account.account_id, topic_id)
+    except TopicNotFound as error:
+        raise ApiProblem(404, "not_found", "Research topic not found.") from error
+    snap = _get_continuous_snapshot_or_404(account.account_id, topic_id, snapshot_id)
+    try:
+        updated = decide_judgment_proposal(
+            snap,
+            proposal_id=proposal_id,
+            decision=request.decision,
+            decision_note=request.decision_note,
+        )
+    except KeyError as error:
+        raise ApiProblem(404, "not_found", str(error)) from error
+    CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated.snapshot_id, updated)
+
+    if request.decision == "accept":
+        confirmed = _latest_confirmed_ledger(account.account_id, topic_id)
+        prop = next(p for p in updated.pending_proposals if p.proposal_id == proposal_id)
+        if confirmed is not None:
+            new_claims = [
+                (
+                    clm.model_copy(
+                        update={
+                            "statement": prop.proposed_statement,
+                            "evidence_refs": list(dict.fromkeys([*clm.evidence_refs, *prop.evidence_refs]))[:12],
+                            "user_note": request.decision_note or clm.user_note,
+                        }
+                    )
+                    if clm.claim_id == prop.target_claim_id
+                    else clm
+                )
+                for clm in confirmed.claims
+            ]
+            new_ledger = confirm_thesis_ledger_version(
+                account_id=account.account_id,
+                topic_id=topic_id,
+                claims=new_claims,
+                previous_confirmed=confirmed,
+                decision_summary=f"Accepted proposal {proposal_id} on snapshot {snapshot_id}",
+            )
+            THESIS_LEDGERS.put(f"{account.account_id}:{topic_id}:v{new_ledger.version}", new_ledger)
+    return updated
+
+
+@app.post(
+    "/v2/research/topics/{topic_id}/continuous/tracking",
+    response_model=ContinuousTrackingResponse,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def set_continuous_tracking_endpoint(
+    topic_id: str,
+    request: ContinuousTrackingRequest,
+    http_request: Request,
+) -> ContinuousTrackingResponse:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        research_topics.get(account.account_id, topic_id)
+    except TopicNotFound as error:
+        raise ApiProblem(404, "not_found", "Research topic not found.") from error
+    snaps = _topic_continuous_snapshots(account.account_id, topic_id)
+    if not snaps:
+        raise ApiProblem(404, "not_found", "No continuous research snapshot exists for this topic.")
+    latest = snaps[-1]
+    status_val: Literal["untracked", "tracked"] = "tracked" if request.enabled else "untracked"
+    updated_latest = latest.model_copy(update={"tracking_status": status_val})
+    CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated_latest.snapshot_id, updated_latest)
+
+    check_key = _topic_check_key(account.account_id, topic_id)
+    prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
+    CONTINUOUS_RESEARCH_EVENTS.put(
+        check_key,
+        {
+            **prev_meta,
+            "account_id": account.account_id,
+            "topic_id": topic_id,
+            "tracking_status": status_val,
+            "latest_check_status": prev_meta.get("latest_check_status") or "checked_unchanged",
+            "last_successful_check_at": prev_meta.get("last_successful_check_at") or latest.created_at,
+        },
+    )
+
+    existing_subs = {s.cik: s for s in _account_subscriptions(account.account_id)}
+    sub_ids: list[str] = []
+    for cand in latest.candidates:
+        prev_sub = existing_subs.get(cand.cik)
+        if prev_sub is not None:
+            upd_sub = prev_sub.model_copy(
+                update={
+                    "topic_id": topic_id,
+                    "symbol": cand.symbol,
+                    "company_name": cand.company_name,
+                    "enabled": request.enabled,
+                    "lookback_days": request.lookback_days,
+                    "check_interval_minutes": request.check_interval_minutes,
+                    "updated_at": datetime.now(timezone.utc),
+                }
+            )
+        else:
+            upd_sub = FilingWatchSubscription(
+                account_id=account.account_id,
+                topic_id=topic_id,
+                cik=cand.cik,
+                symbol=cand.symbol,
+                company_name=cand.company_name,
+                enabled=request.enabled,
+                watched_channels=["v1_events", "earnings_delta"],
+                lookback_days=request.lookback_days,
+                check_interval_minutes=request.check_interval_minutes,
+            )
+        WATCH_SUBSCRIPTIONS.put(upd_sub.subscription_id, upd_sub)
+        sub_ids.append(upd_sub.subscription_id)
+
+    return ContinuousTrackingResponse(
+        topic_id=topic_id,
+        tracking_status=status_val,
+        subscription_ids=sub_ids,
     )
 
 

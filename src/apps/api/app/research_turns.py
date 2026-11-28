@@ -160,6 +160,7 @@ def merge_turn(parent: ResearchContent, turn: ResearchTurn, *, claims: list[dict
         old = content.turns[-1]
         turn.index, turn.question, turn.question_origin = old.index, old.question, old.question_origin
         turn.focus_citation, turn.parent_version_id, turn.started_at = old.focus_citation, old.parent_version_id, old.started_at
+        turn.pinned_snapshot_id = old.pinned_snapshot_id or turn.pinned_snapshot_id
         turn.operation_ids = _union(old.operation_ids, turn.operation_ids)
         turn.claim_ids = _union(old.claim_ids, turn.claim_ids)
         turn.fact_ids = _union(old.fact_ids, turn.fact_ids)
