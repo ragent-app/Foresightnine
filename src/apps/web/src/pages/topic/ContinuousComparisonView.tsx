@@ -5,8 +5,10 @@ import {
   type ContinuousResearchSnapshot,
   type ContinuousTopicHistoryView,
   type RecommendationTier,
+  useCheckContinuousNow,
   useContinuousProposalDecision,
   useContinuousTrackingMutation,
+  useRepriceContinuousSnapshot,
 } from "../../api/continuous";
 import { saveBlob } from "../../lib/download";
 import { showToast } from "../../ui/toast";
@@ -17,6 +19,13 @@ const TIER_LABELS: Readonly<Record<RecommendationTier, { label: string; color: s
   conditional: { label: "有条件观察", color: "#b45309" },
   low_appeal: { label: "吸引力偏弱", color: "#6b7280" },
   needs_verification: { label: "待补齐核验", color: "#dc2626" },
+};
+
+const PROPOSAL_STATUS_LABELS: Readonly<Record<string, string>> = {
+  pending: "待确认",
+  accepted: "已接受更新",
+  rejected: "已拒绝",
+  kept_dissent: "保留原判断（已记异议）",
 };
 
 const TRIGGER_LABELS: Readonly<Record<string, string>> = {
@@ -50,8 +59,14 @@ export function ContinuousComparisonView({
   onSelectSnapshot,
 }: ContinuousComparisonViewProps) {
   const [exporting, setExporting] = useState(false);
+  const [simOpen, setSimOpen] = useState(false);
+  const [simSymbol, setSimSymbol] = useState("");
+  const [simPrice, setSimPrice] = useState("");
+  const [manualPriceDrafts, setManualPriceDrafts] = useState<Record<string, string>>({});
   const decideProposal = useContinuousProposalDecision(topicId);
   const toggleTracking = useContinuousTrackingMutation(topicId);
+  const checkNow = useCheckContinuousNow(topicId);
+  const repriceMutation = useRepriceContinuousSnapshot(topicId);
 
   if (!history.snapshots.length) return null;
 
@@ -63,6 +78,67 @@ export function ContinuousComparisonView({
       : null) ?? latest;
   const isHistoricalPinned = active.snapshot_id !== latest.snapshot_id;
   const isTracked = history.tracking_status === "tracked" || active.tracking_status === "tracked";
+  const activeSimSymbol = simSymbol || active.candidates[0]?.symbol || "";
+
+  const handleCheckNow = () => {
+    checkNow.mutate(
+      {},
+      {
+        onSuccess: (res) => {
+          if (res.check_status === "check_failed") {
+            showToast(`更新检查失败（已保留原结论）：${res.snapshot.update_diff?.check_error ?? "数据源不可用"}`, { tone: "error" });
+          } else if (res.check_status === "checked_unchanged") {
+            showToast("已完成核查：暂未发现新披露或排序变化");
+          } else {
+            showToast(`已更新至新快照 ${res.snapshot.snapshot_id}`);
+            onSelectSnapshot(null);
+          }
+        },
+        onError: (err) => showToast(describeError(err), { tone: "error" }),
+      },
+    );
+  };
+
+  const handleSimulatedReprice = (e: React.FormEvent) => {
+    e.preventDefault();
+    const pxNum = Number(simPrice);
+    if (!activeSimSymbol || !Number.isFinite(pxNum) || pxNum <= 0) {
+      showToast("请输入有效的正数模拟目标价", { tone: "error" });
+      return;
+    }
+    const cleanPrice = pxNum.toFixed(2);
+    repriceMutation.mutate(
+      {
+        parent_snapshot_id: active.snapshot_id,
+        as_of: active.as_of,
+        is_simulated: true,
+        prices: {
+          [activeSimSymbol]: {
+            symbol: activeSimSymbol,
+            price_usd: cleanPrice,
+            price_date: active.as_of.slice(0, 10),
+            exchange: "NYSE",
+            provider: "simulated_control",
+            license_scope: "dev_personal_non_commercial",
+            is_simulated: true,
+            split_basis: "split_adjusted_unadjusted_div",
+            dividend_basis: "trailing_4q_declared_dps",
+            price_disclosure_order: "close_after_disclosure",
+            status: "current_close",
+            source_ref: `sim_ui:${activeSimSymbol}:${cleanPrice}`,
+            exportable: true,
+          },
+        },
+      },
+      {
+        onSuccess: (repriced) => {
+          showToast(`已完成 ${activeSimSymbol} 模拟调价试算（与真实证据隔离）`);
+          onSelectSnapshot(repriced.snapshot_id);
+        },
+        onError: (err) => showToast(describeError(err), { tone: "error" }),
+      },
+    );
+  };
 
   const handleExport = async () => {
     setExporting(true);
@@ -152,6 +228,21 @@ export function ContinuousComparisonView({
           <button
             type="button"
             className="btn"
+            disabled={checkNow.isPending}
+            onClick={handleCheckNow}
+          >
+            {checkNow.isPending ? "检查中…" : "立即检查更新"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setSimOpen((v) => !v)}
+          >
+            {simOpen ? "收起模拟试算" : "模拟调价试算"}
+          </button>
+          <button
+            type="button"
+            className="btn"
             disabled={toggleTracking.isPending}
             onClick={() =>
               toggleTracking.mutate(!isTracked, {
@@ -178,6 +269,49 @@ export function ContinuousComparisonView({
           </button>
         </div>
       </div>
+
+      {simOpen ? (
+        <form
+          onSubmit={handleSimulatedReprice}
+          data-testid="simulated-reprice-form"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 8,
+            alignItems: "center",
+            marginBottom: 12,
+            padding: 10,
+            borderRadius: 8,
+            border: "1px dashed var(--border, #d1d5db)",
+          }}
+        >
+          <strong style={{ fontSize: 12 }}>模拟调价试算（与真实证据隔离）：</strong>
+          <select
+            aria-label="模拟调价标的"
+            value={activeSimSymbol}
+            onChange={(e) => setSimSymbol(e.target.value)}
+          >
+            {active.candidates.map((c) => (
+              <option key={c.symbol} value={c.symbol}>
+                {c.symbol}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            aria-label="模拟目标价（USD）"
+            placeholder="输入目标价如 265.00"
+            value={simPrice}
+            onChange={(e) => setSimPrice(e.target.value)}
+            style={{ width: 150 }}
+          />
+          <button type="submit" className="btn primary" disabled={repriceMutation.isPending}>
+            {repriceMutation.isPending ? "计算中…" : "生成模拟对照"}
+          </button>
+        </form>
+      ) : null}
 
       {isHistoricalPinned ? (
         <div
@@ -300,10 +434,19 @@ export function ContinuousComparisonView({
                   : "缺失"}
                 {cand.reference_price?.is_simulated ? " [模拟]" : ""}
               </div>
-              <div style={{ fontSize: 13, marginBottom: 6 }}>
-                关键指标：TBVPS ${cand.fact_bundle.tbvps_reported_usd ?? cand.fact_bundle.tbvps_xbrl_std_usd ?? "n/a"} ·
-                ROTCE {cand.fact_bundle.rotce_pct ?? "n/a"}% · CET1 {cand.fact_bundle.cet1_pct ?? "n/a"}%
-              </div>
+              {cand.fact_bundle.valuation_model === "corp_fcf_total_return_v1" ? (
+                <div style={{ fontSize: 13, marginBottom: 6 }}>
+                  关键指标：FCF/股 ${cand.fact_bundle.fcf_per_share_ttm_usd ?? "n/a"} · EPS $
+                  {cand.fact_bundle.eps_ttm_usd ?? "n/a"} · 营收同比{" "}
+                  {cand.fact_bundle.revenue_yoy_pct ?? "n/a"}% · ROIC{" "}
+                  {cand.fact_bundle.roic_pct ?? "n/a"}%
+                </div>
+              ) : (
+                <div style={{ fontSize: 13, marginBottom: 6 }}>
+                  关键指标：TBVPS ${cand.fact_bundle.tbvps_reported_usd ?? cand.fact_bundle.tbvps_xbrl_std_usd ?? "n/a"} ·
+                  ROTCE {cand.fact_bundle.rotce_pct ?? "n/a"}% · CET1 {cand.fact_bundle.cet1_pct ?? "n/a"}%
+                </div>
+              )}
               {bSc ? (
                 <div style={{ fontSize: 13, marginBottom: 6 }}>
                   {active.horizon_months}m 基准总回报：<strong>{bSc.total_return_pct}%</strong>（目标价 $
@@ -315,6 +458,48 @@ export function ContinuousComparisonView({
                   待补齐输入：{cand.missing_inputs.join("、") || "参考价/情景参数"}
                 </div>
               )}
+              {!cand.reference_price?.price_usd || cand.missing_inputs.includes("reference_price_usd") ? (
+                <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6, flexWrap: "wrap" }}>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    aria-label={`${cand.symbol} 手动参考价`}
+                    placeholder="输入参考价 USD"
+                    value={manualPriceDrafts[cand.symbol] ?? ""}
+                    onChange={(e) =>
+                      setManualPriceDrafts((prev) => ({ ...prev, [cand.symbol]: e.target.value }))
+                    }
+                    style={{ width: 130 }}
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={checkNow.isPending}
+                    onClick={() => {
+                      const raw = (manualPriceDrafts[cand.symbol] ?? "").trim();
+                      const val = Number(raw);
+                      if (!Number.isFinite(val) || val <= 0) {
+                        showToast(`请输入 ${cand.symbol} 的有效正数参考价`, { tone: "error" });
+                        return;
+                      }
+                      checkNow.mutate(
+                        { manual_prices: { [cand.symbol]: val.toFixed(2) } },
+                        {
+                          onSuccess: () => {
+                            setManualPriceDrafts((prev) => ({ ...prev, [cand.symbol]: "" }));
+                            onSelectSnapshot(null);
+                            showToast(`已填入 ${cand.symbol} 参考价并重算`);
+                          },
+                          onError: (err) => showToast(describeError(err), { tone: "error" }),
+                        },
+                      );
+                    }}
+                  >
+                    填入参考价并重算
+                  </button>
+                </div>
+              ) : null}
               {cand.strongest_counterpoint ? (
                 <div style={{ fontSize: 12, opacity: 0.9 }}>最强反证：{cand.strongest_counterpoint}</div>
               ) : null}
@@ -351,7 +536,7 @@ export function ContinuousComparisonView({
               }}
             >
               <div style={{ fontSize: 12, marginBottom: 4 }}>
-                <strong>{prop.symbol}</strong> · 状态：<code>{prop.status}</code>
+                <strong>{prop.symbol}</strong> · 状态：<code>{PROPOSAL_STATUS_LABELS[prop.status] ?? prop.status}</code>
               </div>
               <div style={{ fontSize: 12, opacity: 0.8 }}>原判断：{prop.old_statement}</div>
               <div style={{ fontSize: 13, margin: "4px 0" }}>建议更新：{prop.proposed_statement}</div>

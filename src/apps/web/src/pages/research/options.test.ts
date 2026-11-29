@@ -4,8 +4,12 @@ import { DEFAULT_OPTIONS, EMPTY_BUDGET, runRequestFields } from "./options";
 describe("runRequestFields", () => {
   it("turns web search on by default and always sends it as a boolean", () => {
     const fields = runRequestFields(DEFAULT_OPTIONS);
-    expect(fields).toEqual({ discover_sources: true, auto_fetch_official: true });
-    expect(runRequestFields({ ...DEFAULT_OPTIONS, discover: "off", autoFetch: "off" })).toEqual({ discover_sources: false, auto_fetch_official: false });
+    expect(fields).toEqual({ discover_sources: true, auto_fetch_official: true, allow_auto_squad: false });
+    expect(runRequestFields({ ...DEFAULT_OPTIONS, discover: "off", autoFetch: "off", depthTier: "deep_squad" })).toEqual({
+      discover_sources: false,
+      auto_fetch_official: false,
+      allow_auto_squad: true,
+    });
   });
 
   it("sends a source selection only when narrowed, including an explicit empty one", () => {

@@ -330,4 +330,106 @@ describe("ContinuousComparisonView", () => {
       ),
     );
   });
+
+  it("renders corporate metrics, triggers check-now, submits simulated reprice, and fills manual price", async () => {
+    storeSession();
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/continuous/check-now")) {
+        return jsonResponse({
+          snapshot: makeSnapshot({ snapshot_id: "csnp_corp_checked" }),
+          deduplicated: false,
+          check_status: "checked_changed",
+        });
+      }
+      if (url.includes("/continuous/reprice")) {
+        expect(String(init?.body ?? "")).toContain('"is_simulated":true');
+        return jsonResponse(makeSnapshot({ snapshot_id: "csnp_sim_1", is_simulated: true }));
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const base = makeSnapshot({ snapshot_id: "csnp_corp_t0" });
+    const cand0 = base.candidates[0]!;
+    const corpSnap: ContinuousResearchSnapshot = {
+      ...base,
+      candidates: [
+        {
+          ...cand0,
+          symbol: "NVDA",
+          cik: "0001045810",
+          company_name: "NVIDIA Corp",
+          fact_bundle: {
+            ...cand0.fact_bundle,
+            symbol: "NVDA",
+            valuation_model: "corp_fcf_total_return_v1",
+            fcf_per_share_ttm_usd: "3.15",
+            eps_ttm_usd: "2.95",
+            revenue_yoy_pct: "78.40",
+            roic_pct: "64.20",
+          },
+          reference_price: {
+            ...cand0.reference_price!,
+            symbol: "NVDA",
+            price_usd: null,
+            status: "unavailable",
+          },
+          scenarios: [],
+          recommendation_tier: "needs_verification",
+          missing_inputs: ["reference_price_usd"],
+        },
+      ],
+      ranking_order: ["NVDA"],
+    };
+    const corpHistory: ContinuousTopicHistoryView = {
+      topic_id: "topic_1",
+      tracking_status: "untracked",
+      latest_snapshot_id: "csnp_corp_t0",
+      snapshots: [corpSnap],
+      latest_snapshot: corpSnap,
+    };
+
+    const onSelectSnapshot = vi.fn();
+    wrap(
+      <ContinuousComparisonView
+        topicId="topic_1"
+        history={corpHistory}
+        selectedSnapshotId={null}
+        onSelectSnapshot={onSelectSnapshot}
+      />,
+    );
+
+    const card = screen.getByTestId("candidate-card-NVDA");
+    expect(card.textContent).toContain("FCF/股 $3.15");
+    expect(card.textContent).toContain("EPS $2.95");
+    expect(card.textContent).toContain("营收同比 78.40%");
+    expect(card.textContent).toContain("ROIC 64.20%");
+
+    fireEvent.click(screen.getByRole("button", { name: "立即检查更新" }));
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining("/continuous/check-now"),
+        expect.anything(),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "模拟调价试算" }));
+    fireEvent.change(screen.getByLabelText("模拟目标价（USD）"), { target: { value: "145.50" } });
+    fireEvent.click(screen.getByRole("button", { name: "生成模拟对照" }));
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining("/continuous/reprice"),
+        expect.anything(),
+      ),
+    );
+
+    fireEvent.change(screen.getByLabelText("NVDA 手动参考价"), { target: { value: "138.25" } });
+    fireEvent.click(screen.getByRole("button", { name: "填入参考价并重算" }));
+    await waitFor(() => {
+      const calls = fetchSpy.mock.calls.filter(([u]) => String(u).includes("/continuous/check-now"));
+      expect(calls.length).toBeGreaterThanOrEqual(2);
+      expect(String(calls[calls.length - 1]?.[1]?.body ?? "")).toContain("138.25");
+    });
+  });
 });

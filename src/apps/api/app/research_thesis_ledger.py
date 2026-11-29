@@ -478,6 +478,163 @@ def build_thesis_draft_from_dossier(
     )
 
 
+def build_thesis_draft_from_continuous_snapshot(
+    *,
+    account_id: str,
+    topic_id: str,
+    snapshot: Any,
+    existing_version: int = 0,
+) -> ThesisLedger:
+    """Deterministically build a draft ``ThesisLedger`` from a ``ContinuousResearchSnapshot`` (0 LLM calls)."""
+    snap_m = _to_mapping(snapshot)
+    cands = snap_m.get("candidates") or []
+    flips = snap_m.get("flip_conditions") or []
+    claims: list[ThesisClaim] = []
+
+    for idx, raw_cand in enumerate(cands[:3]):
+        cm = _to_mapping(raw_cand)
+        sym = str(cm.get("symbol") or "").strip().upper()
+        if not sym:
+            continue
+        fb = _to_mapping(cm.get("fact_bundle"))
+        reasons = [str(r).strip() for r in (cm.get("decisive_reasons") or []) if isinstance(r, str) and r.strip()]
+        stmt = reasons[0] if reasons else f"{sym} ranked #{idx + 1} in {snap_m.get('horizon_months', 12)}m comparison."
+        counter = str(cm.get("strongest_counterpoint") or "Valuation or operating trend deteriorates.").strip()
+        tier = str(cm.get("recommendation_tier") or "conditional")
+        stance: ThesisStance = "bull" if tier == "prefer" else ("cautious" if tier in ("conditional", "needs_verification") else "bear")
+        sym_triggers: list[WatchTrigger] = []
+        for f in flips:
+            fm = _to_mapping(f)
+            if str(fm.get("target_symbol") or "").upper() != sym:
+                continue
+            metric_key = str(fm.get("metric_key") or "")
+            op_raw = str(fm.get("operator") or "")
+            op_map: dict[str, TriggerOperator] = {"lt": "<", "lte": "<=", "gt": ">", "gte": ">=", "eq": "<="}
+            if metric_key and op_raw in op_map and fm.get("threshold_value") is not None:
+                sym_triggers.append(
+                    WatchTrigger(
+                        trigger_id=f"trg_cont_{sym.lower()}_{len(sym_triggers) + 1}",
+                        kind="metric_rule",
+                        description=str(fm.get("description") or f"{sym} {metric_key} {op_raw} {fm.get('threshold_value')}"),
+                        metric_key=metric_key,
+                        operator=op_map[op_raw],
+                        threshold_decimal=str(fm.get("threshold_value")),
+                        horizon="continuous",
+                    )
+                )
+        sids = [str(s) for s in (fb.get("source_ids") or []) if isinstance(s, str) and s.strip()]
+        claims.append(
+            ThesisClaim(
+                claim_id=f"clm_cont_{sym.lower()}_{idx + 1}",
+                pillar="valuation" if idx == 0 else "growth",
+                statement=stmt[:1400],
+                stance=stance,
+                watch_triggers=sym_triggers[:4],
+                invalidation_condition=counter[:1400],
+                status="active",
+                evidence_refs=sids[:6],
+            )
+        )
+
+    first_cm = _to_mapping(cands[0]) if cands else {}
+    first_fb = _to_mapping(first_cm.get("fact_bundle"))
+    sym0 = str(first_cm.get("symbol") or "").strip().upper() or None
+    cik0 = str(first_cm.get("cik") or "").strip() or None
+    comp0 = str(first_cm.get("company_name") or "").strip() or None
+    ent0 = str(first_fb.get("entity_id") or (f"cik:{cik0}" if cik0 else f"topic:{topic_id}"))
+    period0 = str(first_fb.get("period_label") or "") or None
+    warnings = [str(w)[:200] for w in (snap_m.get("comparability_warnings") or []) if isinstance(w, str) and w.strip()]
+    return ThesisLedger(
+        account_id=account_id,
+        topic_id=topic_id,
+        entity_id=ent0,
+        symbol=sym0,
+        cik=cik0,
+        company_name=comp0,
+        version=existing_version + 1,
+        parent_version=existing_version if existing_version > 0 else None,
+        review_status="draft",
+        base_dossier_id=str(snap_m.get("snapshot_id") or "") or None,
+        base_period_label=period0,
+        claims=claims[:5],
+        active_red_yellow_flags=warnings[:8],
+        decision_summary="Deterministic thesis draft extracted from continuous comparison snapshot.",
+    )
+
+
+def build_thesis_draft_from_topic(
+    *,
+    account_id: str,
+    topic_id: str,
+    topic: Any,
+    existing_version: int = 0,
+) -> ThesisLedger:
+    """Deterministically build a draft ``ThesisLedger`` from verified claims on a general ``ResearchTopic``."""
+    versions = getattr(topic, "versions", None) or []
+    head = versions[-1] if versions else None
+    content = getattr(head, "content", None) if head is not None else None
+    raw_claims = list(getattr(content, "claims", None) or []) if content is not None else []
+    claims: list[ThesisClaim] = []
+    for idx, clm in enumerate(raw_claims):
+        if len(claims) >= 5:
+            break
+        cm = _to_mapping(clm)
+        txt = str(cm.get("text") or cm.get("statement") or "").strip()
+        if not txt:
+            continue
+        role = str(cm.get("role") or "support").lower()
+        stance: ThesisStance = "cautious" if role in ("counter", "challenge") else "bull"
+        cits = cm.get("citations") or []
+        refs = [
+            str(_to_mapping(cit).get("source_id") or "")
+            for cit in cits
+            if _to_mapping(cit).get("source_id")
+        ]
+        claims.append(
+            ThesisClaim(
+                claim_id=str(cm.get("claim_id") or f"clm_topic_{idx + 1}"),
+                pillar=_infer_pillar(txt),
+                statement=txt[:1400],
+                stance=stance,
+                watch_triggers=[],
+                invalidation_condition="New primary disclosure contradicts verified research claim.",
+                status="active",
+                evidence_refs=list(dict.fromkeys(refs))[:6],
+            )
+        )
+    req = getattr(topic, "request", None)
+    q_txt = str(getattr(req, "question", None) or getattr(topic, "title", None) or "").strip()
+    if not claims and q_txt:
+        claims.append(
+            ThesisClaim(
+                claim_id="clm_topic_1",
+                pillar="risk",
+                statement=q_txt[:1400],
+                stance="neutral",
+                watch_triggers=[],
+                invalidation_condition="Subsequent filing or market evidence alters core thesis.",
+                status="active",
+                evidence_refs=[],
+            )
+        )
+    return ThesisLedger(
+        account_id=account_id,
+        topic_id=topic_id,
+        entity_id=f"topic:{topic_id}",
+        symbol=(str(getattr(topic, "ticker", None) or "").strip().upper() or None),
+        cik=(str(getattr(topic, "cik", None) or "").strip() or None),
+        company_name=None,
+        version=existing_version + 1,
+        parent_version=existing_version if existing_version > 0 else None,
+        review_status="draft",
+        base_dossier_id=getattr(head, "version_id", None) if head is not None else None,
+        base_period_label=None,
+        claims=claims,
+        active_red_yellow_flags=[],
+        decision_summary="Deterministic thesis draft extracted from topic research claims.",
+    )
+
+
 def confirm_thesis_ledger_version(
     *,
     account_id: str,

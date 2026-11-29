@@ -73,6 +73,7 @@ class FilingWatchSubscription(_FrozenRadarModel):
     subscription_id: str = Field(default_factory=lambda: _new_id("sub"), min_length=1, max_length=120)
     account_id: str = Field(min_length=1, max_length=120)
     topic_id: str | None = None
+    topic_ids: list[str] = Field(default_factory=list)
     cik: str = Field(min_length=1, max_length=20)
     symbol: str | None = None
     company_name: str | None = None

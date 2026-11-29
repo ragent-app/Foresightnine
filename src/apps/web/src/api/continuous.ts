@@ -47,6 +47,12 @@ export interface CompanyFactBundleRef {
   cet1_buffer_bps?: string | null;
   dividends_per_share_annual_usd?: string | null;
   nii_q_usd?: string | null;
+  valuation_model?: "bank_total_return_v1" | "corp_fcf_total_return_v1";
+  fcf_per_share_ttm_usd?: string | null;
+  eps_ttm_usd?: string | null;
+  revenue_yoy_pct?: string | null;
+  operating_margin_pct?: string | null;
+  roic_pct?: string | null;
   exportable: boolean;
 }
 
@@ -72,13 +78,18 @@ export interface HoldingPeriodScenario {
   scenario_name: "base" | "downside" | "upside";
   horizon_months: number;
   currency: string;
-  tbvps_basis: string;
-  starting_tbvps_usd: string;
-  rotce_assumption_pct: string;
-  coe_pct: string;
-  terminal_g_pct: string;
-  projected_ending_tbvps_usd: string;
-  target_ptbv_multiple: string;
+  tbvps_basis?: string | null;
+  starting_tbvps_usd?: string | null;
+  rotce_assumption_pct?: string | null;
+  coe_pct?: string | null;
+  terminal_g_pct?: string | null;
+  projected_ending_tbvps_usd?: string | null;
+  target_ptbv_multiple?: string | null;
+  valuation_basis?: string | null;
+  starting_metric_per_share_usd?: string | null;
+  projected_ending_metric_per_share_usd?: string | null;
+  growth_assumption_pct?: string | null;
+  target_multiple?: string | null;
   multiple_rationale: string;
   ending_price_usd: string;
   period_cash_dividends_per_share_usd: string;
@@ -215,7 +226,65 @@ export interface ContinuousTrackingResponse {
   subscription_ids: string[];
 }
 
+export interface ContinuousLaunchRequest {
+  symbols: string[];
+  question?: string | null;
+  horizon_months?: number;
+  currency?: string;
+  as_of?: string | null;
+  manual_prices?: Record<string, string> | null;
+  auto_track?: boolean;
+  topic_id?: string | null;
+  cache_only?: boolean;
+}
+
+export interface ContinuousLaunchResponse {
+  topic: { topic_id: string };
+  snapshot: ContinuousResearchSnapshot;
+}
+
+export interface ContinuousUpdateResponse {
+  snapshot: ContinuousResearchSnapshot;
+  deduplicated: boolean;
+  check_status: CheckStatus;
+  inbox_item_id?: string | null;
+}
+
 const enc = encodeURIComponent;
+
+export function launchContinuousTopic(
+  body: ContinuousLaunchRequest,
+): Promise<ContinuousLaunchResponse> {
+  return apiRequest<ContinuousLaunchResponse>(
+    "/v2/research/continuous/launch",
+    { method: "POST", body },
+  );
+}
+
+export function checkContinuousNow(
+  topicId: string,
+  body: { as_of?: string | null; manual_prices?: Record<string, string> | null; cache_only?: boolean } = {},
+): Promise<ContinuousUpdateResponse> {
+  return apiRequest<ContinuousUpdateResponse>(
+    `/v2/research/topics/${enc(topicId)}/continuous/check-now`,
+    { method: "POST", body },
+  );
+}
+
+export function repriceContinuousSnapshot(
+  topicId: string,
+  body: {
+    parent_snapshot_id?: string | null;
+    as_of: string;
+    is_simulated?: boolean;
+    prices: Record<string, ReferencePriceAnchor>;
+  },
+): Promise<ContinuousResearchSnapshot> {
+  return apiRequest<ContinuousResearchSnapshot>(
+    `/v2/research/topics/${enc(topicId)}/continuous/reprice`,
+    { method: "POST", body },
+  );
+}
 
 export function listContinuousSnapshots(
   topicId: string,
@@ -305,6 +374,46 @@ export function useContinuousTrackingMutation(topicId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: continuousQueryKey(topicId) });
       void qc.invalidateQueries({ queryKey: ["radar-subscriptions"] });
+    },
+  });
+}
+
+export function useLaunchContinuousTopic() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ContinuousLaunchRequest) => launchContinuousTopic(body),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.topics });
+      void qc.invalidateQueries({ queryKey: continuousQueryKey(res.topic.topic_id) });
+    },
+  });
+}
+
+export function useCheckContinuousNow(topicId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { as_of?: string | null; manual_prices?: Record<string, string> | null; cache_only?: boolean } = {}) =>
+      checkContinuousNow(topicId, body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: continuousQueryKey(topicId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.topic(topicId) });
+      void qc.invalidateQueries({ queryKey: ["radar-inbox"] });
+    },
+  });
+}
+
+export function useRepriceContinuousSnapshot(topicId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: {
+      parent_snapshot_id?: string | null;
+      as_of: string;
+      is_simulated?: boolean;
+      prices: Record<string, ReferencePriceAnchor>;
+    }) => repriceContinuousSnapshot(topicId, body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: continuousQueryKey(topicId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.topic(topicId) });
     },
   });
 }

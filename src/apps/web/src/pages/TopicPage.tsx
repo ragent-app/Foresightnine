@@ -1217,6 +1217,11 @@ export function TopicPage() {
   );
   const showSquadWorkspace =
     squadStatus !== "idle" || squadDossier !== null || squadError !== null || isAutoRoutedSquadRun;
+  const primaryContinuousCandidate = continuousQuery.data?.latest_snapshot?.candidates?.[0] ?? null;
+  const derivedSymbol = squadDossier?.symbol ?? primaryContinuousCandidate?.symbol ?? null;
+  const derivedCik = squadDossier?.cik ?? primaryContinuousCandidate?.cik ?? null;
+  const derivedCompanyName = squadDossier?.company_name ?? primaryContinuousCandidate?.company_name ?? null;
+  const hasContinuousSnapshots = (continuousQuery.data?.snapshots.length ?? 0) > 0;
   const effectiveSquadStatus: OrgRunStatus =
     squadStatus !== "idle"
       ? squadStatus
@@ -1443,19 +1448,46 @@ export function TopicPage() {
                 ) : null}
               </header>
               <TopicConclusion turns={turns} />
-              {continuousQuery.data && continuousQuery.data.snapshots.length > 0 ? (
-                <ContinuousComparisonView
-                  topicId={topicId}
-                  history={continuousQuery.data}
-                  selectedSnapshotId={selectedSnapshotId}
-                  onSelectSnapshot={handleSelectSnapshot}
-                />
+              {hasContinuousSnapshots && continuousQuery.data ? (
+                <>
+                  <ContinuousComparisonView
+                    topicId={topicId}
+                    history={continuousQuery.data}
+                    selectedSnapshotId={selectedSnapshotId}
+                    onSelectSnapshot={handleSelectSnapshot}
+                  />
+                  {!squadDossier ? (
+                    <>
+                      <ThesisLedgerBar
+                        topicId={topicId}
+                        symbol={derivedSymbol}
+                        cik={derivedCik}
+                        companyName={derivedCompanyName}
+                        hasLockedDossier={hasContinuousSnapshots}
+                      />
+                      <PeerCoordinateBar symbol={derivedSymbol} />
+                      <GovernanceAuditBar symbol={derivedSymbol} cik={derivedCik} />
+                    </>
+                  ) : null}
+                </>
+              ) : null}
+              {!showSquadWorkspace && !hasContinuousSnapshots && turns.length > 0 && !activeRun && !locked ? (
+                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={squadLaunching}
+                    onClick={() => void handleLaunchSquad()}
+                  >
+                    {squadLaunching ? "正在启动…" : "升级为 6 阶段专家深度研究"}
+                  </button>
+                </div>
               ) : null}
               <CallVerificationBar
                 topicId={topicId}
                 sourceIds={version?.source_ids ?? []}
-                symbol={squadDossier?.symbol ?? null}
-                cik={squadDossier?.cik ?? null}
+                symbol={derivedSymbol}
+                cik={derivedCik}
                 asOfIso={topic!.request.as_of ?? null}
                 locked={locked}
                 initialExpanded={callAuditDeepLink}

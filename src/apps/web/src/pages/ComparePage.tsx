@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLaunchContinuousTopic } from "../api/continuous";
 import {
   useCreatePeerGroup,
   useDeletePeerGroup,
@@ -86,6 +87,8 @@ function formatMetricCell(raw: unknown, unit: MetricRowSpec["unit"]): string {
 }
 
 export function ComparePage() {
+  const navigate = useNavigate();
+  const launchContinuous = useLaunchContinuousTopic();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialPrimary = (searchParams.get("primary") || "NVDA").trim().toUpperCase();
   const initialPeers = (searchParams.get("peers") || "")
@@ -337,6 +340,33 @@ export function ComparePage() {
             <div className="peer-summary-meta">
               <span>耗时 {matrix.elapsed_ms}ms</span>
               <span>缓存命中 {matrix.cache_hits}/{matrix.cache_hits + matrix.cache_misses}</span>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={launchContinuous.isPending || matrix.companies.length < 2}
+                onClick={() => {
+                  const syms = matrix.companies.map((c) => c.symbol);
+                  const manualPrices: Record<string, string> = {};
+                  for (const c of matrix.companies) {
+                    if (c.price_usd && c.price_source === "manual") manualPrices[c.symbol] = c.price_usd;
+                  }
+                  launchContinuous.mutate(
+                    {
+                      symbols: syms,
+                      question: `对比 ${syms.join(" vs ")} 未来 12 个月投资价值`,
+                      horizon_months: 12,
+                      auto_track: false,
+                      ...(Object.keys(manualPrices).length > 0 ? { manual_prices: manualPrices } : {}),
+                    },
+                    {
+                      onSuccess: (res) => navigate(`/research/${encodeURIComponent(res.topic.topic_id)}`),
+                      onError: () => showToast("转为持续研究失败，请稍后重试", { tone: "error" }),
+                    },
+                  );
+                }}
+              >
+                {launchContinuous.isPending ? "生成 T0 快照中…" : "转为持续对比研究（生成 T0）"}
+              </button>
               <button
                 type="button"
                 className="btn"

@@ -1,10 +1,14 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
 
+export type DepthTier = "standard" | "deep_squad";
+
 /** Next-run options shown in the research settings panel (spec §4.6). Form values stay strings. */
 export interface RunOptions {
   /** Web search for leads. On by default (user decision 2026-11-19); sent explicitly as true/false. */
   discover: "on" | "off";
   autoFetch: "auto" | "off";
+  /** Default to lightweight standard research; opt into heavy 6-stage squad explicitly. */
+  depthTier: DepthTier;
   budget: BudgetFields;
   /** Sources the next turn reads; null means every source of the topic (backend default). */
   selectedSourceIds: readonly string[] | null;
@@ -22,14 +26,13 @@ export interface BudgetFields {
 export type BudgetKey = keyof BudgetFields;
 
 export const EMPTY_BUDGET: BudgetFields = { modelCalls: "", searchCalls: "", totalTokens: "", minutes: "", costUsd: "", inputTokensPerCall: "" };
-export const DEFAULT_OPTIONS: RunOptions = { discover: "on", autoFetch: "auto", budget: EMPTY_BUDGET, selectedSourceIds: null };
+export const DEFAULT_OPTIONS: RunOptions = { discover: "on", autoFetch: "auto", depthTier: "standard", budget: EMPTY_BUDGET, selectedSourceIds: null };
 
 export const BUDGET_FIELDS: { key: BudgetKey; label: string; decimal?: boolean; placeholder: string }[] = [
   { key: "modelCalls", label: "模型调用上限", placeholder: "不设上限" },
   { key: "searchCalls", label: "搜索次数上限", placeholder: "不设上限" },
   { key: "totalTokens", label: "Token 上限", placeholder: "不设上限" },
   { key: "minutes", label: "运行时长上限（分钟）", placeholder: "不设上限" },
-  { key: "costUsd", label: "费用上限（美元）", decimal: true, placeholder: "不设上限" },
   { key: "inputTokensPerCall", label: "单次输入 Token 上限", placeholder: "自动" },
 ];
 
@@ -69,6 +72,7 @@ export function runRequestFields(options: RunOptions): Omit<ResearchV2.ResearchR
   const fields: { -readonly [K in keyof ResearchV2.ResearchRunRequest]?: ResearchV2.ResearchRunRequest[K] } = {
     discover_sources: options.discover === "on",
     auto_fetch_official: options.autoFetch === "auto",
+    allow_auto_squad: options.depthTier === "deep_squad",
   };
   if (options.selectedSourceIds !== null) fields.selected_source_ids = [...options.selectedSourceIds];
   const { budget } = options;

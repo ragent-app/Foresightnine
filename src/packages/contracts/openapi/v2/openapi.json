@@ -4371,10 +4371,32 @@
             "title": "Entity Id",
             "type": "string"
           },
+          "eps_ttm_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eps Ttm Usd"
+          },
           "exportable": {
             "default": true,
             "title": "Exportable",
             "type": "boolean"
+          },
+          "fcf_per_share_ttm_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fcf Per Share Ttm Usd"
           },
           "form_type": {
             "maxLength": 32,
@@ -4406,6 +4428,17 @@
             "title": "Open Gaps",
             "type": "array"
           },
+          "operating_margin_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operating Margin Pct"
+          },
           "operating_metrics": {
             "items": {
               "$ref": "#/components/schemas/MetricDatum"
@@ -4425,6 +4458,17 @@
             "title": "Period Label",
             "type": "string"
           },
+          "revenue_yoy_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Yoy Pct"
+          },
           "revised_at": {
             "anyOf": [
               {
@@ -4436,6 +4480,17 @@
               }
             ],
             "title": "Revised At"
+          },
+          "roic_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roic Pct"
           },
           "rotce_pct": {
             "anyOf": [
@@ -4505,6 +4560,15 @@
               }
             ],
             "title": "Tbvps Xbrl Std Usd"
+          },
+          "valuation_model": {
+            "default": "bank_total_return_v1",
+            "enum": [
+              "bank_total_return_v1",
+              "corp_fcf_total_return_v1"
+            ],
+            "title": "Valuation Model",
+            "type": "string"
           }
         },
         "required": [
@@ -4987,6 +5051,154 @@
           "fact_bundle"
         ],
         "title": "ContinuousCandidateInput",
+        "type": "object"
+      },
+      "ContinuousCheckNowRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "cache_only": {
+            "default": false,
+            "title": "Cache Only",
+            "type": "boolean"
+          },
+          "manual_prices": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Prices"
+          }
+        },
+        "title": "ContinuousCheckNowRequest",
+        "type": "object"
+      },
+      "ContinuousLaunchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "auto_track": {
+            "default": false,
+            "title": "Auto Track",
+            "type": "boolean"
+          },
+          "cache_only": {
+            "default": false,
+            "title": "Cache Only",
+            "type": "boolean"
+          },
+          "currency": {
+            "default": "USD",
+            "maxLength": 16,
+            "title": "Currency",
+            "type": "string"
+          },
+          "horizon_months": {
+            "default": 12,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Horizon Months",
+            "type": "integer"
+          },
+          "manual_prices": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Prices"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Symbols",
+            "type": "array"
+          },
+          "topic_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Id"
+          }
+        },
+        "required": [
+          "symbols"
+        ],
+        "title": "ContinuousLaunchRequest",
+        "type": "object"
+      },
+      "ContinuousLaunchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/ContinuousResearchSnapshot"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/ResearchTopic"
+          }
+        },
+        "required": [
+          "topic",
+          "snapshot"
+        ],
+        "title": "ContinuousLaunchResponse",
         "type": "object"
       },
       "ContinuousProposalDecisionRequest": {
@@ -8773,6 +8985,13 @@
             ],
             "title": "Topic Id"
           },
+          "topic_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Topic Ids",
+            "type": "array"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -9521,8 +9740,15 @@
         "additionalProperties": false,
         "properties": {
           "coe_pct": {
-            "title": "Coe Pct",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coe Pct"
           },
           "currency": {
             "default": "USD",
@@ -9543,10 +9769,24 @@
             "type": "string"
           },
           "formula_version": {
-            "const": "bank_total_return_v1",
             "default": "bank_total_return_v1",
+            "enum": [
+              "bank_total_return_v1",
+              "corp_fcf_total_return_v1"
+            ],
             "title": "Formula Version",
             "type": "string"
+          },
+          "growth_assumption_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Growth Assumption Pct"
           },
           "horizon_months": {
             "default": 12,
@@ -9567,13 +9807,38 @@
             "title": "Price Return Pct",
             "type": "string"
           },
+          "projected_ending_metric_per_share_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Ending Metric Per Share Usd"
+          },
           "projected_ending_tbvps_usd": {
-            "title": "Projected Ending Tbvps Usd",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Ending Tbvps Usd"
           },
           "rotce_assumption_pct": {
-            "title": "Rotce Assumption Pct",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotce Assumption Pct"
           },
           "scenario_name": {
             "enum": [
@@ -9584,36 +9849,90 @@
             "title": "Scenario Name",
             "type": "string"
           },
+          "starting_metric_per_share_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starting Metric Per Share Usd"
+          },
           "starting_tbvps_usd": {
-            "title": "Starting Tbvps Usd",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starting Tbvps Usd"
+          },
+          "target_multiple": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Multiple"
           },
           "target_ptbv_multiple": {
-            "title": "Target Ptbv Multiple",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Ptbv Multiple"
           },
           "tbvps_basis": {
-            "title": "Tbvps Basis",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tbvps Basis"
           },
           "terminal_g_pct": {
-            "title": "Terminal G Pct",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminal G Pct"
           },
           "total_return_pct": {
             "title": "Total Return Pct",
             "type": "string"
+          },
+          "valuation_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valuation Basis"
           }
         },
         "required": [
           "scenario_name",
-          "tbvps_basis",
-          "starting_tbvps_usd",
-          "rotce_assumption_pct",
-          "coe_pct",
-          "terminal_g_pct",
-          "projected_ending_tbvps_usd",
-          "target_ptbv_multiple",
           "multiple_rationale",
           "ending_price_usd",
           "period_cash_dividends_per_share_usd",
@@ -14173,7 +14492,7 @@
             "title": "Error"
           },
           "operation": {
-            "$ref": "#/components/schemas/OperationResponse"
+            "$ref": "#/components/schemas/Operation"
           },
           "sweep": {
             "anyOf": [
@@ -19155,13 +19474,49 @@
       "SensitivityPoint": {
         "additionalProperties": false,
         "properties": {
+          "growth_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Growth Pct"
+          },
           "rotce_pct": {
-            "title": "Rotce Pct",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotce Pct"
+          },
+          "target_multiple": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Multiple"
           },
           "target_ptbv": {
-            "title": "Target Ptbv",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Ptbv"
           },
           "total_return_pct": {
             "title": "Total Return Pct",
@@ -19169,8 +19524,6 @@
           }
         },
         "required": [
-          "rotce_pct",
-          "target_ptbv",
           "total_return_pct"
         ],
         "title": "SensitivityPoint",
@@ -24552,6 +24905,124 @@
         "summary": "Get Research Capabilities"
       }
     },
+    "/v2/research/continuous/launch": {
+      "post": {
+        "operationId": "launch_continuous_research_endpoint_v2_research_continuous_launch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContinuousLaunchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinuousLaunchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Launch Continuous Research Endpoint"
+      }
+    },
     "/v2/research/favicons/{host}": {
       "get": {
         "description": "A website's own icon, fetched by the server; the page cannot load images from other origins.",
@@ -28667,6 +29138,134 @@
           }
         },
         "summary": "Recalculate Research"
+      }
+    },
+    "/v2/research/topics/{topic_id}/continuous/check-now": {
+      "post": {
+        "operationId": "check_continuous_now_endpoint_v2_research_topics__topic_id__continuous_check_now_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "topic_id",
+            "required": true,
+            "schema": {
+              "title": "Topic Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContinuousCheckNowRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinuousUpdateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Check Continuous Now Endpoint"
       }
     },
     "/v2/research/topics/{topic_id}/continuous/reprice": {

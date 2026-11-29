@@ -269,7 +269,9 @@ from .research_thesis_ledger import (
     ThesisLedger,
     ThesisLedgerHistoryView,
     WatchTrigger,
+    build_thesis_draft_from_continuous_snapshot,
     build_thesis_draft_from_dossier,
+    build_thesis_draft_from_topic,
     confirm_thesis_ledger_version,
     diff_thesis_ledgers,
 )
@@ -286,6 +288,7 @@ from .research_radar_scheduler import (
     apply_inbox_decision,
     PeerWatchConfig,
     run_p1b_radar_sweep,
+    seen_accessions_for_channel,
     summarize_radar_health,
     upsert_inbox_item_with_folding,
 )
@@ -301,6 +304,7 @@ from .research_continuous import (
     build_initial_continuous_snapshot,
     build_pinned_snapshot_context,
     decide_judgment_proposal,
+    evaluate_price_flip_conditions,
     pinned_snapshot_source_ids,
     render_continuous_snapshot_markdown,
 )
@@ -2099,7 +2103,7 @@ def _delete_research_run_inputs(owner_id: str) -> None:
         TURN_STATUS.delete(key)
     for repo in (RESEARCH_WORK, TURN_RECORDS, EARNINGS_SQUAD_STATES, EARNINGS_SQUAD_CHECKPOINTS,
                  THESIS_LEDGERS, WATCH_SUBSCRIPTIONS, CHANGE_INBOX_ITEMS, PEER_COMPARE_CACHE,
-                 CONTINUOUS_RESEARCH_SNAPSHOTS, CONTINUOUS_RESEARCH_EVENTS):
+                 PEER_QUOTE_CACHE, CONTINUOUS_RESEARCH_SNAPSHOTS, CONTINUOUS_RESEARCH_EVENTS):
         for key, _record in list(account_items(repo, owner_id)):
             repo.delete(key)
     for key, _record in list(owner_items(RESEARCH_RUN_INPUTS, owner_id)):
@@ -8466,7 +8470,7 @@ class RadarCheckNowRequest(BaseModel):
 class RadarSweepOperationResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    operation: OperationResponse
+    operation: Operation
     sweep: RadarSweepSummary | None = None
     error: dict[str, Any] | None = None
 
@@ -8585,16 +8589,40 @@ def get_topic_thesis_ledger(topic_id: str, http_request: Request) -> ThesisLedge
 )
 def generate_topic_thesis_ledger_draft(topic_id: str, http_request: Request) -> ThesisLedger:
     account = _authenticated_account(http_request.headers.get("Authorization"))
-    dossier = _latest_locked_dossier_for_topic(account.account_id, topic_id)
-    if dossier is None:
-        raise ApiProblem(404, "not_found", "No locked earnings dossier found for this topic.")
     latest_conf = _latest_confirmed_ledger(account.account_id, topic_id)
-    draft = build_thesis_draft_from_dossier(
-        account_id=account.account_id,
-        topic_id=topic_id,
-        dossier=dossier,
-        existing_version=latest_conf.version if latest_conf is not None else 0,
-    )
+    existing_ver = latest_conf.version if latest_conf is not None else 0
+    dossier = _latest_locked_dossier_for_topic(account.account_id, topic_id)
+    if dossier is not None:
+        draft = build_thesis_draft_from_dossier(
+            account_id=account.account_id,
+            topic_id=topic_id,
+            dossier=dossier,
+            existing_version=existing_ver,
+        )
+    else:
+        cont_snaps = _topic_continuous_snapshots(account.account_id, topic_id)
+        if cont_snaps:
+            draft = build_thesis_draft_from_continuous_snapshot(
+                account_id=account.account_id,
+                topic_id=topic_id,
+                snapshot=cont_snaps[-1],
+                existing_version=existing_ver,
+            )
+        else:
+            try:
+                topic = research_topics.get(account.account_id, topic_id)
+            except TopicNotFound as error:
+                raise ApiProblem(404, "not_found", "Research topic not found.") from error
+            head_claims = getattr(topic.versions[-1].content, "claims", None) or [] if topic.versions else []
+            has_q = bool((topic.request.question or "").strip())
+            if not head_claims and not has_q:
+                raise ApiProblem(404, "not_found", "No dossier, continuous snapshot, or verified topic claim found.")
+            draft = build_thesis_draft_from_topic(
+                account_id=account.account_id,
+                topic_id=topic_id,
+                topic=topic,
+                existing_version=existing_ver,
+            )
     THESIS_LEDGERS.put(f"{account.account_id}:{topic_id}:draft", draft)
     return draft
 
@@ -8668,11 +8696,21 @@ def create_radar_subscription(
     # Upsert if subscription for same (account_id, cik) already exists
     for existing in _account_subscriptions(account.account_id):
         if existing.cik == cik_val:
+            merged_topics = list(
+                dict.fromkeys(
+                    [
+                        *(existing.topic_ids or []),
+                        *([existing.topic_id] if existing.topic_id else []),
+                        *([request.topic_id] if request.topic_id else []),
+                    ]
+                )
+            )
             updated = existing.model_copy(
                 update={
                     "symbol": sym_val or existing.symbol,
                     "company_name": request.company_name or existing.company_name,
-                    "topic_id": request.topic_id if request.topic_id is not None else existing.topic_id,
+                    "topic_id": existing.topic_id or request.topic_id,
+                    "topic_ids": merged_topics,
                     "watched_channels": list(request.watched_channels),
                     "lookback_days": request.lookback_days,
                     "check_interval_minutes": request.check_interval_minutes,
@@ -8685,6 +8723,7 @@ def create_radar_subscription(
     sub = FilingWatchSubscription(
         account_id=account.account_id,
         topic_id=request.topic_id,
+        topic_ids=[request.topic_id] if request.topic_id else [],
         cik=cik_val,
         symbol=sym_val,
         company_name=request.company_name,
@@ -8757,7 +8796,7 @@ def get_radar_health(http_request: Request) -> RadarHealthSummary:
     # Read-only global operational lease telemetry (strictly zero cross-account PII/counts)
     lease_raw = RUNTIME_MAINTENANCE_LEASES.get("lease:radar_bg_sweep")
     now_ts = lifecycle_clock.now().timestamp()
-    radar_bg_enabled = os.getenv("FORESIGHTNINE_RADAR_BG_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+    radar_bg_enabled = _radar_bg_sweep_enabled()
     try:
         interval_sec = int(float(os.getenv("FORESIGHTNINE_RADAR_BG_INTERVAL_SECONDS", "3600")))
     except ValueError:
@@ -8779,7 +8818,83 @@ def get_radar_health(http_request: Request) -> RadarHealthSummary:
     return summary.model_copy(update={"maintenance_lease": lease_view})
 
 
-_RADAR_CHECK_NOW_OP_ENDPOINT = "/v2/research/radar/check-now"
+def _execute_earnings_delta_for_sub(
+    *,
+    account_id: str,
+    sub: FilingWatchSubscription,
+    new_accs: list[str],
+    ledger: ThesisLedger | None,
+    runner: Any,
+    as_of: Any = None,
+    cache_only: bool = True,
+    record_guidance: bool = False,
+) -> list[ChangeInboxItem]:
+    if ledger is None or not sub.topic_id or not new_accs:
+        return []
+    prior_dossier = _latest_locked_dossier_for_topic(account_id, sub.topic_id)
+    if not isinstance(prior_dossier, Mapping):
+        return []
+    if record_guidance:
+        recs = extract_guidance_records_from_dossier(prior_dossier, source_accession=new_accs[0])
+        if recs and sub.symbol:
+            upsert_guidance_ledger_records(
+                GUIDANCE_CREDIBILITY_LEDGER, cik=sub.cik, symbol=sub.symbol, new_records=recs
+            )
+    from .research_delta_review import (
+        build_inbox_item_from_delta_review,
+        compute_delta_stage0,
+        run_earnings_delta_review,
+    )
+    try:
+        bank_obs, bank_filing_txt = _build_bank_delta_inputs(
+            cik=sub.cik,
+            symbol=sub.symbol,
+            as_of=as_of,
+            cache_only=cache_only,
+        )
+        prior_snap = prior_dossier.get("snapshot")
+        stage0 = compute_delta_stage0(
+            cik=sub.cik,
+            symbol=sub.symbol,
+            accession=new_accs[0],
+            form="8-K",
+            disclosed_at=lifecycle_clock.now().date().isoformat(),
+            period_label=f"SEC {new_accs[0]}",
+            ledger=ledger,
+            prior_snapshot=prior_snap if isinstance(prior_snap, Mapping) else {},
+            observed_metrics=bank_obs,
+        )
+        diff = run_earnings_delta_review(
+            stage0=stage0,
+            filing_text=bank_filing_txt,
+            source_id=f"sec_{new_accs[0]}",
+            ledger=ledger,
+            runner=runner,
+            slot="deep_reasoner",
+        )
+        item = build_inbox_item_from_delta_review(
+            account_id=account_id,
+            subscription=sub,
+            diff=diff,
+        )
+        if item is not None:
+            item = item.model_copy(
+                update={
+                    "report_date": lifecycle_clock.now().date().isoformat(),
+                    "fiscal_period_key": (
+                        prior_dossier.get("period_label")
+                        if isinstance(prior_dossier.get("period_label"), str)
+                        else None
+                    ),
+                    "has_confirmed_ledger": True,
+                }
+            )
+        return [item] if item is not None else []
+    except Exception:
+        return []
+
+
+_RADAR_CHECK_NOW_OP_ENDPOINT = "/v1/research/radar/check-now"
 
 
 @app.post(
@@ -8834,9 +8949,11 @@ def radar_check_now_endpoint(
         if callable(getattr(model_runner, "bind_runtime", None)):
             model_runner.bind_runtime(cancel_event=op_cancel, budget=hook_dict.get("budget"))
 
+        new_accs_by_sub: dict[str, list[str]] = {}
+
         def _scan_sub(sub: FilingWatchSubscription, seen_v1: list[str]) -> tuple[SecEventScanResult, dict[str, str]]:
             seen_map = {acc: {"sec_events": "seen"} for acc in seen_v1} if seen_v1 else None
-            return scan_sec_material_events(
+            scan_res, texts = scan_sec_material_events(
                 sub.cik,
                 user_agent=cfg["user_agent"],
                 as_of=request.as_of,
@@ -8854,6 +8971,15 @@ def radar_check_now_endpoint(
                 submissions_override=cfg["submissions_override"],
                 facts_override=cfg["facts_override"],
             )
+            seen_earn = [
+                acc
+                for acc, chs in sub.seen_accessions.items()
+                if isinstance(chs, Mapping) and chs.get("earnings")
+            ]
+            new_accs_by_sub[sub.subscription_id] = _extract_new_scan_accessions(
+                scan_res, seen_v1, seen_earn
+            )
+            return scan_res, texts
 
         def _fetch_lazy(ref: LazyAttachmentRef) -> str:
             hook_lazy = hook_dict.get("lazy_fetcher")
@@ -8956,63 +9082,16 @@ def radar_check_now_endpoint(
             new_accs: list[str],
             ledger: ThesisLedger | None,
         ) -> list[ChangeInboxItem]:
-            if ledger is None or not sub.topic_id or not new_accs:
-                return []
-            prior_dossier = _latest_locked_dossier_for_topic(account.account_id, sub.topic_id)
-            if not isinstance(prior_dossier, Mapping):
-                return []
-            # Also ensure Track A guidance records from prior dossier are persisted
-            recs = extract_guidance_records_from_dossier(prior_dossier, source_accession=new_accs[0])
-            if recs and sub.symbol:
-                upsert_guidance_ledger_records(
-                    GUIDANCE_CREDIBILITY_LEDGER, cik=sub.cik, symbol=sub.symbol, new_records=recs
-                )
-            from .research_delta_review import (
-                build_delta_stage0_package,
-                build_inbox_item_from_delta_diff,
-                run_earnings_delta_review,
+            return _execute_earnings_delta_for_sub(
+                account_id=account.account_id,
+                sub=sub,
+                new_accs=new_accs,
+                ledger=ledger,
+                runner=model_runner,
+                as_of=request.as_of,
+                cache_only=True,
+                record_guidance=True,
             )
-            try:
-                bank_obs, bank_filing_txt = _build_bank_delta_inputs(
-                    cik=sub.cik,
-                    symbol=sub.symbol,
-                    as_of=request.as_of,
-                    cache_only=True,
-                )
-                stage0 = build_delta_stage0_package(
-                    cik=sub.cik,
-                    symbol=sub.symbol,
-                    accession=new_accs[0],
-                    form="8-K",
-                    period_label=f"SEC {new_accs[0]}",
-                    disclosed_at=lifecycle_clock.now().date().isoformat(),
-                    prior_dossier=prior_dossier,
-                    ledger=led,
-                    new_observed_metrics=bank_obs,
-                )
-                diff = run_earnings_delta_review(
-                    stage0=stage0,
-                    filing_text=bank_filing_txt,
-                    source_id=f"sec_{new_accs[0]}",
-                    ledger=ledger,
-                    runner=model_runner,
-                    slot="deep_reasoner",
-                )
-                item = build_inbox_item_from_delta_diff(
-                    account_id=account.account_id,
-                    subscription=sub,
-                    diff=diff,
-                )
-                if item is not None:
-                    item = item.model_copy(
-                        update={
-                            "fiscal_period_key": prior_dossier.get("period_label") if isinstance(prior_dossier.get("period_label"), str) else None,
-                            "has_confirmed_ledger": ledger is not None,
-                        }
-                    )
-                return [item] if item is not None else []
-            except Exception:
-                return []
 
         def _call_verify_for_sub(
             sub: FilingWatchSubscription,
@@ -9043,6 +9122,32 @@ def radar_check_now_endpoint(
             call_commitment_verify_fn=_call_verify_for_sub,
             as_of=request.as_of,
         )
+        as_of_d = _coerce_as_of_date(request.as_of)
+        cont_inbox_count = 0
+        for c_sub in target_subs:
+            if not c_sub.enabled:
+                continue
+            try:
+                c_created = _refresh_continuous_topics_for_subscription(
+                    account.account_id,
+                    c_sub,
+                    new_accessions=new_accs_by_sub.get(c_sub.subscription_id, []),
+                    as_of_date=as_of_d,
+                    cache_only=bool(hook_dict.get("cache_only", False)),
+                    hook_dict=hook_dict,
+                )
+                cont_inbox_count += len(c_created)
+            except Exception as cont_exc:
+                logging.getLogger(__name__).warning(
+                    "radar_check_continuous_refresh_failed account=%s sub=%s error=%s",
+                    account.account_id,
+                    c_sub.subscription_id,
+                    cont_exc,
+                )
+        if cont_inbox_count > 0:
+            summary = summary.model_copy(
+                update={"inbox_items_created": summary.inbox_items_created + cont_inbox_count}
+            )
         staged_sweeps[operation_id] = summary
         return summary, f"radar_sweep:{operation_id}"
 
@@ -9060,9 +9165,10 @@ def radar_check_now_endpoint(
         idempotency_key=idempotency_key,
         owner_subject=owner_subject,
         request_payload=req_payload,
-        build_fn=build_radar_operation,
-        commit_fn=commit_radar_operation,
-        rollback_fn=rollback_radar_operation,
+        result_field="research",
+        build_result=build_radar_operation,
+        commit_result=commit_radar_operation,
+        rollback_result=rollback_radar_operation,
     )
     _mark_replay(response, replayed)
     return op_resp
@@ -9251,22 +9357,24 @@ def _resolve_peer_quote_usd(
     now_dt = lifecycle_clock.now()
     today = now_dt.date()
     ref_date = as_of or today
-    q_key = f"q:{sym_u}:{ref_date.isoformat()}"
-    cached = PEER_QUOTE_CACHE.get(q_key)
-    if isinstance(cached, Mapping):
-        cached_at_raw = cached.get("cached_at")
-        stale = False
-        if as_of is None and isinstance(cached_at_raw, str):
-            try:
-                age = (now_dt - datetime.fromisoformat(cached_at_raw)).total_seconds()
-                stale = age > _peer_quote_ttl_seconds(now_dt)
-            except Exception:
-                stale = True
-        if not stale and cached.get("price"):
-            try:
-                return Decimal(str(cached["price"])), str(cached.get("as_of_date") or ref_date.isoformat()), str(cached.get("source") or "cache")
-            except Exception:
-                pass
+    acct_q_key = f"q:acct:{account_id}:{sym_u}:{ref_date.isoformat()}"
+    shared_q_key = f"q:{sym_u}:{ref_date.isoformat()}"
+    for cache_key in (acct_q_key, shared_q_key):
+        cached = PEER_QUOTE_CACHE.get(cache_key)
+        if isinstance(cached, Mapping):
+            cached_at_raw = cached.get("cached_at")
+            stale = False
+            if as_of is None and isinstance(cached_at_raw, str):
+                try:
+                    age = (now_dt - datetime.fromisoformat(cached_at_raw)).total_seconds()
+                    stale = age > _peer_quote_ttl_seconds(now_dt)
+                except Exception:
+                    stale = True
+            if not stale and cached.get("price"):
+                try:
+                    return Decimal(str(cached["price"])), str(cached.get("as_of_date") or ref_date.isoformat()), str(cached.get("source") or "cache")
+                except Exception:
+                    pass
 
     if cache_only:
         return None, None, None
@@ -9317,16 +9425,18 @@ def _resolve_peer_quote_usd(
             price_dec = None
 
     if price_dec is not None and price_dec > 0:
-        PEER_QUOTE_CACHE.put(
-            q_key,
-            {
-                "symbol": sym_u,
-                "price": str(price_dec),
-                "as_of_date": as_of_str or ref_date.isoformat(),
-                "source": src_name or "market",
-                "cached_at": lifecycle_clock.now().isoformat(),
-            },
-        )
+        is_user_scoped = src_name == "twelve_data" and td_owner != "platform"
+        target_q_key = acct_q_key if is_user_scoped else shared_q_key
+        cache_entry: dict[str, Any] = {
+            "symbol": sym_u,
+            "price": str(price_dec),
+            "as_of_date": as_of_str or ref_date.isoformat(),
+            "source": src_name or "market",
+            "cached_at": lifecycle_clock.now().isoformat(),
+        }
+        if is_user_scoped:
+            cache_entry["account_id"] = account_id
+        PEER_QUOTE_CACHE.put(target_q_key, cache_entry)
         return price_dec, as_of_str, src_name
     return None, None, None
 
@@ -11605,9 +11715,11 @@ def _run_background_radar_sweep_once(*, max_subs_per_sweep: int = 20) -> int:
                 # Strict per-account runtime resolution (zero cross-account credential sharing!)
                 acct_runner, _slot_b = _resolve_v3a_runtime_for_account_id(acct_id)
 
+                new_accs_by_sub_bg: dict[str, list[str]] = {}
+
                 def _scan_bg(sub: FilingWatchSubscription, seen_v1: list[str]) -> tuple[SecEventScanResult, dict[str, str]]:
                     seen_map = {acc: {"sec_events": "seen"} for acc in seen_v1} if seen_v1 else None
-                    return scan_sec_material_events(
+                    scan_res, texts = scan_sec_material_events(
                         sub.cik,
                         user_agent=ua,
                         lookback_days=sub.lookback_days,
@@ -11618,6 +11730,10 @@ def _run_background_radar_sweep_once(*, max_subs_per_sweep: int = 20) -> int:
                         policy=pol,
                         symbol=sub.symbol,
                     )
+                    new_accs_by_sub_bg[sub.subscription_id] = _extract_new_scan_accessions(
+                        scan_res, seen_v1, seen_accessions_for_channel(sub, "earnings")
+                    )
+                    return scan_res, texts
 
                 def _peer_bg(sub: FilingWatchSubscription) -> Any:
                     if not sub.symbol:
@@ -11675,54 +11791,16 @@ def _run_background_radar_sweep_once(*, max_subs_per_sweep: int = 20) -> int:
                         return None
 
                 def _delta_bg(sub: FilingWatchSubscription, new_accs: list[str], led: ThesisLedger | None) -> list[ChangeInboxItem]:
-                    if led is None or not sub.topic_id or not new_accs:
-                        return []
-                    prior_dossier = _latest_locked_dossier_for_topic(acct_id, sub.topic_id)
-                    if not isinstance(prior_dossier, Mapping):
-                        return []
-                    from .research_delta_review import (
-                        build_delta_stage0_package,
-                        build_inbox_item_from_delta_diff,
-                        run_earnings_delta_review,
+                    return _execute_earnings_delta_for_sub(
+                        account_id=acct_id,
+                        sub=sub,
+                        new_accs=new_accs,
+                        ledger=led,
+                        runner=acct_runner,
+                        as_of=None,
+                        cache_only=False,
+                        record_guidance=False,
                     )
-                    try:
-                        bank_obs, bank_filing_txt = _build_bank_delta_inputs(
-                            cik=sub.cik,
-                            symbol=sub.symbol,
-                            as_of=None,
-                            cache_only=False,
-                        )
-                        stage0 = build_delta_stage0_package(
-                            cik=sub.cik,
-                            symbol=sub.symbol,
-                            accession=new_accs[0],
-                            form="8-K",
-                            period_label=f"SEC {new_accs[0]}",
-                            disclosed_at=lifecycle_clock.now().date().isoformat(),
-                            prior_dossier=prior_dossier,
-                            ledger=led,
-                            new_observed_metrics=bank_obs,
-                        )
-                        diff = run_earnings_delta_review(
-                            stage0=stage0,
-                            filing_text=bank_filing_txt,
-                            source_id=f"sec_{new_accs[0]}",
-                            ledger=led,
-                            runner=acct_runner,
-                            slot="deep_reasoner",
-                        )
-                        it = build_inbox_item_from_delta_diff(account_id=acct_id, subscription=sub, diff=diff)
-                        if it is not None:
-                            it = it.model_copy(
-                                update={
-                                    "report_date": lifecycle_clock.now().date().isoformat(),
-                                    "fiscal_period_key": prior_dossier.get("period_label") if isinstance(prior_dossier.get("period_label"), str) else None,
-                                    "has_confirmed_ledger": True,
-                                }
-                            )
-                        return [it] if it is not None else []
-                    except Exception:
-                        return []
 
                 def _call_bg(sub: FilingWatchSubscription, new_pf: list[Any], led: ThesisLedger | None) -> list[ChangeInboxItem]:
                     return _run_v3a_phase2c_for_subscription(
@@ -11763,6 +11841,22 @@ def _run_background_radar_sweep_once(*, max_subs_per_sweep: int = 20) -> int:
                 )
                 processed += len(acct_subs)
                 inbox_created_total += int(getattr(sw_res, "inbox_items_created", 0) or 0)
+                for c_sub in acct_subs:
+                    try:
+                        c_created = _refresh_continuous_topics_for_subscription(
+                            acct_id,
+                            c_sub,
+                            new_accessions=new_accs_by_sub_bg.get(c_sub.subscription_id, []),
+                            cache_only=False,
+                        )
+                        inbox_created_total += len(c_created)
+                    except Exception as cont_exc:
+                        logging.getLogger(__name__).warning(
+                            "radar_bg_continuous_refresh_failed account=%s sub=%s error=%s",
+                            acct_id,
+                            c_sub.subscription_id,
+                            cont_exc,
+                        )
             except Exception as acct_exc:
                 last_err = f"{type(acct_exc).__name__}: {acct_exc}"[:300]
                 logging.getLogger(__name__).warning(
@@ -14686,41 +14780,14 @@ def apply_continuous_update_endpoint(
         },
     )
 
-    inbox_item_id: str | None = None
-    if diff is not None and (diff.conclusion_changed or updated_snap.pending_proposals) and not updated_snap.is_simulated:
-        primary_sym = diff.affected_symbols[0] if diff.affected_symbols else (updated_snap.candidates[0].symbol if updated_snap.candidates else "")
-        cand = next((c for c in updated_snap.candidates if c.symbol == primary_sym), updated_snap.candidates[0])
-        thread_key = request.canonical_event_key or f"continuous:{topic_id}:{cand.fact_bundle.accession}"
-        inbox_item = ChangeInboxItem(
-            account_id=account.account_id,
-            topic_id=topic_id,
-            cik=cand.cik,
-            symbol=cand.symbol,
-            company_name=cand.company_name,
-            source_channel="earnings_delta",
-            event_thread_key=thread_key,
-            accession=cand.fact_bundle.accession,
-            headline=(
-                f"[{cand.symbol}] Ranking flipped to {' > '.join(diff.new_ranking)}"
-                if diff.ranking_changed
-                else f"[{cand.symbol}] {cand.fact_bundle.period_label} incremental update ({updated_snap.snapshot_id})"
-            ),
-            summary=diff.explanation[:1500] or "Incremental research update recorded.",
-            impact_level="high" if (diff.ranking_changed or updated_snap.pending_proposals) else "medium",
-            direction="mixed" if diff.ranking_changed else "neutral",
-            affected_pillars=["valuation", "profitability"],
-            linked_claim_ids=[p.target_claim_id for p in updated_snap.pending_proposals],
-            scorecard_diff=diff.model_dump(mode="json"),
-            disclosed_at=cand.fact_bundle.disclosed_at,
-            report_date=cand.fact_bundle.period_end_date,
-            fiscal_period_key=cand.fact_bundle.period_label,
-            has_confirmed_ledger=confirmed_ledger is not None,
-            snapshot_id=updated_snap.snapshot_id,
-            parent_snapshot_id=parent.snapshot_id,
-        )
-        persisted_item, _is_new = upsert_inbox_item_with_folding(inbox_item, _account_inbox_items(account.account_id))
-        CHANGE_INBOX_ITEMS.put(persisted_item.inbox_item_id, persisted_item)
-        inbox_item_id = persisted_item.inbox_item_id
+    inbox_item_id = _emit_continuous_inbox_item(
+        account.account_id,
+        topic_id,
+        parent,
+        updated_snap,
+        canonical_event_key=request.canonical_event_key,
+        confirmed_ledger=confirmed_ledger,
+    )
 
     return ContinuousUpdateResponse(
         snapshot=updated_snap,
@@ -14877,12 +14944,24 @@ def set_continuous_tracking_endpoint(
     for cand in latest.candidates:
         prev_sub = existing_subs.get(cand.cik)
         if prev_sub is not None:
+            current_topics = list(
+                dict.fromkeys([*(prev_sub.topic_ids or []), *([prev_sub.topic_id] if prev_sub.topic_id else [])])
+            )
+            if request.enabled:
+                next_topics = list(dict.fromkeys([*current_topics, topic_id]))
+                next_primary = prev_sub.topic_id or topic_id
+                next_enabled = True
+            else:
+                next_topics = [tid for tid in current_topics if tid != topic_id]
+                next_primary = (next_topics[0] if next_topics else None) if prev_sub.topic_id == topic_id else prev_sub.topic_id
+                next_enabled = bool(next_topics)
             upd_sub = prev_sub.model_copy(
                 update={
-                    "topic_id": topic_id,
+                    "topic_id": next_primary,
+                    "topic_ids": next_topics,
                     "symbol": cand.symbol,
                     "company_name": cand.company_name,
-                    "enabled": request.enabled,
+                    "enabled": next_enabled,
                     "lookback_days": request.lookback_days,
                     "check_interval_minutes": request.check_interval_minutes,
                     "updated_at": datetime.now(timezone.utc),
@@ -14891,7 +14970,8 @@ def set_continuous_tracking_endpoint(
         else:
             upd_sub = FilingWatchSubscription(
                 account_id=account.account_id,
-                topic_id=topic_id,
+                topic_id=topic_id if request.enabled else None,
+                topic_ids=[topic_id] if request.enabled else [],
                 cik=cand.cik,
                 symbol=cand.symbol,
                 company_name=cand.company_name,
@@ -14907,6 +14987,762 @@ def set_continuous_tracking_endpoint(
         topic_id=topic_id,
         tracking_status=status_val,
         subscription_ids=sub_ids,
+    )
+
+
+class ContinuousLaunchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbols: list[str] = Field(min_length=2, max_length=6)
+    question: str | None = Field(default=None, max_length=10000)
+    horizon_months: int = Field(default=12, ge=1, le=120)
+    currency: str = Field(default="USD", max_length=16)
+    as_of: str | None = Field(default=None, max_length=64)
+    manual_prices: dict[str, str] | None = None
+    auto_track: bool = False
+    topic_id: str | None = Field(default=None, min_length=1, max_length=120)
+    cache_only: bool = False
+
+
+class ContinuousLaunchResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    topic: ResearchTopic
+    snapshot: ContinuousResearchSnapshot
+
+
+class ContinuousCheckNowRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    as_of: str | None = Field(default=None, max_length=64)
+    manual_prices: dict[str, str] | None = None
+    cache_only: bool = False
+
+
+def _latest_fact_decimal(snap: Any, line_name: str, as_of_date: date | None) -> Decimal | None:
+    by_tag = (getattr(snap, "facts_by_line", None) or {}).get(line_name) or {}
+    candidates: list[tuple[str, Decimal]] = []
+    for unit_map in by_tag.values():
+        for rows in (unit_map or {}).values():
+            for row in rows or ():
+                if not isinstance(row, Mapping):
+                    continue
+                filed_raw = row.get("filed")
+                if as_of_date is not None and isinstance(filed_raw, str):
+                    try:
+                        if date.fromisoformat(filed_raw[:10]) > as_of_date:
+                            continue
+                    except ValueError:
+                        pass
+                raw_val = row.get("val")
+                try:
+                    dec = Decimal(str(raw_val).strip())
+                except Exception:
+                    continue
+                if dec.is_finite():
+                    candidates.append((str(row.get("end") or ""), dec))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
+
+
+def _fetch_continuous_candidate_inputs(
+    account_id: str,
+    symbol: str,
+    *,
+    as_of_date: date | None,
+    as_of_iso: str,
+    manual_prices: Mapping[str, str] | None = None,
+    cache_only: bool = False,
+    hook_dict: Mapping[str, Any] | None = None,
+) -> tuple[CompanyFactBundleRef, ReferencePriceAnchor | None]:
+    hooks = hook_dict or {}
+    sym_u = symbol.strip().upper()
+    policy = hooks.get("policy") or load_fin_data_policy()
+    user_agent = os.getenv("FORESIGHTNINE_SEC_USER_AGENT") or os.getenv("SEC_EDGAR_USER_AGENT") or "ForesightNine/1.0 research@foresightnine.local"
+    limiter = hooks.get("limiter") or SecPacingLimiter.from_env()
+    transport = hooks.get("transport")
+    stream_transport = hooks.get("stream_transport")
+    snap_cache = hooks.get("snapshot_cache") if hooks.get("snapshot_cache") is not None else PEER_COMPANY_SNAPSHOTS
+    bank_cache = hooks.get("bank_cache") if hooks.get("bank_cache") is not None else BANK_DISCLOSURE_SNAPSHOTS
+
+    snap, _hit = load_or_fetch_company_snapshot(
+        symbol=sym_u,
+        user_agent=user_agent,
+        limiter=limiter,
+        snapshot_cache=snap_cache,
+        min_projection_version=6,
+        cache_only=cache_only,
+        transport=transport,
+        stream_transport=stream_transport,
+        policy=policy,
+    )
+    if snap is None:
+        return (
+            CompanyFactBundleRef(
+                entity_id=f"sym:{sym_u}",
+                cik="0000000000",
+                symbol=sym_u,
+                company_name=sym_u,
+                accession="unavailable",
+                form_type="n/a",
+                period_end_date=(as_of_date or lifecycle_clock.now().date()).isoformat(),
+                period_label="unavailable",
+                disclosed_at=as_of_iso,
+                obtained_at=as_of_iso,
+                content_sha256=content_hash({"symbol": sym_u, "status": "unavailable"}),
+                open_gaps=["snapshot_unavailable"],
+            ),
+            None,
+        )
+
+    if callable(hooks.get("quote_resolver")):
+        p_dec, p_date, p_src = hooks["quote_resolver"](sym_u, as_of_date)
+    else:
+        p_dec, p_date, p_src = _resolve_peer_quote_usd(
+            sym_u,
+            account_id=account_id,
+            as_of=as_of_date,
+            cache_only=cache_only,
+            manual_prices=manual_prices,
+            policy=policy,
+        )
+    price_exportable = p_src != "twelve_data"
+    price_anchor: ReferencePriceAnchor | None = None
+    if p_dec is not None and p_dec > 0:
+        price_anchor = ReferencePriceAnchor(
+            symbol=sym_u,
+            price_usd=str(p_dec.quantize(Decimal("0.01"))),
+            price_date=p_date or (as_of_date or lifecycle_clock.now().date()).isoformat(),
+            provider="manual_input" if p_src == "manual" else (p_src or "market"),
+            is_simulated=False,
+            price_disclosure_order="close_after_disclosure",
+            status="current_close",
+            source_ref=f"{p_src or 'market'}:{sym_u}:{p_date or 'latest'}",
+            exportable=price_exportable,
+        )
+
+    qual = qualify_bank_sector_applicability(sic=snap.sic, snap=snap, as_of=as_of_date)
+    if qual.is_bank_v4a:
+        disc_loader = hooks.get("disclosure_loader")
+        disc = None
+        if callable(disc_loader):
+            disc, _ = disc_loader(snap, as_of=as_of_date, cache_only=cache_only)
+        else:
+            disc, _ = fetch_bank_disclosure_snapshot(
+                snap=snap,
+                user_agent=user_agent,
+                limiter=limiter,
+                bank_cache=bank_cache,
+                as_of=as_of_date,
+                cache_only=cache_only,
+                policy=policy,
+                transport=transport,
+                stream_transport=stream_transport,
+            )
+        if disc is not None:
+            diag = evaluate_bank_diagnostics(disc, as_of=as_of_date)
+            tbvps_rep = disc.tbvps_bridge.tbvps_reported_usd if disc.schema_version == BANK_DISCLOSURE_VERSION and disc.tbvps_bridge.tbvps_reported_verified else None
+            tbvps_std = disc.tbvps_bridge.tbvps_xbrl_std_usd if disc.schema_version == BANK_DISCLOSURE_VERSION and disc.tbvps_bridge.tbvps_xbrl_std_verified else None
+            src_id = f"sec:{disc.cik}:{disc.accession}"
+            digest = content_hash({
+                "cik": disc.cik, "accession": disc.accession, "period": disc.fiscal_period_label,
+                "tbvps": tbvps_rep or tbvps_std, "rotce": diag.rotce_q_pct, "cet1": disc.cet1_standardized_pct,
+            })
+            return (
+                CompanyFactBundleRef(
+                    entity_id=f"cik:{disc.cik}",
+                    cik=disc.cik,
+                    symbol=disc.symbol,
+                    company_name=disc.company_name or snap.company_name or sym_u,
+                    sector_plugin="v4a_us_major_banks",
+                    accession=disc.accession,
+                    form_type="SEC",
+                    period_end_date=disc.period_end_date,
+                    period_label=disc.fiscal_period_label,
+                    disclosed_at=snap.latest_periodic_filed_at or disc.period_end_date,
+                    obtained_at=as_of_iso,
+                    source_ids=[src_id],
+                    content_sha256=digest,
+                    valuation_model="bank_total_return_v1",
+                    tbvps_reported_usd=tbvps_rep,
+                    tbvps_reported_basis="reported_market_convention" if tbvps_rep else "xbrl_std_fallback",
+                    tbvps_xbrl_std_usd=tbvps_std,
+                    rotce_pct=diag.rotce_q_pct,
+                    cet1_pct=disc.cet1_standardized_pct,
+                    cet1_reg_min_pct=disc.cet1_reg_min_pct,
+                    cet1_buffer_bps=diag.cet1_buffer_bps,
+                    counter_evidence=[f.detail for f in diag.flags if f.severity in ("red", "yellow")][:2],
+                    exportable=True,
+                ),
+                price_anchor,
+            )
+
+    metrics = compute_company_metrics_from_snapshot(
+        snap,
+        price_usd=p_dec,
+        price_as_of_date=p_date,
+        price_source=p_src,
+        as_of=as_of_date,
+    )
+    shares_v = (
+        _latest_fact_decimal(snap, "shares_diluted", as_of_date)
+        or _latest_fact_decimal(snap, "shares_basic", as_of_date)
+        or _latest_fact_decimal(snap, "common_shares_outstanding", as_of_date)
+    )
+    fcf_ps_str: str | None = None
+    if metrics.ttm_fcf_usd and shares_v is not None and shares_v > 0:
+        try:
+            fcf_ps_str = str((Decimal(metrics.ttm_fcf_usd) / shares_v).quantize(Decimal("0.01")))
+        except Exception:
+            fcf_ps_str = None
+    eps_dec = _latest_fact_decimal(snap, "eps_diluted", as_of_date) or _latest_fact_decimal(snap, "eps_basic", as_of_date)
+    eps_ps_str: str | None = str(eps_dec.quantize(Decimal("0.01"))) if eps_dec is not None else None
+    if eps_ps_str is None and p_dec is not None and metrics.pe_ttm:
+        try:
+            pe_val = Decimal(metrics.pe_ttm)
+            if pe_val > 0:
+                eps_ps_str = str((p_dec / pe_val).quantize(Decimal("0.01")))
+        except Exception:
+            eps_ps_str = None
+    div_paid = _latest_fact_decimal(snap, "dividends_paid", as_of_date)
+    dps_str: str | None = None
+    if div_paid is not None and shares_v is not None and shares_v > 0:
+        abs_div = abs(div_paid)
+        if abs_div > 0:
+            dps_str = str((abs_div / shares_v).quantize(Decimal("0.01")))
+
+    acc = snap.latest_periodic_accession or "sec-companyfacts"
+    p_lbl = metrics.fiscal_period_label or "TTM"
+    p_end = metrics.period_end_date or (as_of_date or lifecycle_clock.now().date()).isoformat()
+    src_id = f"sec:{snap.cik}:{acc}"
+    digest = content_hash({
+        "cik": snap.cik, "accession": acc, "period": p_lbl,
+        "fcf_ps": fcf_ps_str, "eps": eps_ps_str, "rev_yoy": metrics.ttm_revenue_yoy_pct,
+    })
+    return (
+        CompanyFactBundleRef(
+            entity_id=f"cik:{snap.cik}",
+            cik=snap.cik,
+            symbol=snap.symbol,
+            company_name=snap.company_name or sym_u,
+            accession=acc,
+            form_type="10-Q/10-K",
+            period_end_date=p_end,
+            period_label=p_lbl,
+            disclosed_at=snap.latest_periodic_filed_at or p_end,
+            obtained_at=as_of_iso,
+            source_ids=[src_id],
+            content_sha256=digest,
+            valuation_model="corp_fcf_total_return_v1",
+            dividends_per_share_annual_usd=dps_str,
+            fcf_per_share_ttm_usd=fcf_ps_str,
+            eps_ttm_usd=eps_ps_str,
+            revenue_yoy_pct=metrics.ttm_revenue_yoy_pct,
+            operating_margin_pct=metrics.ttm_operating_margin_pct,
+            roic_pct=metrics.ttm_roic_pct,
+            counter_evidence=list(metrics.quality_notes[:2]),
+            exportable=True,
+        ),
+        price_anchor,
+    )
+
+
+def _emit_continuous_inbox_item(
+    account_id: str,
+    topic_id: str,
+    parent: ContinuousResearchSnapshot,
+    updated_snap: ContinuousResearchSnapshot,
+    *,
+    canonical_event_key: str | None = None,
+    confirmed_ledger: ThesisLedger | None = None,
+    force_emit_reason: str | None = None,
+) -> str | None:
+    diff = updated_snap.update_diff
+    if diff is None or updated_snap.is_simulated:
+        return None
+    if not (diff.conclusion_changed or updated_snap.pending_proposals or force_emit_reason):
+        return None
+    primary_sym = diff.affected_symbols[0] if diff.affected_symbols else (updated_snap.candidates[0].symbol if updated_snap.candidates else "")
+    cand = next((c for c in updated_snap.candidates if c.symbol == primary_sym), updated_snap.candidates[0])
+    thread_key = canonical_event_key or f"continuous:{topic_id}:{cand.fact_bundle.accession}"
+    summary_base = diff.explanation or "Incremental research update recorded."
+    summary_text = f"{force_emit_reason}. {summary_base}" if force_emit_reason else summary_base
+    inbox_item = ChangeInboxItem(
+        account_id=account_id,
+        topic_id=topic_id,
+        cik=cand.cik,
+        symbol=cand.symbol,
+        company_name=cand.company_name,
+        source_channel="earnings_delta",
+        event_thread_key=thread_key,
+        accession=cand.fact_bundle.accession,
+        headline=(
+            f"[{cand.symbol}] Ranking flipped to {' > '.join(diff.new_ranking)}"
+            if diff.ranking_changed
+            else f"[{cand.symbol}] {cand.fact_bundle.period_label} incremental update ({updated_snap.snapshot_id})"
+        ),
+        summary=summary_text[:1500],
+        impact_level="high" if (diff.ranking_changed or updated_snap.pending_proposals or force_emit_reason) else "medium",
+        direction="mixed" if diff.ranking_changed else "neutral",
+        affected_pillars=["valuation", "profitability"],
+        linked_claim_ids=[p.target_claim_id for p in updated_snap.pending_proposals],
+        scorecard_diff=diff.model_dump(mode="json"),
+        disclosed_at=cand.fact_bundle.disclosed_at,
+        report_date=cand.fact_bundle.period_end_date,
+        fiscal_period_key=cand.fact_bundle.period_label,
+        has_confirmed_ledger=confirmed_ledger is not None,
+        snapshot_id=updated_snap.snapshot_id,
+        parent_snapshot_id=parent.snapshot_id,
+    )
+    persisted_item, _is_new = upsert_inbox_item_with_folding(inbox_item, _account_inbox_items(account_id))
+    CHANGE_INBOX_ITEMS.put(persisted_item.inbox_item_id, persisted_item)
+    return persisted_item.inbox_item_id
+
+
+def _extract_new_scan_accessions(
+    scan_res: SecEventScanResult,
+    seen_v1: Sequence[str],
+    seen_earn: Sequence[str] = (),
+) -> list[str]:
+    seen_set = set(seen_v1) | set(seen_earn)
+    out: list[str] = []
+    seen_out: set[str] = set()
+    for grp in (
+        getattr(scan_res, "target_candidates", ()),
+        getattr(scan_res, "suppressed_events", ()),
+        getattr(scan_res, "periodic_filings", ()),
+    ):
+        for ev in grp or ():
+            acc = getattr(ev, "accession", None)
+            if isinstance(acc, str) and acc and acc not in seen_set and acc not in seen_out:
+                seen_out.add(acc)
+                out.append(acc)
+    return out
+
+
+def _coerce_as_of_date(value: Any) -> date | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str) and value.strip():
+        try:
+            return datetime.fromisoformat(value.strip().replace("Z", "+00:00")).date()
+        except ValueError:
+            return None
+    return None
+
+
+def _refresh_continuous_topics_for_subscription(
+    account_id: str,
+    sub: FilingWatchSubscription,
+    *,
+    new_accessions: Sequence[str],
+    as_of_date: date | None = None,
+    cache_only: bool = False,
+    hook_dict: Mapping[str, Any] | None = None,
+) -> list[str]:
+    """Fan out filing or 0-LLM price-flip breaches from a company subscription to tracked continuous topics."""
+    now_dt = lifecycle_clock.now()
+    as_of_iso = now_dt.isoformat()
+    sub_topics = set(sub.topic_ids or [])
+    if sub.topic_id:
+        sub_topics.add(sub.topic_id)
+    all_snaps = [
+        val
+        for _k, val in account_items(CONTINUOUS_RESEARCH_SNAPSHOTS, account_id)
+        if isinstance(val, ContinuousResearchSnapshot)
+    ]
+    by_topic: dict[str, list[ContinuousResearchSnapshot]] = {}
+    for sn in all_snaps:
+        by_topic.setdefault(sn.topic_id, []).append(sn)
+
+    created_inbox_ids: list[str] = []
+    for tid, t_snaps in by_topic.items():
+        t_snaps.sort(key=lambda s: (s.created_at, s.snapshot_id))
+        non_sim = [s for s in t_snaps if not s.is_simulated]
+        parent = non_sim[-1] if non_sim else t_snaps[-1]
+        if parent.tracking_status != "tracked":
+            check_meta = CONTINUOUS_RESEARCH_EVENTS.get(_topic_check_key(account_id, tid)) or {}
+            if check_meta.get("tracking_status") != "tracked" and tid not in sub_topics:
+                continue
+        sym_match = next(
+            (c.symbol for c in parent.candidates if c.cik == sub.cik or (sub.symbol and c.symbol.upper() == sub.symbol.upper())),
+            None,
+        )
+        if sym_match is None:
+            continue
+
+        new_bundle, new_price = _fetch_continuous_candidate_inputs(
+            account_id,
+            sym_match,
+            as_of_date=as_of_date,
+            as_of_iso=as_of_iso,
+            cache_only=cache_only,
+            hook_dict=hook_dict,
+        )
+        px_dec = Decimal(new_price.price_usd) if (new_price and new_price.price_usd) else None
+        breached_flips = evaluate_price_flip_conditions(parent, {sym_match: px_dec} if px_dec else {})
+        old_cand = next(c for c in parent.candidates if c.symbol == sym_match)
+        bundle_changed = (
+            new_bundle.accession != old_cand.fact_bundle.accession
+            or new_bundle.content_sha256 != old_cand.fact_bundle.content_sha256
+        ) and "snapshot_unavailable" not in new_bundle.open_gaps
+        if not new_accessions and not bundle_changed and not breached_flips:
+            continue
+
+        confirmed_ledger = _latest_confirmed_ledger(account_id, tid)
+        claims_arg = (
+            [
+                {
+                    "claim_id": clm.claim_id,
+                    "statement": clm.statement,
+                    "symbol": confirmed_ledger.symbol or "",
+                    "kind": "confirmed_thesis",
+                }
+                for clm in confirmed_ledger.claims
+                if clm.status != "superseded"
+            ]
+            if confirmed_ledger is not None
+            else None
+        )
+        ev_key = (
+            f"radar:{tid}:{sym_match}:{new_accessions[0]}"
+            if new_accessions
+            else (f"radar_px:{tid}:{sym_match}:{new_price.price_date}:{new_price.price_usd}" if new_price else None)
+        )
+        updated_snap, dedup = apply_continuous_update(
+            parent,
+            as_of=as_of_iso,
+            trigger_kind="filing_update" if (new_accessions or bundle_changed) else "price_update",
+            canonical_event_key=ev_key,
+            updated_bundles={sym_match: new_bundle} if bundle_changed else None,
+            updated_prices={sym_match: new_price} if new_price is not None else None,
+            confirmed_claims=claims_arg,
+        )
+        if dedup:
+            continue
+        if not _snapshot_sources_exportable(account_id, updated_snap):
+            updated_snap = updated_snap.model_copy(update={"exportable": False})
+        version_id = _append_continuous_research_version(
+            account_id,
+            tid,
+            updated_snap,
+            note=f"Radar auto-update {updated_snap.snapshot_id} ({updated_snap.trigger_kind})",
+        )
+        updated_snap = updated_snap.model_copy(update={"version_id": version_id})
+        CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated_snap.snapshot_id, updated_snap)
+        check_key = _topic_check_key(account_id, tid)
+        prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
+        CONTINUOUS_RESEARCH_EVENTS.put(
+            check_key,
+            {
+                **prev_meta,
+                "account_id": account_id,
+                "topic_id": tid,
+                "tracking_status": "tracked",
+                "latest_check_status": updated_snap.update_diff.check_status if updated_snap.update_diff else "checked_changed",
+                "latest_check_error": None,
+                "last_successful_check_at": as_of_iso,
+            },
+        )
+        inb_id = _emit_continuous_inbox_item(
+            account_id,
+            tid,
+            parent,
+            updated_snap,
+            canonical_event_key=ev_key,
+            confirmed_ledger=confirmed_ledger,
+            force_emit_reason=(
+                f"Price flip triggered: {breached_flips[0].description}" if breached_flips else None
+            ),
+        )
+        if inb_id:
+            created_inbox_ids.append(inb_id)
+    return created_inbox_ids
+
+
+@app.post(
+    "/v2/research/continuous/launch",
+    response_model=ContinuousLaunchResponse,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def launch_continuous_research_endpoint(
+    request: ContinuousLaunchRequest,
+    http_request: Request,
+) -> ContinuousLaunchResponse:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    symbols = list(dict.fromkeys(s.strip().upper() for s in request.symbols if s.strip()))
+    if len(symbols) < 2 or len(symbols) > 6:
+        raise ApiProblem(422, "invalid_request", "Supply between 2 and 6 unique ticker symbols.")
+
+    now_dt = lifecycle_clock.now()
+    as_of_dt: datetime | None = None
+    if request.as_of:
+        try:
+            as_of_dt = datetime.fromisoformat(request.as_of.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise ApiProblem(422, "invalid_request", "Invalid as_of ISO timestamp.") from error
+    as_of_iso = as_of_dt.isoformat() if as_of_dt is not None else now_dt.isoformat()
+    as_of_date = as_of_dt.date() if as_of_dt is not None else None
+
+    question = (request.question or f"Compare {' vs '.join(symbols)} over {request.horizon_months}m holding horizon").strip()
+    if request.topic_id:
+        try:
+            topic = research_topics.get(account.account_id, request.topic_id)
+        except TopicNotFound as error:
+            raise ApiProblem(404, "not_found", "Research topic not found.") from error
+    else:
+        topic = research_topics.create(
+            account.account_id,
+            ResearchInput(question=question, source_ids=[], as_of=as_of_dt),
+        )
+
+    candidates = [
+        _fetch_continuous_candidate_inputs(
+            account.account_id,
+            sym,
+            as_of_date=as_of_date,
+            as_of_iso=as_of_iso,
+            manual_prices=request.manual_prices,
+            cache_only=request.cache_only,
+        )
+        for sym in symbols
+    ]
+    snap = build_initial_continuous_snapshot(
+        topic_id=topic.topic_id,
+        account_id=account.account_id,
+        question=question,
+        as_of=as_of_iso,
+        candidates=candidates,
+        horizon_months=request.horizon_months,
+        currency=request.currency,
+        tracking_status="tracked" if request.auto_track else "untracked",
+    )
+    if not _snapshot_sources_exportable(account.account_id, snap):
+        snap = snap.model_copy(update={"exportable": False})
+    version_id = _append_continuous_research_version(
+        account.account_id,
+        topic.topic_id,
+        snap,
+        note=f"Continuous launch T0 snapshot {snap.snapshot_id}",
+    )
+    snap = snap.model_copy(update={"version_id": version_id})
+    CONTINUOUS_RESEARCH_SNAPSHOTS.put(snap.snapshot_id, snap)
+    CONTINUOUS_RESEARCH_EVENTS.put(
+        _topic_check_key(account.account_id, topic.topic_id),
+        {
+            "account_id": account.account_id,
+            "topic_id": topic.topic_id,
+            "tracking_status": snap.tracking_status,
+            "latest_check_status": "checked_changed",
+            "latest_check_error": None,
+            "last_successful_check_at": snap.created_at,
+        },
+    )
+    if request.auto_track:
+        existing_subs = {s.cik: s for s in _account_subscriptions(account.account_id)}
+        for cand in snap.candidates:
+            if cand.cik == "0000000000":
+                continue
+            prev_sub = existing_subs.get(cand.cik)
+            if prev_sub is not None:
+                merged = list(
+                    dict.fromkeys([*(prev_sub.topic_ids or []), *([prev_sub.topic_id] if prev_sub.topic_id else []), topic.topic_id])
+                )
+                upd_sub = prev_sub.model_copy(
+                    update={
+                        "topic_id": prev_sub.topic_id or topic.topic_id,
+                        "topic_ids": merged,
+                        "enabled": True,
+                        "updated_at": datetime.now(timezone.utc),
+                    }
+                )
+            else:
+                upd_sub = FilingWatchSubscription(
+                    account_id=account.account_id,
+                    topic_id=topic.topic_id,
+                    topic_ids=[topic.topic_id],
+                    cik=cand.cik,
+                    symbol=cand.symbol,
+                    company_name=cand.company_name,
+                    enabled=True,
+                    watched_channels=["v1_events", "earnings_delta"],
+                )
+            WATCH_SUBSCRIPTIONS.put(upd_sub.subscription_id, upd_sub)
+    updated_topic = research_topics.get(account.account_id, topic.topic_id)
+    return ContinuousLaunchResponse(topic=updated_topic, snapshot=snap)
+
+
+@app.post(
+    "/v2/research/topics/{topic_id}/continuous/check-now",
+    response_model=ContinuousUpdateResponse,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def check_continuous_now_endpoint(
+    topic_id: str,
+    http_request: Request,
+    request: ContinuousCheckNowRequest = Body(default_factory=ContinuousCheckNowRequest),
+) -> ContinuousUpdateResponse:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        research_topics.get(account.account_id, topic_id)
+    except TopicNotFound as error:
+        raise ApiProblem(404, "not_found", "Research topic not found.") from error
+    parent = _resolve_parent_continuous_snapshot(account.account_id, topic_id, None)
+
+    now_dt = lifecycle_clock.now()
+    as_of_dt: datetime | None = None
+    if request.as_of:
+        try:
+            as_of_dt = datetime.fromisoformat(request.as_of.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise ApiProblem(422, "invalid_request", "Invalid as_of ISO timestamp.") from error
+    as_of_iso = as_of_dt.isoformat() if as_of_dt is not None else now_dt.isoformat()
+    as_of_date = as_of_dt.date() if as_of_dt is not None else None
+
+    updated_bundles: dict[str, CompanyFactBundleRef] = {}
+    updated_prices: dict[str, ReferencePriceAnchor] = {}
+    any_bundle_changed = False
+    failed_symbols: list[str] = []
+    for cand in parent.candidates:
+        try:
+            new_b, new_p = _fetch_continuous_candidate_inputs(
+                account.account_id,
+                cand.symbol,
+                as_of_date=as_of_date,
+                as_of_iso=as_of_iso,
+                manual_prices=request.manual_prices,
+                cache_only=request.cache_only,
+            )
+            if "snapshot_unavailable" in new_b.open_gaps and "snapshot_unavailable" not in cand.fact_bundle.open_gaps:
+                failed_symbols.append(cand.symbol)
+            else:
+                if (
+                    new_b.accession != cand.fact_bundle.accession
+                    or new_b.content_sha256 != cand.fact_bundle.content_sha256
+                ):
+                    updated_bundles[cand.symbol] = new_b
+                    any_bundle_changed = True
+            if new_p is not None:
+                updated_prices[cand.symbol] = new_p
+        except Exception:
+            failed_symbols.append(cand.symbol)
+
+    check_key = _topic_check_key(account.account_id, topic_id)
+    prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
+    if len(failed_symbols) == len(parent.candidates) and not updated_prices:
+        err_msg = f"Refresh failed for {', '.join(failed_symbols)}"
+        failed_snap, _ = apply_continuous_update(
+            parent,
+            as_of=as_of_iso,
+            trigger_kind="news_check",
+            check_error=err_msg,
+        )
+        CONTINUOUS_RESEARCH_EVENTS.put(
+            check_key,
+            {
+                **prev_meta,
+                "account_id": account.account_id,
+                "topic_id": topic_id,
+                "tracking_status": prev_meta.get("tracking_status") or parent.tracking_status,
+                "latest_check_status": "check_failed",
+                "latest_check_error": err_msg,
+                "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
+            },
+        )
+        return ContinuousUpdateResponse(
+            snapshot=failed_snap,
+            deduplicated=False,
+            check_status="check_failed",
+            inbox_item_id=None,
+        )
+
+    confirmed_ledger = _latest_confirmed_ledger(account.account_id, topic_id)
+    claims_arg = (
+        [
+            {
+                "claim_id": clm.claim_id,
+                "statement": clm.statement,
+                "symbol": confirmed_ledger.symbol or "",
+                "kind": "confirmed_thesis",
+            }
+            for clm in confirmed_ledger.claims
+            if clm.status != "superseded"
+        ]
+        if confirmed_ledger is not None
+        else None
+    )
+    updated_snap, dedup = apply_continuous_update(
+        parent,
+        as_of=as_of_iso,
+        trigger_kind="filing_update" if any_bundle_changed else "price_update",
+        updated_bundles=updated_bundles or None,
+        updated_prices=updated_prices or None,
+        confirmed_claims=claims_arg,
+    )
+    diff = updated_snap.update_diff
+    c_status: CheckStatus = diff.check_status if diff is not None else "checked_unchanged"
+    if c_status == "checked_unchanged" and not any_bundle_changed and not (diff and diff.affected_symbols):
+        CONTINUOUS_RESEARCH_EVENTS.put(
+            check_key,
+            {
+                **prev_meta,
+                "account_id": account.account_id,
+                "topic_id": topic_id,
+                "tracking_status": prev_meta.get("tracking_status") or parent.tracking_status,
+                "latest_check_status": "checked_unchanged",
+                "latest_check_error": None,
+                "last_successful_check_at": as_of_iso,
+            },
+        )
+        return ContinuousUpdateResponse(
+            snapshot=parent,
+            deduplicated=False,
+            check_status="checked_unchanged",
+            inbox_item_id=None,
+        )
+
+    if not _snapshot_sources_exportable(account.account_id, updated_snap):
+        updated_snap = updated_snap.model_copy(update={"exportable": False})
+    version_id = _append_continuous_research_version(
+        account.account_id,
+        topic_id,
+        updated_snap,
+        note=f"Continuous check-now {updated_snap.snapshot_id} ({updated_snap.trigger_kind})",
+    )
+    updated_snap = updated_snap.model_copy(update={"version_id": version_id})
+    CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated_snap.snapshot_id, updated_snap)
+    CONTINUOUS_RESEARCH_EVENTS.put(
+        check_key,
+        {
+            **prev_meta,
+            "account_id": account.account_id,
+            "topic_id": topic_id,
+            "tracking_status": prev_meta.get("tracking_status") or updated_snap.tracking_status,
+            "latest_check_status": c_status,
+            "latest_check_error": None,
+            "last_successful_check_at": as_of_iso,
+        },
+    )
+    inb_id = _emit_continuous_inbox_item(
+        account.account_id,
+        topic_id,
+        parent,
+        updated_snap,
+        confirmed_ledger=confirmed_ledger,
+    )
+    return ContinuousUpdateResponse(
+        snapshot=updated_snap,
+        deduplicated=dedup,
+        check_status=c_status,
+        inbox_item_id=inb_id,
     )
 
 

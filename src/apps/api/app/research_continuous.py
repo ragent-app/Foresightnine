@@ -1,6 +1,7 @@
 """Continuous Research v1: multi-company versioned comparison, 1Y total return scenarios, incremental updates, and pinned snapshot Q&A."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Literal
@@ -86,6 +87,7 @@ class CompanyFactBundleRef(_FrozenContinuousModel):
     counter_evidence: list[str] = Field(default_factory=list)
     open_gaps: list[str] = Field(default_factory=list)
     # Key valuation & capital fields (string Decimals preserving precision)
+    valuation_model: Literal["bank_total_return_v1", "corp_fcf_total_return_v1"] = "bank_total_return_v1"
     tbvps_reported_usd: str | None = None
     tbvps_reported_basis: str | None = None
     tbvps_xbrl_std_usd: str | None = None
@@ -95,6 +97,11 @@ class CompanyFactBundleRef(_FrozenContinuousModel):
     cet1_buffer_bps: str | None = None
     dividends_per_share_annual_usd: str | None = None
     nii_q_usd: str | None = None
+    fcf_per_share_ttm_usd: str | None = None
+    eps_ttm_usd: str | None = None
+    revenue_yoy_pct: str | None = None
+    operating_margin_pct: str | None = None
+    roic_pct: str | None = None
     exportable: bool = True
 
 
@@ -120,13 +127,18 @@ class HoldingPeriodScenario(_FrozenContinuousModel):
     scenario_name: Literal["base", "downside", "upside"]
     horizon_months: int = Field(default=12, ge=1, le=120)
     currency: str = Field(default="USD", max_length=16)
-    tbvps_basis: str
-    starting_tbvps_usd: str
-    rotce_assumption_pct: str
-    coe_pct: str
-    terminal_g_pct: str
-    projected_ending_tbvps_usd: str
-    target_ptbv_multiple: str
+    tbvps_basis: str | None = None
+    starting_tbvps_usd: str | None = None
+    rotce_assumption_pct: str | None = None
+    coe_pct: str | None = None
+    terminal_g_pct: str | None = None
+    projected_ending_tbvps_usd: str | None = None
+    target_ptbv_multiple: str | None = None
+    valuation_basis: str | None = None
+    starting_metric_per_share_usd: str | None = None
+    projected_ending_metric_per_share_usd: str | None = None
+    growth_assumption_pct: str | None = None
+    target_multiple: str | None = None
     multiple_rationale: str
     ending_price_usd: str
     period_cash_dividends_per_share_usd: str
@@ -134,12 +146,14 @@ class HoldingPeriodScenario(_FrozenContinuousModel):
     price_return_pct: str
     dividend_yield_pct: str
     total_return_pct: str
-    formula_version: Literal["bank_total_return_v1"] = "bank_total_return_v1"
+    formula_version: Literal["bank_total_return_v1", "corp_fcf_total_return_v1"] = "bank_total_return_v1"
 
 
 class SensitivityPoint(_FrozenContinuousModel):
-    rotce_pct: str
-    target_ptbv: str
+    rotce_pct: str | None = None
+    target_ptbv: str | None = None
+    growth_pct: str | None = None
+    target_multiple: str | None = None
     total_return_pct: str
 
 
@@ -375,7 +389,7 @@ def compute_bank_holding_period_scenarios(
         )
 
     base_sc = scenarios[0]
-    base_ptbv = Decimal(base_sc.target_ptbv_multiple)
+    base_ptbv = Decimal(base_sc.target_ptbv_multiple or "1.00")
     grid: list[SensitivityPoint] = []
     for dr in (Decimal("-2.00"), Decimal("0.00"), Decimal("2.00")):
         r_val = max(Decimal("1.00"), rotce_base + dr)
@@ -397,6 +411,146 @@ def compute_bank_holding_period_scenarios(
                 )
             )
     return scenarios, grid, []
+
+
+def compute_corp_holding_period_scenarios(
+    bundle: CompanyFactBundleRef,
+    price_anchor: ReferencePriceAnchor | None,
+    *,
+    horizon_months: int = 12,
+    currency: str = "USD",
+) -> tuple[list[HoldingPeriodScenario], list[SensitivityPoint], list[str]]:
+    """Deterministically compute 1Y total return scenarios for non-financial corporates (FCF/EPS * exit multiple + DPS)."""
+    missing: list[str] = []
+    fcf_ps = _dec(bundle.fcf_per_share_ttm_usd)
+    eps_ps = _dec(bundle.eps_ttm_usd)
+    if fcf_ps is not None and fcf_ps > 0:
+        start_metric = fcf_ps
+        basis = "fcf_per_share_ttm"
+    elif eps_ps is not None and eps_ps > 0:
+        start_metric = eps_ps
+        basis = "eps_ttm"
+    else:
+        start_metric = None
+        basis = "fcf_per_share_ttm"
+        missing.append("fcf_or_eps_per_share_usd")
+
+    ref_price = _dec(price_anchor.price_usd) if price_anchor is not None else None
+    valid_price_status = price_anchor is not None and price_anchor.status in (
+        "current_close",
+        "stale_close",
+        "historical_reference",
+    )
+    if ref_price is None or ref_price <= 0 or not valid_price_status:
+        missing.append("reference_price_usd")
+
+    if missing:
+        return [], [], missing
+
+    assert start_metric is not None and ref_price is not None
+    raw_g = _dec(bundle.revenue_yoy_pct)
+    base_g = max(Decimal("-5.00"), min(Decimal("20.00"), raw_g)) if raw_g is not None else Decimal("6.00")
+    base_mult_cap = Decimal("28.00") if basis == "fcf_per_share_ttm" else Decimal("25.00")
+    slope = Decimal("0.60") if basis == "fcf_per_share_ttm" else Decimal("0.50")
+    base_mult = max(Decimal("10.00"), min(base_mult_cap, Decimal("12.00") + base_g * slope)).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+
+    ann_div = _dec(bundle.dividends_per_share_annual_usd)
+    if ann_div is None or ann_div < 0:
+        ann_div = Decimal("0.00")
+        div_rationale = "Cash dividends unavailable; treated as $0.00."
+    else:
+        div_rationale = f"Trailing annual dividends (${_q(ann_div, 2)}/yr) prorated for {horizon_months}m."
+    period_div = (ann_div * Decimal(horizon_months) / Decimal("12")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    horizon_yrs = Decimal(horizon_months) / Decimal("12")
+
+    specs: list[tuple[Literal["base", "downside", "upside"], Decimal, Decimal, str]] = [
+        (
+            "base",
+            base_g,
+            base_mult,
+            f"Base {basis} growth {_q(base_g)}% at {base_mult}x exit multiple",
+        ),
+        (
+            "downside",
+            max(Decimal("-10.00"), base_g - Decimal("6.00")),
+            max(Decimal("8.00"), (base_mult * Decimal("0.80")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+            "Downside compression (-600 bps growth, -20% multiple)",
+        ),
+        (
+            "upside",
+            min(Decimal("25.00"), base_g + Decimal("4.00")),
+            min(Decimal("32.00"), (base_mult * Decimal("1.15")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+            "Upside expansion (+400 bps growth, +15% multiple)",
+        ),
+    ]
+
+    scenarios: list[HoldingPeriodScenario] = []
+    for name, g_pct, mult, rationale in specs:
+        factor = Decimal(str((1.0 + float(g_pct) / 100.0) ** float(horizon_yrs)))
+        ending_metric = max(Decimal("0.01"), (start_metric * factor)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        ending_px = (ending_metric * mult).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        px_ret = (((ending_px - ref_price) / ref_price) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        div_yld = ((period_div / ref_price) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        tot_ret = (((ending_px - ref_price + period_div) / ref_price) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        scenarios.append(
+            HoldingPeriodScenario(
+                scenario_name=name,
+                horizon_months=horizon_months,
+                currency=currency,
+                valuation_basis=basis,
+                starting_metric_per_share_usd=_q(start_metric, 2) or "0.00",
+                projected_ending_metric_per_share_usd=_q(ending_metric, 2) or "0.00",
+                growth_assumption_pct=_q(g_pct, 2) or "0.00",
+                target_multiple=_q(mult, 2) or "12.00",
+                multiple_rationale=rationale,
+                ending_price_usd=_q(ending_px, 2) or "0.00",
+                period_cash_dividends_per_share_usd=_q(period_div, 2) or "0.00",
+                dividend_rationale=div_rationale,
+                price_return_pct=_q(px_ret, 2) or "0.00",
+                dividend_yield_pct=_q(div_yld, 2) or "0.00",
+                total_return_pct=_q(tot_ret, 2) or "0.00",
+                formula_version="corp_fcf_total_return_v1",
+            )
+        )
+
+    grid: list[SensitivityPoint] = []
+    for dg in (Decimal("-3.00"), Decimal("0.00"), Decimal("3.00")):
+        g_val = max(Decimal("-10.00"), base_g + dg)
+        fac = Decimal(str((1.0 + float(g_val) / 100.0) ** float(horizon_yrs)))
+        em = max(Decimal("0.01"), start_metric * fac)
+        for dm in (Decimal("-2.00"), Decimal("0.00"), Decimal("2.00")):
+            m_val = max(Decimal("8.00"), base_mult + dm)
+            e_px = (em * m_val).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            t_ret = (((e_px - ref_price + period_div) / ref_price) * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            grid.append(
+                SensitivityPoint(
+                    growth_pct=_q(g_val, 2) or "0.00",
+                    target_multiple=_q(m_val, 2) or "12.00",
+                    total_return_pct=_q(t_ret, 2) or "0.00",
+                )
+            )
+    return scenarios, grid, []
+
+
+def compute_candidate_holding_period_scenarios(
+    bundle: CompanyFactBundleRef,
+    price_anchor: ReferencePriceAnchor | None,
+    *,
+    horizon_months: int = 12,
+    currency: str = "USD",
+) -> tuple[list[HoldingPeriodScenario], list[SensitivityPoint], list[str]]:
+    """Dispatch holding-period valuation to bank P/TBV-ROTCE or corporate FCF/EPS model."""
+    is_bank_bundle = (
+        bundle.valuation_model == "bank_total_return_v1"
+        and (bundle.tbvps_reported_usd is not None or bundle.tbvps_xbrl_std_usd is not None or bundle.rotce_pct is not None or bundle.sector_plugin == "v4a_us_major_banks")
+    )
+    if is_bank_bundle:
+        return compute_bank_holding_period_scenarios(bundle, price_anchor, horizon_months=horizon_months, currency=currency)
+    return compute_corp_holding_period_scenarios(bundle, price_anchor, horizon_months=horizon_months, currency=currency)
 
 
 def _base_return(c: CandidateAssessment) -> Decimal | None:
@@ -427,9 +581,16 @@ def _assess_and_rank_candidates(
             "Reporting period mismatch across candidates: "
             + ", ".join(f"{b.symbol}={b.period_label} ({b.period_end_date})" for b, _, _ in raw_items)
         )
+    val_models = {b.valuation_model for b, _, _ in raw_items}
+    if len(val_models) > 1:
+        warnings.append(
+            "Cross-sector valuation models mixed ("
+            + ", ".join(f"{b.symbol}={b.valuation_model}" for b, _, _ in raw_items)
+            + "); interpret relative return differences carefully."
+        )
 
     for bundle, price_anchor, reused_id in raw_items:
-        scenarios, grid, missing = compute_bank_holding_period_scenarios(
+        scenarios, grid, missing = compute_candidate_holding_period_scenarios(
             bundle, price_anchor, horizon_months=horizon_months, currency=currency
         )
         all_missing = list(dict.fromkeys([*missing]))
@@ -460,11 +621,20 @@ def _assess_and_rank_candidates(
     assessed: list[CandidateAssessment] = []
     for idx, (bundle, price_anchor, scenarios, grid, missing, reused_id) in enumerate(sorted_interim):
         peers = [s for s in all_symbols if s != bundle.symbol]
-        reasons: list[str] = [
-            f"Operating snapshot ({bundle.period_label}, {bundle.form_type} {bundle.accession}): "
-            f"TBVPS=${bundle.tbvps_reported_usd or bundle.tbvps_xbrl_std_usd or 'n/a'}, "
-            f"ROTCE={bundle.rotce_pct or 'n/a'}%, CET1={bundle.cet1_pct or 'n/a'}% (buffer +{bundle.cet1_buffer_bps or 'n/a'} bps)."
-        ]
+        if bundle.valuation_model == "corp_fcf_total_return_v1" and not (
+            bundle.tbvps_reported_usd or bundle.rotce_pct
+        ):
+            reasons: list[str] = [
+                f"Operating snapshot ({bundle.period_label}, {bundle.form_type} {bundle.accession}): "
+                f"FCF/sh=${bundle.fcf_per_share_ttm_usd or 'n/a'}, EPS=${bundle.eps_ttm_usd or 'n/a'}, "
+                f"Rev YoY={bundle.revenue_yoy_pct or 'n/a'}%, OpMargin={bundle.operating_margin_pct or 'n/a'}%, ROIC={bundle.roic_pct or 'n/a'}%."
+            ]
+        else:
+            reasons = [
+                f"Operating snapshot ({bundle.period_label}, {bundle.form_type} {bundle.accession}): "
+                f"TBVPS=${bundle.tbvps_reported_usd or bundle.tbvps_xbrl_std_usd or 'n/a'}, "
+                f"ROTCE={bundle.rotce_pct or 'n/a'}%, CET1={bundle.cet1_pct or 'n/a'}% (buffer +{bundle.cet1_buffer_bps or 'n/a'} bps)."
+            ]
         if missing or not scenarios:
             tier: RecommendationTier = "needs_verification"
             reasons.append(f"Valuation & holding-period total return pending missing inputs: {', '.join(missing)}.")
@@ -496,7 +666,11 @@ def _assess_and_rank_candidates(
             else (
                 f"CET1 buffer +{bundle.cet1_buffer_bps} bps / ROTCE {bundle.rotce_pct}% sensitivity to funding & credit costs."
                 if bundle.rotce_pct
-                else "Incomplete operating/valuation disclosures limit conviction."
+                else (
+                    f"OpMargin {bundle.operating_margin_pct}% / Rev YoY {bundle.revenue_yoy_pct}% multiple compression risk."
+                    if bundle.operating_margin_pct or bundle.revenue_yoy_pct
+                    else "Incomplete operating/valuation disclosures limit conviction."
+                )
             )
         )
         assessed.append(
@@ -575,6 +749,21 @@ def _assess_and_rank_candidates(
                     effect_summary=f"Re-evaluate {leader.symbol} leadership vs {runner.symbol}.",
                 )
             )
+        else:
+            l_growth = _dec(leader.fact_bundle.revenue_yoy_pct)
+            growth_thr = (l_growth - Decimal("5.00")) if l_growth is not None else Decimal("0.00")
+            flips.append(
+                FlipCondition(
+                    kind="metric_threshold",
+                    target_symbol=leader.symbol,
+                    metric_key="revenue_yoy_pct",
+                    operator="lte",
+                    threshold_value=_q(growth_thr, 2) or "0.00",
+                    unit="%",
+                    description=f"If {leader.symbol} revenue YoY decelerates to <= {_q(growth_thr, 2)}%, target exit multiple compresses and requires re-ranking.",
+                    effect_summary=f"Re-evaluate {leader.symbol} leadership vs {runner.symbol}.",
+                )
+            )
     elif len(assessed) >= 1:
         target = next((c for c in assessed if c.missing_inputs), assessed[0])
         flips.append(
@@ -582,7 +771,11 @@ def _assess_and_rank_candidates(
                 condition_id=_new_id("flp"),
                 kind="disclosure_event",
                 target_symbol=target.symbol,
-                metric_key="reference_price_usd" if "reference_price_usd" in target.missing_inputs else "rotce_pct",
+                metric_key=(
+                    "reference_price_usd"
+                    if "reference_price_usd" in target.missing_inputs
+                    else ("fcf_or_eps_per_share_usd" if "fcf_or_eps_per_share_usd" in target.missing_inputs else "rotce_pct")
+                ),
                 operator="event",
                 threshold_value="verified_input_supplied",
                 unit="status",
@@ -751,6 +944,10 @@ def apply_continuous_update(
             ("tbvps_reported_usd", "Reported TBVPS", "USD"),
             ("rotce_pct", "ROTCE", "%"),
             ("cet1_pct", "CET1 Ratio", "%"),
+            ("fcf_per_share_ttm_usd", "FCF/Share TTM", "USD"),
+            ("eps_ttm_usd", "EPS TTM", "USD"),
+            ("revenue_yoy_pct", "Revenue YoY", "%"),
+            ("operating_margin_pct", "Operating Margin", "%"),
             ("dividends_per_share_annual_usd", "Annual DPS", "USD"),
         ):
             ov = getattr(old_c.fact_bundle, field_key)
@@ -835,7 +1032,22 @@ def apply_continuous_update(
                 cet1_old, cet1_new = _dec(old_c.fact_bundle.cet1_pct), _dec(target_c.fact_bundle.cet1_pct)
                 rotce_drop = (rotce_new - rotce_old) if (rotce_old is not None and rotce_new is not None) else Decimal("0")
                 cet1_drop = (cet1_new - cet1_old) if (cet1_old is not None and cet1_new is not None) else Decimal("0")
-                if rotce_drop <= Decimal("-1.00") or cet1_drop <= Decimal("-0.25") or ranking_changed or tiers_changed:
+                rev_old, rev_new = _dec(old_c.fact_bundle.revenue_yoy_pct), _dec(target_c.fact_bundle.revenue_yoy_pct)
+                rev_drop = (rev_new - rev_old) if (rev_old is not None and rev_new is not None) else Decimal("0")
+                fcf_old, fcf_new = _dec(old_c.fact_bundle.fcf_per_share_ttm_usd), _dec(target_c.fact_bundle.fcf_per_share_ttm_usd)
+                fcf_pct_drop = (
+                    ((fcf_new - fcf_old) / fcf_old * Decimal("100"))
+                    if (fcf_old is not None and fcf_old > 0 and fcf_new is not None)
+                    else Decimal("0")
+                )
+                corp_shifted = rev_drop <= Decimal("-5.00") or fcf_pct_drop <= Decimal("-10.00")
+                if rotce_drop <= Decimal("-1.00") or cet1_drop <= Decimal("-0.25") or corp_shifted or ranking_changed or tiers_changed:
+                    detail_str = (
+                        f"ROTCE {old_c.fact_bundle.rotce_pct}% -> {target_c.fact_bundle.rotce_pct}%, "
+                        f"CET1 {old_c.fact_bundle.cet1_pct}% -> {target_c.fact_bundle.cet1_pct}%."
+                        if (rotce_old is not None or cet1_old is not None)
+                        else f"FCF/sh ${old_c.fact_bundle.fcf_per_share_ttm_usd or 'n/a'} -> ${target_c.fact_bundle.fcf_per_share_ttm_usd or 'n/a'}, Rev YoY {old_c.fact_bundle.revenue_yoy_pct or 'n/a'}% -> {target_c.fact_bundle.revenue_yoy_pct or 'n/a'}%."
+                    )
                     proposals.append(
                         PendingJudgmentProposal(
                             target_claim_id=clm_id,
@@ -843,13 +1055,11 @@ def apply_continuous_update(
                             symbol=target_c.symbol,
                             old_statement=stmt,
                             proposed_statement=(
-                                f"Reassess {target_c.symbol} thesis after {target_c.fact_bundle.period_label} update: "
-                                f"ROTCE {old_c.fact_bundle.rotce_pct}% -> {target_c.fact_bundle.rotce_pct}%, "
-                                f"CET1 {old_c.fact_bundle.cet1_pct}% -> {target_c.fact_bundle.cet1_pct}%."
+                                f"Reassess {target_c.symbol} thesis after {target_c.fact_bundle.period_label} update: {detail_str}"
                             ),
                             evidence_refs=list(target_c.fact_bundle.source_ids[:4]),
                             rationale=(
-                                f"{target_c.fact_bundle.period_label} ({target_c.fact_bundle.accession}) shifted key profitability/capital inputs "
+                                f"{target_c.fact_bundle.period_label} ({target_c.fact_bundle.accession}) shifted key operating/valuation inputs "
                                 f"supporting the user-confirmed judgment."
                             ),
                         )
@@ -1036,10 +1246,23 @@ def render_continuous_snapshot_markdown(snapshot: ContinuousResearchSnapshot) ->
         px = f"${c.reference_price.price_usd} ({c.reference_price.price_date})" if c.reference_price and c.reference_price.price_usd else "MISSING"
         b_ret = next((s.total_return_pct for s in c.scenarios if s.scenario_name == "base"), "n/a")
         d_ret = next((s.total_return_pct for s in c.scenarios if s.scenario_name == "downside"), "n/a")
+        if c.fact_bundle.valuation_model == "corp_fcf_total_return_v1" and not (
+            c.fact_bundle.tbvps_reported_usd or c.fact_bundle.rotce_pct
+        ):
+            m_line = (
+                f"- **Metrics**: FCF/sh `${c.fact_bundle.fcf_per_share_ttm_usd or 'n/a'}`, "
+                f"EPS `${c.fact_bundle.eps_ttm_usd or 'n/a'}`, "
+                f"Rev YoY `{c.fact_bundle.revenue_yoy_pct or 'n/a'}%`, ROIC `{c.fact_bundle.roic_pct or 'n/a'}%`"
+            )
+        else:
+            m_line = (
+                f"- **Metrics**: TBVPS `${c.fact_bundle.tbvps_reported_usd or c.fact_bundle.tbvps_xbrl_std_usd or 'n/a'}`, "
+                f"ROTCE `{c.fact_bundle.rotce_pct or 'n/a'}%`, CET1 `{c.fact_bundle.cet1_pct or 'n/a'}%`"
+            )
         lines.extend([
             f"### {c.symbol} — {c.company_name} (`{c.recommendation_tier}`)",
             f"- **Filing**: `{c.fact_bundle.form_type}` `{c.fact_bundle.accession}` (`{c.fact_bundle.period_label}`, disclosed `{c.fact_bundle.disclosed_at}`)",
-            f"- **Metrics**: TBVPS `${c.fact_bundle.tbvps_reported_usd or c.fact_bundle.tbvps_xbrl_std_usd or 'n/a'}`, ROTCE `{c.fact_bundle.rotce_pct or 'n/a'}%`, CET1 `{c.fact_bundle.cet1_pct or 'n/a'}%`",
+            m_line,
             f"- **Reference Price**: {px} | **1Y Base Return**: `{b_ret}%` | **Downside**: `{d_ret}%`",
             f"- **Counterpoint**: {c.strongest_counterpoint}",
         ])
@@ -1051,3 +1274,29 @@ def render_continuous_snapshot_markdown(snapshot: ContinuousResearchSnapshot) ->
         for f in snapshot.flip_conditions:
             lines.append(f"- **{f.target_symbol}** `{f.metric_key} {f.operator} {f.threshold_value} {f.unit}`: {f.description}")
     return "\n".join(lines).strip() + "\n"
+
+
+def evaluate_price_flip_conditions(
+    snapshot: ContinuousResearchSnapshot,
+    latest_prices: Mapping[str, Decimal],
+) -> list[FlipCondition]:
+    """Deterministically check whether latest market prices breach any snapshot ``price_threshold`` flip conditions."""
+    px_map = {str(k).strip().upper(): v for k, v in latest_prices.items() if v is not None and v > 0}
+    breached: list[FlipCondition] = []
+    for cond in snapshot.flip_conditions:
+        if cond.kind != "price_threshold":
+            continue
+        obs = px_map.get(cond.target_symbol.upper())
+        thr = _dec(cond.threshold_value)
+        if obs is None or thr is None:
+            continue
+        hit = (
+            (cond.operator == "lte" and obs <= thr)
+            or (cond.operator == "lt" and obs < thr)
+            or (cond.operator == "gte" and obs >= thr)
+            or (cond.operator == "gt" and obs > thr)
+            or (cond.operator == "eq" and obs == thr)
+        )
+        if hit:
+            breached.append(cond)
+    return breached
