@@ -3626,7 +3626,8 @@
               "earnings_delta",
               "peer_relative",
               "governance_audit",
-              "call_commitment_verify"
+              "call_commitment_verify",
+              "supply_chain_readthrough"
             ],
             "title": "Source Channel",
             "type": "string"
@@ -4585,6 +4586,50 @@
           "content_sha256"
         ],
         "title": "CompanyFactBundleRef",
+        "type": "object"
+      },
+      "CompanyReadthroughResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "cik": {
+            "title": "Cik",
+            "type": "string"
+          },
+          "readthroughs": {
+            "items": {
+              "$ref": "#/components/schemas/SupplyChainReadthroughView"
+            },
+            "title": "Readthroughs",
+            "type": "array"
+          },
+          "relationships": {
+            "items": {
+              "$ref": "#/components/schemas/SupplyChainRelationshipView"
+            },
+            "title": "Relationships",
+            "type": "array"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "cik",
+          "as_of"
+        ],
+        "title": "CompanyReadthroughResponse",
         "type": "object"
       },
       "CompanySignalEnvelope": {
@@ -8515,6 +8560,42 @@
         "title": "EvidenceCitation",
         "type": "object"
       },
+      "FactorExposureSummaryView": {
+        "additionalProperties": false,
+        "properties": {
+          "affected_security_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Affected Security Ids",
+            "type": "array"
+          },
+          "factor_id": {
+            "title": "Factor Id",
+            "type": "string"
+          },
+          "readthrough": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplyChainReadthroughView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weight_pct": {
+            "title": "Weight Pct",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factor_id",
+          "weight_pct"
+        ],
+        "title": "FactorExposureSummaryView",
+        "type": "object"
+      },
       "FailedAccession": {
         "additionalProperties": false,
         "properties": {
@@ -9004,7 +9085,8 @@
                 "earnings_delta",
                 "peer_relative",
                 "governance_audit",
-                "call_commitment_verify"
+                "call_commitment_verify",
+                "supply_chain_readthrough"
               ],
               "type": "string"
             },
@@ -13874,6 +13956,451 @@
           "revision"
         ],
         "title": "PlannedRequirement",
+        "type": "object"
+      },
+      "PortfolioExposureResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "checked_pct": {
+            "title": "Checked Pct",
+            "type": "string"
+          },
+          "factor_exposures": {
+            "items": {
+              "$ref": "#/components/schemas/FactorExposureSummaryView"
+            },
+            "title": "Factor Exposures",
+            "type": "array"
+          },
+          "has_snapshot": {
+            "title": "Has Snapshot",
+            "type": "boolean"
+          },
+          "input_weight_pct": {
+            "title": "Input Weight Pct",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "real",
+              "simulation"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "portfolio_version": {
+            "title": "Portfolio Version",
+            "type": "integer"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/PositionExposureView"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "red_flag_pct": {
+            "title": "Red Flag Pct",
+            "type": "string"
+          },
+          "unallocated_pct": {
+            "title": "Unallocated Pct",
+            "type": "string"
+          },
+          "unknown_pct": {
+            "title": "Unknown Pct",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "mode",
+          "has_snapshot",
+          "as_of",
+          "portfolio_version",
+          "input_weight_pct",
+          "checked_pct",
+          "unknown_pct",
+          "unallocated_pct",
+          "red_flag_pct"
+        ],
+        "title": "PortfolioExposureResponse",
+        "type": "object"
+      },
+      "PortfolioPositionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "holding_thesis": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holding Thesis"
+          },
+          "issuer_id": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer Id"
+          },
+          "security_id": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security Id"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          }
+        },
+        "title": "PortfolioPositionInput",
+        "type": "object"
+      },
+      "PortfolioPositionView": {
+        "additionalProperties": false,
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "holding_thesis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holding Thesis"
+          },
+          "is_watchlist": {
+            "title": "Is Watchlist",
+            "type": "boolean"
+          },
+          "issuer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer Id"
+          },
+          "security_id": {
+            "title": "Security Id",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          }
+        },
+        "required": [
+          "security_id",
+          "symbol",
+          "is_watchlist"
+        ],
+        "title": "PortfolioPositionView",
+        "type": "object"
+      },
+      "PortfolioPutRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_watch": {
+            "default": false,
+            "title": "Auto Watch",
+            "type": "boolean"
+          },
+          "cache_only": {
+            "default": false,
+            "title": "Cache Only",
+            "type": "boolean"
+          },
+          "effective_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective At"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version"
+          },
+          "mode": {
+            "default": "real",
+            "enum": [
+              "real",
+              "simulation"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/PortfolioPositionInput"
+            },
+            "maxItems": 100,
+            "title": "Positions",
+            "type": "array"
+          }
+        },
+        "title": "PortfolioPutRequest",
+        "type": "object"
+      },
+      "PortfolioSnapshotResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "effective_at": {
+            "title": "Effective At",
+            "type": "string"
+          },
+          "input_weight_pct": {
+            "title": "Input Weight Pct",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "real",
+              "simulation"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/PortfolioPositionView"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "unallocated_pct": {
+            "title": "Unallocated Pct",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "account_id",
+          "mode",
+          "version",
+          "recorded_at",
+          "effective_at",
+          "input_weight_pct",
+          "unallocated_pct"
+        ],
+        "title": "PortfolioSnapshotResponse",
+        "type": "object"
+      },
+      "PositionExposureView": {
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "diagnostic_evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Diagnostic Evidence Refs",
+            "type": "array"
+          },
+          "evidence_gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Gaps",
+            "type": "array"
+          },
+          "factor_evidence_refs": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Factor Evidence Refs",
+            "type": "object"
+          },
+          "factor_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Factor Ids",
+            "type": "array"
+          },
+          "holding_thesis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holding Thesis"
+          },
+          "is_watchlist": {
+            "title": "Is Watchlist",
+            "type": "boolean"
+          },
+          "issuer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer Id"
+          },
+          "red_flag": {
+            "title": "Red Flag",
+            "type": "boolean"
+          },
+          "security_id": {
+            "title": "Security Id",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          }
+        },
+        "required": [
+          "security_id",
+          "symbol",
+          "is_watchlist",
+          "checked",
+          "red_flag"
+        ],
+        "title": "PositionExposureView",
         "type": "object"
       },
       "PrefetchedSourceRef": {
@@ -20691,6 +21218,828 @@
         "title": "SubscriptionHealthView",
         "type": "object"
       },
+      "SupplyChainAliasInput": {
+        "additionalProperties": false,
+        "properties": {
+          "cik": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Cik",
+            "type": "string"
+          },
+          "known_at": {
+            "title": "Known At",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "cik",
+          "known_at"
+        ],
+        "title": "SupplyChainAliasInput",
+        "type": "object"
+      },
+      "SupplyChainCalendarAnchorInput": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accession": {
+            "maxLength": 32,
+            "minLength": 10,
+            "title": "Accession",
+            "type": "string"
+          },
+          "cik": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Cik",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "display_allowed": {
+            "default": true,
+            "title": "Display Allowed",
+            "type": "boolean"
+          },
+          "end": {
+            "exclusiveMinimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "filed_date": {
+            "title": "Filed Date",
+            "type": "string"
+          },
+          "form": {
+            "default": "10-K",
+            "title": "Form",
+            "type": "string"
+          },
+          "is_simulated": {
+            "default": false,
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "research_allowed": {
+            "default": true,
+            "title": "Research Allowed",
+            "type": "boolean"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cik",
+          "accession",
+          "filed_date",
+          "source_url",
+          "content",
+          "start",
+          "end",
+          "quote"
+        ],
+        "title": "SupplyChainCalendarAnchorInput",
+        "type": "object"
+      },
+      "SupplyChainCapexAnchorInput": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accession": {
+            "maxLength": 32,
+            "minLength": 10,
+            "title": "Accession",
+            "type": "string"
+          },
+          "calendar_anchor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplyChainCalendarAnchorInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cik": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Cik",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "display_allowed": {
+            "default": true,
+            "title": "Display Allowed",
+            "type": "boolean"
+          },
+          "end": {
+            "exclusiveMinimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "filed_date": {
+            "title": "Filed Date",
+            "type": "string"
+          },
+          "fiscal_year": {
+            "maximum": 2100.0,
+            "minimum": 1990.0,
+            "title": "Fiscal Year",
+            "type": "integer"
+          },
+          "form": {
+            "default": "8-K",
+            "title": "Form",
+            "type": "string"
+          },
+          "is_simulated": {
+            "default": false,
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "period_end": {
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "title": "Period Start",
+            "type": "string"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "reporting_currency": {
+            "default": "USD",
+            "title": "Reporting Currency",
+            "type": "string"
+          },
+          "research_allowed": {
+            "default": true,
+            "title": "Research Allowed",
+            "type": "boolean"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cik",
+          "accession",
+          "filed_date",
+          "source_url",
+          "content",
+          "start",
+          "end",
+          "quote",
+          "fiscal_year",
+          "period_start",
+          "period_end"
+        ],
+        "title": "SupplyChainCapexAnchorInput",
+        "type": "object"
+      },
+      "SupplyChainEvaluateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "current": {
+            "$ref": "#/components/schemas/SupplyChainCapexAnchorInput"
+          },
+          "customer_cik": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Customer Cik",
+            "type": "string"
+          },
+          "customer_symbol": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Symbol"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/SupplyChainCapexAnchorInput"
+          },
+          "product": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Product",
+            "type": "string"
+          },
+          "retract": {
+            "default": false,
+            "title": "Retract",
+            "type": "boolean"
+          },
+          "supplier_cik": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Supplier Cik",
+            "type": "string"
+          },
+          "supplier_symbol": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Symbol"
+          }
+        },
+        "required": [
+          "supplier_cik",
+          "customer_cik",
+          "product",
+          "previous",
+          "current"
+        ],
+        "title": "SupplyChainEvaluateRequest",
+        "type": "object"
+      },
+      "SupplyChainEvaluateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "inbox_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbox Item Id"
+          },
+          "readthrough": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplyChainReadthroughView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "SupplyChainEvaluateResponse",
+        "type": "object"
+      },
+      "SupplyChainEvidenceQuoteView": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accession": {
+            "title": "Accession",
+            "type": "string"
+          },
+          "cik": {
+            "title": "Cik",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "filed_date": {
+            "title": "Filed Date",
+            "type": "string"
+          },
+          "form": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "relationship",
+              "previous_capex",
+              "current_capex",
+              "calendar",
+              "diagnostic"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "role",
+          "cik",
+          "accession",
+          "filed_date",
+          "source_url",
+          "start",
+          "end",
+          "quote"
+        ],
+        "title": "SupplyChainEvidenceQuoteView",
+        "type": "object"
+      },
+      "SupplyChainReadthroughView": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "change": {
+            "title": "Change",
+            "type": "string"
+          },
+          "change_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Percent"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "current_amount": {
+            "title": "Current Amount",
+            "type": "string"
+          },
+          "customer_cik": {
+            "title": "Customer Cik",
+            "type": "string"
+          },
+          "customer_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Symbol"
+          },
+          "effective_at": {
+            "title": "Effective At",
+            "type": "string"
+          },
+          "evidence_quotes": {
+            "items": {
+              "$ref": "#/components/schemas/SupplyChainEvidenceQuoteView"
+            },
+            "title": "Evidence Quotes",
+            "type": "array"
+          },
+          "factor_id": {
+            "title": "Factor Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "period_end": {
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "title": "Period Start",
+            "type": "string"
+          },
+          "previous_amount": {
+            "title": "Previous Amount",
+            "type": "string"
+          },
+          "previous_period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Period End"
+          },
+          "previous_period_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Period Start"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "signal_id": {
+            "title": "Signal Id",
+            "type": "string"
+          },
+          "supplier_cik": {
+            "title": "Supplier Cik",
+            "type": "string"
+          },
+          "supplier_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Symbol"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "signal_id",
+          "version",
+          "active",
+          "supplier_cik",
+          "customer_cik",
+          "product",
+          "purpose",
+          "kind",
+          "period_start",
+          "period_end",
+          "previous_amount",
+          "current_amount",
+          "change",
+          "currency",
+          "unit",
+          "factor_id",
+          "recorded_at",
+          "effective_at"
+        ],
+        "title": "SupplyChainReadthroughView",
+        "type": "object"
+      },
+      "SupplyChainRelationshipView": {
+        "additionalProperties": false,
+        "properties": {
+          "concentration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concentration"
+          },
+          "concentration_denominator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concentration Denominator"
+          },
+          "customer_cik": {
+            "title": "Customer Cik",
+            "type": "string"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "customer_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Symbol"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/SupplyChainEvidenceQuoteView"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "relation_id": {
+            "title": "Relation Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "terminated"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "supplier_cik": {
+            "title": "Supplier Cik",
+            "type": "string"
+          },
+          "supplier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Name"
+          },
+          "supplier_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Symbol"
+          }
+        },
+        "required": [
+          "relation_id",
+          "supplier_cik",
+          "customer_cik",
+          "product",
+          "purpose",
+          "status",
+          "evidence"
+        ],
+        "title": "SupplyChainRelationshipView",
+        "type": "object"
+      },
+      "SupplyChainScanRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "accession": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accession"
+          },
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/SupplyChainAliasInput"
+            },
+            "maxItems": 50,
+            "title": "Aliases",
+            "type": "array"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "cache_only": {
+            "default": false,
+            "title": "Cache Only",
+            "type": "boolean"
+          },
+          "customer_cik": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Cik"
+          },
+          "customer_symbol": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Symbol"
+          }
+        },
+        "title": "SupplyChainScanRequest",
+        "type": "object"
+      },
+      "SupplyChainScanResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "accession": {
+            "title": "Accession",
+            "type": "string"
+          },
+          "customer_cik": {
+            "title": "Customer Cik",
+            "type": "string"
+          },
+          "customer_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Symbol"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "relationships": {
+            "items": {
+              "$ref": "#/components/schemas/SupplyChainRelationshipView"
+            },
+            "title": "Relationships",
+            "type": "array"
+          }
+        },
+        "required": [
+          "customer_cik",
+          "accession"
+        ],
+        "title": "SupplyChainScanResponse",
+        "type": "object"
+      },
       "SuppressedEventRecord": {
         "additionalProperties": false,
         "properties": {
@@ -22709,7 +24058,8 @@
                 "earnings_delta",
                 "peer_relative",
                 "governance_audit",
-                "call_commitment_verify"
+                "call_commitment_verify",
+                "supply_chain_readthrough"
               ],
               "type": "string"
             },
@@ -22780,7 +24130,8 @@
                     "earnings_delta",
                     "peer_relative",
                     "governance_audit",
-                    "call_commitment_verify"
+                    "call_commitment_verify",
+                    "supply_chain_readthrough"
                   ],
                   "type": "string"
                 },
@@ -24905,6 +26256,141 @@
         "summary": "Get Research Capabilities"
       }
     },
+    "/v2/research/companies/{identifier}/readthrough": {
+      "get": {
+        "operationId": "get_company_readthrough_endpoint_v2_research_companies__identifier__readthrough_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "title": "Identifier",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyReadthroughResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Get Company Readthrough Endpoint"
+      }
+    },
     "/v2/research/continuous/launch": {
       "post": {
         "operationId": "launch_continuous_research_endpoint_v2_research_continuous_launch_post",
@@ -25612,7 +27098,8 @@
                     "earnings_delta",
                     "peer_relative",
                     "governance_audit",
-                    "call_commitment_verify"
+                    "call_commitment_verify",
+                    "supply_chain_readthrough"
                   ],
                   "type": "string"
                 },
@@ -26804,6 +28291,410 @@
           }
         },
         "summary": "Upsert Peer Relative Watch"
+      }
+    },
+    "/v2/research/portfolio": {
+      "get": {
+        "operationId": "get_portfolio_endpoint_v2_research_portfolio_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "real",
+              "enum": [
+                "real",
+                "simulation"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PortfolioSnapshotResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Portfolio Endpoint V2 Research Portfolio Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Get Portfolio Endpoint"
+      },
+      "put": {
+        "operationId": "put_portfolio_endpoint_v2_research_portfolio_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioPutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioSnapshotResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Put Portfolio Endpoint"
+      }
+    },
+    "/v2/research/portfolio/exposure": {
+      "get": {
+        "operationId": "get_portfolio_exposure_endpoint_v2_research_portfolio_exposure_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "real",
+              "enum": [
+                "real",
+                "simulation"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioExposureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Get Portfolio Exposure Endpoint"
       }
     },
     "/v2/research/radar/check-now": {
@@ -28731,6 +30622,242 @@
           }
         },
         "summary": "Get Research Source Text Owner Scoped"
+      }
+    },
+    "/v2/research/supply-chain/readthrough/evaluate": {
+      "post": {
+        "operationId": "evaluate_supply_chain_readthrough_endpoint_v2_research_supply_chain_readthrough_evaluate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplyChainEvaluateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplyChainEvaluateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Evaluate Supply Chain Readthrough Endpoint"
+      }
+    },
+    "/v2/research/supply-chain/scan": {
+      "post": {
+        "operationId": "scan_supply_chain_endpoint_v2_research_supply_chain_scan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplyChainScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplyChainScanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Scan Supply Chain Endpoint"
       }
     },
     "/v2/research/topics": {

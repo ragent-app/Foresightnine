@@ -10,6 +10,7 @@ import {
   useContinuousTrackingMutation,
   useRepriceContinuousSnapshot,
 } from "../../api/continuous";
+import { usePortfolio } from "../../api/portfolio";
 import { saveBlob } from "../../lib/download";
 import { showToast } from "../../ui/toast";
 import { describeError } from "../research/errors";
@@ -67,6 +68,7 @@ export function ContinuousComparisonView({
   const toggleTracking = useContinuousTrackingMutation(topicId);
   const checkNow = useCheckContinuousNow(topicId);
   const repriceMutation = useRepriceContinuousSnapshot(topicId);
+  const realPortfolio = usePortfolio("real");
 
   if (!history.snapshots.length) return null;
 
@@ -403,6 +405,10 @@ export function ContinuousComparisonView({
           const tier = TIER_LABELS[cand.recommendation_tier];
           const bSc = baseScenario(cand);
           const dSc = downsideScenario(cand);
+          const heldPos =
+            (realPortfolio.data?.positions ?? []).find(
+              (p) => (p.issuer_id && p.issuer_id === cand.cik) || p.symbol.toUpperCase() === cand.symbol.toUpperCase(),
+            ) ?? null;
           return (
             <article
               key={cand.symbol}
@@ -413,12 +419,33 @@ export function ContinuousComparisonView({
                 padding: 12,
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6 }}>
                 <strong>
                   #{idx + 1} {cand.symbol} · {cand.company_name}
                 </strong>
-                <span style={{ fontSize: 12, fontWeight: 600, color: tier.color }}>{tier.label}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  {heldPos ? (
+                    <span
+                      style={{
+                        fontSize: 11,
+                        padding: "1px 6px",
+                        borderRadius: 999,
+                        background: heldPos.is_watchlist ? "rgba(59,130,246,0.12)" : "rgba(16,185,129,0.14)",
+                        color: heldPos.is_watchlist ? "#1d4ed8" : "#047857",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {heldPos.is_watchlist ? "自选观察" : `已持仓 ${heldPos.weight_pct ?? "0"}%`}
+                    </span>
+                  ) : null}
+                  <span style={{ fontSize: 12, fontWeight: 600, color: tier.color }}>{tier.label}</span>
+                </div>
               </div>
+              {heldPos?.holding_thesis ? (
+                <div style={{ fontSize: 12, color: "#047857", marginBottom: 4 }}>
+                  我的持有理由：{heldPos.holding_thesis}
+                </div>
+              ) : null}
               <div style={{ fontSize: 12, opacity: 0.85, marginBottom: 6 }}>
                 披露 {cand.fact_bundle.period_label} · {cand.fact_bundle.form_type} ({cand.fact_bundle.accession})
                 {cand.reused_from_snapshot_id ? (

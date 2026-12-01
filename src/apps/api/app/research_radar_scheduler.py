@@ -36,9 +36,23 @@ from .research_thesis_ledger import (
     evaluate_metric_trigger,
 )
 
-WatchChannel = Literal["v1_events", "earnings_delta", "peer_relative", "governance_audit", "call_commitment_verify"]
+WatchChannel = Literal[
+    "v1_events",
+    "earnings_delta",
+    "peer_relative",
+    "governance_audit",
+    "call_commitment_verify",
+    "supply_chain_readthrough",
+]
 WatchHealthStatus = Literal["healthy", "degraded", "error"]
-InboxSourceChannel = Literal["v1_events", "earnings_delta", "peer_relative", "governance_audit", "call_commitment_verify"]
+InboxSourceChannel = Literal[
+    "v1_events",
+    "earnings_delta",
+    "peer_relative",
+    "governance_audit",
+    "call_commitment_verify",
+    "supply_chain_readthrough",
+]
 InboxImpactLevel = Literal["critical", "high", "medium", "low"]
 InboxDirection = Literal["positive", "negative", "mixed", "neutral"]
 InboxReviewState = Literal["unread", "read", "accepted", "dismissed_with_note"]
@@ -307,7 +321,11 @@ def upsert_inbox_item_with_status(
                     "superseded_by_accession": new_item.accession if new_item.accession != old.accession else old.superseded_by_accession,
                     "headline": new_item.headline,
                     "summary": new_item.summary,
-                    "impact_level": _max_impact(old.impact_level, new_item.impact_level),
+                    "impact_level": (
+                        new_item.impact_level
+                        if new_item.source_channel == "supply_chain_readthrough"
+                        else _max_impact(old.impact_level, new_item.impact_level)
+                    ),
                     "direction": new_item.direction,
                     "affected_pillars": list(dict.fromkeys([*old.affected_pillars, *new_item.affected_pillars])),
                     "linked_claim_ids": list(dict.fromkeys([*old.linked_claim_ids, *new_item.linked_claim_ids])),

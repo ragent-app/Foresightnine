@@ -131,6 +131,7 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
   const match = useMatch("/research/:topicId");
   const inboxActive = Boolean(useMatch("/inbox"));
   const compareActive = Boolean(useMatch("/compare"));
+  const portfolioActive = Boolean(useMatch("/portfolio"));
   const radarHealth = useRadarHealth();
   const unreadInbox = radarHealth.data?.unread_inbox_count ?? 0;
   const currentId = match?.params.topicId ?? null;
@@ -264,6 +265,13 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
         aria-current={compareActive ? "page" : undefined}
       >
         <span>同业横评</span>
+      </Link>
+      <Link
+        className="side-inbox-link"
+        to="/portfolio"
+        aria-current={portfolioActive ? "page" : undefined}
+      >
+        <span>资产与暴露</span>
       </Link>
       {topics.isLoading ? <div className="empty">正在加载…</div> : null}
       {topics.isError ? <div className="empty">研究列表暂时无法加载。</div> : null}

@@ -291,6 +291,7 @@ from .research_radar_scheduler import (
     seen_accessions_for_channel,
     summarize_radar_health,
     upsert_inbox_item_with_folding,
+    upsert_inbox_item_with_status,
 )
 from .research_continuous import (
     CandidateAssessment,
@@ -307,6 +308,32 @@ from .research_continuous import (
     evaluate_price_flip_conditions,
     pinned_snapshot_source_ids,
     render_continuous_snapshot_markdown,
+)
+from .fin_data.adapters.sec_deep import split_filing_sections
+from .research_supply_chain_projection import IssuerAlias, extract_named_suppliers
+from .research_portfolio_service import (
+    CompanyReadthroughResponse,
+    PortfolioExposureResponse,
+    PortfolioPutRequest,
+    PortfolioSnapshotResponse,
+    SupplyChainEvaluateRequest,
+    SupplyChainEvaluateResponse,
+    SupplyChainReadthroughView,
+    SupplyChainRelationshipView,
+    SupplyChainScanRequest,
+    SupplyChainScanResponse,
+    _load_latest_readthrough_records,
+    _snapshot_to_response as _portfolio_snapshot_to_response,
+    build_supply_chain_inbox_item,
+    compute_account_portfolio_exposure,
+    deserialize_relationship,
+    evaluate_and_store_readthrough,
+    load_account_portfolio_snapshots,
+    parse_iso_datetime,
+    readthrough_to_view,
+    relationship_to_view,
+    save_account_portfolio_snapshot,
+    serialize_relationship,
 )
 
 _DEFAULT_FETCH_OFFICIAL_TEXT = fetch_official_text
@@ -778,6 +805,10 @@ CONTINUOUS_RESEARCH_SNAPSHOTS = build_repository(
     value_loader=ContinuousResearchSnapshot.model_validate,
 )
 CONTINUOUS_RESEARCH_EVENTS = build_repository(storage_config, "continuous_research_events")
+PORTFOLIO_SNAPSHOTS = build_repository(storage_config, "portfolio_snapshots")
+PORTFOLIO_DIAGNOSTICS = build_repository(storage_config, "portfolio_diagnostics")
+SUPPLY_CHAIN_RELATIONS = build_repository(storage_config, "supply_chain_relations")
+SUPPLY_CHAIN_READTHROUGHS = build_repository(storage_config, "supply_chain_readthroughs")
 (
     SESSIONS,
     THESES,
@@ -1053,6 +1084,10 @@ def reset_state() -> None:
     RUNTIME_MAINTENANCE_LEASES.clear()
     CONTINUOUS_RESEARCH_SNAPSHOTS.clear()
     CONTINUOUS_RESEARCH_EVENTS.clear()
+    PORTFOLIO_SNAPSHOTS.clear()
+    PORTFOLIO_DIAGNOSTICS.clear()
+    SUPPLY_CHAIN_RELATIONS.clear()
+    SUPPLY_CHAIN_READTHROUGHS.clear()
     with _ACTIVE_CALL_AUDIT_LOCK:
         for entry in _ACTIVE_CALL_AUDIT_RUNS.values():
             ev = entry.get("cancel_event")
@@ -2103,7 +2138,8 @@ def _delete_research_run_inputs(owner_id: str) -> None:
         TURN_STATUS.delete(key)
     for repo in (RESEARCH_WORK, TURN_RECORDS, EARNINGS_SQUAD_STATES, EARNINGS_SQUAD_CHECKPOINTS,
                  THESIS_LEDGERS, WATCH_SUBSCRIPTIONS, CHANGE_INBOX_ITEMS, PEER_COMPARE_CACHE,
-                 PEER_QUOTE_CACHE, CONTINUOUS_RESEARCH_SNAPSHOTS, CONTINUOUS_RESEARCH_EVENTS):
+                 PEER_QUOTE_CACHE, CONTINUOUS_RESEARCH_SNAPSHOTS, CONTINUOUS_RESEARCH_EVENTS,
+                 PORTFOLIO_SNAPSHOTS, PORTFOLIO_DIAGNOSTICS):
         for key, _record in list(account_items(repo, owner_id)):
             repo.delete(key)
     for key, _record in list(owner_items(RESEARCH_RUN_INPUTS, owner_id)):
@@ -9144,6 +9180,23 @@ def radar_check_now_endpoint(
                     c_sub.subscription_id,
                     cont_exc,
                 )
+        try:
+            sc_as_of_raw = (
+                request.as_of.isoformat()
+                if hasattr(request.as_of, "isoformat")
+                else (str(request.as_of) if request.as_of else None)
+            )
+            sc_created = _project_supply_chain_for_account(
+                account.account_id,
+                as_of=parse_iso_datetime(sc_as_of_raw, default=lifecycle_clock.now()),
+            )
+            cont_inbox_count += len(sc_created)
+        except Exception as sc_exc:
+            logging.getLogger(__name__).warning(
+                "radar_check_supply_chain_failed account=%s error=%s",
+                account.account_id,
+                sc_exc,
+            )
         if cont_inbox_count > 0:
             summary = summary.model_copy(
                 update={"inbox_items_created": summary.inbox_items_created + cont_inbox_count}
@@ -11857,6 +11910,15 @@ def _run_background_radar_sweep_once(*, max_subs_per_sweep: int = 20) -> int:
                             c_sub.subscription_id,
                             cont_exc,
                         )
+                try:
+                    sc_created = _project_supply_chain_for_account(acct_id)
+                    inbox_created_total += len(sc_created)
+                except Exception as sc_exc:
+                    logging.getLogger(__name__).warning(
+                        "radar_bg_supply_chain_failed account=%s error=%s",
+                        acct_id,
+                        sc_exc,
+                    )
             except Exception as acct_exc:
                 last_err = f"{type(acct_exc).__name__}: {acct_exc}"[:300]
                 logging.getLogger(__name__).warning(
@@ -15744,6 +15806,439 @@ def check_continuous_now_endpoint(
         check_status=c_status,
         inbox_item_id=inb_id,
     )
+
+
+def _resolve_symbol_identity_for_portfolio(
+    symbol_or_cik: str,
+    *,
+    cache_only: bool = True,
+) -> tuple[str | None, str | None]:
+    raw = symbol_or_cik.strip()
+    if not raw:
+        return None, None
+    if raw.isdigit():
+        c = cik10(raw)
+        cached_snap = PEER_COMPANY_SNAPSHOTS.get(f"snap:{c}")
+        if isinstance(cached_snap, Mapping):
+            nm = cached_snap.get("company_name")
+            return c, str(nm) if nm else None
+        return c, None
+    sym_u = raw.upper()
+    sym_map = PEER_COMPANY_SNAPSHOTS.get(f"sym:{sym_u}")
+    if isinstance(sym_map, Mapping) and sym_map.get("cik"):
+        c = cik10(str(sym_map["cik"]))
+        cached_snap = PEER_COMPANY_SNAPSHOTS.get(f"snap:{c}")
+        nm = cached_snap.get("company_name") if isinstance(cached_snap, Mapping) else None
+        return c, str(nm) if nm else sym_u
+    if cache_only:
+        return None, sym_u
+    try:
+        ua = os.getenv("FORESIGHTNINE_SEC_USER_AGENT") or os.getenv("SEC_EDGAR_USER_AGENT") or "ForesightNine/1.0 research@foresightnine.local"
+        c, title = resolve_ticker_to_cik(sym_u, user_agent=ua, limiter=SecPacingLimiter.from_env(), policy=load_fin_data_policy())
+        PEER_COMPANY_SNAPSHOTS.put(f"sym:{sym_u}", {"symbol": sym_u, "cik": c, "title": title})
+        return c, title
+    except Exception:
+        return None, sym_u
+
+
+def _lookup_symbol_by_cik(cik_str: str) -> str | None:
+    c = cik10(cik_str)
+    snap = PEER_COMPANY_SNAPSHOTS.get(f"snap:{c}")
+    if isinstance(snap, Mapping) and snap.get("symbol"):
+        return str(snap["symbol"]).upper()
+    for k, v in PEER_COMPANY_SNAPSHOTS.items():
+        if k.startswith("sym:") and isinstance(v, Mapping) and str(v.get("cik") or "") == c:
+            return str(v.get("symbol") or k.split(":", 1)[1]).upper()
+    return None
+
+
+def _project_supply_chain_for_account(
+    account_id: str,
+    *,
+    as_of: datetime | None = None,
+    only_signal_id: str | None = None,
+) -> list[str]:
+    """Project verified or retracted V5 supply-chain readthroughs onto an account's real portfolio and Change Inbox."""
+    as_of_dt = as_of or lifecycle_clock.now()
+    if as_of_dt.tzinfo is None:
+        as_of_dt = as_of_dt.replace(tzinfo=timezone.utc)
+    snapshots, meta_by_sec = load_account_portfolio_snapshots(PORTFOLIO_SNAPSHOTS, account_id, "real")
+    eligible = [s for s in snapshots if s.recorded_at <= as_of_dt and s.effective_at <= as_of_dt]
+    if not eligible:
+        return []
+    latest_snap = eligible[-1]
+    exposure_resp = compute_account_portfolio_exposure(
+        account_id=account_id,
+        mode="real",
+        as_of=as_of_dt,
+        portfolio_repo=PORTFOLIO_SNAPSHOTS,
+        diag_repo=PORTFOLIO_DIAGNOSTICS,
+        readthrough_repo=SUPPLY_CHAIN_READTHROUGHS,
+    )
+    active_by_fid = {fe.factor_id: fe for fe in exposure_resp.factor_exposures}
+    pos_by_issuer: dict[str, list[Any]] = {}
+    for pos in latest_snap.positions:
+        if pos.issuer_id and pos.weight_pct is not None:
+            pos_by_issuer.setdefault(cik10(pos.issuer_id), []).append(pos)
+
+    existing_inbox = _account_inbox_items(account_id)
+    created_ids: list[str] = []
+    latest_records = _load_latest_readthrough_records(SUPPLY_CHAIN_READTHROUGHS)
+    for sig, _rel, ev, meta in latest_records:
+        if only_signal_id and sig.signal_id != only_signal_id:
+            continue
+        obs = ev.observation
+        if obs.known_at > as_of_dt or obs.effective_at > as_of_dt:
+            continue
+        sup_cik = cik10(sig.supplier_cik)
+        matched_positions = pos_by_issuer.get(sup_cik, [])
+        if not matched_positions:
+            continue
+        view = readthrough_to_view(sig, meta=meta)
+        fe = active_by_fid.get(view.factor_id)
+        if fe is not None:
+            w_str = fe.weight_pct
+            sec_ids = fe.affected_security_ids
+        else:
+            w_total = sum((p.weight_pct for p in matched_positions if p.weight_pct is not None), Decimal("0"))
+            w_str = str(w_total)
+            sec_ids = [p.security_id for p in matched_positions]
+        theses = [
+            str(meta_by_sec[sid]["holding_thesis"])
+            for sid in sec_ids
+            if meta_by_sec.get(sid, {}).get("holding_thesis")
+        ]
+        candidate_item = build_supply_chain_inbox_item(
+            account_id=account_id,
+            readthrough_view=view,
+            affected_weight_pct=w_str,
+            affected_security_ids=sec_ids,
+            affected_holding_theses=theses,
+        )
+        persisted, is_new, is_mod = upsert_inbox_item_with_status(candidate_item, existing_inbox)
+        if is_new:
+            existing_inbox.append(persisted)
+            CHANGE_INBOX_ITEMS.put(persisted.inbox_item_id, persisted)
+            created_ids.append(persisted.inbox_item_id)
+        elif is_mod:
+            existing_inbox = [persisted if x.inbox_item_id == persisted.inbox_item_id else x for x in existing_inbox]
+            CHANGE_INBOX_ITEMS.put(persisted.inbox_item_id, persisted)
+            created_ids.append(persisted.inbox_item_id)
+    return created_ids
+
+
+@app.get(
+    "/v2/research/portfolio",
+    response_model=PortfolioSnapshotResponse | None,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def get_portfolio_endpoint(
+    http_request: Request,
+    mode: Literal["real", "simulation"] = "real",
+    version: int | None = None,
+) -> PortfolioSnapshotResponse | None:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    snapshots, meta_by_sec = load_account_portfolio_snapshots(PORTFOLIO_SNAPSHOTS, account.account_id, mode)
+    if not snapshots:
+        return None
+    target = snapshots[-1]
+    if version is not None:
+        matched = [s for s in snapshots if s.version == version]
+        if not matched:
+            raise ApiProblem(404, "not_found", f"Portfolio version v{version} not found.")
+        target = matched[-1]
+    return _portfolio_snapshot_to_response(target, meta_by_sec)
+
+
+@app.put(
+    "/v2/research/portfolio",
+    response_model=PortfolioSnapshotResponse,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def put_portfolio_endpoint(
+    request: PortfolioPutRequest,
+    http_request: Request,
+) -> PortfolioSnapshotResponse:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        saved = save_account_portfolio_snapshot(
+            PORTFOLIO_SNAPSHOTS,
+            account.account_id,
+            request,
+            now_dt=lifecycle_clock.now(),
+            resolve_symbol_fn=lambda sym: _resolve_symbol_identity_for_portfolio(sym, cache_only=request.cache_only),
+        )
+    except StorageConflictError as error:
+        raise ApiProblem(409, "lifecycle_conflict", str(error)) from error
+    except ValueError as error:
+        raise ApiProblem(422, "invalid_request", str(error)) from error
+
+    if request.mode == "real" and request.auto_watch:
+        existing_subs = {s.cik: s for s in _account_subscriptions(account.account_id)}
+        now_utc = datetime.now(timezone.utc)
+        for pos in saved.positions:
+            if not pos.issuer_id:
+                continue
+            prev_sub = existing_subs.get(pos.issuer_id)
+            if prev_sub is not None:
+                channels = list(dict.fromkeys([*prev_sub.watched_channels, "supply_chain_readthrough"]))
+                upd = prev_sub.model_copy(update={"enabled": True, "watched_channels": channels, "updated_at": now_utc})
+            else:
+                upd = FilingWatchSubscription(
+                    account_id=account.account_id,
+                    cik=pos.issuer_id,
+                    symbol=pos.symbol,
+                    company_name=pos.company_name or pos.symbol,
+                    enabled=True,
+                    watched_channels=[
+                        "v1_events",
+                        "earnings_delta",
+                        "governance_audit",
+                        "call_commitment_verify",
+                        "supply_chain_readthrough",
+                    ],
+                )
+            WATCH_SUBSCRIPTIONS.put(upd.subscription_id, upd)
+            existing_subs[pos.issuer_id] = upd
+    return saved
+
+
+@app.get(
+    "/v2/research/portfolio/exposure",
+    response_model=PortfolioExposureResponse,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def get_portfolio_exposure_endpoint(
+    http_request: Request,
+    mode: Literal["real", "simulation"] = "real",
+    as_of: str | None = None,
+) -> PortfolioExposureResponse:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        as_of_dt = parse_iso_datetime(as_of, default=lifecycle_clock.now())
+    except ValueError as error:
+        raise ApiProblem(422, "invalid_request", f"Invalid as_of timestamp: {error}") from error
+    return compute_account_portfolio_exposure(
+        account_id=account.account_id,
+        mode=mode,
+        as_of=as_of_dt,
+        portfolio_repo=PORTFOLIO_SNAPSHOTS,
+        diag_repo=PORTFOLIO_DIAGNOSTICS,
+        readthrough_repo=SUPPLY_CHAIN_READTHROUGHS,
+    )
+
+
+@app.get(
+    "/v2/research/companies/{identifier}/readthrough",
+    response_model=CompanyReadthroughResponse,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def get_company_readthrough_endpoint(
+    identifier: str,
+    http_request: Request,
+    as_of: str | None = None,
+) -> CompanyReadthroughResponse:
+    _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        as_of_dt = parse_iso_datetime(as_of, default=lifecycle_clock.now())
+    except ValueError as error:
+        raise ApiProblem(422, "invalid_request", f"Invalid as_of timestamp: {error}") from error
+
+    resolved_cik, resolved_sym = _resolve_symbol_identity_for_portfolio(identifier, cache_only=True)
+    if resolved_cik is None:
+        raise ApiProblem(404, "not_found", f"Unknown company identifier: {identifier}")
+
+    rels: list[SupplyChainRelationshipView] = []
+    for _k, val in SUPPLY_CHAIN_RELATIONS.items():
+        if not isinstance(val, Mapping):
+            continue
+        rel, meta = deserialize_relationship(val)
+        if cik10(rel.supplier_cik) != resolved_cik and cik10(rel.customer_cik or rel.discloser_cik) != resolved_cik:
+            continue
+        if rel.evidence.accepted_at and rel.evidence.accepted_at > as_of_dt:
+            continue
+        rels.append(relationship_to_view(rel, meta))
+
+    readthrough_views: list[SupplyChainReadthroughView] = []
+    for sig, _rel, ev, meta in _load_latest_readthrough_records(SUPPLY_CHAIN_READTHROUGHS):
+        if cik10(sig.supplier_cik) != resolved_cik and cik10(sig.customer_cik) != resolved_cik:
+            continue
+        if ev.observation.known_at <= as_of_dt and ev.observation.effective_at <= as_of_dt:
+            readthrough_views.append(readthrough_to_view(sig, meta=meta))
+
+    return CompanyReadthroughResponse(
+        cik=resolved_cik,
+        symbol=identifier.strip().upper() if (not identifier.strip().isdigit()) else _lookup_symbol_by_cik(resolved_cik),
+        as_of=as_of_dt.isoformat(),
+        relationships=rels,
+        readthroughs=readthrough_views,
+    )
+
+
+@app.post(
+    "/v2/research/supply-chain/scan",
+    response_model=SupplyChainScanResponse,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def scan_supply_chain_endpoint(
+    request: SupplyChainScanRequest,
+    http_request: Request,
+) -> SupplyChainScanResponse:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        as_of_dt = parse_iso_datetime(request.as_of, default=lifecycle_clock.now())
+    except ValueError as error:
+        raise ApiProblem(422, "invalid_request", f"Invalid as_of timestamp: {error}") from error
+
+    cust_cik: str | None = cik10(request.customer_cik) if (request.customer_cik and request.customer_cik.strip()) else None
+    cust_sym = request.customer_symbol.strip().upper() if (request.customer_symbol and request.customer_symbol.strip()) else None
+    cust_name = cust_sym
+    if cust_cik is None and cust_sym:
+        cust_cik, resolved_title = _resolve_symbol_identity_for_portfolio(cust_sym, cache_only=request.cache_only)
+        cust_name = resolved_title or cust_sym
+    if cust_cik is None:
+        raise ApiProblem(422, "invalid_request", "Supply customer_symbol or customer_cik.")
+
+    hook_dict = _read_sec_events_hook(account=account, request=SecEventsScanApiRequest(cik=cust_cik))
+    loader = hook_dict.get("supply_chain_10k_loader")
+    raw_content: str | None = None
+    accession = request.accession or ""
+    filed_date_val = as_of_dt.date()
+    accepted_at_val: datetime | None = None
+    source_url = ""
+    form_type = "10-K"
+
+    if callable(loader):
+        loaded = loader(customer_cik=cust_cik, accession=request.accession, as_of=as_of_dt)
+        if isinstance(loaded, Mapping):
+            raw_content = str(loaded.get("content") or "")
+            accession = str(loaded.get("accession") or accession)
+            filed_date_val = date.fromisoformat(str(loaded["filed_date"])) if loaded.get("filed_date") else filed_date_val
+            accepted_at_val = parse_iso_datetime(str(loaded["accepted_at"])) if loaded.get("accepted_at") else None
+            source_url = str(loaded.get("source_url") or "")
+            form_type = str(loaded.get("form") or "10-K")
+    elif not request.cache_only:
+        from .fin_data.adapters.sec_events.pacing import fetch_company_submissions, sec_get_text
+
+        ua = os.getenv("FORESIGHTNINE_SEC_USER_AGENT") or os.getenv("SEC_EDGAR_USER_AGENT") or "ForesightNine/1.0 research@foresightnine.local"
+        lim = SecPacingLimiter.from_env()
+        pol = load_fin_data_policy()
+        subs = fetch_company_submissions(cust_cik, user_agent=ua, max_pages=0, limiter=lim, policy=pol, use_ttl_cache=True)
+        rows_10k = [
+            r for r in subs.rows
+            if r.form.upper() in ("10-K", "10-K/A")
+            and (r.filing_date is None or r.filing_date <= as_of_dt.date())
+            and (not request.accession or r.accession == request.accession)
+        ]
+        if rows_10k:
+            chosen = rows_10k[0]
+            accession = chosen.accession
+            filed_date_val = chosen.filing_date or filed_date_val
+            accepted_at_val = chosen.acceptance_datetime
+            form_type = chosen.form
+            prim = chosen.primary_document
+            if prim:
+                source_url = f"https://www.sec.gov/Archives/edgar/data/{int(cust_cik)}/{accession.replace('-', '')}/{prim}"
+                raw_content, _ = sec_get_text(source_url, category="filings", user_agent=ua, limiter=lim, policy=pol)
+
+    if not raw_content or not accession or not source_url:
+        return SupplyChainScanResponse(
+            customer_cik=cust_cik,
+            customer_symbol=cust_sym,
+            accession=accession or "unavailable",
+            relationships=[],
+            gaps=["supply_chain_10k_unavailable"],
+        )
+
+    directory: list[IssuerAlias] = [
+        IssuerAlias(
+            name=a.name,
+            cik=cik10(a.cik),
+            known_at=parse_iso_datetime(a.known_at),
+        )
+        for a in request.aliases
+    ]
+    epoch_known = datetime(1990, 1, 1, tzinfo=timezone.utc)
+    for _k, val in PEER_COMPANY_SNAPSHOTS.items():
+        if isinstance(val, Mapping) and val.get("cik") and val.get("company_name"):
+            directory.append(
+                IssuerAlias(name=str(val["company_name"]), cik=cik10(str(val["cik"])), known_at=epoch_known)
+            )
+
+    bundle = split_filing_sections(raw_content, form=form_type)
+    extraction = extract_named_suppliers(
+        bundle,
+        customer_cik=cust_cik,
+        accession=accession,
+        filed_date=filed_date_val,
+        accepted_at=accepted_at_val,
+        source_url=source_url,
+        research_allowed=True,
+        display_allowed=True,
+        is_simulated=False,
+        directory=directory,
+        as_of=as_of_dt,
+    )
+
+    rel_views: list[SupplyChainRelationshipView] = []
+    for rel in extraction.relationships:
+        sup_cik = cik10(rel.supplier_cik)
+        sup_sym = _lookup_symbol_by_cik(sup_cik)
+        doc = serialize_relationship(
+            rel,
+            supplier_symbol=sup_sym,
+            customer_symbol=cust_sym,
+            customer_name=cust_name,
+        )
+        SUPPLY_CHAIN_RELATIONS.put(doc["relation_id"], doc)
+        rel_views.append(relationship_to_view(rel, doc))
+
+    return SupplyChainScanResponse(
+        customer_cik=cust_cik,
+        customer_symbol=cust_sym,
+        accession=accession,
+        relationships=rel_views,
+        gaps=list(extraction.gaps),
+    )
+
+
+@app.post(
+    "/v2/research/supply-chain/readthrough/evaluate",
+    response_model=SupplyChainEvaluateResponse,
+    response_model_exclude_none=True,
+    responses=ERROR_RESPONSES,
+)
+def evaluate_supply_chain_readthrough_endpoint(
+    request: SupplyChainEvaluateRequest,
+    http_request: Request,
+) -> SupplyChainEvaluateResponse:
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    try:
+        as_of_dt = parse_iso_datetime(request.as_of, default=lifecycle_clock.now())
+    except ValueError as error:
+        raise ApiProblem(422, "invalid_request", f"Invalid as_of timestamp: {error}") from error
+
+    view, gaps, _stored = evaluate_and_store_readthrough(
+        request=request,
+        relations_repo=SUPPLY_CHAIN_RELATIONS,
+        readthrough_repo=SUPPLY_CHAIN_READTHROUGHS,
+        as_of=as_of_dt,
+        symbol_by_cik_fn=_lookup_symbol_by_cik,
+    )
+    inbox_id: str | None = None
+    if view is not None:
+        emitted = _project_supply_chain_for_account(
+            account.account_id,
+            only_signal_id=view.signal_id,
+        )
+        if emitted:
+            inbox_id = emitted[0]
+    return SupplyChainEvaluateResponse(readthrough=view, gaps=gaps, inbox_item_id=inbox_id)
 
 
 @app.get("/v2/research/openapi.json", include_in_schema=False)

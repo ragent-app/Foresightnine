@@ -5,6 +5,7 @@ import { HomePage } from "../pages/HomePage";
 import { InboxPage } from "../pages/InboxPage";
 import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { PortfolioPage } from "../pages/PortfolioPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { TopicPage } from "../pages/TopicPage";
 import { AppLayout } from "../ui/AppLayout";
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
       { path: "/research", element: <HomePage /> },
       { path: "/inbox", element: <InboxPage /> },
       { path: "/compare", element: <ComparePage /> },
+      { path: "/portfolio", element: <PortfolioPage /> },
       { path: "/research/new", element: <Navigate to="/research" replace /> },
       { path: "/research/:topicId", element: <TopicPage /> },
       { path: "/settings", element: <SettingsPage /> },

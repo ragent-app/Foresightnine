@@ -48,7 +48,19 @@ function InboxCard({
   const [note, setNote] = useState("");
   const [quotesOpen, setQuotesOpen] = useState(false);
   const [v3aOpen, setV3aOpen] = useState(false);
+  const [scOpen, setScOpen] = useState(false);
   const quotes = item.signal_envelope?.verbatim_quotes ?? [];
+  const scDiff =
+    item.scorecard_diff && typeof item.scorecard_diff.supply_chain_readthrough === "object" && item.scorecard_diff.supply_chain_readthrough !== null
+      ? (item.scorecard_diff.supply_chain_readthrough as {
+          active?: boolean;
+          affected_weight_pct?: string;
+          affected_security_ids?: string[];
+          affected_holding_theses?: string[];
+          portfolio_url?: string;
+          evidence_quotes?: { role: string; accession: string; source_url: string; start: number; end: number; quote: string }[];
+        })
+      : null;
   const v3aDiff =
     item.scorecard_diff && typeof item.scorecard_diff.v3a_call_collision === "object" && item.scorecard_diff.v3a_call_collision !== null
       ? (item.scorecard_diff.v3a_call_collision as {
@@ -79,7 +91,9 @@ function InboxCard({
                 ? "治理与资本配置"
                 : item.source_channel === "call_commitment_verify"
                   ? "电话会承诺核验"
-                  : "财报增量复核"}
+                  : item.source_channel === "supply_chain_readthrough"
+                    ? "供应链读穿"
+                    : "财报增量复核"}
         </span>
         {item.disclosed_at ? <span className="inbox-date">{item.disclosed_at}</span> : null}
         <span className="grow" />
@@ -121,6 +135,48 @@ function InboxCard({
                 <li key={`v3a-f-${idx}`} className="inbox-quote-item">
                   <strong>{f.title}</strong>
                   {f.ledger_evidence ? <div className="quote-warn-note">{f.ledger_evidence}</div> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
+      {scDiff ? (
+        <div className="inbox-quotes-wrap" data-testid="sc-inbox-details">
+          <div className="v3a-inbox-strip" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <span className="inbox-pillar-chip">
+              {scDiff.active === false
+                ? `已撤回 / 风险解除（涉及 ${scDiff.affected_weight_pct ?? "0"}%）`
+                : `影响实盘持仓 ${scDiff.affected_weight_pct ?? "0"}%（${(scDiff.affected_security_ids ?? []).join("、")}）`}
+            </span>
+            {scDiff.evidence_quotes && scDiff.evidence_quotes.length > 0 ? (
+              <button
+                type="button"
+                className="inbox-link-btn"
+                onClick={() => setScOpen((v) => !v)}
+              >
+                {scOpen ? "收起双端原文证据" : `展开双端原文证据（${scDiff.evidence_quotes.length} 条）`}
+              </button>
+            ) : null}
+            <Link className="peer-coord-link" to={scDiff.portfolio_url || "/portfolio"}>
+              查看组合敞口 →
+            </Link>
+          </div>
+          {scDiff.affected_holding_theses && scDiff.affected_holding_theses.length > 0 ? (
+            <div className="quote-warn-note" style={{ marginTop: 4 }}>
+              关联持有理由：{scDiff.affected_holding_theses.join("；")}
+            </div>
+          ) : null}
+          {scOpen && scDiff.evidence_quotes && scDiff.evidence_quotes.length > 0 ? (
+            <ul className="inbox-quotes-list">
+              {scDiff.evidence_quotes.map((q, idx) => (
+                <li key={`sc-q-${idx}`} className="inbox-quote-item">
+                  <strong>{q.role}</strong> · {q.accession} [{q.start}:{q.end}]{" "}
+                  <a href={q.source_url} target="_blank" rel="noreferrer">
+                    SEC 原文 ↗
+                  </a>
+                  <blockquote>“{q.quote}”</blockquote>
                 </li>
               ))}
             </ul>
