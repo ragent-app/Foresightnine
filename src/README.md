@@ -4,6 +4,8 @@ ForesightNine is being developed as a **personal investment decision agent for s
 
 The target experience connects those findings to a user-confirmed investment profile, existing holdings, cash needs and risk limits. It explains relative recommendations, portfolio weight ranges and the case for adding, holding or trimming. Later reviews compare the original expected return with the instrument’s performance, a simulation of the suggested allocation and the user’s actual return from recorded transactions and cash flows.
 
+The [product planning guide](docs/product/README.md) links the product scope, backend architecture, investment decision rules, first-release specification and Web experience.
+
 ## Scope and implementation evidence
 
 Company research, peer comparisons and the change inbox provide the research foundation. Personalized allocation and account-level performance are development goals. Current coverage depends on the data and verified capabilities of each deployment. Initial delivery focuses on research and simulation. Brokerage execution and custody are outside that scope. See the [product positioning and examples](docs/product/fusion-finance-ai-macro-plan-2026-11-11.md), [engineering plan](../plan.md) and [research and radar design](docs/product/product-paradigm-a-engine-b-radar-2026-11-24.md).
