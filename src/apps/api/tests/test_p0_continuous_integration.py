@@ -29,7 +29,7 @@ def _register(client: TestClient) -> tuple[dict[str, str], str]:
     return {"Authorization": f"Bearer {body['access_token']}"}, body["account"]["account_id"]
 
 
-def _seed_corp_snapshot(symbol: str, cik: str, base_rev_q: float, *, growth: float) -> None:
+def _seed_corp_snapshot(symbol: str, cik: str, base_rev_q: float, *, growth: float, cutoff: datetime) -> None:
     quarters = [
         ("2024-07-01", "2024-09-30", "2024-10-30"),
         ("2024-10-01", "2024-12-31", "2025-01-30"),
@@ -47,7 +47,7 @@ def _seed_corp_snapshot(symbol: str, cik: str, base_rev_q: float, *, growth: flo
     capex_rows = []
     for idx, (st, en, filed) in enumerate(quarters):
         v = base_rev_q * (growth if idx >= 4 else 1.0)
-        acc = f"0000000000-26-{idx:06d}"
+        acc = f"{cik}-26-{idx:06d}"
         rev_rows.append({"start": st, "end": en, "val": v, "filed": filed, "form": "10-Q", "accn": acc})
         oi_rows.append({"start": st, "end": en, "val": v * 0.40, "filed": filed, "form": "10-Q", "accn": acc})
         ni_rows.append({"start": st, "end": en, "val": v * 0.32, "filed": filed, "form": "10-Q", "accn": acc})
@@ -66,7 +66,12 @@ def _seed_corp_snapshot(symbol: str, cik: str, base_rev_q: float, *, growth: flo
                 "CashAndCashEquivalentsAtCarryingValue": {"units": {"USD": [{"end": "2026-06-30", "val": 20_000_000_000, "filed": "2026-07-30", "form": "10-Q", "accn": "acc"}]}},
                 "LongTermDebt": {"units": {"USD": [{"end": "2026-06-30", "val": 8_000_000_000, "filed": "2026-07-30", "form": "10-Q", "accn": "acc"}]}},
                 "StockholdersEquity": {"units": {"USD": [{"end": "2026-06-30", "val": 50_000_000_000, "filed": "2026-07-30", "form": "10-Q", "accn": "acc"}]}},
-                "WeightedAverageNumberOfDilutedSharesOutstanding": {"units": {"shares": bs_row}},
+                "WeightedAverageNumberOfDilutedSharesOutstanding": {"units": {"shares": [
+                    {"start": st, "end": en, "val": 1_000_000_000, "filed": filed, "form": "10-Q", "accn": f"{cik}-26-{idx:06d}"}
+                    for idx, (st, en, filed) in enumerate(quarters)]}},
+                "CommonStockDividendsPerShareDeclared": {"units": {"USD/shares": [
+                    {"start": st, "end": en, "val": 0, "filed": filed, "form": "10-Q", "accn": f"{cik}-26-{idx:06d}"}
+                    for idx, (st, en, filed) in enumerate(quarters)]}},
                 "EarningsPerShareDiluted": {"units": {"USD/shares": [{"start": st, "end": en, "val": 1.25 if idx >= 4 else 0.90, "filed": filed, "form": "10-Q", "accn": "acc"} for idx, (st, en, filed) in enumerate(quarters)]}},
             }
         }
@@ -83,6 +88,12 @@ def _seed_corp_snapshot(symbol: str, cik: str, base_rev_q: float, *, growth: flo
     )
     api.PEER_COMPANY_SNAPSHOTS.put(f"snap:{cik}", snap.model_dump(mode="json"))
     api.PEER_COMPANY_SNAPSHOTS.put(f"sym:{symbol}", {"symbol": symbol, "cik": cik})
+    from app.fin_data.adapters.sec_periodic import select_periodic_submissions, store_verified_periodic_selection
+    doc = {'filings': {'recent': {'accessionNumber': [f'{cik}-26-000007'], 'form': ['10-Q'],
+        'filingDate': ['2026-07-30'], 'acceptanceDateTime': ['2026-07-30T20:00:00Z'],
+        'reportDate': ['2026-06-30'], 'primaryDocument': ['filing.htm']}, 'files': []}}
+    selection = select_periodic_submissions(cik, doc, as_of=cutoff)
+    store_verified_periodic_selection(api.PEER_COMPANY_SNAPSHOTS, cik, cutoff, selection, source_sha256='synthetic-test-source')
 
 
 def _poll_radar_op(client: TestClient, headers: dict[str, str], op_id: str) -> dict[str, Any]:
@@ -137,7 +148,10 @@ def test_p0_user_byok_quote_cache_is_owner_isolated_and_deleted_with_account(mon
         lambda self, symbol, **kw: SimpleNamespace(
             status="ok",
             reason=None,
-            data=[SimpleNamespace(close=Decimal("125.50"), ts_start=datetime(2026, 7, 30, 20, 0, tzinfo=timezone.utc))],
+            data=[SimpleNamespace(
+                close=Decimal("125.50"), ts_start=datetime(2026, 7, 30, 20, 0, tzinfo=timezone.utc),
+                entity_id="NASDAQ:NVDA", adjustment="none",
+            )],
         ),
     )
 
@@ -152,7 +166,11 @@ def test_p0_user_byok_quote_cache_is_owner_isolated_and_deleted_with_account(mon
     assert p_a == Decimal("125.50")
     assert dt_a == "2026-07-30"
     assert src_a == "twelve_data"
-    assert api.PEER_QUOTE_CACHE.get(f"q:acct:{acct_a}:NVDA:2026-07-30") is not None
+    close = api._resolve_peer_close(
+        "NVDA", account_id=acct_a, as_of=date(2026, 7, 30), cache_only=True,
+        manual_prices=None, policy=api.load_fin_data_policy(),
+    )
+    assert (close.exchange, close.split_basis) == ("NASDAQ", "unadjusted")
     assert api.PEER_QUOTE_CACHE.get("q:NVDA:2026-07-30") is None
 
     # Account B must NOT see Account A's user_byok cached quote
@@ -283,11 +301,13 @@ def test_p0_manual_radar_earnings_delta_no_nameerror(monkeypatch: pytest.MonkeyP
 
 
 def test_p0_corporate_launch_check_now_multi_topic_tracking_radar_flip_and_ledger_draft(monkeypatch: pytest.MonkeyPatch) -> None:
+    cutoff = datetime.now(timezone.utc)
+    monkeypatch.setattr(api.lifecycle_clock, 'now', lambda: cutoff)
     client = TestClient(api.app)
     headers, acct_id = _register(client)
 
-    _seed_corp_snapshot("NVDA", "0001045810", 25_000_000_000, growth=1.45)
-    _seed_corp_snapshot("AMD", "0000002488", 10_000_000_000, growth=1.15)
+    _seed_corp_snapshot("NVDA", "0001045810", 25_000_000_000, growth=1.45, cutoff=cutoff)
+    _seed_corp_snapshot("AMD", "0000002488", 10_000_000_000, growth=1.15, cutoff=cutoff)
 
     # 1. Pure-Web Corporate Launch
     launch_resp = client.post(

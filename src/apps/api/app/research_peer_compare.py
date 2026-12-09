@@ -790,6 +790,7 @@ def load_or_fetch_company_snapshot(
     transport: Any = None,
     stream_transport: Any = None,
     policy: Any = None,
+    force_refresh: bool = False,
 ) -> tuple[PeerCompanySnapshot | None, bool]:
     """Two-gate snapshot loader with per-CIK Singleflight and ``BoundedSemaphore(2)``.
 
@@ -859,7 +860,7 @@ def load_or_fetch_company_snapshot(
         policy=policy,
         transport=transport,
         stream_transport=stream_transport,
-        use_ttl_cache=True,
+        use_ttl_cache=not force_refresh,
     )
     periodic_rows = [
         r for r in subs.rows if r.form.upper() in ("10-Q", "10-K", "20-F", "10-Q/A", "10-K/A", "20-F/A")
@@ -868,7 +869,7 @@ def load_or_fetch_company_snapshot(
     latest_acc = latest_row.accession if latest_row else None
     latest_filed = latest_row.filed_at.isoformat() if latest_row else None
 
-    if snapshot_cache is not None:
+    if snapshot_cache is not None and not force_refresh:
         cached_raw = snapshot_cache.get(cache_key)
         if isinstance(cached_raw, Mapping):
             cached_snap = PeerCompanySnapshot.model_validate(cached_raw)
@@ -880,7 +881,7 @@ def load_or_fetch_company_snapshot(
     # Gate 2: per-CIK Singleflight + BoundedSemaphore(2) streaming companyfacts parse
     with _singleflight_lock(cik_norm):
         # Double-check cache after acquiring singleflight lock
-        if snapshot_cache is not None:
+        if snapshot_cache is not None and not force_refresh:
             cached_raw = snapshot_cache.get(cache_key)
             if isinstance(cached_raw, Mapping):
                 cached_snap = PeerCompanySnapshot.model_validate(cached_raw)

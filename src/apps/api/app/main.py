@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 from threading import BoundedSemaphore, Event, RLock, Thread
 from time import monotonic, sleep
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, NamedTuple
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
@@ -9411,7 +9411,15 @@ def _peer_quote_ttl_seconds(now: datetime) -> int:
     return 43200
 
 
-def _resolve_peer_quote_usd(
+class _PeerClose(NamedTuple):
+    price: Decimal | None = None
+    session: str | None = None
+    source: str | None = None
+    exchange: str = "unknown"
+    split_basis: str = "unknown"
+
+
+def _resolve_peer_close(
     symbol: str,
     *,
     account_id: str,
@@ -9419,7 +9427,7 @@ def _resolve_peer_quote_usd(
     cache_only: bool,
     manual_prices: Mapping[str, str] | None,
     policy: Any,
-) -> tuple[Decimal | None, str | None, str | None]:
+) -> _PeerClose:
     """Fetch or cache closing price in USD (compact 10-day window, TD circuit breaker + Yahoo US fallback)."""
     global _TD_RATE_LIMITED_UNTIL
     sym_u = symbol.strip().upper()
@@ -9430,7 +9438,7 @@ def _resolve_peer_quote_usd(
                 d = Decimal(str(mp).strip())
                 if d.is_finite() and d > 0:
                     ref_s = (as_of or lifecycle_clock.now().date()).isoformat()
-                    return d, ref_s, "manual"
+                    return _PeerClose(d, ref_s, "manual")
             except Exception:
                 pass
 
@@ -9452,17 +9460,23 @@ def _resolve_peer_quote_usd(
                     stale = True
             if not stale and cached.get("price"):
                 try:
-                    return Decimal(str(cached["price"])), str(cached.get("as_of_date") or ref_date.isoformat()), str(cached.get("source") or "cache")
+                    return _PeerClose(
+                        Decimal(str(cached["price"])), str(cached.get("as_of_date") or ref_date.isoformat()),
+                        str(cached.get("source") or "cache"), str(cached.get("exchange") or "unknown"),
+                        str(cached.get("split_basis") or "unknown"),
+                    )
                 except Exception:
                     pass
 
     if cache_only:
-        return None, None, None
+        return _PeerClose()
 
     start_d = ref_date - timedelta(days=10)
     price_dec: Decimal | None = None
     as_of_str: str | None = None
     src_name: str | None = None
+    exchange = "unknown"
+    split_basis = "unknown"
 
     td_key, td_owner = _resolve_market_key(account_id, policy=policy)
     if td_key and td_owner and monotonic() >= _TD_RATE_LIMITED_UNTIL:
@@ -9486,6 +9500,10 @@ def _resolve_peer_quote_usd(
                 ts_attr = getattr(latest, "ts_start", None)
                 as_of_str = ts_attr.date().isoformat() if isinstance(ts_attr, datetime) else ref_date.isoformat()
                 src_name = "twelve_data"
+                from .fin_data.models import normalize_exchange
+                exchange = normalize_exchange(getattr(latest, "entity_id", "").partition(":")[0]) or "unknown"
+                if getattr(latest, "adjustment", None) == "none":
+                    split_basis = "unadjusted"
         except Exception:
             price_dec = None
 
@@ -9512,13 +9530,24 @@ def _resolve_peer_quote_usd(
             "price": str(price_dec),
             "as_of_date": as_of_str or ref_date.isoformat(),
             "source": src_name or "market",
+            "exchange": exchange,
+            "split_basis": split_basis,
             "cached_at": lifecycle_clock.now().isoformat(),
         }
         if is_user_scoped:
             cache_entry["account_id"] = account_id
         PEER_QUOTE_CACHE.put(target_q_key, cache_entry)
-        return price_dec, as_of_str, src_name
-    return None, None, None
+        return _PeerClose(price_dec, as_of_str, src_name, exchange, split_basis)
+    return _PeerClose()
+
+
+def _resolve_peer_quote_usd(
+    symbol: str, *, account_id: str, as_of: date | None, cache_only: bool,
+    manual_prices: Mapping[str, str] | None, policy: Any,
+) -> tuple[Decimal | None, str | None, str | None]:
+    close = _resolve_peer_close(symbol, account_id=account_id, as_of=as_of, cache_only=cache_only,
+                                manual_prices=manual_prices, policy=policy)
+    return close.price, close.session, close.source
 
 
 @app.get(
@@ -11785,7 +11814,9 @@ def _run_background_radar_sweep_once(*, max_subs_per_sweep: int = 20) -> int:
         for sub in batch:
             by_account.setdefault(sub.account_id, []).append(sub)
 
-        cfg = _sec_events_config_from_hook({})
+        bg_hook = getattr(app.state, "sec_events_hook", None)
+        hook_dict = dict(bg_hook) if isinstance(bg_hook, Mapping) else {}
+        cfg = _sec_events_config_from_hook(hook_dict)
         ua = cfg["user_agent"]
         lim = cfg["limiter"]
         pol = cfg["policy"]
@@ -11809,6 +11840,9 @@ def _run_background_radar_sweep_once(*, max_subs_per_sweep: int = 20) -> int:
                         limiter=lim,
                         policy=pol,
                         symbol=sub.symbol,
+                        transport=cfg["transport"],
+                        stream_transport=cfg["stream_transport"],
+                        now_fn=cfg["now_fn"],
                     )
                     new_accs_by_sub_bg[sub.subscription_id] = _extract_new_scan_accessions(
                         scan_res, seen_v1, seen_accessions_for_channel(sub, "earnings")
@@ -11928,6 +11962,7 @@ def _run_background_radar_sweep_once(*, max_subs_per_sweep: int = 20) -> int:
                             c_sub,
                             new_accessions=new_accs_by_sub_bg.get(c_sub.subscription_id, []),
                             cache_only=False,
+                            hook_dict=hook_dict,
                         )
                         inbox_created_total += len(c_created)
                     except Exception as cont_exc:
@@ -14565,7 +14600,7 @@ def _topic_check_key(account_id: str, topic_id: str) -> str:
 
 
 def _continuous_bundle_unavailable(bundle: CompanyFactBundleRef) -> bool:
-    return any(gap in bundle.open_gaps for gap in ("snapshot_unavailable", "bank_disclosure_unavailable"))
+    return any(gap in bundle.open_gaps for gap in ("snapshot_unavailable", "bank_disclosure_unavailable", "periodic_selection_unavailable"))
 
 
 def _topic_continuous_snapshots(account_id: str, topic_id: str) -> list[ContinuousResearchSnapshot]:
@@ -15169,6 +15204,7 @@ def _fetch_continuous_candidate_inputs(
         snapshot_cache=snap_cache,
         min_projection_version=7,
         cache_only=cache_only,
+        force_refresh=refresh_disclosure and not cache_only,
         transport=transport,
         stream_transport=stream_transport,
         policy=policy,
@@ -15193,9 +15229,9 @@ def _fetch_continuous_candidate_inputs(
         )
 
     if callable(hooks.get("quote_resolver")):
-        p_dec, p_date, p_src = hooks["quote_resolver"](sym_u, as_of_date)
+        close = _PeerClose(*hooks["quote_resolver"](sym_u, as_of_date))
     else:
-        p_dec, p_date, p_src = _resolve_peer_quote_usd(
+        close = _resolve_peer_close(
             sym_u,
             account_id=account_id,
             as_of=as_of_date,
@@ -15203,7 +15239,8 @@ def _fetch_continuous_candidate_inputs(
             manual_prices=manual_prices,
             policy=policy,
         )
-    price_exportable = p_src != "twelve_data"
+    p_dec, p_date, p_src = close.price, close.session, close.source
+    price_exportable = p_src not in ("twelve_data", "yahoo")
     price_anchor: ReferencePriceAnchor | None = None
     if p_dec is not None and p_dec > 0:
         price_anchor = ReferencePriceAnchor(
@@ -15211,6 +15248,8 @@ def _fetch_continuous_candidate_inputs(
             price_usd=str(p_dec.quantize(Decimal("0.01"))),
             price_date=p_date or (as_of_date or lifecycle_clock.now().date()).isoformat(),
             provider="manual_input" if p_src == "manual" else (p_src or "market"),
+            exchange=close.exchange,
+            split_basis=close.split_basis,
             is_simulated=False,
             # The quote resolver supplies a date, not a close timestamp.  Even
             # on a filing day we cannot infer which event happened first.
@@ -15317,47 +15356,48 @@ def _fetch_continuous_candidate_inputs(
             price_anchor,
         )
 
-    metrics = compute_company_metrics_from_snapshot(
-        snap,
-        price_usd=p_dec,
-        price_as_of_date=p_date,
-        price_source=p_src,
-        as_of=as_of_date,
-    )
-    shares_v = (
-        _latest_fact_decimal(snap, "shares_diluted", as_of_date)
-        or _latest_fact_decimal(snap, "shares_basic", as_of_date)
-        or _latest_fact_decimal(snap, "common_shares_outstanding", as_of_date)
-    )
-    fcf_ps_str: str | None = None
-    if metrics.ttm_fcf_usd and shares_v is not None and shares_v > 0:
-        try:
-            fcf_ps_str = str((Decimal(metrics.ttm_fcf_usd) / shares_v).quantize(Decimal("0.01")))
-        except Exception:
-            fcf_ps_str = None
-    eps_dec = _latest_fact_decimal(snap, "eps_diluted", as_of_date) or _latest_fact_decimal(snap, "eps_basic", as_of_date)
-    eps_ps_str: str | None = str(eps_dec.quantize(Decimal("0.01"))) if eps_dec is not None else None
-    if eps_ps_str is None and p_dec is not None and metrics.pe_ttm:
-        try:
-            pe_val = Decimal(metrics.pe_ttm)
-            if pe_val > 0:
-                eps_ps_str = str((p_dec / pe_val).quantize(Decimal("0.01")))
-        except Exception:
-            eps_ps_str = None
-    div_paid = _latest_fact_decimal(snap, "dividends_paid", as_of_date)
-    dps_str: str | None = None
-    if div_paid is not None and shares_v is not None and shares_v > 0:
-        abs_div = abs(div_paid)
-        if abs_div > 0:
-            dps_str = str((abs_div / shares_v).quantize(Decimal("0.01")))
+    from .fin_data.adapters.sec_events.pacing import sec_get_json
+    from .fin_data.adapters.sec_periodic import load_verified_periodic_selection, select_periodic_submissions, store_verified_periodic_selection
+    from .research_continuous_corporate import corporate_metrics
 
-    acc = snap.latest_periodic_accession or "sec-companyfacts"
-    p_lbl = metrics.fiscal_period_label or "TTM"
-    p_end = metrics.period_end_date or (as_of_date or lifecycle_clock.now().date()).isoformat()
-    src_id = f"sec:{snap.cik}:{acc}"
+    cutoff_dt = datetime.fromisoformat(as_of_iso.replace("Z", "+00:00"))
+    try:
+        if cache_only:
+            filing = load_verified_periodic_selection(snap_cache, snap.cik, cutoff_dt)
+            if filing is None:
+                raise ValueError("periodic_submissions_unavailable_offline")
+        else:
+            submission_doc, submission_sha = sec_get_json(
+                f"https://data.sec.gov/submissions/CIK{snap.cik}.json", category="filings",
+                user_agent=user_agent, limiter=limiter, policy=policy, transport=transport,
+                stream_transport=stream_transport, large=True,
+            )
+            selected = select_periodic_submissions(
+                snap.cik, submission_doc, as_of=cutoff_dt, forms=("10-Q", "10-K"), user_agent=user_agent,
+                limiter=limiter, policy=policy, transport=transport, stream_transport=stream_transport,
+            )
+            if selected.status != "ok" or selected.row is None or selected.row.period_of_report is None:
+                raise ValueError("periodic_selection_unavailable")
+            filing = selected.row
+            store_verified_periodic_selection(snap_cache, snap.cik, cutoff_dt, selected, source_sha256=submission_sha)
+    except Exception:
+        return (CompanyFactBundleRef(
+            entity_id=f"cik:{snap.cik}", cik=snap.cik, symbol=sym_u, company_name=snap.company_name or sym_u,
+            accession="unavailable", form_type="n/a", period_end_date=(as_of_date or cutoff_dt.date()).isoformat(),
+            period_label="unavailable", disclosed_at=as_of_iso, obtained_at=as_of_iso,
+            content_sha256=content_hash({"cik": snap.cik, "status": "periodic_selection_unavailable"}),
+            valuation_model="corp_fcf_total_return_v1", open_gaps=["periodic_selection_unavailable"],
+        ), price_anchor)
+
+    values = corporate_metrics(snap, cutoff_dt.date(), filing.period_of_report)
+    fcf_ps_str, eps_ps_str, dps_str = values['fcf'], values['eps'], values['dps']
+    acc, p_end = filing.accession, filing.period_of_report.isoformat()
+    p_lbl = f"TTM {p_end}"
+    source_ids = list(dict.fromkeys(f"sec:{snap.cik}:{a}" for a in [acc, *values['accessions']]))
     digest = content_hash({
         "cik": snap.cik, "accession": acc, "period": p_lbl,
-        "fcf_ps": fcf_ps_str, "eps": eps_ps_str, "rev_yoy": metrics.ttm_revenue_yoy_pct,
+        "fcf_ps": fcf_ps_str, "eps": eps_ps_str, "dps": dps_str, "rev_yoy": values['revenue_yoy'],
+        "op_margin": values['operating_margin'], "sources": source_ids, "metric_provenance": values['metric_provenance'],
     })
     return (
         CompanyFactBundleRef(
@@ -15366,21 +15406,23 @@ def _fetch_continuous_candidate_inputs(
             symbol=snap.symbol,
             company_name=snap.company_name or sym_u,
             accession=acc,
-            form_type="10-Q/10-K",
+            form_type=filing.form,
             period_end_date=p_end,
             period_label=p_lbl,
-            disclosed_at=snap.latest_periodic_filed_at or p_end,
+            disclosed_at=filing.accepted_at.isoformat() if filing.accepted_at else filing.filed_at.isoformat(),
             obtained_at=as_of_iso,
-            source_ids=[src_id],
+            source_ids=source_ids,
             content_sha256=digest,
             valuation_model="corp_fcf_total_return_v1",
+            metric_provenance=values['metric_provenance'],
             dividends_per_share_annual_usd=dps_str,
             fcf_per_share_ttm_usd=fcf_ps_str,
             eps_ttm_usd=eps_ps_str,
-            revenue_yoy_pct=metrics.ttm_revenue_yoy_pct,
-            operating_margin_pct=metrics.ttm_operating_margin_pct,
-            roic_pct=metrics.ttm_roic_pct,
-            counter_evidence=list(metrics.quality_notes[:2]),
+            revenue_yoy_pct=values['revenue_yoy'],
+            operating_margin_pct=values['operating_margin'],
+            open_gaps=[name for name, value in (("fcf_per_share_ttm_unavailable", fcf_ps_str),
+                       ("eps_ttm_unavailable", eps_ps_str), ("dividends_per_share_annual_unavailable", dps_str)) if value is None],
+            counter_evidence=[],
             exportable=True,
         ),
         price_anchor,
@@ -15535,7 +15577,7 @@ def _refresh_continuous_topics_for_subscription(
 
         try:
             new_bundle, new_price = _fetch_continuous_candidate_inputs(
-                account_id, sym_match, as_of_date=as_of_date, as_of_iso=as_of_iso,
+                account_id, sym_match, as_of_date=as_of_date or now_dt.date(), as_of_iso=as_of_iso,
                 cache_only=cache_only, hook_dict=hook_dict, refresh_disclosure=True,
             )
             unavailable = _continuous_bundle_unavailable(new_bundle)

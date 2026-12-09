@@ -20,6 +20,83 @@ class PeriodicSelection:
     pages_fetched: int = 0
 
 
+def _periodic_evidence_key(cik: str) -> str:
+    return f"periodic-selection:{cik10(cik)}"
+
+
+def store_verified_periodic_selection(cache: Any, cik: str, cutoff: datetime, selection: PeriodicSelection, *, source_sha256: str) -> None:
+    """Persist only a complete selection with a known SEC acceptance instant."""
+    row = selection.row
+    if cache is None or not source_sha256 or selection.status != 'ok' or selection.gaps or row is None or row.accepted_at is None or row.period_of_report is None:
+        return
+    if cutoff.tzinfo is None:
+        cutoff = cutoff.replace(tzinfo=timezone.utc)
+    if row.accepted_at > cutoff:
+        return
+    receipt = {
+        'schema': 'sec-periodic-selection-v1', 'cik': cik10(cik),
+        'cutoff': cutoff.astimezone(timezone.utc).isoformat(), 'status': 'ok',
+        'source': f'https://data.sec.gov/submissions/CIK{cik10(cik)}.json', 'source_sha256': source_sha256,
+        'accession': row.accession, 'form': row.form,
+        'filed_at': row.filed_at.isoformat(), 'accepted_at': row.accepted_at.isoformat(),
+        'period_of_report': row.period_of_report.isoformat(),
+    }
+    key = _periodic_evidence_key(cik)
+    existing = cache.get(key)
+    receipts = list(existing.get('receipts', [])) if isinstance(existing, Mapping) else []
+    matching = [r for r in receipts if isinstance(r, Mapping) and r.get('accession') == row.accession]
+    if matching and max(str(r.get('cutoff') or '') for r in matching) >= receipt['cutoff']:
+        return
+    receipts = [r for r in receipts if isinstance(r, Mapping) and r.get('accession') != row.accession]
+    receipts.append(receipt)
+    receipts.sort(key=lambda r: str(r.get('cutoff') or ''), reverse=True)
+    cache.put(key, {'schema': 'sec-periodic-coverage-v1', 'receipts': receipts[:32]})
+
+
+def load_verified_periodic_selection(cache: Any, cik: str, cutoff: datetime) -> RawSubmissionRow | None:
+    """Reuse a selection only between its acceptance and verified coverage end."""
+    if cache is None:
+        return None
+    if cutoff.tzinfo is None:
+        cutoff = cutoff.replace(tzinfo=timezone.utc)
+    stored = cache.get(_periodic_evidence_key(cik))
+    if not isinstance(stored, Mapping) or stored.get('schema') != 'sec-periodic-coverage-v1':
+        return None
+    rows = stored.get('receipts')
+    if not isinstance(rows, list):
+        return None
+    instant = cutoff.astimezone(timezone.utc)
+    candidates = []
+    for candidate in rows:
+        try:
+            accepted = datetime.fromisoformat(candidate['accepted_at'])
+            covered = datetime.fromisoformat(candidate['cutoff'])
+            if accepted.tzinfo and covered.tzinfo and accepted <= instant <= covered:
+                candidates.append((covered, candidate))
+        except (TypeError, KeyError, ValueError):
+            continue
+    if not candidates:
+        return None
+    row = min(candidates, key=lambda item: item[0])[1]
+    if (not isinstance(row, Mapping) or row.get('schema') != 'sec-periodic-selection-v1'
+            or row.get('status') != 'ok' or not row.get('source_sha256')):
+        return None
+    try:
+        accepted = datetime.fromisoformat(row['accepted_at'])
+        filed = date.fromisoformat(row['filed_at'])
+        period = date.fromisoformat(row['period_of_report'])
+        accession = row['accession']
+        form = row['form']
+        if (row.get('cik') != cik10(cik)
+                or accepted.tzinfo is None or accepted > cutoff or filed > cutoff.date()
+                or not isinstance(accession, str) or not accession or form not in ('10-Q', '10-K', '10-Q/A', '10-K/A')):
+            return None
+        return RawSubmissionRow(cik=cik10(cik), accession=accession, nodash=accession.replace('-', ''),
+                                form=form, filed_at=filed, accepted_at=accepted, period_of_report=period)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def earnings_submission_rows(cik: str, submissions: Any, *, period_start: date, as_of: date | None,
                              user_agent: str | None = None, limiter: Any = None, policy: Any = None,
                              transport: Any = None, stream_transport: Any = None,
@@ -152,4 +229,15 @@ def select_periodic_submissions(cik: str, submissions: Any, *, as_of: date | dat
             page_rows, _ = _extract_rows_from_columnar(cik, doc)
             rows.extend(page_rows)
             selected = select_periodic_rows(rows, as_of=as_of, forms=forms)
+    if isinstance(as_of, datetime) and any(
+        r.form.upper().removesuffix('/A') in forms and r.filed_at == cutoff and r.accepted_at is None
+        for r in rows
+    ):
+        gaps.append('periodic_acceptance_unknown_at_cutoff')
+    if selected is not None and any(
+        r.form.upper().removesuffix('/A') in forms and r.filed_at == selected.filed_at
+        and r.accession != selected.accession and r.accepted_at is None
+        for r in rows
+    ):
+        gaps.append('periodic_acceptance_unknown_on_selected_day')
     return PeriodicSelection(selected, 'partial' if gaps else ('ok' if selected else 'no_periodic_filing'), tuple(gaps), pages)

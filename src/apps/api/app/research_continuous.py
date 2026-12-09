@@ -443,6 +443,10 @@ def compute_corp_holding_period_scenarios(
     if ref_price is None or ref_price <= 0 or not valid_price_status:
         missing.append("reference_price_usd")
 
+    ann_div = _dec(bundle.dividends_per_share_annual_usd)
+    if ann_div is None or ann_div < 0:
+        missing.append("dividends_per_share_annual_usd")
+
     if missing:
         return [], [], missing
 
@@ -455,12 +459,8 @@ def compute_corp_holding_period_scenarios(
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
 
-    ann_div = _dec(bundle.dividends_per_share_annual_usd)
-    if ann_div is None or ann_div < 0:
-        ann_div = Decimal("0.00")
-        div_rationale = "Cash dividends unavailable; treated as $0.00."
-    else:
-        div_rationale = f"Trailing annual dividends (${_q(ann_div, 2)}/yr) prorated for {horizon_months}m."
+    assert ann_div is not None
+    div_rationale = f"Trailing annual dividends (${_q(ann_div, 2)}/yr) prorated for {horizon_months}m."
     period_div = (ann_div * Decimal(horizon_months) / Decimal("12")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     horizon_yrs = Decimal(horizon_months) / Decimal("12")
 

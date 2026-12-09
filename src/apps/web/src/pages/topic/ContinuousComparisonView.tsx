@@ -70,7 +70,7 @@ function filingSourceUrl(cik: string, accession: string | undefined, raw: string
 const EVIDENCE_LABELS: Readonly<Record<string, string>> = {
   tbvps_reported_usd: "TBVPS（公司披露口径）", tbvps_xbrl_std_usd: "TBVPS（标准化口径）",
   rotce_pct: "ROTCE", cet1_pct: "CET1", dividends_per_share_annual_usd: "全年每股股息",
-  fcf_per_share_ttm_usd: "每股自由现金流", eps_ttm_usd: "每股收益", revenue_yoy_pct: "营收同比", roic_pct: "ROIC",
+  fcf_per_share_ttm_usd: "每股自由现金流", eps_ttm_usd: "每股收益", revenue_yoy_pct: "营收同比", operating_margin_pct: "营业利润率", roic_pct: "ROIC",
 };
 
 export interface ContinuousComparisonViewProps {
@@ -532,7 +532,8 @@ export function ContinuousComparisonView({
                 <div style={{ fontSize: 13, marginBottom: 6 }}>
                   关键指标：FCF/股 {metric(cand.fact_bundle.fcf_per_share_ttm_usd, "$")} · EPS{" "}
                   {metric(cand.fact_bundle.eps_ttm_usd, "$")} · 营收同比{" "}
-                  {metric(cand.fact_bundle.revenue_yoy_pct, "", "%")} · ROIC{" "}
+                  {metric(cand.fact_bundle.revenue_yoy_pct, "", "%")} · 营业利润率{" "}
+                  {metric(cand.fact_bundle.operating_margin_pct, "", "%")} · ROIC{" "}
                   {metric(cand.fact_bundle.roic_pct, "", "%")}
                 </div>
               ) : (
@@ -546,13 +547,22 @@ export function ContinuousComparisonView({
                   <summary>查看依据</summary>
                   {Object.entries(cand.fact_bundle.metric_provenance ?? {}).filter(([key]) => EVIDENCE_LABELS[key] && cand.fact_bundle[key as keyof typeof cand.fact_bundle] != null).map(([key, evidence]) => {
                     const sourceUrl = filingSourceUrl(cand.cik, evidence.accession, evidence.url);
+                    const accessions = (evidence.accessions ?? "").split(",").map((value) => value.trim()).filter(Boolean);
                     return <div key={key} style={{ marginTop: 6 }}>
                       <strong>{EVIDENCE_LABELS[key]}</strong>{evidence.exhibit ? ` · ${evidence.exhibit}` : ""}
                       {evidence.period_end ? ` · 截至 ${evidence.period_end}` : ""}
                       {evidence.row ? <div>原文行：{evidence.row}</div> : null}
                       {evidence.column ? <div>列：{evidence.column}{evidence.raw_value ? ` · 原值 ${evidence.raw_value}` : ""}</div> : null}
                       {evidence.unit_evidence ? <div>单位依据：{evidence.unit_evidence}</div> : null}
-                      {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer">打开 SEC 原始披露</a> : <span>原文链接未核实；请使用上方 SEC 披露目录。</span>}
+                      {evidence.formula ? <div>公式：{evidence.formula}</div> : null}
+                      {evidence.unit ? <div>单位：{evidence.unit}</div> : null}
+                      {accessions.map((accession, index) => {
+                        const url = filingIndexUrl(cand.cik, accession);
+                        return <div key={`${accession}-${index}`}>
+                          {url ? <a href={url} target="_blank" rel="noopener noreferrer">SEC 申报目录 {accession}</a> : <span>申报编号未核实：{accession}</span>}
+                        </div>;
+                      })}
+                      {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer">打开 SEC 原始披露</a> : !accessions.length ? <span>原文链接未核实；请使用上方 SEC 披露目录。</span> : null}
                     </div>;
                   })}
                 </details>

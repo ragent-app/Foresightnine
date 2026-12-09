@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ContinuousResearchSnapshot, ContinuousTopicHistoryView } from "../../api/continuous";
 import { jsonResponse, storeSession } from "../../test/fixtures";
@@ -306,6 +306,33 @@ describe("ContinuousComparisonView", () => {
     expect(screen.getByText(/原文行：Tangible book value per share/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "打开 SEC 原始披露" }).getAttribute("href")).toBe("https://www.sec.gov/Archives/edgar/data/70858/000007085825000390/report.htm");
     expect(screen.getByText(/原文链接未核实/)).toBeTruthy();
+  });
+
+  it("shows corporate formulas, units and validated filing directories for each metric", () => {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    const first = makeSnapshot().candidates[0]!;
+    const snapshot = makeSnapshot({ candidates: [{ ...first, fact_bundle: {
+      ...first.fact_bundle, valuation_model: "corp_fcf_total_return_v1", fcf_per_share_ttm_usd: "12.34",
+      operating_margin_pct: "30.00", metric_provenance: {
+        fcf_per_share_ttm_usd: { formula: "(operating cash flow - capex) / diluted shares", unit: "USD/share", accessions: "0000070858-25-000390, 0000070858-24-000321, https://example.com/evil" },
+        operating_margin_pct: { formula: "operating income / revenue * 100", unit: "percent", accessions: "0000070858-25-000390" },
+      },
+    } }] });
+    const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "untracked", snapshots: [snapshot], latest_snapshot: snapshot };
+    wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
+    const card = within(screen.getByTestId("candidate-card-BAC"));
+    expect(card.getByText(/营业利润率 30.00%/)).toBeTruthy();
+    fireEvent.click(card.getByText("查看依据"));
+    expect(card.getByText("公式：(operating cash flow - capex) / diluted shares")).toBeTruthy();
+    expect(card.getByText("公式：operating income / revenue * 100")).toBeTruthy();
+    expect(card.getByText("单位：USD/share")).toBeTruthy();
+    expect(card.getByText("单位：percent")).toBeTruthy();
+    expect(card.getByRole("link", { name: "SEC 申报目录 0000070858-24-000321" }).getAttribute("href")).toBe("https://www.sec.gov/Archives/edgar/data/70858/000007085824000321/0000070858-24-000321-index.html");
+    expect(card.getAllByRole("link", { name: "SEC 申报目录 0000070858-25-000390" })).toHaveLength(2);
+    expect(card.getByText("申报编号未核实：https://example.com/evil")).toBeTruthy();
+    expect(card.queryByRole("link", { name: /example.com/ })).toBeNull();
+    expect(card.queryByText(/原文链接未核实/)).toBeNull();
   });
 
   it("renders T0 comparison, supports switching to historical snapshot, proposals, and tracking", async () => {
