@@ -40,7 +40,7 @@ from .sec_deep import (
     strip_html_preserving_tables,
 )
 from .sec_edgar import cik10
-from .sec_periodic import select_periodic_submissions
+from .sec_periodic import earnings_submission_rows, select_periodic_submissions
 from .sec_events.pacing import (
     SecPacingLimiter,
     fetch_company_submissions,
@@ -217,6 +217,7 @@ class BankDisclosureSnapshot(_FrozenBankModel):
     earnings_8k_accession: str | None = None
     earnings_8k_filed_at: str | None = None
     earnings_8k_exhibits_used: list[str] = Field(default_factory=list)
+    verified_newer_earnings_release: dict[str, Any] | None = None
     xbrl_companyfacts_fresh: bool = True
 
     # Income statement (3M current + TTM, USD)
@@ -1587,7 +1588,7 @@ def _bank_metric_unit_evidence(key: str, raw: str, marker: str, scope: str) -> d
             "unit_scope": "cell" if cell_currency else "table", "scale_evidence": scale.group(0) if scale else "unscaled per share"}
 
 
-_BANK_QUARTER_PATTERN = r"\b(?:[1-4]\s*q|q\s*[1-4])\s*['’]?\s*(?:\d{4}|\d{2})\b"
+_BANK_QUARTER_PATTERN = r"\b(?:(?:[1-4]\s*q|q\s*[1-4])\s*['’]?\s*(?:\d{4}|\d{2})|(?:first|second|third|fourth)\s+quarter\s+(?:19|20)\d{2})\b"
 _BANK_QUARTER_TOKEN = re.compile(_BANK_QUARTER_PATTERN, re.I)
 _BANK_DATE_PATTERN = r"\b(?:[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{4})\b"
 _BANK_PERIOD_TOKEN = re.compile(rf"{_BANK_QUARTER_PATTERN}|{_BANK_DATE_PATTERN}|\b(?:h[12]|[12]h|fy|ytd)\s*['’]?\s*(?:\d{{4}}|\d{{2}})\b", re.I)
@@ -1608,6 +1609,8 @@ def _bank_target_quarter(cell: str, target_end: date) -> bool:
         return False
     compact = re.sub(r"[\s'’]", "", cell).lower()
     q = (target_end.month - 1) // 3 + 1
+    if re.fullmatch(r"(?i)(first|second|third|fourth)\s+quarter\s+\d{4}", cell.strip()):
+        return cell.strip().lower() == f"{('first', 'second', 'third', 'fourth')[q - 1]} quarter {target_end.year}"
     return compact in {f"{q}q{target_end.year}", f"q{q}{target_end.year}",
                        f"{q}q{target_end.year % 100:02d}", f"q{q}{target_end.year % 100:02d}"}
 
@@ -1625,7 +1628,8 @@ def _period_table_metrics(period: EarningsReleasePeriod | None, target_end: date
             continue
         for tbl in ex.tables:
             context = " ".join([tbl.title or "", *tbl.headers, *(r[0] for r in tbl.rows[:8] if r)]).lower()
-            if not any(x in context for x in ("consolidated", "firmwide", "reconciliations of tangible", "net income applicable to common shareholders of")):
+            capital_summary = "and subsidiaries" in context and any(r and r[0].strip().lower() == "capital management" for r in tbl.rows[:8])
+            if not capital_summary and not any(x in context for x in ("consolidated", "firmwide", "reconciliations of tangible", "net income applicable to common shareholders of")):
                 continue
             if any(x in context for x in ("business segment", "by segment")):
                 continue
@@ -1633,6 +1637,58 @@ def _period_table_metrics(period: EarningsReleasePeriod | None, target_end: date
             col = 0
             is_quarter = False
             duration_groups: list[str] = []
+            group = ""
+            table_scope = " ".join(r[0] for r in tbl.rows[:8] if r and re.search(r"(?i)\bexcept\b.*\bper\s+share\b", r[0]))
+            # Explicit per-share dollar cells in this table establish its currency;
+            # do not infer currency merely from issuer or region.
+            share_currency = ""
+            per_share_section = False
+            for candidate in tbl.rows:
+                if candidate and not any(v.strip() for v in candidate[1:]):
+                    per_share_section = bool(re.fullmatch(r"(?i)earnings per share data", candidate[0].strip()))
+                if candidate and (re.search(r"(?i)\bper (?:common )?share\b", candidate[0]) or per_share_section):
+                    dollar = next((v for v in candidate[1:] if re.fullmatch(r"\s*\$\s*[\d,]+(?:\.\d+)?\s*", v)), "")
+                    if dollar:
+                        share_currency = f"{candidate[0]}: {dollar}"
+                        break
+            # An explicitly grouped full-year column can establish trailing
+            # twelve-month declared dividends only at the calendar year end.
+            if target_end.month == 12 and target_end.day == 31:
+                all_rows = [*(tbl.header_rows or [tbl.headers]), *tbl.rows]
+                annual_columns: list[tuple[int, str]] = []
+                for i, r in enumerate(all_rows):
+                    for j, cell in enumerate(r[1:], 1):
+                        if not re.fullmatch(r"(?i)\s*full\s+year\s*", cell):
+                            continue
+                        for year_row in all_rows[i + 1:i + 4]:
+                            if j < len(year_row) and year_row[j].strip() == str(target_end.year):
+                                if sum(v.strip() == str(target_end.year) for v in year_row[1:]) == 1:
+                                    annual_columns.append((j, cell.strip()))
+                                break
+                if len(annual_columns) == 1:
+                    annual_col, annual_heading = annual_columns[0]
+                    for r in tbl.rows:
+                        label = re.sub(r"\s*\((?:[a-z]|\d+)\)\s*$", "", r[0].strip(), flags=re.I) if r else ""
+                        if not re.fullmatch(r"(?i)cash dividends declared per (?:common )?share", label) or annual_col >= len(r):
+                            continue
+                        raw = r[annual_col]
+                        value = _d(re.sub(r"(?i)^\s*(?:USD|US\$)\s*", "", raw))
+                        scope = " ".join([tbl.title or "", tbl.headers[0] if tbl.headers else "", table_scope, share_currency, label])
+                        units = _bank_metric_unit_evidence("tbvps_usd", raw, "", scope)
+                        if value is None or value < 0 or units is None:
+                            continue
+                        key = "dividends_per_share_annual_usd"
+                        if key in out and out[key] != value:
+                            conflicts.add(key)
+                        elif key not in out:
+                            out[key] = value
+                            out[key + "_provenance"] = {"source": "8k_supplement", "accession": period.accession,
+                                "url": ex.url, "exhibit": ex.exhibit_type, "period_start": f"{target_end.year}-01-01",
+                                "period_end": target_end.isoformat(), "column": f"{annual_heading} {target_end.year}",
+                                "row": r[0], "raw_value": raw, "dividend_basis": "declared", **units}
+            ratio_unit = ""
+            approach = ""
+            preserve_mixed_years = False
             for row in [*(tbl.header_rows or [tbl.headers]), *tbl.rows]:
                 # A single HTML table may contain multiple differently ordered sections.
                 # A new period header replaces, or invalidates, the preceding column map.
@@ -1666,37 +1722,60 @@ def _period_table_metrics(period: EarningsReleasePeriod | None, target_end: date
                         match_col, match_quarter = matches[0]
                         group = duration_groups[match_col] if match_col < len(duration_groups) else ""
                         group_nonquarter = _BANK_NONQUARTER.search(group)
-                        header = row if not nonquarter and not group_nonquarter else None
+                        # A mixed quarterly/YTD row is safe only where the target
+                        # column explicitly names a quarter, not a duration date.
+                        header = row if (not nonquarter or match_quarter) and not group_nonquarter else None
                         if header is not None:
                             col, is_quarter = match_col, match_quarter
+                            preserve_mixed_years = bool(match_quarter and nonquarter)
+                            group = ratio_unit = approach = ""
                         duration_groups = []
                     else:
-                        header = None
+                        # Years belonging to adjacent YTD columns do not replace
+                        # an explicit quarterly column to their right.
+                        keep = bool(header is not None and preserve_mixed_years and year_header and not period_header
+                                    and col < len(row) and not row[col].strip()
+                                    and all(not c.strip() for c in row[col:]))
+                        if not keep:
+                            header = None
+                            group = ratio_unit = approach = ""
                         if period_header or year_header:
                             duration_groups = []
                     continue
                 # A standalone section label is a boundary, not a data row.
                 if row and row[0].strip() and not any(c.strip() for c in row[1:]):
-                    if not _BANK_METRIC_GROUP.fullmatch(row[0].strip()):
+                    section = row[0].strip()
+                    if re.fullmatch(r"(?i)(?:performance ratios|financial ratios(?:\s*\([^)]*\))?|capital ratios(?:\s*\([^)]*\))?|at period end|market and per common share data|earnings per share data|income statement|reported basis|managed basis(?:\s*\([^)]*\))?|standardized approach|advanced approaches|risk-based capital metrics(?:\s*\([^)]*\))?\s*:?)", section):
+                        group = section.lower()
+                        ratio_unit = ""
+                        if re.fullmatch(r"(?i)standardized approach", section): approach = "standardized"
+                        elif re.fullmatch(r"(?i)advanced approaches", section): approach = "advanced"
+                    elif not _BANK_METRIC_GROUP.fullmatch(section):
                         header = None
                         duration_groups = []
+                        group = ratio_unit = approach = ""
                     continue
                 if header is None:
                     continue
                 if col >= len(row) or not row:
                     continue
                 label = re.sub(r"\s*\((?:[a-z]|\d+)\)\s*$", "", row[0].strip().lower())
+                label = re.sub(r'\s*\(["“][a-z0-9]+["”]\)', '', label)
+                if re.match(r"(?i)(?:performance ratios|financial ratios)", group) and col < len(row):
+                    anchor = row[col]
+                    if re.fullmatch(r"\s*[+-]?[\d,.]+\s*%\s*", anchor):
+                        ratio_unit = f"{group}: {row[0]} {anchor}"
                 key = None
-                if re.fullmatch(r"tangible book value per (?:common )?share(?:\s*[-–—]\s*non-gaap)?", label):
+                if re.fullmatch(r"tangible book value per (?:common )?share(?: of common stock)?(?:\s*[-–—]\s*non-gaap)?", label):
                     key = "tbvps_usd"
                 elif re.fullmatch(r"book value per (?:common )?share(?:\s*[-–—]\s*gaap)?", label):
                     key = "bvps_usd"
-                elif is_quarter and re.fullmatch(r"return on (?:average )?tangible common equity(?:\s*[-–—]\s*non-gaap)?", label):
+                elif is_quarter and re.fullmatch(r"return on (?:average )?tangible common (?:shareholders'? )?equity(?:\s*[-–—]\s*non-gaap)?", label):
                     key = "rotce_q_pct"
                 elif (re.fullmatch(r"(?:standardized (?:common equity tier 1|cet1)(?: capital)? ratio|(?:common equity tier 1|cet1)(?: capital)? ratio \(standardized\))", label)
                       or (re.fullmatch(r"(?:common equity tier 1|cet1)(?: capital)? ratio", label)
-                          and col < len(tbl.headers) and "standardized" in tbl.headers[col].lower()
-                          and not re.search(r"minimum|required|requirement|advanced", tbl.headers[col], re.I))):
+                          and ((col < len(tbl.headers) and "standardized" in tbl.headers[col].lower()) or approach == "standardized")
+                          and not re.search(r"minimum|required|requirement|advanced", tbl.headers[col] if col < len(tbl.headers) else "", re.I))):
                     key = "cet1_std_pct"
                 elif is_quarter and re.fullmatch(r"(?:net interest (?:margin|yield)|nim) \(fte\)(?:\s*[-–—]\s*non-gaap)?", label):
                     key = "nim_fte_pct"
@@ -1716,6 +1795,10 @@ def _period_table_metrics(period: EarningsReleasePeriod | None, target_end: date
                                   tbl.headers[col] if col < len(tbl.headers) else "",
                                   header[0] if header else "", header[col], row[0]])
                 unit_evidence = _bank_metric_unit_evidence(key, raw_value, marker, scope)
+                if unit_evidence is None and key in ("tbvps_usd", "bvps_usd") and table_scope and share_currency:
+                    unit_evidence = _bank_metric_unit_evidence(key, raw_value, marker, f"{scope} {table_scope} {share_currency}")
+                if unit_evidence is None and key not in ("tbvps_usd", "bvps_usd") and ratio_unit:
+                    unit_evidence = _bank_metric_unit_evidence(key, raw_value, marker, ratio_unit)
                 if value is None or unit_evidence is None:
                     continue
                 if key in out and out[key] != value:
@@ -1740,6 +1823,19 @@ def _extract_8k_supplement_metrics(period: EarningsReleasePeriod | None, target_
     result = _period_table_metrics(period, target_end) if target_end is not None else {}
     result["exhibits_used"] = list(dict.fromkeys(v["exhibit"] for k, v in result.items() if k.endswith("_provenance")))
     return result
+
+
+def _newer_earnings_release_gap(period: EarningsReleasePeriod | None, periodic_filed_at: str) -> str | None:
+    """Flag a later earnings release without assuming its reporting quarter or values."""
+    if period is None:
+        return None
+    try:
+        periodic_date = date.fromisoformat(periodic_filed_at[:10])
+    except (ValueError, TypeError):
+        return "earnings_release_recency_unverified"
+    if period.filed_at > periodic_date:
+        return f"newer_earnings_release_pending_verification:{period.accession}"
+    return None
 
 
 def scan_10q_mda_bank_disclosures_from_text(clean_text: str) -> dict[str, Any]:
@@ -2440,34 +2536,29 @@ def fetch_bank_disclosure_snapshot(
     er = preloaded_earnings_release
     if er is None and subs_res is not None:
         try:
-            if hasattr(subs_res, "rows"):
-                subs_arg: Any = [
-                    {
-                        "accession": r.accession,
-                        "form": r.form,
-                        "filed_at": r.filed_at,
-                        "accepted_at": r.accepted_at,
-                        "period_of_report": r.period_of_report,
-                        "primary_document_url": r.primary_document_url,
-                        "index_url": r.index_url,
-                        "description": r.description,
-                        "items": r.items,
-                    }
-                    for r in subs_res.rows
-                ]
-            else:
-                subs_arg = subs_res
-            er_tool = sec_earnings_release(adapter.sec_adapter, cik_norm, submissions=subs_arg, as_of=as_of, pairing_mode="sequential", max_candidates=10)
-            if er_tool.status in ("ok", "partial") and er_tool.data:
-                er = er_tool.data[0]
-                provenance_sources.append({"source": "8k_earnings_release", "accession": er.current.accession if er.current else ""})
+            subs_arg, earnings_gaps = earnings_submission_rows(
+                cik_norm, subs_res, period_start=period_end_date, as_of=as_of,
+                user_agent=user_agent, limiter=limiter, policy=policy, transport=transport,
+                stream_transport=stream_transport,
+            )
+            data_gaps.extend(earnings_gaps)
+            if not earnings_gaps:
+                er_tool = sec_earnings_release(adapter.sec_adapter, cik_norm, submissions=subs_arg, as_of=as_of, pairing_mode="sequential", max_candidates=10)
+                if er_tool.status in ("ok", "partial") and er_tool.data:
+                    er = er_tool.data[0]
+                    provenance_sources.append({"source": "8k_earnings_release", "accession": er.current.accession if er.current else ""})
         except Exception as exc_8k:
             data_gaps.append(f"8k_release_unavailable:{type(exc_8k).__name__}")
 
     er_cur = er.current if er is not None and er.cik.lstrip("0") == cik_norm.lstrip("0") else None
     if er_cur is not None and as_of and er_cur.filed_at > as_of:
         er_cur = None
+    newer_earnings_gap = _newer_earnings_release_gap(er_cur, periodic_filed)
+    if newer_earnings_gap:
+        data_gaps.append(newer_earnings_gap)
     er_metrics = _extract_8k_supplement_metrics(er_cur, period_end_date)
+    from ...research_continuous_bank_release import extract_verified_new_release
+    newer_release = extract_verified_new_release(er_cur, cik_norm, period_end_date.isoformat(), _extract_8k_supplement_metrics)
 
     # Tier C2: 10-Q MD&A scan when 8-K omits TBVPS/ROTE (GS) or RegCap/SCB/Min (BAC/C/GS) or shares fell through
     need_tbvps_or_rote = er_metrics.get("tbvps_usd") is None or er_metrics.get("rotce_q_pct") is None
@@ -2626,6 +2717,7 @@ def fetch_bank_disclosure_snapshot(
         earnings_8k_accession=er_cur.accession if er_cur else None,
         earnings_8k_filed_at=er_cur.filed_at.isoformat() if er_cur else None,
         earnings_8k_exhibits_used=list(er_metrics.get("exhibits_used") or []),
+        verified_newer_earnings_release=newer_release,
         xbrl_companyfacts_fresh=xbrl_fresh,
         net_revenue_gaap_q_usd=_dstr(net_rev_gaap_q) or "0",
         net_revenue_managed_q_usd=_dstr(net_rev_managed),

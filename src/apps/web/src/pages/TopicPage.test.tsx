@@ -112,6 +112,101 @@ const CLAIMS: ResearchV2.ResearchClaim[] = [
 ];
 
 describe("TopicPage", () => {
+  it("shows the missing-topic page after an asynchronous 404 on a snapshot deep link", async () => {
+    storeSession();
+    let resolveTopic!: (response: Response) => void;
+    const delayedTopic = new Promise<Response>((resolve) => { resolveTopic = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/v2/research/topics/missing") return delayedTopic;
+      if (url.pathname === "/v2/research/topics") return jsonResponse([]);
+      return jsonResponse({ error_code: "not_found", message: "nf" }, { status: 404 });
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter(routes, { future: routerFuture, initialEntries: ["/research/missing?snapshot=historical-fixture"] });
+    render(<QueryClientProvider client={client}><RouterProvider router={router} future={{ v7_startTransition: true }} /></QueryClientProvider>);
+    await waitFor(() => expect(screen.queryByText("找不到这个研究")).toBeNull());
+    resolveTopic(jsonResponse({ error_code: "not_found", message: "nf" }, { status: 404 }));
+    expect(await screen.findByRole("heading", { name: "找不到这个研究" })).toBeTruthy();
+    expect(screen.queryByText(/Unexpected Application Error/)).toBeNull();
+  });
+
+  it("does not substitute the latest snapshot for an unresolved deep link", async () => {
+    storeSession();
+    let resolveHistory!: (response: Response) => void;
+    const delayedHistory = new Promise<Response>((resolve) => { resolveHistory = resolve; });
+    const snapshot = { snapshot_id: "latest", as_of: NOW, trigger_kind: "initial_t0", horizon_months: 12, currency: "USD", ranking_order: [], candidates: [], comparability_warnings: [], pending_proposals: [], flip_conditions: [], exportable: true };
+    let attempts = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([]));
+      if (url.pathname.endsWith("/continuous/snapshots")) {
+        attempts += 1;
+        return attempts === 1 ? delayedHistory : jsonResponse({ topic_id: "t1", tracking_status: "untracked", latest_snapshot_id: "latest", latest_snapshot: snapshot, snapshots: [snapshot] });
+      }
+      if (url.pathname === "/v2/research/topics" || url.pathname.endsWith("/sources")) return jsonResponse([]);
+      return jsonResponse({ error_code: "not_found", message: "nf" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter(routes, { future: routerFuture, initialEntries: ["/research/t1?snapshot=missing"] });
+    render(<QueryClientProvider client={client}><RouterProvider router={router} future={{ v7_startTransition: true }} /></QueryClientProvider>);
+    expect(await screen.findByRole("heading", { name: "正在读取快照" })).toBeTruthy();
+    expect(screen.queryByLabelText("追问")).toBeNull();
+    resolveHistory(jsonResponse({ error_code: "failed" }, { status: 503 }));
+    expect(await screen.findByRole("heading", { name: "无法读取快照" })).toBeTruthy();
+    expect(screen.queryByLabelText("追问")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "重试读取快照" }));
+    expect(await screen.findByRole("heading", { name: "找不到这个快照" })).toBeTruthy();
+    expect(router.state.location.search).toBe("?snapshot=missing");
+    expect(screen.queryByText(/排序待核实/)).toBeNull();
+    expect(screen.queryByLabelText("追问")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input, init]) => String(input).endsWith("/runs") && init?.method === "POST")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "进入最新版本" }));
+    expect(await screen.findByText(/排序待核实/)).toBeTruthy();
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("opens current comparison supplements only on request and hides them for history", async () => {
+    const candidate = { symbol: "BAC", cik: "0000070858", company_name: "Bank of America", fact_bundle: { period_label: "Q3", form_type: "10-Q", accession: "0000070858-25-000405", operating_metrics: [] }, scenarios: [], recommendation_tier: "prefer", decisive_reasons: [], strongest_counterpoint: "风险", missing_inputs: [] };
+    const base = { as_of: NOW, trigger_kind: "initial_t0", horizon_months: 12, currency: "USD", ranking_order: ["BAC"], candidates: [candidate], comparability_warnings: [], pending_proposals: [], flip_conditions: [], exportable: true };
+    const latest = { ...base, snapshot_id: "latest" };
+    const historical = { ...base, snapshot_id: "old" };
+    const fetchMock = mockApi((url, init) => {
+      if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([turn(1, { report: "最新研究结论" })]));
+      if (url.pathname.endsWith("/continuous/snapshots")) return jsonResponse({ topic_id: "t1", tracking_status: "untracked", latest_snapshot_id: "latest", latest_snapshot: latest, snapshots: [historical, latest] });
+      if (url.pathname === "/v2/research/peers/suggest") return jsonResponse({ recommended_peers: ["JPM"] });
+      if (url.pathname === "/v2/research/peers/compare" && init.method === "POST") return jsonResponse({ companies: [] });
+      if (url.pathname === "/v2/research/governance/audit" && init.method === "POST") return jsonResponse(null);
+      return undefined;
+    });
+    const posts = () => fetchMock.mock.calls.filter(([input, init]) => init?.method === "POST" && /\/(?:governance\/audit|peers\/compare)$/.test(new URL(String(input)).pathname));
+    renderTopic();
+    await screen.findByRole("button", { name: "查看当前补充研究" });
+    expect(posts()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("切换快照版本"), { target: { value: "old" } });
+    expect(await screen.findByTestId("pinned-snapshot-banner")).toBeTruthy();
+    expect(screen.queryByText("最新研究结论")).toBeNull();
+    expect(screen.queryByRole("button", { name: "查看当前补充研究" })).toBeNull();
+    expect(screen.queryByText("假设台账 & SEC 变化雷达")).toBeNull();
+    expect(posts()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "回到最新快照" }));
+    fireEvent.click(await screen.findByRole("button", { name: "查看当前补充研究" }));
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(screen.getByRole("button", { name: "收起当前补充研究" })).toBeTruthy();
+  });
+
+  it("does not request a squad dossier for a comparison without squad metadata", async () => {
+    const snapshot = { snapshot_id: "s1", as_of: NOW, trigger_kind: "initial_t0", horizon_months: 12, currency: "USD", ranking_order: [], candidates: [], comparability_warnings: [], pending_proposals: [], flip_conditions: [], exportable: true };
+    const fetchMock = mockApi((url) => {
+      if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([]));
+      if (url.pathname.endsWith("/continuous/snapshots")) return jsonResponse({ topic_id: "t1", tracking_status: "untracked", latest_snapshot_id: "s1", latest_snapshot: snapshot, snapshots: [snapshot] });
+      return undefined;
+    });
+    renderTopic();
+    await screen.findByText(/排序待核实/);
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/earnings-squad/dossier"))).toBe(false);
+  });
   it("shows the saved requirement and conditional review with a source link in the research record", async () => {
     const saved = turn(1, {
       claim_ids: ["C1"], report: "收入有条件成立。",
@@ -141,8 +236,8 @@ describe("TopicPage", () => {
       if (url.pathname === "/v2/research/topics/t1/runs") return jsonResponse([{ ...operation("op_1", "completed"), turn_id: "turn_1", logical_status: "awaiting_user" }]);
       if (url.pathname.endsWith("/op_1/events")) return jsonResponse({}, { status: 405 });
       if (url.pathname.endsWith("/op_1/progress")) return jsonResponse({ operation_id: "op_1", operation_status: "completed", logical_status: "awaiting_user", current_operation_id: "op_1", turn: { turn_id: "turn_1", index: 1, question: "问题 1" }, clarification: { question: "何时支付学费？", why_it_matters: "日期影响流动性判断。", requirement_id: "payment" }, instructions: [], usage: { model_calls: 1, search_calls: 0, total_tokens: 10 }, current: null, events: [], event_count: 0, started_at: NOW, updated_at: NOW, version_id: "v2" });
-      if (url.pathname.endsWith("/turn_1/instructions") && init.method === "POST") return jsonResponse({ instruction_id: "i1", turn_id: "turn_1", operation_id: "op_1", sequence: 1, text: "明年六月", received_at: NOW, status: "received" }, { status: 201 });
-      if (url.pathname.endsWith("/op_1/continue") && init.method === "POST") return jsonResponse(operation("op_2", "pending"), { status: 202 });
+      if (url.pathname.endsWith("/turn_1/instructions") && init?.method === "POST") return jsonResponse({ instruction_id: "i1", turn_id: "turn_1", operation_id: "op_1", sequence: 1, text: "明年六月", received_at: NOW, status: "received" }, { status: 201 });
+      if (url.pathname.endsWith("/op_1/continue") && init?.method === "POST") return jsonResponse(operation("op_2", "pending"), { status: 202 });
       return undefined;
     });
     renderTopic();
@@ -275,7 +370,7 @@ describe("TopicPage", () => {
     const completed = turn(1, { claim_ids: ["C1"] });
     const fetchMock = mockApi((url, init) => {
       if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([completed], [CLAIMS[0]!]));
-      if (url.pathname === "/v2/research/topics/t1/runs" && init.method === "POST") return jsonResponse(operation("op_9", "pending"), { status: 202 });
+      if (url.pathname === "/v2/research/topics/t1/runs" && init?.method === "POST") return jsonResponse(operation("op_9", "pending"), { status: 202 });
       if (url.pathname === "/v2/research/topics/t1/runs") return jsonResponse([operation("op_1", "completed")]);
       return undefined;
     });
@@ -327,13 +422,13 @@ describe("TopicPage", () => {
       permissions: { store: true, model_input: true, display: true, export: true }, verification: "user_declared_not_verified", text: "收入 100。",
     };
     const fetchMock = mockApi((url, init) => {
-      if (url.pathname === "/v2/research/topics/t1/sources" && init.method === "POST") {
+      if (url.pathname === "/v2/research/topics/t1/sources" && init?.method === "POST") {
         const topic = topicWith([turn(1)]);
         return jsonResponse({ ...topic, versions: [...topic.versions, { version_id: "v3", created_at: NOW, created_by: "user", review: "draft", content: topic.versions[1]!.content, source_ids: ["src_new"] }] }, { status: 201 });
       }
       if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([turn(1)]));
       if (url.pathname === "/v2/research/topics/t1/runs") return jsonResponse([operation("op_1", "completed")]);
-      if (url.pathname === "/v2/research/sources" && init.method === "POST") return jsonResponse(created, { status: 201 });
+      if (url.pathname === "/v2/research/sources" && init?.method === "POST") return jsonResponse(created, { status: 201 });
       return undefined;
     });
     renderTopic();
@@ -373,7 +468,7 @@ describe("TopicPage", () => {
     });
     const fetchMock = mockApi((url, init) => {
       if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([turn(1)]));
-      if (url.pathname === "/v2/research/topics/t1/runs" && init.method === "POST") return jsonResponse(operation("op_9", "pending"), { status: 202 });
+      if (url.pathname === "/v2/research/topics/t1/runs" && init?.method === "POST") return jsonResponse(operation("op_9", "pending"), { status: 202 });
       if (url.pathname === "/v2/research/topics/t1/runs") return jsonResponse([operation("op_1", "completed")]);
       if (url.pathname.endsWith("/versions/v2/sources")) return jsonResponse([source("s1", "年报"), source("s2", "新闻稿")]);
       return undefined;
@@ -403,7 +498,7 @@ describe("TopicPage", () => {
       const completed = turn(2, { turn_id: "turn_2", claim_ids: ["C1", "C2"] });
       const topic = topicWith([turn(1), completed], CLAIMS);
       const fetchMock = mockApi((url, init) => {
-        if (url.pathname === "/v2/research/topics/t1/versions" && init.method === "POST") return jsonResponse(withV3(topic), { status: 201 });
+        if (url.pathname === "/v2/research/topics/t1/versions" && init?.method === "POST") return jsonResponse(withV3(topic), { status: 201 });
         if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topic);
         if (url.pathname === "/v2/research/topics/t1/runs") return jsonResponse([operation("op_2", "completed")]);
         return undefined;
@@ -432,8 +527,8 @@ describe("TopicPage", () => {
     it("asks before sending with unsaved review changes and saves first when chosen", async () => {
       const topic = topicWith([turn(1)]);
       const fetchMock = mockApi((url, init) => {
-        if (url.pathname === "/v2/research/topics/t1/versions" && init.method === "POST") return jsonResponse(withV3(topic), { status: 201 });
-        if (url.pathname === "/v2/research/topics/t1/runs" && init.method === "POST") return jsonResponse(operation("op_9", "pending"), { status: 202 });
+        if (url.pathname === "/v2/research/topics/t1/versions" && init?.method === "POST") return jsonResponse(withV3(topic), { status: 201 });
+        if (url.pathname === "/v2/research/topics/t1/runs" && init?.method === "POST") return jsonResponse(operation("op_9", "pending"), { status: 202 });
         if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topic);
         if (url.pathname === "/v2/research/topics/t1/runs") return jsonResponse([operation("op_1", "completed")]);
         return undefined;
@@ -457,7 +552,7 @@ describe("TopicPage", () => {
 
     it("discards the draft and sends on the current version when chosen", async () => {
       const fetchMock = mockApi((url, init) => {
-        if (url.pathname === "/v2/research/topics/t1/runs" && init.method === "POST") return jsonResponse(operation("op_9", "pending"), { status: 202 });
+        if (url.pathname === "/v2/research/topics/t1/runs" && init?.method === "POST") return jsonResponse(operation("op_9", "pending"), { status: 202 });
         if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([turn(1)]));
         if (url.pathname === "/v2/research/topics/t1/runs") return jsonResponse([operation("op_1", "completed")]);
         return undefined;
@@ -487,7 +582,7 @@ describe("TopicPage", () => {
       const content = { ...topic.versions[1]!.content, facts: [fact("F1", "FY2026", "48612"), fact("F2", "FY2025", "43310")] };
       const withFacts = { ...topic, versions: [topic.versions[0]!, { ...topic.versions[1]!, content }] };
       const fetchMock = mockApi((url, init) => {
-        if (url.pathname === "/v2/research/topics/t1/calculations" && init.method === "POST") return jsonResponse(withV3(withFacts), { status: 201 });
+        if (url.pathname === "/v2/research/topics/t1/calculations" && init?.method === "POST") return jsonResponse(withV3(withFacts), { status: 201 });
         if (url.pathname === "/v2/research/topics/t1") return jsonResponse(withFacts);
         if (url.pathname === "/v2/research/topics/t1/runs") return jsonResponse([operation("op_1", "completed")]);
         return undefined;
@@ -1439,7 +1534,7 @@ describe("TopicPage", () => {
         if (url.pathname.endsWith("/op_1/recovery-status")) {
           return jsonResponse({ can_continue: true, can_deliver: false, reason: null, checkpoint: "tool_batch", version_id: "v2" });
         }
-        if (url.pathname.endsWith("/op_1/continue") && init.method === "POST") {
+        if (url.pathname.endsWith("/op_1/continue") && init?.method === "POST") {
           continued = true;
           return jsonResponse(operation("op_3", "pending"), { status: 202 });
         }
@@ -1538,7 +1633,7 @@ describe("TopicPage", () => {
         if (url.pathname.endsWith("/op_1/recovery-status")) {
           return jsonResponse({ can_continue: false, can_deliver: true, reason: null, checkpoint: "submission", version_id: "v2" });
         }
-        if (url.pathname.endsWith("/op_1/recover") && init.method === "POST") {
+        if (url.pathname.endsWith("/op_1/recover") && init?.method === "POST") {
           delivered = true;
           return jsonResponse(operation("op_3", "pending"), { status: 202 });
         }
@@ -1603,7 +1698,7 @@ describe("TopicPage", () => {
             version_id: null,
           });
         }
-        if (url.pathname.endsWith("/op_2/continue") && init.method === "POST") {
+        if (url.pathname.endsWith("/op_2/continue") && init?.method === "POST") {
           continued = true;
           return jsonResponse(operation("op_3", "running"), { status: 202 });
         }
@@ -1633,7 +1728,7 @@ describe("TopicPage", () => {
 
       mockApi((url, init) => {
         if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([turn(1)]));
-        if (url.pathname === "/v2/research/topics/t1/runs" && init.method === "POST") {
+        if (url.pathname === "/v2/research/topics/t1/runs" && init?.method === "POST") {
           started = true;
           return jsonResponse(operation("op_9", "pending"), { status: 202 });
         }
@@ -2139,7 +2234,7 @@ describe("TopicPage", () => {
       return mockApi((url, init) => {
         const handled = extra?.(url, init);
         if (handled) return handled;
-        if (url.pathname === "/v2/research/topics/t1/runs" && init.method === "POST") return jsonResponse(operation("op_9", "pending"), { status: 202 });
+        if (url.pathname === "/v2/research/topics/t1/runs" && init?.method === "POST") return jsonResponse(operation("op_9", "pending"), { status: 202 });
         if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topic);
         if (url.pathname === "/v2/research/topics/t1/runs") return jsonResponse([operation("op_1", "completed")]);
         return undefined;
@@ -2223,7 +2318,7 @@ describe("TopicPage", () => {
       };
       return mockApi((url, init) => {
         if (url.pathname === "/v2/research/topics") return jsonResponse([original]);
-        if (url.pathname === "/v2/research/topics/t1/fork" && init.method === "POST") return jsonResponse(forked, { status: 201 });
+        if (url.pathname === "/v2/research/topics/t1/fork" && init?.method === "POST") return jsonResponse(forked, { status: 201 });
         if (url.pathname === "/v2/research/topics/t1") return jsonResponse(original);
         if (url.pathname === "/v2/research/topics/t9") return jsonResponse(forked);
         if (url.pathname.endsWith("/runs")) return jsonResponse([operation("op_1", "completed")]);
@@ -2643,7 +2738,7 @@ describe("research turn instructions", () => {
           dossier: baseDossier,
         } satisfies ResearchV2.EarningsSquadDossierResponse);
       }
-      if (url.pathname === "/v2/research/topics/t1/earnings-squad/deep-report" && init.method === "POST") {
+      if (url.pathname === "/v2/research/topics/t1/earnings-squad/deep-report" && init?.method === "POST") {
         deepCalls += 1;
         return jsonResponse({
           topic_id: "t1",
@@ -2788,7 +2883,7 @@ describe("research turn instructions", () => {
           headers: { "Content-Type": "text/event-stream; charset=utf-8" },
         });
       }
-      if (url.pathname === "/v2/research/topics/t1/earnings-squad/steer" && init.method === "POST") {
+      if (url.pathname === "/v2/research/topics/t1/earnings-squad/steer" && init?.method === "POST") {
         const parsed = JSON.parse(String(init.body)) as Record<string, unknown>;
         steerBodies.push(parsed);
         return jsonResponse({
@@ -3000,7 +3095,7 @@ describe("research turn instructions", () => {
           dossier: resolvedDossier,
         } satisfies ResearchV2.EarningsSquadDossierResponse);
       }
-      if (url.pathname === "/v2/research/topics/t1/earnings-squad/run" && init.method === "POST") {
+      if (url.pathname === "/v2/research/topics/t1/earnings-squad/run" && init?.method === "POST") {
         retried = true;
         runBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
         return jsonResponse({

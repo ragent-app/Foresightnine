@@ -111,6 +111,8 @@ STANDARD_LINES: dict[str, LineSpec] = {s.line: s for s in (
     _spec("ebitda", "income", True, "money", ["EarningsBeforeInterestTaxesDepreciationAndAmortization"], []),
     _spec("eps_basic", "income", True, "per_share", ["EarningsPerShareBasic"], ["BasicEarningsLossPerShare"]),
     _spec("eps_diluted", "income", True, "per_share", ["EarningsPerShareDiluted"], ["DilutedEarningsLossPerShare"]),
+    _spec("common_dividends_per_share_declared", "equity", True, "per_share",
+          ["CommonStockDividendsPerShareDeclared"], []),
     _spec("shares_basic", "income", True, "shares",
           ["WeightedAverageNumberOfSharesOutstandingBasic"], ["WeightedAverageShares"]),
     _spec("shares_diluted", "income", True, "shares",

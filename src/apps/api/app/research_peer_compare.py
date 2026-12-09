@@ -111,7 +111,7 @@ def resolve_ticker_to_cik(
         raise SecPacingError("ticker_not_found", f"Ticker {symbol!r} not found in SEC company_tickers.json.", retryable=False)
     return hit
 
-_CURRENT_PROJECTION_VERSION = 6
+_CURRENT_PROJECTION_VERSION = 7
 
 _V2_PROJECTION_LINES: tuple[str, ...] = (
     "revenue",
@@ -149,6 +149,7 @@ _V2_PROJECTION_LINES: tuple[str, ...] = (
     "stock_based_compensation",
     "share_repurchases",
     "dividends_paid",
+    "common_dividends_per_share_declared",
     "sbc_tax_withholding",
     "unrecognized_sbc",
     "repurchased_shares",

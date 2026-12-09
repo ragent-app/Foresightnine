@@ -248,8 +248,15 @@ export function TopicPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const callAuditDeepLink = searchParams.get("panel") === "call-audit";
   const selectedSnapshotId = searchParams.get("snapshot");
+  const [supplementOpen, setSupplementOpen] = useState(false);
+  useEffect(() => { setSupplementOpen(false); }, [topicId, selectedSnapshotId]);
   const continuousQuery = useContinuousSnapshots(topicId, Boolean(topicId));
   const continuousLatestId = continuousQuery.data?.latest_snapshot_id ?? null;
+  // Never substitute the latest version when a URL asks for an unresolved snapshot.
+  const snapshotUnresolved = Boolean(selectedSnapshotId) && (
+    continuousQuery.isError || !continuousQuery.data ||
+    !continuousQuery.data.snapshots.some((snapshot) => snapshot.snapshot_id === selectedSnapshotId)
+  );
   const pinnedSnapshotId =
     selectedSnapshotId &&
     continuousLatestId &&
@@ -513,7 +520,12 @@ export function TopicPage() {
 
   // Hydrate existing earnings squad run/dossier for the topic (404 means none exists yet).
   useEffect(() => {
-    if (!topicId) return undefined;
+    if (!topicId || !topic || topic.topic_id !== topicId) return undefined;
+    if (topic.run_mode !== "earnings_squad" && !topic.squad_run_id && continuousQuery.isPending) return undefined;
+    if (topic.run_mode !== "earnings_squad" && !topic.squad_run_id && (continuousQuery.data?.snapshots.length ?? 0) > 0) {
+      setSquadHydrated(true);
+      return undefined;
+    }
     const controller = new AbortController();
     void getEarningsDossier(topicId, controller.signal)
       .then((response) => {
@@ -527,7 +539,7 @@ export function TopicPage() {
         setSquadError(describeError(error));
       });
     return () => controller.abort();
-  }, [topicId, applySquadResponse]);
+  }, [topicId, topic?.topic_id, topic?.run_mode, topic?.squad_run_id, continuousQuery.isPending, continuousQuery.data?.snapshots.length, applySquadResponse]);
 
   // Subscribe to live org_graph_event SSE stream while squad run is active, falling back to polling on error/EOF.
   useEffect(() => {
@@ -918,6 +930,7 @@ export function TopicPage() {
   const cancelling = cancel.isPending || (cancel.isSuccess && cancel.variables?.operation_id === activeRun?.operation_id);
 
   const send = () => {
+    if (snapshotUnresolved) return;
     const question = text.trim();
     if (squadStatus === "running") {
       if (!question || steerBusy) return;
@@ -1004,6 +1017,7 @@ export function TopicPage() {
   }, []);
 
   const sendWith = (parentVersionId: string) => {
+    if (snapshotUnresolved) return;
     const question = text.trim();
     if (!question) return;
     const body: ResearchV2.ResearchRunRequest = {
@@ -1123,18 +1137,6 @@ export function TopicPage() {
     }
   };
 
-  if (topicQuery.isError && topicQuery.error instanceof ApiError && topicQuery.error.status === 404) {
-    return (
-      <>
-        <Toolbar scrolled={false} />
-        <div className="scroll" data-page="TopicPage">
-          <div className="center-page">
-            <div><h1>找不到这个研究</h1><p className="meta">它可能已被删除，或者不属于当前账户。</p><Link className="btn" to="/research">新研究</Link></div>
-          </div>
-        </div>
-      </>
-    );
-  }
 
   const title = topic ? topicTitle(topic) : "";
   // The origin may have been deleted since; then it is named generically.
@@ -1373,7 +1375,43 @@ export function TopicPage() {
     ...(focus ? [{ key: "focus", label: `深挖引用 ${focus.n}`, removeLabel: "移除深挖", onRemove: () => setFocus(null) }] : []),
     ...optionTokens(options, setOptions),
   ];
-  const suggestions = view && !locked ? suggestionsFor(content) : [];
+  const suggestions = view && !locked && !pinnedSnapshotId ? suggestionsFor(content) : [];
+
+  if (topicQuery.isError && topicQuery.error instanceof ApiError && topicQuery.error.status === 404) {
+    return (
+      <>
+        <Toolbar scrolled={false} />
+        <div className="scroll" data-page="TopicPage">
+          <div className="center-page">
+            <div><h1>找不到这个研究</h1><p className="meta">它可能已被删除，或者不属于当前账户。</p><Link className="btn" to="/research">新研究</Link></div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+
+  if (snapshotUnresolved) {
+    const loading = continuousQuery.isPending || continuousQuery.isFetching;
+    return (
+      <>
+        <Toolbar scrolled={false} />
+        <div className="scroll" data-page="TopicPage">
+          <div className="center-page">
+            <div role="status">
+              <h1>{loading ? "正在读取快照" : continuousQuery.isError ? "无法读取快照" : "找不到这个快照"}</h1>
+              <p className="meta">
+                {loading ? "正在确认链接中的版本。" : continuousQuery.isError ? "快照列表加载失败，请重试。" : "这个版本不存在或当前不可用。"}
+                {" "}尚未显示最新版本或发送追问。
+              </p>
+              {continuousQuery.isError && !loading ? <button type="button" className="btn" onClick={() => void continuousQuery.refetch()}>重试读取快照</button> : null}
+              <button type="button" className="btn" onClick={() => handleSelectSnapshot(null)}>进入最新版本</button>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -1447,7 +1485,7 @@ export function TopicPage() {
                   </div>
                 ) : null}
               </header>
-              <TopicConclusion turns={turns} />
+              {!pinnedSnapshotId ? <TopicConclusion turns={turns} /> : null}
               {hasContinuousSnapshots && continuousQuery.data ? (
                 <>
                   <ContinuousComparisonView
@@ -1456,7 +1494,12 @@ export function TopicPage() {
                     selectedSnapshotId={selectedSnapshotId}
                     onSelectSnapshot={handleSelectSnapshot}
                   />
-                  {!squadDossier ? (
+                  {!pinnedSnapshotId ? (
+                    <button type="button" className="btn" aria-expanded={supplementOpen} onClick={() => setSupplementOpen((open) => !open)}>
+                      {supplementOpen ? "收起当前补充研究" : "查看当前补充研究"}
+                    </button>
+                  ) : null}
+                  {!pinnedSnapshotId && supplementOpen && !squadDossier ? (
                     <>
                       <ThesisLedgerBar
                         topicId={topicId}
@@ -1483,7 +1526,7 @@ export function TopicPage() {
                   </button>
                 </div>
               ) : null}
-              <CallVerificationBar
+              {(!continuousQuery.isPending && (!hasContinuousSnapshots || (!pinnedSnapshotId && supplementOpen))) ? <CallVerificationBar
                 topicId={topicId}
                 sourceIds={version?.source_ids ?? []}
                 symbol={derivedSymbol}
@@ -1494,7 +1537,8 @@ export function TopicPage() {
                 attachedTrigger={attachedTrigger}
                 onAddSources={() => setPanel({ kind: "add" })}
                 onInspectQuote={handleInspectQuote}
-              />
+              /> : null}
+              {!pinnedSnapshotId ? <>
               {turns.map((turn, index) => (
                 <TurnView
                   key={turn.turn_id}
@@ -1560,15 +1604,15 @@ export function TopicPage() {
               {turns.length === 0 && !live && !orphanRun && !pendingAsk && !runs.isLoading && !showSquadWorkspace ? (
                 <div className="turn">
                   <div className="callout" role="note">
-                    <span className="h">这个研究还没有开始。</span>
+                    <span className="h">{hasContinuousSnapshots ? "已生成对比快照；可继续开展补充研究。" : "这个研究还没有开始。"}</span>
                     <div className="actions">
-                      <button type="button" className="btn primary" onClick={startFirstTurn} disabled={locked}>{startTurn.isPending ? "正在提交…" : "开始研究"}</button>
+                      <button type="button" className="btn primary" onClick={startFirstTurn} disabled={locked}>{startTurn.isPending ? "正在提交…" : hasContinuousSnapshots ? "开始补充研究" : "开始研究"}</button>
                     </div>
                     {startTurn.isError ? <span className="inline-error" role="alert">{describeError(startTurn.error)}</span> : null}
                   </div>
                 </div>
               ) : null}
-              {showSquadWorkspace ? (
+              {showSquadWorkspace && !continuousQuery.isPending && (!hasContinuousSnapshots || supplementOpen) ? (
                 <div className="turn earnings-squad-workspace" data-testid="earnings-squad-workspace">
                   {turns.length === 0 && topic?.request.question ? (
                     <div className="question-bubble" data-testid="squad-question-bubble">
@@ -1672,6 +1716,7 @@ export function TopicPage() {
                   ) : null}
                 </div>
               ) : null}
+              </> : null}
             </TopicContext.Provider>
           )}
         </div>

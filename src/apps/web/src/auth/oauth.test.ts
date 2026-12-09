@@ -14,6 +14,12 @@ describe("parseOAuthCallback", () => {
     expect(parseOAuthCallback("https://app.example.com/?return=web", RETURN)).toEqual({ kind: "none" });
   });
 
+  it("treats a root landing selector as an ordinary visit while validating callback parameters", () => {
+    expect(parseOAuthCallback("https://app.example.com/", RETURN)).toEqual({ kind: "none" });
+    expect(parseOAuthCallback("https://app.example.com/?landing=updates", RETURN)).toEqual({ kind: "none" });
+    expect(() => parseOAuthCallback(`https://app.example.com/?return=web&landing=updates&ticket=${TICKET}`, RETURN)).toThrow("oauth_callback_invalid");
+  });
+
   it("accepts a ticket and an error", () => {
     expect(parseOAuthCallback(`https://app.example.com/?return=web&ticket=${TICKET}`, RETURN)).toEqual({ kind: "ticket", ticket: TICKET });
     expect(parseOAuthCallback("https://app.example.com/?return=web&error=oauth_callback_failed", RETURN)).toEqual({ kind: "error" });

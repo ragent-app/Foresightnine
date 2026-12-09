@@ -84,6 +84,7 @@ class CompanyFactBundleRef(_FrozenContinuousModel):
     source_ids: list[str] = Field(default_factory=list)
     content_sha256: str = Field(min_length=8, max_length=128)
     operating_metrics: list[MetricDatum] = Field(default_factory=list)
+    metric_provenance: dict[str, dict[str, str]] = Field(default_factory=dict)
     counter_evidence: list[str] = Field(default_factory=list)
     open_gaps: list[str] = Field(default_factory=list)
     # Key valuation & capital fields (string Decimals preserving precision)
@@ -315,17 +316,15 @@ def compute_bank_holding_period_scenarios(
     if ke_base <= g_base:
         missing.append("valid_cost_of_equity")
 
+    ann_div = _dec(bundle.dividends_per_share_annual_usd)
+    if ann_div is None or ann_div < 0:
+        missing.append("dividends_per_share_annual_usd")
+    missing.extend(gap for gap in bundle.open_gaps if gap.startswith("newer_earnings_release_pending_verification:"))
     if missing:
         return [], [], missing
 
-    assert starting_tbvps is not None and rotce_base is not None and ref_price is not None
-
-    ann_div = _dec(bundle.dividends_per_share_annual_usd)
-    if ann_div is None or ann_div < 0:
-        ann_div = Decimal("0.00")
-        div_rationale = "Cash dividends unavailable; treated as $0.00 (gap flagged)."
-    else:
-        div_rationale = f"Trailing 4Q SEC declared common dividends (${_q(ann_div, 2)}/yr) prorated for {horizon_months}m."
+    assert starting_tbvps is not None and rotce_base is not None and ref_price is not None and ann_div is not None
+    div_rationale = f"Trailing four-quarter common dividends (${_q(ann_div, 2)}/yr) prorated for {horizon_months}m."
     period_div = (ann_div * Decimal(horizon_months) / Decimal("12")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     horizon_yrs = Decimal(horizon_months) / Decimal("12")
@@ -567,6 +566,14 @@ def _downside_return(c: CandidateAssessment) -> Decimal | None:
     return None
 
 
+def _display_value(value: str | None, *, prefix: str = "", suffix: str = "", signed: bool = False) -> str:
+    if value is None or value == "":
+        return "unavailable"
+    number = _dec(value)
+    sign = "+" if signed and number is not None and number > 0 and not value.startswith("+") else ""
+    return f"{prefix}{sign}{value}{suffix}"
+
+
 def _assess_and_rank_candidates(
     raw_items: list[tuple[CompanyFactBundleRef, ReferencePriceAnchor | None, str | None]],
     *,
@@ -626,14 +633,15 @@ def _assess_and_rank_candidates(
         ):
             reasons: list[str] = [
                 f"Operating snapshot ({bundle.period_label}, {bundle.form_type} {bundle.accession}): "
-                f"FCF/sh=${bundle.fcf_per_share_ttm_usd or 'n/a'}, EPS=${bundle.eps_ttm_usd or 'n/a'}, "
-                f"Rev YoY={bundle.revenue_yoy_pct or 'n/a'}%, OpMargin={bundle.operating_margin_pct or 'n/a'}%, ROIC={bundle.roic_pct or 'n/a'}%."
+                f"FCF/sh={_display_value(bundle.fcf_per_share_ttm_usd, prefix='$')}, EPS={_display_value(bundle.eps_ttm_usd, prefix='$')}, "
+                f"Rev YoY={_display_value(bundle.revenue_yoy_pct, suffix='%')}, OpMargin={_display_value(bundle.operating_margin_pct, suffix='%')}, ROIC={_display_value(bundle.roic_pct, suffix='%')}."
             ]
         else:
             reasons = [
                 f"Operating snapshot ({bundle.period_label}, {bundle.form_type} {bundle.accession}): "
-                f"TBVPS=${bundle.tbvps_reported_usd or bundle.tbvps_xbrl_std_usd or 'n/a'}, "
-                f"ROTCE={bundle.rotce_pct or 'n/a'}%, CET1={bundle.cet1_pct or 'n/a'}% (buffer +{bundle.cet1_buffer_bps or 'n/a'} bps)."
+                f"TBVPS={_display_value(bundle.tbvps_reported_usd or bundle.tbvps_xbrl_std_usd, prefix='$')}, "
+                f"ROTCE={_display_value(bundle.rotce_pct, suffix='%')}, CET1={_display_value(bundle.cet1_pct, suffix='%')} "
+                f"(buffer {_display_value(bundle.cet1_buffer_bps, suffix=' bps', signed=True)})."
             ]
         if missing or not scenarios:
             tier: RecommendationTier = "needs_verification"
@@ -664,10 +672,12 @@ def _assess_and_rank_candidates(
             bundle.counter_evidence[0]
             if bundle.counter_evidence
             else (
-                f"CET1 buffer +{bundle.cet1_buffer_bps} bps / ROTCE {bundle.rotce_pct}% sensitivity to funding & credit costs."
+                f"CET1 buffer {_display_value(bundle.cet1_buffer_bps, suffix=' bps', signed=True)} / "
+                f"ROTCE {_display_value(bundle.rotce_pct, suffix='%')} sensitivity to funding & credit costs."
                 if bundle.rotce_pct
                 else (
-                    f"OpMargin {bundle.operating_margin_pct}% / Rev YoY {bundle.revenue_yoy_pct}% multiple compression risk."
+                    f"OpMargin {_display_value(bundle.operating_margin_pct, suffix='%')} / "
+                    f"Rev YoY {_display_value(bundle.revenue_yoy_pct, suffix='%')} multiple compression risk."
                     if bundle.operating_margin_pct or bundle.revenue_yoy_pct
                     else "Incomplete operating/valuation disclosures limit conviction."
                 )
@@ -691,9 +701,9 @@ def _assess_and_rank_candidates(
             )
         )
 
-    ranking_order = [c.symbol for c in assessed]
+    ranking_order = [] if any(c.recommendation_tier == "needs_verification" for c in assessed) else all_symbols
     flips: list[FlipCondition] = []
-    if len(assessed) >= 2 and assessed[0].scenarios and assessed[1].scenarios:
+    if len(ranking_order) >= 2:
         leader, runner = assessed[0], assessed[1]
         l_sc, r_sc = leader.scenarios[0], runner.scenarios[0]
         r_ret = Decimal(r_sc.total_return_pct)
@@ -771,11 +781,7 @@ def _assess_and_rank_candidates(
                 condition_id=_new_id("flp"),
                 kind="disclosure_event",
                 target_symbol=target.symbol,
-                metric_key=(
-                    "reference_price_usd"
-                    if "reference_price_usd" in target.missing_inputs
-                    else ("fcf_or_eps_per_share_usd" if "fcf_or_eps_per_share_usd" in target.missing_inputs else "rotce_pct")
-                ),
+                metric_key=target.missing_inputs[0].split(":")[0] if target.missing_inputs else "next_quarterly_filing",
                 operator="event",
                 threshold_value="verified_input_supplied",
                 unit="status",
@@ -1043,10 +1049,10 @@ def apply_continuous_update(
                 corp_shifted = rev_drop <= Decimal("-5.00") or fcf_pct_drop <= Decimal("-10.00")
                 if rotce_drop <= Decimal("-1.00") or cet1_drop <= Decimal("-0.25") or corp_shifted or ranking_changed or tiers_changed:
                     detail_str = (
-                        f"ROTCE {old_c.fact_bundle.rotce_pct}% -> {target_c.fact_bundle.rotce_pct}%, "
-                        f"CET1 {old_c.fact_bundle.cet1_pct}% -> {target_c.fact_bundle.cet1_pct}%."
+                        f"ROTCE {_display_value(old_c.fact_bundle.rotce_pct, suffix='%')} -> {_display_value(target_c.fact_bundle.rotce_pct, suffix='%')}, "
+                        f"CET1 {_display_value(old_c.fact_bundle.cet1_pct, suffix='%')} -> {_display_value(target_c.fact_bundle.cet1_pct, suffix='%')}."
                         if (rotce_old is not None or cet1_old is not None)
-                        else f"FCF/sh ${old_c.fact_bundle.fcf_per_share_ttm_usd or 'n/a'} -> ${target_c.fact_bundle.fcf_per_share_ttm_usd or 'n/a'}, Rev YoY {old_c.fact_bundle.revenue_yoy_pct or 'n/a'}% -> {target_c.fact_bundle.revenue_yoy_pct or 'n/a'}%."
+                        else f"FCF/sh {_display_value(old_c.fact_bundle.fcf_per_share_ttm_usd, prefix='$')} -> {_display_value(target_c.fact_bundle.fcf_per_share_ttm_usd, prefix='$')}, Rev YoY {_display_value(old_c.fact_bundle.revenue_yoy_pct, suffix='%')} -> {_display_value(target_c.fact_bundle.revenue_yoy_pct, suffix='%')}."
                     )
                     proposals.append(
                         PendingJudgmentProposal(
@@ -1067,7 +1073,11 @@ def apply_continuous_update(
                     break
 
     expl_parts = []
-    if ranking_changed:
+    if not new_ranking:
+        expl_parts.append("Relative ranking is pending verification of the missing inputs.")
+    elif not parent.ranking_order:
+        expl_parts.append(f"Verified inputs now support the ranking {' > '.join(new_ranking)}.")
+    elif ranking_changed:
         expl_parts.append(f"Ranking shifted from {' > '.join(parent.ranking_order)} to {' > '.join(new_ranking)}.")
     else:
         expl_parts.append(f"Ranking maintained ({' > '.join(new_ranking)}).")
@@ -1224,12 +1234,13 @@ def build_pinned_snapshot_context(snapshot: ContinuousResearchSnapshot) -> dict[
 
 
 def render_continuous_snapshot_markdown(snapshot: ContinuousResearchSnapshot) -> str:
+    ranking = " > ".join(snapshot.ranking_order) or "pending verification"
     lines = [
         f"# Continuous Research Snapshot ({snapshot.snapshot_id})",
         "",
         f"- **Topic**: `{snapshot.topic_id}` | **As-Of**: `{snapshot.as_of}` | **Trigger**: `{snapshot.trigger_kind}`",
         f"- **Question**: {snapshot.question}",
-        f"- **Horizon**: {snapshot.horizon_months}m | **Currency**: {snapshot.currency} | **Ranking**: `{' > '.join(snapshot.ranking_order)}`",
+        f"- **Horizon**: {snapshot.horizon_months}m | **Currency**: {snapshot.currency} | **Ranking**: `{ranking}`",
         f"- **Simulated Price Control**: `{snapshot.is_simulated}` | **Tracking**: `{snapshot.tracking_status}`",
         "",
     ]

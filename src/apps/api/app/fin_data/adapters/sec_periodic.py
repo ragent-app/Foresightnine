@@ -20,6 +20,63 @@ class PeriodicSelection:
     pages_fetched: int = 0
 
 
+def earnings_submission_rows(cik: str, submissions: Any, *, period_start: date, as_of: date | None,
+                             user_agent: str | None = None, limiter: Any = None, policy: Any = None,
+                             transport: Any = None, stream_transport: Any = None,
+                             max_pages: int = 20) -> tuple[list[dict[str, Any]], list[str]]:
+    """Collect 8-K candidates over the target window, including SEC archive pages.
+
+    A failed potentially relevant page makes the selection incomplete. Known
+    non-2.02 filings do not consume the earnings adapter's candidate limit.
+    """
+    cik = cik10(cik)
+    gaps: list[str] = []
+    if isinstance(submissions, Mapping):
+        filings = submissions.get('filings') or {}
+        recent = filings.get('recent') if isinstance(filings, Mapping) else None
+        rows, _ = _extract_rows_from_columnar(cik, recent if isinstance(recent, Mapping) else {})
+        files = filings.get('files') if isinstance(filings, Mapping) else None
+        attempts = 0
+        if isinstance(files, list):
+            for entry in files:
+                if not isinstance(entry, Mapping):
+                    gaps.append('earnings_submissions_invalid_page_metadata')
+                    continue
+                start, end = _parse_date(entry.get('filingFrom')), _parse_date(entry.get('filingTo'))
+                if (end and end < period_start) or (as_of and start and start > as_of):
+                    continue
+                name = entry.get('name')
+                if not isinstance(name, str) or not _SAFE_SUBMISSIONS_FILE_RE.fullmatch(name):
+                    gaps.append('earnings_submissions_invalid_page_name')
+                    continue
+                if attempts >= max_pages:
+                    gaps.append('earnings_submissions_pagination_cap_reached')
+                    break
+                attempts += 1
+                try:
+                    page, _ = sec_get_json(f'https://data.sec.gov/submissions/{name}', category='filings',
+                        user_agent=user_agent, limiter=limiter, policy=policy, transport=transport,
+                        stream_transport=stream_transport, large=True)
+                except SecPacingError as error:
+                    gaps.append(f'earnings_submissions_page_failed:{name}:{error.reason}')
+                    continue
+                if not isinstance(page, Mapping) or not isinstance(page.get('accessionNumber'), list):
+                    gaps.append(f'earnings_submissions_page_invalid:{name}')
+                    continue
+                page_rows, _ = _extract_rows_from_columnar(cik, page)
+                rows.extend(page_rows)
+    else:
+        rows = list(getattr(submissions, 'rows', []) or [])
+        gaps.extend(getattr(submissions, 'gaps', []) or [])
+    selected = [r for r in rows if r.form.upper().removesuffix('/A') == '8-K'
+                and r.filed_at >= period_start and (as_of is None or r.filed_at <= as_of)
+                and (r.items is None or '2.02' in r.items)]
+    return ([{'accession': r.accession, 'form': r.form, 'filed_at': r.filed_at,
+              'accepted_at': r.accepted_at, 'period_of_report': r.period_of_report,
+              'primary_document_url': r.primary_document_url, 'index_url': r.index_url,
+              'description': r.description, 'items': r.items} for r in selected], gaps)
+
+
 def select_periodic_rows(rows: list[RawSubmissionRow], *, as_of: date | datetime | None = None,
                          forms: tuple[str, ...] = ("10-Q", "10-K", "20-F")) -> RawSubmissionRow | None:
     cutoff_date = as_of.date() if isinstance(as_of, datetime) else as_of

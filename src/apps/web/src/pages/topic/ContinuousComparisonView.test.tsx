@@ -211,10 +211,110 @@ function wrap(ui: React.ReactNode) {
 }
 
 describe("ContinuousComparisonView", () => {
+  it("does not assign ranks when the comparison is unranked", () => {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    const snapshot = makeSnapshot({ ranking_order: [], flip_conditions: [] });
+    const history: ContinuousTopicHistoryView = {
+      topic_id: "topic_1", tracking_status: "untracked", latest_snapshot_id: snapshot.snapshot_id,
+      snapshots: [snapshot], latest_snapshot: snapshot,
+    };
+    wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
+    expect(screen.getByText(/排序待核实/)).toBeTruthy();
+    expect(screen.getByTestId("candidate-card-BAC").textContent).not.toContain("#1 BAC");
+    expect(screen.getByTestId("candidate-card-JPM").textContent).not.toContain("#2 JPM");
+  });
+
+  it("shows unavailable metrics without invented units or a blank ranking", () => {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    const base = makeSnapshot();
+    const snapshot = makeSnapshot({
+      candidates: base.candidates.map((candidate) => ({ ...candidate, fact_bundle: { ...candidate.fact_bundle, cet1_pct: null } })),
+      update_diff: {
+        trigger_kind: "filing_update", conclusion_changed: false, ranking_changed: false,
+        old_ranking: [], new_ranking: [], affected_symbols: [], reused_symbols: [],
+        report_period_mismatch_notes: [], metric_changes: [], assumption_impacts: [],
+        dual_price_decompositions: [{ symbol: "JPM", fundamental_effect_pp: null, price_effect_pp: "-1.20", ranking_at_old_price: [], ranking_at_new_price: [] }],
+        explanation: "update", check_status: "checked_changed",
+      },
+    });
+    const history: ContinuousTopicHistoryView = {
+      topic_id: "topic_1", tracking_status: "untracked", latest_snapshot_id: snapshot.snapshot_id,
+      snapshots: [snapshot], latest_snapshot: snapshot,
+    };
+    wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
+    expect(screen.getByTestId("snapshot-diff-banner").textContent).toContain("基本面贡献 待核实 / 股价变动 -1.20pp");
+    expect(screen.getByTestId("snapshot-diff-banner").textContent).toContain("旧价下排行 待核实");
+    expect(screen.getByTestId("candidate-card-JPM").textContent).toContain("CET1 待核实");
+    expect(screen.getByTestId("candidate-card-JPM").textContent).not.toContain("待核实%");
+  });
+
+  it("shows recorded changes and lets the reader return to the prior judgment", () => {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    const prior = makeSnapshot({ snapshot_id: "prior" });
+    const snapshot = makeSnapshot({ snapshot_id: "updated", update_diff: {
+      parent_snapshot_id: "prior", trigger_kind: "filing_update", conclusion_changed: true, ranking_changed: true,
+      old_ranking: ["BAC", "JPM"], new_ranking: ["JPM", "BAC"], affected_symbols: ["JPM"], reused_symbols: [],
+      report_period_mismatch_notes: [], metric_changes: [{ symbol: "JPM", metric_name: "ROTCE", old_value: "20", new_value: "18", unit: "%", source_id: "src_1", impact_note: "回报下降" }],
+      assumption_impacts: ["盈利假设需复核"], dual_price_decompositions: [], explanation: "新披露", check_status: "checked_changed",
+    } });
+    const onSelect = vi.fn();
+    const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "tracked", snapshots: [prior, snapshot], latest_snapshot: snapshot };
+    wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={onSelect} />);
+    const diff = screen.getByTestId("snapshot-diff-banner");
+    expect(diff.textContent).toContain("排序：已变化（BAC > JPM → JPM > BAC）");
+    expect(diff.textContent).toContain("ROTCE：20 → 18 %；回报下降（来源 src_1）");
+    expect(diff.textContent).toContain("盈利假设需复核");
+    fireEvent.click(screen.getByText("查看原判断与依据（前一快照）"));
+    expect(onSelect).toHaveBeenCalledWith("prior");
+    expect(screen.getByText("当前快照没有待确认的判断修改建议。")).toBeTruthy();
+  });
+
+  it("invalidates inbox and ledger caches after a proposal decision", async () => {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    const snapshot = makeSnapshot({ pending_proposals: [{
+      proposal_id: "p1", target_claim_id: "claim", target_kind: "confirmed_thesis", symbol: "JPM",
+      old_statement: "原判断", proposed_statement: "建议", evidence_refs: [], rationale: "依据", status: "pending",
+    }] });
+    const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "tracked", snapshots: [snapshot], latest_snapshot: snapshot };
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const inboxKey = ["radar", "inbox", { state: "all" }];
+    const ledgerKey = ["radar", "ledger", "topic_1"];
+    qc.setQueryData(inboxKey, { items: [] });
+    qc.setQueryData(ledgerKey, {});
+    render(<QueryClientProvider client={qc}><ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "拒绝" }));
+    await waitFor(() => expect(qc.getQueryState(inboxKey)?.isInvalidated).toBe(true));
+    expect(qc.getQueryState(ledgerKey)?.isInvalidated).toBe(true);
+  });
+
+  it("shows selected-snapshot source evidence and rejects an untrusted URL", () => {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    const base = makeSnapshot();
+    const first = base.candidates[0]!;
+    const snapshot = makeSnapshot({ candidates: [{ ...first, fact_bundle: { ...first.fact_bundle, metric_provenance: {
+      tbvps_reported_usd: { accession: "0000070858-25-000390", url: "https://www.sec.gov/Archives/edgar/data/70858/000007085825000390/report.htm", row: "Tangible book value per share", column: "Third Quarter 2025", raw_value: "28.39" },
+      rotce_pct: { accession: "0000070858-25-000390", url: "https://example.com/report.htm", row: "ROTCE", column: "3Q25", raw_value: "15.43" },
+    } } }] });
+    const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "untracked", latest_snapshot_id: snapshot.snapshot_id, snapshots: [snapshot], latest_snapshot: snapshot };
+    wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={snapshot.snapshot_id} onSelectSnapshot={vi.fn()} />);
+    fireEvent.click(screen.getByText("查看依据"));
+    expect(screen.getByText(/原文行：Tangible book value per share/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "打开 SEC 原始披露" }).getAttribute("href")).toBe("https://www.sec.gov/Archives/edgar/data/70858/000007085825000390/report.htm");
+    expect(screen.getByText(/原文链接未核实/)).toBeTruthy();
+  });
+
   it("renders T0 comparison, supports switching to historical snapshot, proposals, and tracking", async () => {
     storeSession();
     const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes("/portfolio?mode=real")) {
+        return jsonResponse({positions: [{symbol: "JPM", holding_thesis: "这周才确认的理由", is_watchlist: false}]});
+      }
       if (url.includes("/proposals/prop_1/decide")) {
         return jsonResponse(makeSnapshot({ snapshot_id: "csnp_t1" }));
       }
@@ -225,12 +325,13 @@ describe("ContinuousComparisonView", () => {
     });
     vi.stubGlobal("fetch", fetchSpy);
 
-    const t0 = makeSnapshot({ snapshot_id: "csnp_t0" });
+    const t0 = makeSnapshot({ snapshot_id: "csnp_t0", tracking_status: "tracked" });
     const t1 = makeSnapshot({
       snapshot_id: "csnp_t1",
       parent_snapshot_id: "csnp_t0",
       as_of: "2026-01-13T16:30:00-05:00",
       trigger_kind: "filing_update",
+      comparability_warnings: ["Dividend data unavailable"],
       pending_proposals: [
         {
           proposal_id: "prop_1",
@@ -294,9 +395,15 @@ describe("ContinuousComparisonView", () => {
     );
 
     expect(screen.getByTestId("pinned-snapshot-banner")).toBeTruthy();
+    expect(fetchSpy.mock.calls.some(([input]) => String(input).includes("/portfolio?mode=real"))).toBe(false);
+    expect(screen.queryByText(/这周才确认的理由/)).toBeNull();
     expect(screen.getByTestId("check-failed-banner").textContent).toContain("SEC upstream 503");
     expect(screen.getByTestId("candidate-card-BAC").textContent).toContain("9.63%");
     expect(screen.getByTestId("candidate-card-JPM").textContent).toContain("-3.66%");
+    // The historical snapshot's tracking status must not override the live status.
+    expect(screen.getByRole("button", { name: "开启持续跟踪" })).toBeTruthy();
+    const filingLinks = screen.getAllByRole("link", { name: "SEC 披露目录" });
+    expect(filingLinks[0]!.getAttribute("href")).toMatch(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//);
 
     fireEvent.click(screen.getByRole("button", { name: "回到最新快照" }));
     expect(onSelectSnapshot).toHaveBeenCalledWith(null);
@@ -315,6 +422,9 @@ describe("ContinuousComparisonView", () => {
       />,
     );
     expect(screen.getByTestId("snapshot-diff-banner").textContent).toContain("Reporting period mismatch");
+    expect(await screen.findByText(/这周才确认的理由/)).toBeTruthy();
+    expect(screen.getByText("已持仓（比例待补充）")).toBeTruthy();
+    expect(screen.getByText(/Dividend data unavailable/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "接受判断更新" }));
     await waitFor(() =>
       expect(fetchSpy).toHaveBeenCalledWith(

@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
+import { useSession } from "../auth/session";
+import { rememberSection } from "../app/landing";
 import { MEDIA, useMedia } from "./media";
 import { Sidebar } from "./Sidebar";
 import { Toasts } from "./toast";
@@ -35,6 +37,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const location = useLocation();
+  const session = useSession();
 
   useEffect(() => setDrawerOpen(false), [location.pathname, wide]);
 
@@ -61,10 +64,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <LayoutContext.Provider value={value}>
-      <div className={classes.join(" ")} data-layout="app">
+      <div className={classes.join(" ")} data-layout="app" onClickCapture={(event) => {
+        if (!session || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = (event.target as Element).closest("a");
+        if (!link || link.target || link.origin !== window.location.origin) return;
+        if (link.pathname === "/research") rememberSection(session.account.account_id, "research");
+        if (link.pathname === "/inbox") rememberSection(session.account.account_id, "updates");
+      }}>
         {!wide && drawerOpen ? <div className="side-scrim" onClick={() => setDrawerOpen(false)} aria-hidden="true" /> : null}
         <Sidebar drawer={!wide} open={wide ? !collapsed : drawerOpen} onClose={() => setDrawerOpen(false)} onToggle={toggleSide} />
-        <main className="main">{children}</main>
+        <main className="main">{location.state?.landingNotice ? <div className="banner warn" role="status">更新状态暂不完整，已按上次使用的栏目进入。你可以继续研究或查看更新。</div> : null}{children}</main>
         <Toasts />
       </div>
     </LayoutContext.Provider>

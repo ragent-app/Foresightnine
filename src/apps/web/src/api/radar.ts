@@ -168,6 +168,7 @@ export interface ChangeInboxItem {
   has_confirmed_ledger?: boolean;
   snapshot_id?: string | null;
   parent_snapshot_id?: string | null;
+  pending_proposal_count?: number | null;
   created_at: string;
   updated_at: string;
 }

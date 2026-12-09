@@ -1397,6 +1397,18 @@
             ],
             "title": "Total Loans Gross Usd"
           },
+          "verified_newer_earnings_release": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified Newer Earnings Release"
+          },
           "xbrl_companyfacts_fresh": {
             "default": true,
             "title": "Xbrl Companyfacts Fresh",
@@ -3383,7 +3395,7 @@
         "additionalProperties": false,
         "properties": {
           "item": {
-            "$ref": "#/components/schemas/ChangeInboxItem"
+            "$ref": "#/components/schemas/ChangeInboxItemView"
           },
           "new_ledger": {
             "anyOf": [
@@ -3402,9 +3414,8 @@
         "title": "ChangeInboxDecisionResponse",
         "type": "object"
       },
-      "ChangeInboxItem": {
+      "ChangeInboxItemView": {
         "additionalProperties": false,
-        "description": "Unified 30-second decision card in the user's Change Inbox.",
         "properties": {
           "accession": {
             "anyOf": [
@@ -3542,6 +3553,18 @@
               }
             ],
             "title": "Parent Snapshot Id"
+          },
+          "pending_proposal_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Proposal Count"
           },
           "report_date": {
             "anyOf": [
@@ -3707,7 +3730,7 @@
           "headline",
           "summary"
         ],
-        "title": "ChangeInboxItem",
+        "title": "ChangeInboxItemView",
         "type": "object"
       },
       "ChangeInboxListResponse": {
@@ -3715,7 +3738,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/ChangeInboxItem"
+              "$ref": "#/components/schemas/ChangeInboxItemView"
             },
             "title": "Items",
             "type": "array"
@@ -4404,6 +4427,16 @@
             "minLength": 1,
             "title": "Form Type",
             "type": "string"
+          },
+          "metric_provenance": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Metric Provenance",
+            "type": "object"
           },
           "nii_q_usd": {
             "anyOf": [

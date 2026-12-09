@@ -8511,10 +8511,29 @@ class RadarSweepOperationResponse(BaseModel):
     error: dict[str, Any] | None = None
 
 
+class ChangeInboxItemView(ChangeInboxItem):
+    pending_proposal_count: int | None = Field(default=None, ge=0)
+
+
+def _inbox_item_view(
+    item: ChangeInboxItem, snapshot: ContinuousResearchSnapshot | None
+) -> ChangeInboxItemView:
+    pending = None
+    if (
+        isinstance(snapshot, ContinuousResearchSnapshot)
+        and snapshot.snapshot_id == item.snapshot_id
+        and snapshot.account_id == item.account_id
+        and snapshot.topic_id == item.topic_id
+        and not snapshot.is_simulated
+    ):
+        pending = sum(p.status == "pending" for p in snapshot.pending_proposals)
+    return ChangeInboxItemView(**item.model_dump(), pending_proposal_count=pending)
+
+
 class ChangeInboxListResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    items: list[ChangeInboxItem] = Field(default_factory=list)
+    items: list[ChangeInboxItemView] = Field(default_factory=list)
     unread_count: int = 0
     total_count: int = 0
 
@@ -8530,7 +8549,7 @@ class ChangeInboxDecisionRequest(BaseModel):
 class ChangeInboxDecisionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    item: ChangeInboxItem
+    item: ChangeInboxItemView
     new_ledger: ThesisLedger | None = None
 
 
@@ -9277,7 +9296,12 @@ def list_change_inbox(
         filtered = [it for it in filtered if it.review_state == review_state]
     if source_channel:
         filtered = [it for it in filtered if it.source_channel == source_channel]
-    return ChangeInboxListResponse(items=filtered, unread_count=unread_count, total_count=len(filtered))
+    snapshots = CONTINUOUS_RESEARCH_SNAPSHOTS.get_many([it.snapshot_id for it in filtered if it.snapshot_id])
+    return ChangeInboxListResponse(
+        items=[_inbox_item_view(it, snapshots.get(it.snapshot_id) if it.snapshot_id else None) for it in filtered],
+        unread_count=unread_count,
+        total_count=len(filtered),
+    )
 
 
 @app.post(
@@ -9295,6 +9319,8 @@ def decide_change_inbox_item(
     item = CHANGE_INBOX_ITEMS.get(inbox_item_id)
     if not isinstance(item, ChangeInboxItem) or item.account_id != account.account_id:
         raise ApiProblem(404, "not_found", "Change inbox item not found.")
+    if item.snapshot_id and request.action != "mark_read":
+        raise ApiProblem(409, "lifecycle_conflict", "Review the individual proposal in the linked research snapshot.")
     confirmed_ledger = _latest_confirmed_ledger(account.account_id, item.topic_id)
     updated_item, new_ledger = apply_inbox_decision(
         item=item,
@@ -9306,7 +9332,8 @@ def decide_change_inbox_item(
     CHANGE_INBOX_ITEMS.put(updated_item.inbox_item_id, updated_item)
     if new_ledger is not None:
         THESIS_LEDGERS.put(f"{account.account_id}:{new_ledger.topic_id}:v{new_ledger.version}", new_ledger)
-    return ChangeInboxDecisionResponse(item=updated_item, new_ledger=new_ledger)
+    snapshot = CONTINUOUS_RESEARCH_SNAPSHOTS.get(item.snapshot_id) if item.snapshot_id else None
+    return ChangeInboxDecisionResponse(item=_inbox_item_view(updated_item, snapshot), new_ledger=new_ledger)
 
 
 # --------------------------------------------------------------------------- V2 Peer Alignment & Relative Valuation API
@@ -14537,6 +14564,10 @@ def _topic_check_key(account_id: str, topic_id: str) -> str:
     return f"topic_check:{account_id}:{topic_id}"
 
 
+def _continuous_bundle_unavailable(bundle: CompanyFactBundleRef) -> bool:
+    return any(gap in bundle.open_gaps for gap in ("snapshot_unavailable", "bank_disclosure_unavailable"))
+
+
 def _topic_continuous_snapshots(account_id: str, topic_id: str) -> list[ContinuousResearchSnapshot]:
     snaps = [
         val
@@ -14595,8 +14626,9 @@ def _append_continuous_research_version(
     topic = research_topics.get(account_id, topic_id)
     head = topic.versions[-1]
     updated_content = head.content.model_copy(deep=True)
+    ranking = " > ".join(snapshot.ranking_order) or "pending verification"
     updated_content.summary = (
-        f"[{snapshot.trigger_kind}] Ranking: {' > '.join(snapshot.ranking_order)} "
+        f"[{snapshot.trigger_kind}] Ranking: {ranking} "
         f"({snapshot.horizon_months}m {snapshot.currency})"
     )
     updated_topic = research_topics.add_version(
@@ -15118,6 +15150,7 @@ def _fetch_continuous_candidate_inputs(
     manual_prices: Mapping[str, str] | None = None,
     cache_only: bool = False,
     hook_dict: Mapping[str, Any] | None = None,
+    refresh_disclosure: bool = False,
 ) -> tuple[CompanyFactBundleRef, ReferencePriceAnchor | None]:
     hooks = hook_dict or {}
     sym_u = symbol.strip().upper()
@@ -15134,7 +15167,7 @@ def _fetch_continuous_candidate_inputs(
         user_agent=user_agent,
         limiter=limiter,
         snapshot_cache=snap_cache,
-        min_projection_version=6,
+        min_projection_version=7,
         cache_only=cache_only,
         transport=transport,
         stream_transport=stream_transport,
@@ -15179,7 +15212,9 @@ def _fetch_continuous_candidate_inputs(
             price_date=p_date or (as_of_date or lifecycle_clock.now().date()).isoformat(),
             provider="manual_input" if p_src == "manual" else (p_src or "market"),
             is_simulated=False,
-            price_disclosure_order="close_after_disclosure",
+            # The quote resolver supplies a date, not a close timestamp.  Even
+            # on a filing day we cannot infer which event happened first.
+            price_disclosure_order="disclosure_order_unknown",
             status="current_close",
             source_ref=f"{p_src or 'market'}:{sym_u}:{p_date or 'latest'}",
             exportable=price_exportable,
@@ -15202,32 +15237,53 @@ def _fetch_continuous_candidate_inputs(
                 policy=policy,
                 transport=transport,
                 stream_transport=stream_transport,
+                force_refresh=refresh_disclosure and not cache_only,
             )
         if disc is not None:
+            from .research_dividends import trailing_declared_dps
+            from .research_continuous_bank_release import bundle_from_verified_release, verified_existing_bank_metric_provenance
+
             diag = evaluate_bank_diagnostics(disc, as_of=as_of_date)
             tbvps_rep = disc.tbvps_bridge.tbvps_reported_usd if disc.schema_version == BANK_DISCLOSURE_VERSION and disc.tbvps_bridge.tbvps_reported_verified else None
             tbvps_std = disc.tbvps_bridge.tbvps_xbrl_std_usd if disc.schema_version == BANK_DISCLOSURE_VERSION and disc.tbvps_bridge.tbvps_xbrl_std_verified else None
-            src_id = f"sec:{disc.cik}:{disc.accession}"
+            accession = disc.periodic_accession
+            src_id = f"sec:{disc.cik}:{accession}"
+            source_ids = [src_id]
+            if disc.earnings_8k_accession:
+                source_ids.append(f"sec:{disc.cik}:{disc.earnings_8k_accession}")
+            try:
+                dps, dps_accessions, dps_filed = trailing_declared_dps(
+                    snap, date.fromisoformat(disc.period_end_date), as_of_date or lifecycle_clock.now().date()
+                )
+            except ValueError:
+                dps, dps_accessions, dps_filed = None, [], None
+            source_ids = list(dict.fromkeys([*source_ids, *(f"sec:{disc.cik}:{acc}" for acc in dps_accessions)]))
+            metric_provenance = verified_existing_bank_metric_provenance(disc, tbvps_rep, diag.rotce_q_pct)
             digest = content_hash({
-                "cik": disc.cik, "accession": disc.accession, "period": disc.fiscal_period_label,
+                "cik": disc.cik, "accession": accession, "earnings_accession": disc.earnings_8k_accession, "period": disc.fiscal_period_label,
                 "tbvps": tbvps_rep or tbvps_std, "rotce": diag.rotce_q_pct, "cet1": disc.cet1_standardized_pct,
+                "annual_declared_dps": str(dps) if dps is not None else None, "dps_accessions": dps_accessions,
+                "cet1_reg_min": disc.cet1_reg_min_pct, "cet1_buffer": diag.cet1_buffer_bps,
+                "nii": disc.nii_gaap_q_usd, "source_ids": sorted(source_ids), "data_gaps": sorted(disc.data_gaps),
+                "metric_provenance": metric_provenance,
             })
-            return (
-                CompanyFactBundleRef(
+
+            base_bundle = CompanyFactBundleRef(
                     entity_id=f"cik:{disc.cik}",
                     cik=disc.cik,
                     symbol=disc.symbol,
                     company_name=disc.company_name or snap.company_name or sym_u,
                     sector_plugin="v4a_us_major_banks",
-                    accession=disc.accession,
-                    form_type="SEC",
+                    accession=accession,
+                    form_type=disc.periodic_form,
                     period_end_date=disc.period_end_date,
                     period_label=disc.fiscal_period_label,
-                    disclosed_at=snap.latest_periodic_filed_at or disc.period_end_date,
+                    disclosed_at=max(filter(None, [disc.periodic_filed_at, disc.earnings_8k_filed_at, dps_filed.isoformat() if dps_filed else None])),
                     obtained_at=as_of_iso,
-                    source_ids=[src_id],
+                    source_ids=source_ids,
                     content_sha256=digest,
                     valuation_model="bank_total_return_v1",
+                    metric_provenance=metric_provenance,
                     tbvps_reported_usd=tbvps_rep,
                     tbvps_reported_basis="reported_market_convention" if tbvps_rep else "xbrl_std_fallback",
                     tbvps_xbrl_std_usd=tbvps_std,
@@ -15235,11 +15291,31 @@ def _fetch_continuous_candidate_inputs(
                     cet1_pct=disc.cet1_standardized_pct,
                     cet1_reg_min_pct=disc.cet1_reg_min_pct,
                     cet1_buffer_bps=diag.cet1_buffer_bps,
+                    nii_q_usd=disc.nii_gaap_q_usd,
+                    dividends_per_share_annual_usd=str(dps) if dps is not None else None,
+                    open_gaps=[*disc.data_gaps, *([] if dps is not None else ["dividends_per_share_annual_unavailable"])],
                     counter_evidence=[f.detail for f in diag.flags if f.severity in ("red", "yellow")][:2],
                     exportable=True,
-                ),
-                price_anchor,
-            )
+                )
+            release_bundle = bundle_from_verified_release(base_bundle, disc.verified_newer_earnings_release, as_of_iso)
+            return release_bundle or base_bundle, price_anchor
+
+        # A known bank with unavailable disclosure must not silently receive
+        # the industrial-company FCF valuation model.
+        return (
+            CompanyFactBundleRef(
+                entity_id=f"cik:{snap.cik}", cik=snap.cik, symbol=sym_u,
+                company_name=snap.company_name or sym_u,
+                sector_plugin="v4a_us_major_banks",
+                accession="unavailable", form_type="n/a",
+                period_end_date=(as_of_date or lifecycle_clock.now().date()).isoformat(),
+                period_label="unavailable", disclosed_at=as_of_iso, obtained_at=as_of_iso,
+                content_sha256=content_hash({"cik": snap.cik, "status": "bank_disclosure_unavailable"}),
+                valuation_model="bank_total_return_v1",
+                open_gaps=["bank_disclosure_unavailable", "dividends_per_share_annual_unavailable"],
+            ),
+            price_anchor,
+        )
 
     metrics = compute_company_metrics_from_snapshot(
         snap,
@@ -15320,40 +15396,55 @@ def _emit_continuous_inbox_item(
     canonical_event_key: str | None = None,
     confirmed_ledger: ThesisLedger | None = None,
     force_emit_reason: str | None = None,
+    event_symbol: str | None = None,
 ) -> str | None:
     diff = updated_snap.update_diff
     if diff is None or updated_snap.is_simulated:
         return None
     if not (diff.conclusion_changed or updated_snap.pending_proposals or force_emit_reason):
         return None
-    primary_sym = diff.affected_symbols[0] if diff.affected_symbols else (updated_snap.candidates[0].symbol if updated_snap.candidates else "")
+    old_candidates = {c.symbol.upper(): c for c in parent.candidates}
+    disclosure_symbols = [c.symbol for c in updated_snap.candidates if c.symbol.upper() not in old_candidates or (
+        c.fact_bundle.accession != old_candidates[c.symbol.upper()].fact_bundle.accession
+        or c.fact_bundle.content_sha256 != old_candidates[c.symbol.upper()].fact_bundle.content_sha256
+    )]
+    primary_sym = event_symbol or next(iter(disclosure_symbols), None) or (diff.affected_symbols[0] if diff.affected_symbols else updated_snap.candidates[0].symbol)
     cand = next((c for c in updated_snap.candidates if c.symbol == primary_sym), updated_snap.candidates[0])
-    thread_key = canonical_event_key or f"continuous:{topic_id}:{cand.fact_bundle.accession}"
+    is_price_event = cand.symbol not in disclosure_symbols
+    price = cand.reference_price if is_price_event else None
+    price_date = (price.published_at or price.session_close_at or price.price_date) if price else None
+    thread_key = canonical_event_key or (f"continuous_price:{topic_id}:{cand.symbol}:{price_date}:{price.price_usd}" if price else f"continuous:{topic_id}:{cand.fact_bundle.accession}")
     summary_base = diff.explanation or "Incremental research update recorded."
     summary_text = f"{force_emit_reason}. {summary_base}" if force_emit_reason else summary_base
+    if not diff.new_ranking:
+        headline = f"[{cand.symbol}] Ranking pending verification"
+    elif diff.ranking_changed and not diff.old_ranking:
+        headline = f"[{cand.symbol}] New ranking: {' > '.join(diff.new_ranking)}"
+    elif diff.ranking_changed:
+        headline = f"[{cand.symbol}] Ranking flipped to {' > '.join(diff.new_ranking)}"
+    elif is_price_event:
+        headline = f"[{cand.symbol}] Price update ({updated_snap.snapshot_id})"
+    else:
+        headline = f"[{cand.symbol}] {cand.fact_bundle.period_label} incremental update ({updated_snap.snapshot_id})"
     inbox_item = ChangeInboxItem(
         account_id=account_id,
         topic_id=topic_id,
         cik=cand.cik,
         symbol=cand.symbol,
         company_name=cand.company_name,
-        source_channel="earnings_delta",
+        source_channel="peer_relative" if is_price_event else "earnings_delta",
         event_thread_key=thread_key,
-        accession=cand.fact_bundle.accession,
-        headline=(
-            f"[{cand.symbol}] Ranking flipped to {' > '.join(diff.new_ranking)}"
-            if diff.ranking_changed
-            else f"[{cand.symbol}] {cand.fact_bundle.period_label} incremental update ({updated_snap.snapshot_id})"
-        ),
+        accession=None if is_price_event else cand.fact_bundle.accession,
+        headline=headline,
         summary=summary_text[:1500],
         impact_level="high" if (diff.ranking_changed or updated_snap.pending_proposals or force_emit_reason) else "medium",
         direction="mixed" if diff.ranking_changed else "neutral",
         affected_pillars=["valuation", "profitability"],
         linked_claim_ids=[p.target_claim_id for p in updated_snap.pending_proposals],
         scorecard_diff=diff.model_dump(mode="json"),
-        disclosed_at=cand.fact_bundle.disclosed_at,
-        report_date=cand.fact_bundle.period_end_date,
-        fiscal_period_key=cand.fact_bundle.period_label,
+        disclosed_at=price_date if is_price_event else cand.fact_bundle.disclosed_at,
+        report_date=None if is_price_event else cand.fact_bundle.period_end_date,
+        fiscal_period_key=None if is_price_event else cand.fact_bundle.period_label,
         has_confirmed_ledger=confirmed_ledger is not None,
         snapshot_id=updated_snap.snapshot_id,
         parent_snapshot_id=parent.snapshot_id,
@@ -15428,10 +15519,13 @@ def _refresh_continuous_topics_for_subscription(
         t_snaps.sort(key=lambda s: (s.created_at, s.snapshot_id))
         non_sim = [s for s in t_snaps if not s.is_simulated]
         parent = non_sim[-1] if non_sim else t_snaps[-1]
-        if parent.tracking_status != "tracked":
-            check_meta = CONTINUOUS_RESEARCH_EVENTS.get(_topic_check_key(account_id, tid)) or {}
-            if check_meta.get("tracking_status") != "tracked" and tid not in sub_topics:
+        check_meta = CONTINUOUS_RESEARCH_EVENTS.get(_topic_check_key(account_id, tid)) or {}
+        tracking_status = check_meta.get("tracking_status")
+        if tracking_status is not None:
+            if tracking_status != "tracked":
                 continue
+        elif parent.tracking_status != "tracked" and tid not in sub_topics:
+            continue
         sym_match = next(
             (c.symbol for c in parent.candidates if c.cik == sub.cik or (sub.symbol and c.symbol.upper() == sub.symbol.upper())),
             None,
@@ -15439,21 +15533,33 @@ def _refresh_continuous_topics_for_subscription(
         if sym_match is None:
             continue
 
-        new_bundle, new_price = _fetch_continuous_candidate_inputs(
-            account_id,
-            sym_match,
-            as_of_date=as_of_date,
-            as_of_iso=as_of_iso,
-            cache_only=cache_only,
-            hook_dict=hook_dict,
-        )
+        try:
+            new_bundle, new_price = _fetch_continuous_candidate_inputs(
+                account_id, sym_match, as_of_date=as_of_date, as_of_iso=as_of_iso,
+                cache_only=cache_only, hook_dict=hook_dict, refresh_disclosure=True,
+            )
+            unavailable = _continuous_bundle_unavailable(new_bundle)
+        except Exception:
+            new_bundle, new_price, unavailable = None, None, True
+        check_key = _topic_check_key(account_id, tid)
+        prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
+        if prev_meta.get("tracking_status") == "untracked":
+            continue
+        error = f"Disclosure refresh failed for {sym_match}; prior disclosure retained." if unavailable else None
+        if error:
+            CONTINUOUS_RESEARCH_EVENTS.put(check_key, {
+                **prev_meta, "account_id": account_id, "topic_id": tid,
+                "tracking_status": "tracked", "latest_check_status": "check_failed",
+                "latest_check_error": error,
+                "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
+            })
         px_dec = Decimal(new_price.price_usd) if (new_price and new_price.price_usd) else None
         breached_flips = evaluate_price_flip_conditions(parent, {sym_match: px_dec} if px_dec else {})
         old_cand = next(c for c in parent.candidates if c.symbol == sym_match)
-        bundle_changed = (
+        bundle_changed = not unavailable and new_bundle is not None and (
             new_bundle.accession != old_cand.fact_bundle.accession
             or new_bundle.content_sha256 != old_cand.fact_bundle.content_sha256
-        ) and "snapshot_unavailable" not in new_bundle.open_gaps
+        )
         if not new_accessions and not bundle_changed and not breached_flips:
             continue
 
@@ -15474,7 +15580,7 @@ def _refresh_continuous_topics_for_subscription(
         )
         ev_key = (
             f"radar:{tid}:{sym_match}:{new_accessions[0]}"
-            if new_accessions
+            if new_accessions and not unavailable
             else (f"radar_px:{tid}:{sym_match}:{new_price.price_date}:{new_price.price_usd}" if new_price else None)
         )
         updated_snap, dedup = apply_continuous_update(
@@ -15486,8 +15592,14 @@ def _refresh_continuous_topics_for_subscription(
             updated_prices={sym_match: new_price} if new_price is not None else None,
             confirmed_claims=claims_arg,
         )
-        if dedup:
+        if dedup or (updated_snap.update_diff and updated_snap.update_diff.check_status == "checked_unchanged"):
             continue
+        if error and updated_snap.update_diff:
+            updated_snap = updated_snap.model_copy(update={"update_diff": updated_snap.update_diff.model_copy(update={
+                "check_status": "check_failed", "check_error": error,
+                "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
+                "explanation": f"{updated_snap.update_diff.explanation} {error}",
+            })})
         if not _snapshot_sources_exportable(account_id, updated_snap):
             updated_snap = updated_snap.model_copy(update={"exportable": False})
         version_id = _append_continuous_research_version(
@@ -15498,8 +15610,6 @@ def _refresh_continuous_topics_for_subscription(
         )
         updated_snap = updated_snap.model_copy(update={"version_id": version_id})
         CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated_snap.snapshot_id, updated_snap)
-        check_key = _topic_check_key(account_id, tid)
-        prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
         CONTINUOUS_RESEARCH_EVENTS.put(
             check_key,
             {
@@ -15507,9 +15617,9 @@ def _refresh_continuous_topics_for_subscription(
                 "account_id": account_id,
                 "topic_id": tid,
                 "tracking_status": "tracked",
-                "latest_check_status": updated_snap.update_diff.check_status if updated_snap.update_diff else "checked_changed",
-                "latest_check_error": None,
-                "last_successful_check_at": as_of_iso,
+                "latest_check_status": "check_failed" if error or prev_meta.get("latest_check_error") else "checked_changed",
+                "latest_check_error": error or prev_meta.get("latest_check_error"),
+                "last_successful_check_at": (prev_meta.get("last_successful_check_at") or parent.created_at) if error or prev_meta.get("latest_check_error") else as_of_iso,
             },
         )
         inb_id = _emit_continuous_inbox_item(
@@ -15519,6 +15629,7 @@ def _refresh_continuous_topics_for_subscription(
             updated_snap,
             canonical_event_key=ev_key,
             confirmed_ledger=confirmed_ledger,
+            event_symbol=sym_match,
             force_emit_reason=(
                 f"Price flip triggered: {breached_flips[0].description}" if breached_flips else None
             ),
@@ -15682,8 +15793,9 @@ def check_continuous_now_endpoint(
                 as_of_iso=as_of_iso,
                 manual_prices=request.manual_prices,
                 cache_only=request.cache_only,
+                refresh_disclosure=True,
             )
-            if "snapshot_unavailable" in new_b.open_gaps and "snapshot_unavailable" not in cand.fact_bundle.open_gaps:
+            if _continuous_bundle_unavailable(new_b):
                 failed_symbols.append(cand.symbol)
             else:
                 if (
@@ -15751,6 +15863,24 @@ def check_continuous_now_endpoint(
     )
     diff = updated_snap.update_diff
     c_status: CheckStatus = diff.check_status if diff is not None else "checked_unchanged"
+    error = f"Disclosure refresh failed for {', '.join(failed_symbols)}; prior disclosures retained." if failed_symbols else None
+    if error and c_status == "checked_unchanged":
+        failed_snap, _ = apply_continuous_update(parent, as_of=as_of_iso, trigger_kind="news_check", check_error=error)
+        CONTINUOUS_RESEARCH_EVENTS.put(check_key, {
+            **prev_meta, "account_id": account.account_id, "topic_id": topic_id,
+            "tracking_status": prev_meta.get("tracking_status") or parent.tracking_status,
+            "latest_check_status": "check_failed", "latest_check_error": error,
+            "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
+        })
+        return ContinuousUpdateResponse(snapshot=failed_snap, deduplicated=False, check_status="check_failed", inbox_item_id=None)
+    if error and diff:
+        diff = diff.model_copy(update={
+            "check_status": "check_failed", "check_error": error,
+            "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
+            "explanation": f"{diff.explanation} {error}",
+        })
+        updated_snap = updated_snap.model_copy(update={"update_diff": diff})
+        c_status = "check_failed"
     if c_status == "checked_unchanged" and not any_bundle_changed and not (diff and diff.affected_symbols):
         CONTINUOUS_RESEARCH_EVENTS.put(
             check_key,
@@ -15789,8 +15919,8 @@ def check_continuous_now_endpoint(
             "topic_id": topic_id,
             "tracking_status": prev_meta.get("tracking_status") or updated_snap.tracking_status,
             "latest_check_status": c_status,
-            "latest_check_error": None,
-            "last_successful_check_at": as_of_iso,
+            "latest_check_error": error,
+            "last_successful_check_at": (prev_meta.get("last_successful_check_at") or parent.created_at) if error else as_of_iso,
         },
     )
     inb_id = _emit_continuous_inbox_item(

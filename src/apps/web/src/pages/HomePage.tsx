@@ -37,7 +37,7 @@ export function HomePage() {
   const [compareOpen, setCompareOpen] = useState(false);
   const [compareSymbolsText, setCompareSymbolsText] = useState("JPM, BAC");
   const [compareHorizon, setCompareHorizon] = useState<number>(12);
-  const [compareAutoTrack, setCompareAutoTrack] = useState<boolean>(true);
+  const [compareAutoTrack, setCompareAutoTrack] = useState<boolean>(false);
   const [compareManualPricesText, setCompareManualPricesText] = useState("");
 
   useEffect(() => {

@@ -36,6 +36,7 @@ export interface CompanyFactBundleRef {
   source_ids: string[];
   content_sha256: string;
   operating_metrics: ContinuousMetricDatum[];
+  metric_provenance?: Record<string, Record<string, string>>;
   counter_evidence: string[];
   open_gaps: string[];
   tbvps_reported_usd?: string | null;
@@ -361,7 +362,8 @@ export function useContinuousProposalDecision(topicId: string) {
     }) => decideContinuousProposal(topicId, vars.snapshotId, vars.proposalId, vars),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: continuousQueryKey(topicId) });
-      void qc.invalidateQueries({ queryKey: ["thesis-ledger", topicId] });
+      void qc.invalidateQueries({ queryKey: ["radar", "ledger", topicId] });
+      void qc.invalidateQueries({ queryKey: ["radar", "inbox"] });
       void qc.invalidateQueries({ queryKey: queryKeys.topic(topicId) });
     },
   });
@@ -397,7 +399,7 @@ export function useCheckContinuousNow(topicId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: continuousQueryKey(topicId) });
       void qc.invalidateQueries({ queryKey: queryKeys.topic(topicId) });
-      void qc.invalidateQueries({ queryKey: ["radar-inbox"] });
+      void qc.invalidateQueries({ queryKey: ["radar", "inbox"] });
     },
   });
 }

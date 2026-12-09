@@ -125,7 +125,8 @@ def _price_anchor_from_quotes(
         "price_disclosure_order": order,
         "status": ref["status"],
         "source_ref": ref.get("source_ref"),
-        "exportable": True,
+        "license_scope": quotes["license_scope"],
+        "exportable": False,  # The frozen provider data is licensed for local replay.
     }
 
 
@@ -251,11 +252,40 @@ def test_t0_jpm_vs_bac_comparison_exact_decimal_math_and_flip_conditions(env: di
 
 def test_missing_price_downgrades_to_needs_verification(env: dict[str, Any]) -> None:
     snap = _create_t0(env, omit_bac_price=True)
+    assert snap["ranking_order"] == []
     by_sym = {c["symbol"]: c for c in snap["candidates"]}
     assert by_sym["BAC"]["recommendation_tier"] == "needs_verification"
     assert by_sym["BAC"]["missing_inputs"] == ["reference_price_usd"]
     assert by_sym["JPM"]["recommendation_tier"] == "needs_verification"
     assert any("missing inputs" in w.lower() or "missing price" in w.lower() for w in snap["comparability_warnings"])
+
+
+@pytest.mark.parametrize("pending_release", [False, True])
+def test_unverified_bank_inputs_cannot_publish_relative_ranking(env: dict[str, Any], pending_release: bool) -> None:
+    t0 = _create_t0(env)
+    jpm = next(c for c in t0["candidates"] if c["symbol"] == "JPM")
+    bundle = dict(jpm["fact_bundle"])
+    if pending_release:
+        gap = "newer_earnings_release_pending_verification:0001628280-26-001902"
+        bundle["open_gaps"] = [gap]
+    else:
+        gap = "dividends_per_share_annual_usd"
+        bundle[gap] = None
+    result = env["client"].post(
+        f"/v2/research/topics/{env['topic_id']}/continuous/updates",
+        headers=env["headers"],
+        json={
+            "as_of": env["manifest"]["cutoffs"]["T1"]["as_of"],
+            "trigger_kind": "filing_update",
+            "updated_bundles": {"JPM": bundle},
+        },
+    )
+    assert result.status_code == 200, result.text
+    snap = result.json()["snapshot"]
+    assert snap["ranking_order"] == []
+    assert all(c["recommendation_tier"] == "needs_verification" for c in snap["candidates"])
+    assert gap in next(c for c in snap["candidates"] if c["symbol"] == "JPM")["missing_inputs"]
+    assert "pending verification" in snap["update_diff"]["explanation"]
 
 
 def test_t1_staggered_update_reuses_bac_dual_price_and_dedup(env: dict[str, Any]) -> None:
@@ -404,6 +434,37 @@ def test_confirmed_ledger_proposal_and_accept_updates_thesis_version(env: dict[s
     assert prop["status"] == "pending"
     assert prop["target_claim_id"] == "clm_jpm_rotce"
 
+    def inbox_item() -> dict[str, Any]:
+        response = env["client"].get("/v2/research/inbox", headers=env["headers"])
+        assert response.status_code == 200
+        return next(i for i in response.json()["items"] if i.get("snapshot_id") == upd["snapshot_id"])
+
+    item = inbox_item()
+    assert item["pending_proposal_count"] == 1
+    read = env["client"].post(
+        f"/v2/research/inbox/{item['inbox_item_id']}/decide",
+        headers=env["headers"],
+        json={"action": "mark_read"},
+    )
+    assert read.status_code == 200
+    assert read.json()["item"]["review_state"] == "read"
+    assert read.json()["item"]["pending_proposal_count"] == 1
+    stored = api.CHANGE_INBOX_ITEMS.get(item["inbox_item_id"])
+    snapshot = api.CONTINUOUS_RESEARCH_SNAPSHOTS.get(upd["snapshot_id"])
+    for inaccessible in (
+        {"topic_id": "another-topic"},
+        {"account_id": "another-account"},
+        {"snapshot_id": "another-snapshot"},
+        {"is_simulated": True},
+    ):
+        assert api._inbox_item_view(stored, snapshot.model_copy(update=inaccessible)).pending_proposal_count is None
+    shortcut = env["client"].post(
+        f"/v2/research/inbox/{item['inbox_item_id']}/decide",
+        headers=env["headers"],
+        json={"action": "accept"},
+    )
+    assert shortcut.status_code == 409
+
     # Confirmed v1 ledger must NOT have been auto-mutated before user approval
     ledger_before = env["client"].get(
         f"/v2/research/topics/{env['topic_id']}/thesis-ledger",
@@ -418,6 +479,7 @@ def test_confirmed_ledger_proposal_and_accept_updates_thesis_version(env: dict[s
     )
     assert decide_resp.status_code == 200, decide_resp.text
     assert decide_resp.json()["pending_proposals"][0]["status"] == "accepted"
+    assert inbox_item()["pending_proposal_count"] == 0
 
     ledger_after = env["client"].get(
         f"/v2/research/topics/{env['topic_id']}/thesis-ledger",
@@ -512,9 +574,27 @@ def test_pinned_historical_t0_qa_strict_isolation_and_export_gate(
     last_turn = after_topic["versions"][-1]["content"]["turns"][-1]
     assert last_turn["pinned_snapshot_id"] == t0["snapshot_id"]
 
-    # Export allowed on T0
-    exp_ok = env["client"].get(
+    # The historical snapshot remains readable, but its frozen quotes cannot be exported.
+    historical_export = env["client"].get(
         f"/v2/research/topics/{env['topic_id']}/continuous/snapshots/{t0['snapshot_id']}/export?format=markdown",
+        headers=env["headers"],
+    )
+    assert historical_export.status_code == 403
+    public_snapshot = env["client"].post(
+        f"/v2/research/topics/{env['topic_id']}/continuous/snapshots",
+        headers=env["headers"],
+        json={
+            "as_of": t0["as_of"],
+            "candidates": [
+                {"fact_bundle": c["fact_bundle"], "reference_price": None}
+                for c in t0["candidates"]
+            ],
+        },
+    )
+    assert public_snapshot.status_code == 200, public_snapshot.text
+    public_id = public_snapshot.json()["snapshot_id"]
+    exp_ok = env["client"].get(
+        f"/v2/research/topics/{env['topic_id']}/continuous/snapshots/{public_id}/export?format=markdown",
         headers=env["headers"],
     )
     assert exp_ok.status_code == 200

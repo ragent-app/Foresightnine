@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { clearReturnPath, peekReturnPath, saveReturnPath } from "./landing";
 import { SESSION_CHANGED_EVENT, useSession } from "../auth/session";
 import { queryClient } from "./queryClient";
 
@@ -19,13 +20,18 @@ function useClearCacheOnSessionEnd(): void {
 export function RequireSession({ children }: { children: ReactNode }) {
   const session = useSession();
   useClearCacheOnSessionEnd();
-  if (!session) return <Navigate to="/login" replace />;
+  const location = useLocation();
+  useEffect(() => { if (session) clearReturnPath(); }, [session]);
+  if (!session) {
+    saveReturnPath(`${location.pathname}${location.search}${location.hash}`);
+    return <Navigate to="/login" replace />;
+  }
   return <>{children}</>;
 }
 
 export function RedirectIfSignedIn({ children }: { children: ReactNode }) {
   const session = useSession();
   useClearCacheOnSessionEnd();
-  if (session) return <Navigate to="/research" replace />;
+  if (session) return <Navigate to={peekReturnPath()} replace />;
   return <>{children}</>;
 }

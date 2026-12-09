@@ -105,6 +105,19 @@ function InboxCard({
 
       <h3 className="inbox-headline">{item.headline}</h3>
       <p className="inbox-summary">{item.summary}</p>
+      {item.snapshot_id ? (
+        <div style={{ fontSize: 13, marginTop: 6 }}>
+          {item.pending_proposal_count == null
+            ? "判断修改建议数量未提供，请查看对比快照。"
+            : item.pending_proposal_count > 0
+              ? `有 ${item.pending_proposal_count} 项判断修改建议待决定，请在对比快照中处理。`
+              : "当前没有待决定的判断修改建议。"}
+          {" "}标为已读只改变收件箱状态；判断修改请在快照中决定。
+          {item.topic_id && item.parent_snapshot_id ? (
+            <> <Link to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.parent_snapshot_id)}`}>查看原判断与依据 →</Link></>
+          ) : null}
+        </div>
+      ) : null}
       {item.source_channel === "peer_relative" && typeof item.scorecard_diff?.compare_url === "string" ? (
         <div className="inbox-quotes-wrap">
           <Link className="peer-coord-link" to={String(item.scorecard_diff.compare_url)}>
@@ -260,7 +273,7 @@ function InboxCard({
       ) : null}
 
       <div className="inbox-actions">
-        {item.review_state !== "accepted" ? (
+        {!item.snapshot_id && item.review_state !== "accepted" ? (
           <button
             type="button"
             className="inbox-btn primary"
@@ -276,7 +289,7 @@ function InboxCard({
                   : "确认知晓"}
           </button>
         ) : null}
-        {item.review_state !== "dismissed_with_note" ? (
+        {!item.snapshot_id && item.review_state !== "dismissed_with_note" ? (
           <button
             type="button"
             className="inbox-btn secondary"

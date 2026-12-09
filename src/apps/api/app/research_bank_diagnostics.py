@@ -457,16 +457,21 @@ def evaluate_bank_diagnostics(
             )
             if htm_loss_pct_tce >= htm_red_base and has_cap_or_dep_stress:
                 sev_htm: Literal["red", "yellow", "green"] = "red"
+                buffer_text = f"{_q(cet1_buf_bps, 0)} bps" if cet1_buf_bps is not None else "unavailable"
+                deposit_text = f"{_q(dep_qoq_pct, 2)}%" if dep_qoq_pct is not None else "unavailable"
+                pro_forma_text = f"{_q(pro_forma_cet1, 2)}%" if pro_forma_cet1 is not None else "unavailable"
                 htm_detail = (
                     f"D4 Dual-Stress Escalation: HTM pre-tax loss { _q(htm_loss_pct_tce,2) }% of TCE (>=30%) "
-                    f"stacked with tight CET1 buffer ({_q(cet1_buf_bps,0)} bps) or deposit outflow ({_q(dep_qoq_pct,2)}%). "
-                    f"Pro-forma CET1 ex-HTM (24% tax): {_q(pro_forma_cet1,2)}%."
+                    f"stacked with tight CET1 buffer ({buffer_text}) or deposit outflow ({deposit_text}). "
+                    f"Pro-forma CET1 ex-HTM (24% tax): {pro_forma_text}."
                 )
             elif htm_loss_pct_tce >= htm_yel:
                 sev_htm = "yellow"
+                pro_forma_text = f"{_q(pro_forma_cet1, 2)}%" if pro_forma_cet1 is not None else "unavailable"
+                hit_text = f"-{_q(htm_after_tax_hit_bps, 0)} bps" if htm_after_tax_hit_bps is not None else "unavailable"
                 htm_detail = (
                     f"HTM pre-tax loss { _q(htm_loss_pct_tce,2) }% of TCE (>=15%) without stacked capital/deposit breach. "
-                    f"Pro-forma after-tax CET1 ex-HTM: {_q(pro_forma_cet1,2)}% (hit -{_q(htm_after_tax_hit_bps,0)} bps)."
+                    f"Pro-forma after-tax CET1 ex-HTM: {pro_forma_text} (hit {hit_text})."
                 )
             else:
                 sev_htm = "green"

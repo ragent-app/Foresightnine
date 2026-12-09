@@ -48,6 +48,12 @@ export function parseOAuthCallback(href: string, expectedReturnUri: string): OAu
     return { kind: "none" };
   }
 
+  // A normal landing URL can share the configured callback path at the site root.
+  // Callback-shaped URLs still go through the strict validation below.
+  if (current.pathname === "/" && (current.searchParams.size === 0 || (current.searchParams.size === 1 && current.searchParams.has("landing")))) {
+    return { kind: "none" };
+  }
+
   const expectedKeys = new Set(expected.searchParams.keys());
   const allowed = new Set([...expectedKeys, "ticket", "error"]);
   const seen = new Set<string>();

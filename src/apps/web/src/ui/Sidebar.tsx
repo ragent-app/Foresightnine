@@ -1,12 +1,13 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useMatch, useNavigate } from "react-router-dom";
+import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { useTopicActions, useTopics, useTurnStatuses } from "../api/queries";
 import { useRadarHealth } from "../api/radar";
 import { ApiError } from "../api/http";
 import { exportFull, latestVersion } from "../api/research";
 import { signOut } from "../auth/account";
 import { useSession } from "../auth/session";
+import { rememberSection } from "../app/landing";
 import { copyText } from "../lib/clipboard";
 import { saveJson } from "../lib/download";
 import { DATE_GROUP_LABEL, dateGroup, type DateGroup } from "../lib/format";
@@ -127,6 +128,7 @@ function RenameField({ initial, onDone }: { initial: string; onDone: (title: str
 
 export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; open: boolean; onClose: () => void; onToggle: () => void }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const topics = useTopics();
   const match = useMatch("/research/:topicId");
   const inboxActive = Boolean(useMatch("/inbox"));
@@ -240,7 +242,7 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
       <div className="side-head">
         <span className="brand-mark" aria-hidden="true">F9</span>
         <span className="grow" />
-        <button type="button" className="icon-btn" onClick={() => navigate("/research")} aria-label="新研究" title="新研究">
+        <button type="button" className="icon-btn" onClick={() => { if (session) rememberSection(session.account.account_id, "research"); navigate("/research"); }} aria-label="新研究" title="新研究">
           <Icon name="compose" />
         </button>
         <button type="button" className="icon-btn" onClick={onToggle} aria-label="收起侧栏" title="收起侧栏">
@@ -253,10 +255,15 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
       </label>
       <Link
         className="side-inbox-link"
+        to="/research"
+        aria-current={location.pathname === "/research" ? "page" : undefined}
+      >研究</Link>
+      <Link
+        className="side-inbox-link"
         to="/inbox"
         aria-current={inboxActive ? "page" : undefined}
       >
-        <span>变化收件箱</span>
+        <span>更新</span>
         {unreadInbox > 0 ? <span className="side-inbox-badge">{unreadInbox}</span> : null}
       </Link>
       <Link
