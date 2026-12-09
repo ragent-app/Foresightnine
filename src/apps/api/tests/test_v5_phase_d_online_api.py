@@ -113,6 +113,7 @@ def test_portfolio_crud_validation_concurrency_isolation_and_delete() -> None:
                 {"symbol": "CCC", "security_id": "EXAMPLE:C", "issuer_id": "3", "weight_pct": "20"},
                 {"symbol": "DDD", "security_id": "EXAMPLE:D", "issuer_id": "4", "weight_pct": None},
                 {"symbol": "EEE", "security_id": "EXAMPLE:E", "issuer_id": "5", "weight_pct": "0"},
+                {"symbol": "FFF", "security_id": "EXAMPLE:F", "issuer_id": "6", "is_watchlist": False, "holding_thesis": "Valuation supports holding"},
             ],
         },
     )
@@ -124,6 +125,13 @@ def test_portfolio_crud_validation_concurrency_isolation_and_delete() -> None:
     by_sec = {p["security_id"]: p for p in v1_body["positions"]}
     assert by_sec["EXAMPLE:D"]["is_watchlist"] is True and by_sec["EXAMPLE:D"].get("weight_pct") is None
     assert by_sec["EXAMPLE:E"]["is_watchlist"] is False and by_sec["EXAMPLE:E"]["weight_pct"] == "0"
+    saved = client.get("/v2/research/portfolio?mode=real", headers=headers_a).json()
+    unknown = next(p for p in saved["positions"] if p["security_id"] == "EXAMPLE:F")
+    assert unknown["is_watchlist"] is False and unknown.get("weight_pct") is None
+    assert unknown["holding_thesis"] == "Valuation supports holding"
+    exposure = client.get("/v2/research/portfolio/exposure?mode=real", headers=headers_a).json()
+    assert exposure["input_weight_pct"] == "65"
+    assert next(p for p in exposure["positions"] if p["security_id"] == "EXAMPLE:F")["is_watchlist"] is False
 
     # Optimistic concurrency conflict -> 409
     r_conflict = client.put(
@@ -365,3 +373,37 @@ def test_v5_supply_chain_scan_readthrough_exposure_replay_and_radar_retraction(m
     ]
     assert len(sc_after_ret) == 1
     assert sc_after_ret[0]["impact_level"] == "low"
+
+
+def test_portfolio_history_uses_metadata_from_selected_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import timedelta
+
+    client = TestClient(api.app)
+    headers, _ = _register(client)
+    initial = api.lifecycle_clock.now()
+    current = [initial]
+    monkeypatch.setattr(api.lifecycle_clock, "now", lambda: current[0])
+    v1 = client.put("/v2/research/portfolio", headers=headers, json={
+        "mode": "real", "cache_only": True,
+        "positions": [{"symbol": "MSFT", "security_id": "US:MSFT", "is_watchlist": True}],
+    })
+    assert v1.status_code == 200, v1.text
+    current[0] = initial + timedelta(seconds=10)
+    v2 = client.put("/v2/research/portfolio", headers=headers, json={
+        "mode": "real", "cache_only": True, "expected_version": 1,
+        "positions": [{"symbol": "MSFT", "security_id": "US:MSFT", "is_watchlist": False,
+                       "holding_thesis": "估值仍支持持有"}],
+    })
+    assert v2.status_code == 200, v2.text
+    old = client.get("/v2/research/portfolio?mode=real&version=1", headers=headers).json()["positions"][0]
+    latest = client.get("/v2/research/portfolio?mode=real", headers=headers).json()["positions"][0]
+    assert old["is_watchlist"] is True and old.get("holding_thesis") is None
+    assert latest["is_watchlist"] is False and latest["holding_thesis"] == "估值仍支持持有"
+    historic_time = (initial + timedelta(seconds=5)).isoformat()
+    historical = client.get("/v2/research/portfolio/exposure", params={"mode": "real", "as_of": historic_time}, headers=headers).json()
+    recent = client.get("/v2/research/portfolio/exposure?mode=real", headers=headers).json()
+    assert historical["portfolio_version"] == 1 and historical["positions"][0]["is_watchlist"] is True
+    assert historical["positions"][0].get("holding_thesis") is None
+    assert recent["portfolio_version"] == 2 and recent["positions"][0]["is_watchlist"] is False
+    assert recent["positions"][0]["holding_thesis"] == "估值仍支持持有"
+    assert recent["input_weight_pct"] == "0"

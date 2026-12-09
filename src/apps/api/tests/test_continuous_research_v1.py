@@ -246,6 +246,24 @@ def test_t0_jpm_vs_bac_comparison_exact_decimal_math_and_flip_conditions(env: di
     )
     assert any(f["metric_key"] == "rotce_pct" for f in snap["flip_conditions"])
 
+    # The published cent threshold must agree with the rounded-return sort,
+    # including its symbol tie-break, at the boundary and its adjacent cent.
+    from app.research_continuous import ContinuousResearchSnapshot, apply_continuous_update
+    frozen = ContinuousResearchSnapshot.model_validate(snap)
+    for condition in frozen.flip_conditions:
+        if condition.kind != "price_threshold":
+            continue
+        candidate = next(c for c in frozen.candidates if c.symbol == condition.target_symbol)
+        assert candidate.reference_price is not None
+        boundary = Decimal(condition.threshold_value)
+        outside = boundary + (Decimal("-0.01") if condition.operator == "gte" else Decimal("0.01"))
+        for price, should_flip in ((boundary, True), (outside, False)):
+            updated, _ = apply_continuous_update(
+                frozen, as_of=frozen.as_of, trigger_kind="price_control_sim",
+                updated_prices={candidate.symbol: candidate.reference_price.model_copy(update={"price_usd": str(price), "is_simulated": True})},
+            )
+            assert (updated.ranking_order != frozen.ranking_order) is should_flip
+
     topic_resp = env["client"].get(f"/v2/research/topics/{env['topic_id']}", headers=env["headers"]).json()
     assert topic_resp["versions"][-1]["version_id"] == snap["version_id"]
 
@@ -660,6 +678,11 @@ def test_simulated_price_control_reprice_flips_ranking_and_isolates_flag(env: di
     assert repriced["reused_operating_research"] is True
     assert repriced["is_simulated"] is True
     assert repriced["update_diff"]["ranking_changed"] is True
+    history = env["client"].get(
+        f"/v2/research/topics/{env['topic_id']}/continuous/snapshots", headers=env["headers"]
+    ).json()
+    assert history["latest_snapshot_id"] == t0["snapshot_id"]
+    assert any(s["snapshot_id"] == repriced["snapshot_id"] for s in history["snapshots"])
     # Simulated control must not pollute user Change Inbox
     assert env["client"].get("/v2/research/inbox", headers=env["headers"]).json()["items"] == []
 

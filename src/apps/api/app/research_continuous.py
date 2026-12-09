@@ -591,9 +591,11 @@ def _assess_and_rank_candidates(
     val_models = {b.valuation_model for b, _, _ in raw_items}
     if len(val_models) > 1:
         warnings.append(
-            "Cross-sector valuation models mixed ("
+            "跨行业使用不同估值方法（"
             + ", ".join(f"{b.symbol}={b.valuation_model}" for b, _, _ in raw_items)
-            + "); interpret relative return differences carefully."
+            + f"）。共同口径为 {horizon_months} 个月、{currency}、含现金股息的情景总回报；排名依据基准情景。"
+            "银行的市价/有形账面价值和有形普通股权益回报率，不能与一般企业的市价/自由现金流、营收增长率或营业利润率直接横向比较。"
+            "报告截止日相同也可能采用不同的指标期间；情景假设并非预测。"
         )
 
     for bundle, price_anchor, reused_id in raw_items:
@@ -708,39 +710,50 @@ def _assess_and_rank_candidates(
         l_sc, r_sc = leader.scenarios[0], runner.scenarios[0]
         r_ret = Decimal(r_sc.total_return_pct)
         l_ret = Decimal(l_sc.total_return_pct)
-        # Solve exact break-even reference prices where rankings equalize:
-        # (ending_price + D) / P_flip = 1 + peer_return / 100
-        if Decimal("1") + r_ret / Decimal("100") > 0:
-            l_flip_px = (
-                (Decimal(l_sc.ending_price_usd) + Decimal(l_sc.period_cash_dividends_per_share_usd))
-                / (Decimal("1") + r_ret / Decimal("100"))
-            ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        # Find the first/last whole-cent price that actually changes the rank.
+        # Ranking uses returns rounded to 0.01% and symbol order for ties, so
+        # rounding the algebraic break-even price can signal a false flip.
+        def ranks_before(candidate: CandidateAssessment, scenario: HoldingPeriodScenario,
+                         price_cents: int, peer: CandidateAssessment, peer_return: Decimal) -> bool:
+            price = Decimal(price_cents) / Decimal("100")
+            proceeds = Decimal(scenario.ending_price_usd) + Decimal(scenario.period_cash_dividends_per_share_usd)
+            ret = ((proceeds / price - 1) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            return (-ret, candidate.symbol) < (-peer_return, peer.symbol)
+
+        max_cents = 10**12
+        if not ranks_before(leader, l_sc, max_cents, runner, r_ret):
+            lo, hi = 1, max_cents
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if ranks_before(leader, l_sc, mid, runner, r_ret):
+                    lo = mid + 1
+                else:
+                    hi = mid
+            l_flip_px = Decimal(lo) / 100
             flips.append(
                 FlipCondition(
-                    kind="price_threshold",
-                    target_symbol=leader.symbol,
-                    metric_key="reference_price_usd",
-                    operator="gte",
-                    threshold_value=str(l_flip_px),
-                    unit="USD_per_share",
-                    description=f"If {leader.symbol} trades >= ${l_flip_px}, its 1Y base total return drops below {runner.symbol} ({r_ret}%).",
+                    kind="price_threshold", target_symbol=leader.symbol,
+                    metric_key="reference_price_usd", operator="gte",
+                    threshold_value=f"{l_flip_px:.2f}", unit="USD_per_share",
+                    description=f"If {leader.symbol} trades >= ${l_flip_px:.2f}, its rounded {horizon_months}m base return ranks below {runner.symbol} ({r_ret}%), with symbol order breaking ties.",
                     effect_summary=f"Flips #1 ranking from {leader.symbol} to {runner.symbol}.",
                 )
             )
-        if Decimal("1") + l_ret / Decimal("100") > 0:
-            r_flip_px = (
-                (Decimal(r_sc.ending_price_usd) + Decimal(r_sc.period_cash_dividends_per_share_usd))
-                / (Decimal("1") + l_ret / Decimal("100"))
-            ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if ranks_before(runner, r_sc, 1, leader, l_ret):
+            lo, hi = 1, max_cents
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if ranks_before(runner, r_sc, mid, leader, l_ret):
+                    lo = mid
+                else:
+                    hi = mid - 1
+            r_flip_px = Decimal(lo) / 100
             flips.append(
                 FlipCondition(
-                    kind="price_threshold",
-                    target_symbol=runner.symbol,
-                    metric_key="reference_price_usd",
-                    operator="lte",
-                    threshold_value=str(r_flip_px),
-                    unit="USD_per_share",
-                    description=f"If {runner.symbol} drops <= ${r_flip_px}, its 1Y base total return overtakes {leader.symbol} ({l_ret}%).",
+                    kind="price_threshold", target_symbol=runner.symbol,
+                    metric_key="reference_price_usd", operator="lte",
+                    threshold_value=f"{r_flip_px:.2f}", unit="USD_per_share",
+                    description=f"If {runner.symbol} drops <= ${r_flip_px:.2f}, its rounded {horizon_months}m base return ranks above {leader.symbol} ({l_ret}%), with symbol order breaking ties.",
                     effect_summary=f"Flips #1 ranking from {leader.symbol} to {runner.symbol}.",
                 )
             )

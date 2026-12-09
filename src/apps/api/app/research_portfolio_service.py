@@ -91,6 +91,7 @@ class PortfolioPositionInput(_StrictApiModel):
     company_name: str | None = Field(default=None, max_length=160)
     weight_pct: str | None = Field(default=None, max_length=64)
     holding_thesis: str | None = Field(default=None, max_length=600)
+    is_watchlist: bool | None = None
 
 
 class PortfolioPutRequest(_StrictApiModel):
@@ -664,8 +665,11 @@ def load_account_portfolio_snapshots(
     repo: JsonDocumentRepository[Any],
     account_id: str,
     mode: Mode,
+    *,
+    metadata_version: int | None = None,
+    metadata_as_of: datetime | None = None,
 ) -> tuple[list[PortfolioSnapshot], dict[str, dict[str, Any]]]:
-    """Load all immutable PortfolioSnapshot versions and latest position metadata for (account_id, mode)."""
+    """Load snapshots and metadata for the requested version or effective time."""
     prefix = f"{account_id}:portfolio:{mode}:v"
     records: list[tuple[int, PortfolioSnapshot, dict[str, dict[str, Any]]]] = []
     for key, val in account_items(repo, account_id):
@@ -685,6 +689,7 @@ def load_account_portfolio_snapshots(
                 "symbol": str(p.get("symbol") or _symbol_from_security_id(sec_id)),
                 "company_name": p.get("company_name"),
                 "holding_thesis": p.get("holding_thesis"),
+                "is_watchlist": p.get("is_watchlist", w_raw is None),
             }
         snap = PortfolioSnapshot(
             account_id=account_id,
@@ -698,7 +703,12 @@ def load_account_portfolio_snapshots(
     records.sort(key=lambda item: item[0])
     if not records:
         return [], {}
-    return [r[1] for r in records], records[-1][2]
+    metadata_records = records
+    if metadata_version is not None:
+        metadata_records = [r for r in records if r[0] == metadata_version]
+    elif metadata_as_of is not None:
+        metadata_records = [r for r in records if r[1].recorded_at <= metadata_as_of and r[1].effective_at <= metadata_as_of]
+    return [r[1] for r in records], metadata_records[-1][2] if metadata_records else {}
 
 
 def _snapshot_to_response(
@@ -713,7 +723,7 @@ def _snapshot_to_response(
             issuer_id=p.issuer_id,
             company_name=meta_by_sec.get(p.security_id, {}).get("company_name"),
             weight_pct=str(p.weight_pct) if p.weight_pct is not None else None,
-            is_watchlist=p.weight_pct is None,
+            is_watchlist=meta_by_sec.get(p.security_id, {}).get("is_watchlist", p.weight_pct is None),
             holding_thesis=meta_by_sec.get(p.security_id, {}).get("holding_thesis"),
         )
         for p in snap.positions
@@ -778,6 +788,9 @@ def save_account_portfolio_snapshot(
             if comp_name is None and resolved_name:
                 comp_name = resolved_name
         w_val: str | None = item.weight_pct.strip() if (item.weight_pct is not None and item.weight_pct.strip() != "") else None
+        is_watchlist = item.is_watchlist if item.is_watchlist is not None else w_val is None
+        if is_watchlist and w_val is not None:
+            raise ValueError("A watchlist entry cannot have a portfolio weight.")
         pos_obj = Position(security_id=sec_id, issuer_id=iss_id, weight_pct=w_val)
         domain_positions.append(pos_obj)
         thesis = item.holding_thesis.strip() if (item.holding_thesis and item.holding_thesis.strip()) else None
@@ -789,12 +802,14 @@ def save_account_portfolio_snapshot(
                 "company_name": comp_name,
                 "weight_pct": str(pos_obj.weight_pct) if pos_obj.weight_pct is not None else None,
                 "holding_thesis": thesis,
+                "is_watchlist": is_watchlist,
             }
         )
         meta_map[pos_obj.security_id] = {
             "symbol": sym,
             "company_name": comp_name,
             "holding_thesis": thesis,
+            "is_watchlist": is_watchlist,
         }
 
     snap = PortfolioSnapshot(
@@ -1061,7 +1076,7 @@ def compute_account_portfolio_exposure(
     diag_repo: JsonDocumentRepository[Any],
     readthrough_repo: JsonDocumentRepository[Any],
 ) -> PortfolioExposureResponse:
-    snapshots, meta_by_sec = load_account_portfolio_snapshots(portfolio_repo, account_id, mode)
+    snapshots, meta_by_sec = load_account_portfolio_snapshots(portfolio_repo, account_id, mode, metadata_as_of=as_of)
     eligible = [s for s in snapshots if s.recorded_at <= as_of and s.effective_at <= as_of]
     if not eligible:
         return PortfolioExposureResponse(
@@ -1162,7 +1177,7 @@ def compute_account_portfolio_exposure(
                 issuer_id=p.issuer_id,
                 company_name=m.get("company_name"),
                 weight_pct=str(p.weight_pct) if p.weight_pct is not None else None,
-                is_watchlist=p.weight_pct is None,
+                is_watchlist=m.get("is_watchlist", p.weight_pct is None),
                 holding_thesis=m.get("holding_thesis"),
                 checked=pe.checked,
                 red_flag=pe.red,

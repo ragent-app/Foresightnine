@@ -14750,7 +14750,11 @@ def list_continuous_snapshots_endpoint(
         raise ApiProblem(404, "not_found", "Research topic not found.") from error
     snaps = _topic_continuous_snapshots(account.account_id, topic_id)
     check_meta = CONTINUOUS_RESEARCH_EVENTS.get(_topic_check_key(account.account_id, topic_id)) or {}
-    latest = snaps[-1] if snaps else None
+    # Simulations remain selectable in history, but must not become the
+    # default current research or hide the current real holdings view.
+    latest = next((s for s in reversed(snaps) if not s.is_simulated), None)
+    if latest is None and snaps:
+        latest = snaps[-1]
     tracking = str(check_meta.get("tracking_status") or (latest.tracking_status if latest else "untracked"))
     return ContinuousTopicHistoryView(
         topic_id=topic_id,
@@ -16034,7 +16038,7 @@ def _project_supply_chain_for_account(
     as_of_dt = as_of or lifecycle_clock.now()
     if as_of_dt.tzinfo is None:
         as_of_dt = as_of_dt.replace(tzinfo=timezone.utc)
-    snapshots, meta_by_sec = load_account_portfolio_snapshots(PORTFOLIO_SNAPSHOTS, account_id, "real")
+    snapshots, meta_by_sec = load_account_portfolio_snapshots(PORTFOLIO_SNAPSHOTS, account_id, "real", metadata_as_of=as_of_dt)
     eligible = [s for s in snapshots if s.recorded_at <= as_of_dt and s.effective_at <= as_of_dt]
     if not eligible:
         return []
@@ -16111,7 +16115,7 @@ def get_portfolio_endpoint(
     version: int | None = None,
 ) -> PortfolioSnapshotResponse | None:
     account = _authenticated_account(http_request.headers.get("Authorization"))
-    snapshots, meta_by_sec = load_account_portfolio_snapshots(PORTFOLIO_SNAPSHOTS, account.account_id, mode)
+    snapshots, meta_by_sec = load_account_portfolio_snapshots(PORTFOLIO_SNAPSHOTS, account.account_id, mode, metadata_version=version)
     if not snapshots:
         return None
     target = snapshots[-1]

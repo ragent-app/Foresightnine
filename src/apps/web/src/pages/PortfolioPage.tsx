@@ -21,6 +21,7 @@ interface DraftRow {
   issuer_id: string;
   company_name: string;
   weight_pct: string;
+  is_watchlist: boolean;
   holding_thesis: string;
 }
 
@@ -46,6 +47,7 @@ function newDraftRow(partial: Partial<DraftRow> = {}): DraftRow {
     issuer_id: "",
     company_name: "",
     weight_pct: "",
+    is_watchlist: true,
     holding_thesis: "",
     ...partial,
   };
@@ -82,6 +84,7 @@ export function PortfolioPage() {
               issuer_id: p.issuer_id ?? "",
               company_name: p.company_name ?? "",
               weight_pct: p.weight_pct ?? "",
+              is_watchlist: p.is_watchlist,
               holding_thesis: p.holding_thesis ?? "",
             }),
           )
@@ -101,6 +104,7 @@ export function PortfolioPage() {
           issuer_id: r.issuer_id.trim() || null,
           company_name: r.company_name.trim() || null,
           weight_pct: w === "" ? null : w,
+          is_watchlist: r.is_watchlist,
           holding_thesis: r.holding_thesis.trim() || null,
         };
       });
@@ -163,7 +167,7 @@ export function PortfolioPage() {
         <div>
           <h1 style={{ margin: 0, fontSize: 22 }}>资产与风险暴露（V5 供应链读穿）</h1>
           <p style={{ margin: "4px 0 0", fontSize: 13, opacity: 0.8 }}>
-            手动录入长仓净值权重（留空视为自选观察，0 表示显式零仓位），基于可核验 SEC 证据复算直接红灯与共同客户支出因子敞口。
+            选择自选或已持有；已持有可暂不填写权重，0 表示显式零仓位，基于可核验 SEC 证据复算直接红灯与共同客户支出因子敞口。
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }} role="group" aria-label="组合账户模式">
@@ -211,7 +215,7 @@ export function PortfolioPage() {
       >
         {[
           { label: "已配置仓位", val: `${exp?.input_weight_pct ?? portfolioQuery.data?.input_weight_pct ?? "0"}%` },
-          { label: "未分配 / 现金", val: `${exp?.unallocated_pct ?? portfolioQuery.data?.unallocated_pct ?? "100"}%` },
+          { label: "已知权重的剩余比例", val: `${exp?.unallocated_pct ?? portfolioQuery.data?.unallocated_pct ?? "100"}%` },
           { label: "已核验覆盖", val: `${exp?.checked_pct ?? "0"}%` },
           { label: "未核验 / 缺口", val: `${exp?.unknown_pct ?? "0"}%` },
           { label: "直接红灯暴露", val: `${exp?.red_flag_pct ?? "0"}%`, warn: Number(exp?.red_flag_pct ?? 0) > 0 },
@@ -231,6 +235,10 @@ export function PortfolioPage() {
           </div>
         ))}
       </section>
+
+      {portfolioQuery.data?.positions.some((p) => !p.is_watchlist && p.weight_pct == null) ? (
+        <p role="status">存在比例未知的持仓；剩余比例不代表现金，暴露汇总仅包含已填写权重。</p>
+      ) : null}
 
       <section
         aria-label="时点回放控制"
@@ -293,7 +301,7 @@ export function PortfolioPage() {
                 data-testid={`holding-row-${idx}`}
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "110px 110px 1fr auto",
+                  gridTemplateColumns: "110px 120px 110px 1fr auto",
                   gap: 8,
                   alignItems: "center",
                 }}
@@ -309,10 +317,21 @@ export function PortfolioPage() {
                     )
                   }
                 />
+                <select
+                  aria-label={`第 ${idx + 1} 行持有状态`}
+                  value={row.is_watchlist ? "watchlist" : "held"}
+                  onChange={(e) => setDrafts((prev) => prev.map((r) => r.key === row.key
+                    ? { ...r, is_watchlist: e.target.value === "watchlist", weight_pct: e.target.value === "watchlist" ? "" : r.weight_pct }
+                    : r))}
+                >
+                  <option value="watchlist">自选观察</option>
+                  <option value="held">已持有</option>
+                </select>
                 <input
                   type="text"
                   aria-label={`第 ${idx + 1} 行权重`}
-                  placeholder="权重% (留空=自选)"
+                  placeholder="权重%（可留空）"
+                  disabled={row.is_watchlist}
                   value={row.weight_pct}
                   onChange={(e) =>
                     setDrafts((prev) =>

@@ -473,6 +473,13 @@ export function ContinuousComparisonView({
             currentPositions.find(
               (p) => (p.issuer_id && p.issuer_id === cand.cik) || p.symbol.toUpperCase() === cand.symbol.toUpperCase(),
             ) ?? null;
+          const hasHolding = Boolean(heldPos && !heldPos.is_watchlist && (heldPos.weight_pct == null || Number(heldPos.weight_pct) > 0));
+          const priceChange = active.update_diff?.dual_price_decompositions.find(
+            (d) => d.symbol.toUpperCase() === cand.symbol.toUpperCase() && d.old_price_usd != null && d.new_price_usd != null && d.old_price_usd !== d.new_price_usd,
+          );
+          const factChanges = active.update_diff?.metric_changes.filter(
+            (change) => change.symbol.toUpperCase() === cand.symbol.toUpperCase(),
+          ) ?? [];
           return (
             <article
               key={cand.symbol}
@@ -499,7 +506,7 @@ export function ContinuousComparisonView({
                         fontWeight: 600,
                       }}
                     >
-                      {heldPos.is_watchlist ? "自选观察" : heldPos.weight_pct == null ? "已持仓（比例待补充）" : `已持仓 ${heldPos.weight_pct}%`}
+                      {heldPos.is_watchlist ? "自选观察" : heldPos.weight_pct == null ? "已持仓（比例待补充）" : Number(heldPos.weight_pct) === 0 ? "零仓位" : `已持仓 ${heldPos.weight_pct}%`}
                     </span>
                   ) : null}
                   <span style={{ fontSize: 12, fontWeight: 600, color: tier.color }}>{tier.label}</span>
@@ -508,6 +515,14 @@ export function ContinuousComparisonView({
               {heldPos?.holding_thesis ? (
                 <div style={{ fontSize: 12, color: "#047857", marginBottom: 4 }}>
                   我的持有理由：{heldPos.holding_thesis}
+                </div>
+              ) : null}
+              {heldPos && hasHolding && (priceChange || factChanges.length > 0) ? (
+                <div role="status" data-testid={`holding-review-${cand.symbol}`} style={{ fontSize: 12, marginBottom: 6 }}>
+                  持仓复核：{priceChange ? `参考价 $${priceChange.old_price_usd} → $${priceChange.new_price_usd}；请复核价格与估值是否仍支持持有。` : ""}
+                  {factChanges.length > 0 ? ` 经营数据变化：${factChanges.map((change) => `${change.metric_name} ${metric(change.old_value)} → ${metric(change.new_value)} ${change.unit}`).join("；")}；请复核相关前提。` : priceChange ? " 本次未列出该标的经营数据变化。" : ""}
+                  {heldPos.holding_thesis ? " 已确认的持有理由保持不变，是否修改由你决定。" : " 可补充持有理由以便复核。"}
+                  {heldPos.weight_pct == null ? " 持仓比例未知，未量化其组合暴露。" : ""}
                 </div>
               ) : null}
               <div style={{ fontSize: 12, opacity: 0.85, marginBottom: 6 }}>

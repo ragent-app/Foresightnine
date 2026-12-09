@@ -14095,6 +14095,17 @@
             ],
             "title": "Holding Thesis"
           },
+          "is_watchlist": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Watchlist"
+          },
           "issuer_id": {
             "anyOf": [
               {

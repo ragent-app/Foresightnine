@@ -65,3 +65,5 @@
 2026 年 12 月 4 日已完成两家银行真实披露与冻结行情的首研、主动跟踪、更新和历史回看。样本时点、独立复算、修复项及定时监控、模型质量和用户试用的验证边界见[首轮持续研究验收记录](financial-research-quality-evidence/continuous-research-first-journey-2026-12-04.md)。
 
 2026 年 12 月 9 日已在隔离历史回放中验证后台自行发现 JPM 的新披露、应用内送达与重复检查去重。随后在网页完成微软与苹果的首研和主动更新，核对两期申报身份、经营底稿、12 个估值情景及历史回看。线上长期送达、投资预测效果和用户试用价值仍需独立验证。[后台发现与非银行验收记录](financial-research-quality-evidence/continuous-research-background-and-nonbank-2026-12-09.md)
+
+2026 年 12 月 9 日已完成第③步的 JPM 与微软样本验收。两家公司通过各自适用的估值方法比较同期限含息回报；同一初始研究分别验证了真实单价变化后维持排序和模拟越界后翻转排序。在同一份真实更新上，三种持仓状态保持公共推荐度一致，持有用户另见个人复核提示。样本、修复、时点和试用边界见[跨行业、价格与持仓验收记录](financial-research-quality-evidence/continuous-research-cross-industry-price-holdings-2026-12-09.md)。

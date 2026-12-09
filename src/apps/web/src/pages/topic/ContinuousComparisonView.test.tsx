@@ -211,6 +211,47 @@ function wrap(ui: React.ReactNode) {
 }
 
 describe("ContinuousComparisonView", () => {
+  it("keeps public comparison unchanged while reviewing a held price change", async () => {
+    storeSession();
+    let positions: object[] = [];
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ positions })));
+    const t0 = makeSnapshot();
+    const t1 = makeSnapshot({ snapshot_id: "csnp_t1", parent_snapshot_id: t0.snapshot_id, update_diff: {
+      parent_snapshot_id: t0.snapshot_id, trigger_kind: "filing_update", conclusion_changed: true,
+      ranking_changed: false, old_ranking: ["BAC", "JPM"], new_ranking: ["BAC", "JPM"],
+      affected_symbols: ["JPM"], reused_symbols: ["BAC", "JPM"], report_period_mismatch_notes: [],
+      metric_changes: [], assumption_impacts: [], dual_price_decompositions: [{
+        symbol: "JPM", old_price_usd: "300", new_price_usd: "320", ranking_at_old_price: ["BAC", "JPM"], ranking_at_new_price: ["BAC", "JPM"],
+      }], explanation: "Price update", check_status: "checked_changed",
+    }});
+    const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "untracked", snapshots: [t0, t1], latest_snapshot: t1 };
+    const renderState = async (state: object[]) => {
+      positions = state;
+      const view = wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
+      await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+      return view;
+    };
+    let view = await renderState([]);
+    const publicText = ["BAC", "JPM"].map((symbol) => screen.getByTestId(`candidate-card-${symbol}`).textContent);
+    expect(screen.queryByTestId("holding-review-JPM")).toBeNull();
+    view.unmount();
+    view = await renderState([{symbol: "JPM", is_watchlist: false, weight_pct: null}]);
+    await waitFor(() => expect(screen.getByTestId("holding-review-JPM").textContent).toContain("持仓比例未知"));
+    expect(screen.getByTestId("holding-review-JPM").textContent).toContain("参考价 $300 → $320");
+    expect(screen.getByTestId("holding-review-JPM").textContent).toContain("未列出该标的经营数据变化");
+    expect(screen.queryByTestId("holding-review-BAC")).toBeNull();
+    expect(screen.getByTestId("candidate-card-BAC").textContent).toBe(publicText[0]);
+    view.unmount();
+    view = await renderState([{symbol: "JPM", is_watchlist: false, weight_pct: null, holding_thesis: "估值仍合理"}]);
+    await waitFor(() => expect(screen.getByTestId("candidate-card-JPM").textContent).toContain("我的持有理由：估值仍合理"));
+    expect(screen.getByTestId("holding-review-JPM").textContent).toContain("持有理由保持不变");
+    expect(screen.getByTestId("candidate-card-JPM").textContent).toContain("#2 JPM");
+    view.unmount();
+    const historical = wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={t0.snapshot_id} onSelectSnapshot={vi.fn()} />);
+    expect(screen.queryByTestId("holding-review-JPM")).toBeNull();
+    expect(screen.queryByText(/我的持有理由/)).toBeNull();
+    historical.unmount();
+  });
   it("does not assign ranks when the comparison is unranked", () => {
     storeSession();
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));

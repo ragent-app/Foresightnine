@@ -9,6 +9,7 @@ export interface PortfolioPositionInput {
   issuer_id?: string | null;
   company_name?: string | null;
   weight_pct?: string | null;
+  is_watchlist?: boolean | null;
   holding_thesis?: string | null;
 }
 
