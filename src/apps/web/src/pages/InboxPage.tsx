@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { formatDateTimeWithOffset } from "../lib/format";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { checkCallAuditFilings } from "../api/callVerification";
 import {
@@ -10,6 +11,7 @@ import {
   type ChangeInboxItem,
 } from "../api/radar";
 import { describeError } from "./research/errors";
+import { useInboxMemory } from "../ui/AppLayout";
 import { showToast } from "../ui/toast";
 
 const IMPACT_LABELS: Record<string, string> = {
@@ -44,6 +46,7 @@ function InboxCard({
   onDecide: (action: "accept" | "keep_original" | "mark_read", note?: string) => void;
   busy: boolean;
 }) {
+  const { current: { expanded } } = useInboxMemory();
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
   const [quotesOpen, setQuotesOpen] = useState(false);
@@ -79,6 +82,7 @@ function InboxCard({
   return (
     <article className={`inbox-card${item.review_state === "unread" ? " unread" : ""}`}>
       <div className="inbox-card-head">
+        {item.symbol ? <strong className="inbox-symbol">{item.symbol}</strong> : null}
         <span className={`inbox-impact impact-${item.impact_level}`}>
           {IMPACT_LABELS[item.impact_level] ?? item.impact_level}
         </span>
@@ -95,7 +99,8 @@ function InboxCard({
                     ? "供应链读穿"
                     : "财报增量复核"}
         </span>
-        {item.disclosed_at ? <span className="inbox-date">{item.disclosed_at}</span> : null}
+        {item.disclosed_at ? <time className="inbox-date" dateTime={item.disclosed_at}>披露 {item.disclosed_at}</time>
+          : <time className="inbox-date" dateTime={item.created_at}>收录 {formatDateTimeWithOffset(item.created_at)}</time>}
         <span className="grow" />
         <span className={`inbox-state state-${item.review_state}`}>
           {STATE_LABELS[item.review_state] ?? item.review_state}
@@ -105,237 +110,249 @@ function InboxCard({
 
       <h3 className="inbox-headline">{item.headline}</h3>
       <p className="inbox-summary">{item.summary}</p>
-      {item.snapshot_id ? (
-        <div style={{ fontSize: 13, marginTop: 6 }}>
-          {item.pending_proposal_count == null
-            ? "判断修改建议数量未提供，请查看对比快照。"
-            : item.pending_proposal_count > 0
-              ? `有 ${item.pending_proposal_count} 项判断修改建议待决定，请在对比快照中处理。`
-              : "当前没有待决定的判断修改建议。"}
-          {" "}标为已读只改变收件箱状态；判断修改请在快照中决定。
-          {item.topic_id && item.parent_snapshot_id ? (
-            <> <Link to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.parent_snapshot_id)}`}>查看原判断与依据 →</Link></>
-          ) : null}
-        </div>
-      ) : null}
-      {item.source_channel === "peer_relative" && typeof item.scorecard_diff?.compare_url === "string" ? (
-        <div className="inbox-quotes-wrap">
-          <Link className="peer-coord-link" to={String(item.scorecard_diff.compare_url)}>
-            打开同业估值矩阵 →
-          </Link>
-        </div>
-      ) : null}
-
-      {v3aDiff ? (
-        <div className="inbox-quotes-wrap">
-          <div className="v3a-inbox-strip">
-            <button
-              type="button"
-              className="inbox-link-btn"
-              onClick={() => setV3aOpen((v) => !v)}
-            >
-              {v3aOpen ? "收起电话会核验明细" : `查看电话会核验明细${v3aDiff.badge_summary ? `（${v3aDiff.badge_summary}）` : ""}`}
-            </button>
-            {v3aAuditUrl ? (
-              <Link className="peer-coord-link" to={v3aAuditUrl}>
-                打开电话会核验面板 →
-              </Link>
+      {item.snapshot_id && item.pending_proposal_count ? <p className="flag">{item.pending_proposal_count} 项判断修改待决定</p> : null}
+      <details className="event-detail" open={expanded.has(item.inbox_item_id)} onToggle={event => {
+        if (event.currentTarget.open) expanded.add(item.inbox_item_id);
+        else expanded.delete(item.inbox_item_id);
+      }}>
+        <summary>查看影响与复核</summary>
+        {item.snapshot_id ? (
+          <div style={{ fontSize: 13, marginTop: 6 }}>
+            {item.pending_proposal_count == null
+              ? "判断修改建议数量未提供，请查看对比快照。"
+              : item.pending_proposal_count > 0
+                ? `有 ${item.pending_proposal_count} 项判断修改建议待决定，请在对比快照中处理。`
+                : "当前没有待决定的判断修改建议。"}
+            {" "}标为已读只改变收件箱状态；判断修改请在快照中决定。
+            {item.topic_id && item.parent_snapshot_id ? (
+              <> <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.parent_snapshot_id)}`}>查看原判断与依据 →</Link></>
             ) : null}
           </div>
-          {v3aOpen && v3aDiff.top_findings && v3aDiff.top_findings.length > 0 ? (
-            <ul className="inbox-quotes-list">
-              {v3aDiff.top_findings.map((f, idx) => (
-                <li key={`v3a-f-${idx}`} className="inbox-quote-item">
-                  <strong>{f.title}</strong>
-                  {f.ledger_evidence ? <div className="quote-warn-note">{f.ledger_evidence}</div> : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
+        {item.source_channel === "peer_relative" && typeof item.scorecard_diff?.compare_url === "string" ? (
+          <div className="inbox-quotes-wrap">
+            <Link className="peer-coord-link" to={String(item.scorecard_diff.compare_url)}>
+              打开同业估值矩阵 →
+            </Link>
+          </div>
+        ) : null}
 
-      {scDiff ? (
-        <div className="inbox-quotes-wrap" data-testid="sc-inbox-details">
-          <div className="v3a-inbox-strip" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            <span className="inbox-pillar-chip">
-              {scDiff.active === false
-                ? `已撤回 / 风险解除（涉及 ${scDiff.affected_weight_pct ?? "0"}%）`
-                : `影响实盘持仓 ${scDiff.affected_weight_pct ?? "0"}%（${(scDiff.affected_security_ids ?? []).join("、")}）`}
-            </span>
-            {scDiff.evidence_quotes && scDiff.evidence_quotes.length > 0 ? (
+        {v3aDiff ? (
+          <div className="inbox-quotes-wrap">
+            <div className="v3a-inbox-strip">
               <button
                 type="button"
                 className="inbox-link-btn"
-                onClick={() => setScOpen((v) => !v)}
+                onClick={() => setV3aOpen((v) => !v)}
               >
-                {scOpen ? "收起双端原文证据" : `展开双端原文证据（${scDiff.evidence_quotes.length} 条）`}
+                {v3aOpen ? "收起电话会核验明细" : `查看电话会核验明细${v3aDiff.badge_summary ? `（${v3aDiff.badge_summary}）` : ""}`}
               </button>
-            ) : null}
-            <Link className="peer-coord-link" to={scDiff.portfolio_url || "/portfolio"}>
-              查看组合敞口 →
-            </Link>
-          </div>
-          {scDiff.affected_holding_theses && scDiff.affected_holding_theses.length > 0 ? (
-            <div className="quote-warn-note" style={{ marginTop: 4 }}>
-              关联持有理由：{scDiff.affected_holding_theses.join("；")}
+              {v3aAuditUrl ? (
+                <Link className="peer-coord-link" to={v3aAuditUrl}>
+                  打开电话会核验面板 →
+                </Link>
+              ) : null}
             </div>
+            {v3aOpen && v3aDiff.top_findings && v3aDiff.top_findings.length > 0 ? (
+              <ul className="inbox-quotes-list">
+                {v3aDiff.top_findings.map((f, idx) => (
+                  <li key={`v3a-f-${idx}`} className="inbox-quote-item">
+                    <strong>{f.title}</strong>
+                    {f.ledger_evidence ? <div className="quote-warn-note">{f.ledger_evidence}</div> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
+        {scDiff ? (
+          <div className="inbox-quotes-wrap" data-testid="sc-inbox-details">
+            <div className="v3a-inbox-strip" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <span className="inbox-pillar-chip">
+                {scDiff.active === false
+                  ? `已撤回 / 风险解除（涉及 ${scDiff.affected_weight_pct ?? "0"}%）`
+                  : `影响实盘持仓 ${scDiff.affected_weight_pct ?? "0"}%（${(scDiff.affected_security_ids ?? []).join("、")}）`}
+              </span>
+              {scDiff.evidence_quotes && scDiff.evidence_quotes.length > 0 ? (
+                <button
+                  type="button"
+                  className="inbox-link-btn"
+                  onClick={() => setScOpen((v) => !v)}
+                >
+                  {scOpen ? "收起双端原文证据" : `展开双端原文证据（${scDiff.evidence_quotes.length} 条）`}
+                </button>
+              ) : null}
+              <Link className="peer-coord-link" to={scDiff.portfolio_url || "/portfolio"}>
+                查看组合敞口 →
+              </Link>
+            </div>
+            {scDiff.affected_holding_theses && scDiff.affected_holding_theses.length > 0 ? (
+              <div className="quote-warn-note" style={{ marginTop: 4 }}>
+                关联持有理由：{scDiff.affected_holding_theses.join("；")}
+              </div>
+            ) : null}
+            {scOpen && scDiff.evidence_quotes && scDiff.evidence_quotes.length > 0 ? (
+              <ul className="inbox-quotes-list">
+                {scDiff.evidence_quotes.map((q, idx) => (
+                  <li key={`sc-q-${idx}`} className="inbox-quote-item">
+                    <strong>{q.role}</strong> · {q.accession} [{q.start}:{q.end}]{" "}
+                    <a href={q.source_url} target="_blank" rel="noreferrer">
+                      SEC 原文 ↗
+                    </a>
+                    <blockquote>“{q.quote}”</blockquote>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
+        {item.affected_pillars.length > 0 ? (
+          <div className="inbox-pillars">
+            {item.affected_pillars.map((p) => (
+              <span key={p} className="inbox-pillar-chip">
+                {PILLAR_LABELS[p] ?? p}
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        {item.skeptic_dissent ? (
+          <div className="skeptic-callout">
+            <strong>反方保留意见（Skeptic）：</strong>
+            <span>{item.skeptic_dissent}</span>
+          </div>
+        ) : null}
+
+        {quotes.length > 0 ? (
+          <div className="inbox-quotes-wrap">
+            <button
+              type="button"
+              className="inbox-link-btn"
+              onClick={() => setQuotesOpen((v) => !v)}
+            >
+              {quotesOpen ? "收起原文引文" : `查看原文引文（${quotes.length} 条）`}
+            </button>
+            {quotesOpen ? (
+              <ul className="inbox-quotes-list">
+                {quotes.map((q, idx) => (
+                  <li key={`${q.source_id}-${idx}`} className="inbox-quote-item">
+                    <span className={`quote-verify ${q.verified ? "ok" : "warn"}`}>
+                      {q.verified ? "原文已核验" : "待核验"}
+                    </span>
+                    <blockquote>“{q.quotation}”</blockquote>
+                    {q.quote_context_warning ? (
+                      <div className="quote-warn-note">语境提示：{q.quote_context_warning}</div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
+        {item.user_decision_note ? (
+          <div className="inbox-decision-note">我的复核备注：{item.user_decision_note}</div>
+        ) : null}
+
+        {noteOpen ? (
+          <div className="inbox-note-form">
+            <input
+              type="text"
+              className="inbox-input"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="填写保留原判断的原因或修订备注（可选）"
+            />
+            <button
+              type="button"
+              className="inbox-btn secondary"
+              disabled={busy}
+              onClick={() => {
+                onDecide("keep_original", note);
+                setNoteOpen(false);
+                setNote("");
+              }}
+            >
+              确认保留原判断
+            </button>
+            <button type="button" className="inbox-btn ghost" onClick={() => setNoteOpen(false)}>
+              取消
+            </button>
+          </div>
+        ) : null}
+
+        <div className="inbox-actions">
+          {!item.snapshot_id && item.review_state !== "accepted" ? (
+            <button
+              type="button"
+              className="inbox-btn primary"
+              disabled={busy}
+              onClick={() => onDecide("accept")}
+            >
+              {item.has_confirmed_ledger
+                ? "接受并升级假设台账"
+                : item.topic_id && item.source_channel === "call_commitment_verify"
+                  ? "确认知晓并查看核验面板"
+                  : item.topic_id && item.has_confirmed_ledger !== false
+                    ? "接受并升级假设台账"
+                    : "确认知晓"}
+            </button>
           ) : null}
-          {scOpen && scDiff.evidence_quotes && scDiff.evidence_quotes.length > 0 ? (
-            <ul className="inbox-quotes-list">
-              {scDiff.evidence_quotes.map((q, idx) => (
-                <li key={`sc-q-${idx}`} className="inbox-quote-item">
-                  <strong>{q.role}</strong> · {q.accession} [{q.start}:{q.end}]{" "}
-                  <a href={q.source_url} target="_blank" rel="noreferrer">
-                    SEC 原文 ↗
-                  </a>
-                  <blockquote>“{q.quote}”</blockquote>
-                </li>
-              ))}
-            </ul>
+          {!item.snapshot_id && item.review_state !== "dismissed_with_note" ? (
+            <button
+              type="button"
+              className="inbox-btn secondary"
+              disabled={busy}
+              onClick={() => setNoteOpen((v) => !v)}
+            >
+              保留原判断（记异议）
+            </button>
+          ) : null}
+          {item.review_state === "unread" ? (
+            <button
+              type="button"
+              className="inbox-btn ghost"
+              disabled={busy}
+              onClick={() => onDecide("mark_read")}
+            >
+              标为已读
+            </button>
+          ) : null}
+          <span className="grow" />
+          {item.topic_id ? (
+            <Link
+              className="inbox-link-btn" state={{ fromInbox: true }}
+              to={
+                item.snapshot_id
+                  ? `/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.snapshot_id)}`
+                  : (v3aAuditUrl ?? `/research/${encodeURIComponent(item.topic_id)}`)
+              }
+            >
+              {item.source_channel === "call_commitment_verify"
+                ? "查看核验面板 →"
+                : item.snapshot_id
+                  ? "查看对应对比快照 →"
+                  : "查看完整底稿 →"}
+            </Link>
           ) : null}
         </div>
-      ) : null}
-
-      {item.affected_pillars.length > 0 ? (
-        <div className="inbox-pillars">
-          {item.affected_pillars.map((p) => (
-            <span key={p} className="inbox-pillar-chip">
-              {PILLAR_LABELS[p] ?? p}
-            </span>
-          ))}
-        </div>
-      ) : null}
-
-      {item.skeptic_dissent ? (
-        <div className="skeptic-callout">
-          <strong>反方保留意见（Skeptic）：</strong>
-          <span>{item.skeptic_dissent}</span>
-        </div>
-      ) : null}
-
-      {quotes.length > 0 ? (
-        <div className="inbox-quotes-wrap">
-          <button
-            type="button"
-            className="inbox-link-btn"
-            onClick={() => setQuotesOpen((v) => !v)}
-          >
-            {quotesOpen ? "收起原文引文" : `查看原文引文（${quotes.length} 条）`}
-          </button>
-          {quotesOpen ? (
-            <ul className="inbox-quotes-list">
-              {quotes.map((q, idx) => (
-                <li key={`${q.source_id}-${idx}`} className="inbox-quote-item">
-                  <span className={`quote-verify ${q.verified ? "ok" : "warn"}`}>
-                    {q.verified ? "原文已核验" : "待核验"}
-                  </span>
-                  <blockquote>“{q.quotation}”</blockquote>
-                  {q.quote_context_warning ? (
-                    <div className="quote-warn-note">语境提示：{q.quote_context_warning}</div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-
-      {item.user_decision_note ? (
-        <div className="inbox-decision-note">我的复核备注：{item.user_decision_note}</div>
-      ) : null}
-
-      {noteOpen ? (
-        <div className="inbox-note-form">
-          <input
-            type="text"
-            className="inbox-input"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="填写保留原判断的原因或修订备注（可选）"
-          />
-          <button
-            type="button"
-            className="inbox-btn secondary"
-            disabled={busy}
-            onClick={() => {
-              onDecide("keep_original", note);
-              setNoteOpen(false);
-              setNote("");
-            }}
-          >
-            确认保留原判断
-          </button>
-          <button type="button" className="inbox-btn ghost" onClick={() => setNoteOpen(false)}>
-            取消
-          </button>
-        </div>
-      ) : null}
-
-      <div className="inbox-actions">
-        {!item.snapshot_id && item.review_state !== "accepted" ? (
-          <button
-            type="button"
-            className="inbox-btn primary"
-            disabled={busy}
-            onClick={() => onDecide("accept")}
-          >
-            {item.has_confirmed_ledger
-              ? "接受并升级假设台账"
-              : item.topic_id && item.source_channel === "call_commitment_verify"
-                ? "确认知晓并查看核验面板"
-                : item.topic_id && item.has_confirmed_ledger !== false
-                  ? "接受并升级假设台账"
-                  : "确认知晓"}
-          </button>
-        ) : null}
-        {!item.snapshot_id && item.review_state !== "dismissed_with_note" ? (
-          <button
-            type="button"
-            className="inbox-btn secondary"
-            disabled={busy}
-            onClick={() => setNoteOpen((v) => !v)}
-          >
-            保留原判断（记异议）
-          </button>
-        ) : null}
-        {item.review_state === "unread" ? (
-          <button
-            type="button"
-            className="inbox-btn ghost"
-            disabled={busy}
-            onClick={() => onDecide("mark_read")}
-          >
-            标为已读
-          </button>
-        ) : null}
-        <span className="grow" />
-        {item.topic_id ? (
-          <Link
-            className="inbox-link-btn"
-            to={
-              item.snapshot_id
-                ? `/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.snapshot_id)}`
-                : (v3aAuditUrl ?? `/research/${encodeURIComponent(item.topic_id)}`)
-            }
-          >
-            {item.source_channel === "call_commitment_verify"
-              ? "查看核验面板 →"
-              : item.snapshot_id
-                ? "查看对应对比快照 →"
-                : "查看完整底稿 →"}
-          </Link>
-        ) : null}
-      </div>
+      </details>
     </article>
   );
 }
 
 export function InboxPage() {
   const navigate = useNavigate();
-  const [stateFilter, setStateFilter] = useState("all");
-  const [impactFilter, setImpactFilter] = useState("all");
-  const [symbolFilter, setSymbolFilter] = useState("");
+  const memory = useInboxMemory();
+  const listRef = useRef<HTMLDivElement>(null);
+  const [stateFilter, setStateFilter] = useState(memory.current.state);
+  const [impactFilter, setImpactFilter] = useState(memory.current.impact);
+  const [symbolFilter, setSymbolFilter] = useState(memory.current.symbol);
+  const [manage, setManage] = useState(false);
+  const [filters, setFilters] = useState(false);
+  const filtered = stateFilter !== "all" || impactFilter !== "all" || Boolean(symbolFilter.trim());
   const [newSymbol, setNewSymbol] = useState("");
   const [activeSweepOp, setActiveSweepOp] = useState<string | null>(null);
   const v3aCheckedRef = useRef(false);
@@ -348,6 +365,16 @@ export function InboxPage() {
     symbol: symbolFilter,
   });
   const mutations = useRadarMutations();
+  const loaded = Boolean(inbox.data);
+  useLayoutEffect(() => {
+    const scroll = listRef.current?.closest(".tool-scroll");
+    if (!scroll || !loaded) return;
+    scroll.scrollTop = memory.current.top;
+    return () => { memory.current.top = scroll.scrollTop; };
+  }, [memory, loaded]);
+  useEffect(() => {
+    Object.assign(memory.current, { state: stateFilter, impact: impactFilter, symbol: symbolFilter });
+  }, [memory, stateFilter, impactFilter, symbolFilter]);
 
   // Opportunistic 30m-cooldown V3a delayed-10-Q check when visiting /inbox with active call_commitment_verify subscriptions
   useEffect(() => {
@@ -427,7 +454,7 @@ export function InboxPage() {
       {
         onSuccess: (op) => {
           setActiveSweepOp(op.operation_id);
-          showToast("已启动 P1-B 错峰巡检（先零成本快扫 L1，仅实质变化进 L2 优先队列）");
+          showToast("已开始检查最新披露，有重要变化时会加入收件箱。");
         },
         onError: (err) => showToast(describeError(err), { tone: "error" }),
       },
@@ -437,45 +464,48 @@ export function InboxPage() {
   const hasErrors = (health.data?.error_count ?? 0) > 0 || (health.data?.degraded_count ?? 0) > 0;
 
   return (
-    <main className="inbox-page">
+    <div className="inbox-page updates" ref={listRef}>
       <header className="inbox-header">
-        <div>
-          <h1 className="inbox-title">变化收件箱 & SEC 雷达</h1>
-          <p className="inbox-subtitle">
-            30 秒审阅实质 SEC 事件与财报增量变化；无变化保持安静，监控故障独立告警。
-          </p>
-        </div>
+        <h1 className="inbox-title">更新</h1>
         <div className="inbox-header-actions">
+          <button type="button" className="back-link" aria-expanded={filters} onClick={() => setFilters(!filters)}>筛选</button>
+          <button type="button" className="back-link" aria-expanded={manage} onClick={() => setManage(!manage)}>管理监控</button>
+        </div>
+      </header>
+      <section className={`radar-health-bar${hasErrors ? " has-warning" : ""}`} aria-label="监控健康状态">
+        {health.isError ? (
+          <div className="inline-error" role="alert">暂时无法读取监控状态，待复核数量未知。
+            <button className="btn" onClick={() => void health.refetch()}>重试</button>
+          </div>
+        ) : !health.data ? <span role="status">正在检查监控状态…</span> : (
+          <div className="radar-health-stats">
+            <span>正在跟踪 <strong>{health.data.enabled_subscriptions}</strong> 家公司</span>
+            <span>正常 {health.data.healthy_count}</span>
+            {health.data.degraded_count > 0 ? <span className="health-warn">部分降级 {health.data.degraded_count}</span> : null}
+            {health.data.error_count > 0 ? <span className="health-err">监控故障 {health.data.error_count}</span> : null}
+            <span>待复核 <strong>{health.data.unread_inbox_count}</strong></span>
+            {health.data.last_checked_at ? <span>最近检查 {formatDateTimeWithOffset(health.data.last_checked_at)}</span> : null}
+          </div>
+        )}
+      </section>
+
+      {subs.isError ? <div className="inline-error" role="alert">监控列表未能加载。<button className="btn" onClick={() => void subs.refetch()}>重试</button></div> : null}
+      {manage ? <div className="monitor-settings">
           <button
             type="button"
             className="inbox-btn primary"
             disabled={mutations.checkNow.isPending || Boolean(activeSweepOp)}
             onClick={handleCheckNow}
           >
-            {activeSweepOp ? "正在错峰巡检…" : "立即巡检 SEC"}
+            {activeSweepOp ? "正在检查…" : "检查最新披露"}
           </button>
-        </div>
-      </header>
-
-      <section className={`radar-health-bar${hasErrors ? " has-warning" : ""}`} aria-label="监控健康状态">
-        <div className="radar-health-stats">
-          <span>正在跟踪 <strong>{health.data?.enabled_subscriptions ?? 0}</strong> 家公司</span>
-          <span>正常 {health.data?.healthy_count ?? 0}</span>
-          {(health.data?.degraded_count ?? 0) > 0 ? (
-            <span className="health-warn">部分降级 {health.data?.degraded_count}</span>
-          ) : null}
-          {(health.data?.error_count ?? 0) > 0 ? (
-            <span className="health-err">监控故障 {health.data?.error_count}</span>
-          ) : null}
-          <span>待复核 <strong>{health.data?.unread_inbox_count ?? 0}</strong></span>
-        </div>
         <div className="radar-add-form">
           <input
             type="text"
             className="inbox-input"
             value={newSymbol}
             onChange={(e) => setNewSymbol(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") handleAddSub(); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) handleAddSub(); }}
             placeholder="输入美股代码或 CIK（如 NVDA）"
             aria-label="添加监控公司"
           />
@@ -488,8 +518,6 @@ export function InboxPage() {
             添加监控
           </button>
         </div>
-      </section>
-
       {(subs.data?.length ?? 0) > 0 ? (
         <section className="radar-subs-strip" aria-label="已订阅公司">
           {subs.data!.map((s) => (
@@ -519,7 +547,12 @@ export function InboxPage() {
         </section>
       ) : null}
 
-      <section className="inbox-filters" aria-label="筛选条件">
+      </div> : null}
+      {filtered ? <div className="filter-summary">
+        {[STATE_LABELS[stateFilter], IMPACT_LABELS[impactFilter], symbolFilter.trim()].filter(Boolean).join(" · ")}
+        <button className="link" onClick={() => { setStateFilter("all"); setImpactFilter("all"); setSymbolFilter(""); }}>清除筛选</button>
+      </div> : null}
+      {filters ? <section className="inbox-filters" aria-label="筛选条件">
         <select
           className="inbox-select"
           aria-label="复核状态"
@@ -552,14 +585,18 @@ export function InboxPage() {
           placeholder="按代码筛选（如 SMCI）"
           aria-label="按代码筛选"
         />
-      </section>
+      </section> : null}
 
       <section className="inbox-list" aria-label="变化条目">
         {inbox.isLoading ? <div className="inbox-empty">正在加载变化收件箱…</div> : null}
-        {inbox.isError ? <div className="inbox-empty">收件箱加载失败，请稍后重试。</div> : null}
-        {inbox.data && inbox.data.items.length === 0 ? (
+        {inbox.isError ? <div className="inbox-empty">收件箱加载失败。<button className="btn" onClick={() => void inbox.refetch()}>重新加载</button></div> : null}
+        {!inbox.isError && inbox.data && inbox.data.items.length === 0 ? (
           <div className="inbox-empty">
-            暂无符合条件的实质变化。开启公司雷达监控后，仅重大 SEC 事件与财报增量变化会进入此处。
+            {health.isError || subs.isError || hasErrors ? "当前列表为空，部分监控状态尚未核实。"
+              : !health.data ? "正在核对监控状态…"
+              : stateFilter !== "all" || impactFilter !== "all" || symbolFilter.trim() ? "没有符合当前筛选条件的记录。"
+              : !health.data.enabled_subscriptions ? "还没有开启监控。打开「管理监控」添加公司，跟踪后续披露。"
+              : "目前没有需要显示的变化。"}
           </div>
         ) : null}
         {inbox.data?.items.map((item) => (
@@ -602,6 +639,6 @@ export function InboxPage() {
           />
         ))}
       </section>
-    </main>
+    </div>
   );
 }

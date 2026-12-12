@@ -146,13 +146,13 @@ const item = {
         const switches = Number(initial !== target);
         if (switches)
           await page
-            .getByRole('link', { name: destination === 'research' ? '研究' : '更新', exact: true })
+            .getByRole('link', { name: destination === 'research' ? /^(新研究|研究)$/ : /^更新/ })
             .click();
         await page.waitForURL(`**${target}`);
         await (
           destination === 'research'
-            ? page.getByRole('heading', { name: '你想研究什么？' })
-            : page.getByRole('heading', { name: '变化收件箱 & SEC 雷达' })
+            ? page.getByRole('heading', { name: '今天想研究什么？' })
+            : page.getByRole('heading', { name: '更新' })
         ).waitFor();
         results.push({ name, strategy, initial, target, switches });
         if (out && name === 'important_update' && strategy === 'contextual')
@@ -161,7 +161,7 @@ const item = {
     }
     profile = { existing: true };
     await page.goto(root + '/research');
-    await page.getByRole('link', { name: '更新', exact: true }).click();
+    await page.getByRole('link', { name: /^更新/ }).click();
     await page.waitForURL('**/inbox');
     await page.goto(root + '/?landing=contextual');
     await page.waitForURL(/\/(research|inbox)$/);

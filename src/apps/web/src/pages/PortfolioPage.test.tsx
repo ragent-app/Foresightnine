@@ -131,13 +131,19 @@ describe("PortfolioPage", () => {
 
     await waitFor(() => expect(screen.getByTestId("factor-card-fac_cust2_capex")).toBeTruthy());
     expect(screen.getByTestId("factor-card-fac_cust2_capex").textContent).toContain("45%");
-    expect(screen.getByText("直接红灯暴露").parentElement?.textContent).toContain("30%");
+    expect(screen.getByText("重大风险持仓占比").parentElement?.textContent).toContain("30%");
 
     fireEvent.click(screen.getByRole("button", { name: /展开双端原文证据/ }));
     expect(screen.getByTestId("factor-evidence-fac_cust2_capex").textContent).toContain(
       "We use suppliers such as Alpha to produce our storage units.",
     );
 
+    expect(screen.queryByRole("button", { name: "保存组合版本" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "编辑名单" }));
+    fireEvent.click(screen.getByRole("button", { name: /添加标的/ }));
+    expect(screen.queryByLabelText("第 3 行权重")).toBeNull();
+    fireEvent.change(screen.getByLabelText("第 3 行持有状态"), { target: { value: "held" } });
+    expect(screen.getByLabelText("第 3 行权重")).toBeTruthy();
     // Save real portfolio with optimistic expected_version
     fireEvent.click(screen.getByRole("button", { name: "保存组合版本" }));
     await waitFor(() =>

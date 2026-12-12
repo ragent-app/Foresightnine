@@ -640,6 +640,10 @@ export function shortQuestion(question: string): string {
   return `${text.slice(0, TITLE_FALLBACK_CHARS).trimEnd()}…`;
 }
 
+export function fullTopicTitle(topic: ResearchTopic): string {
+  return topic.title?.trim() || topic.request.question?.trim() || topicTitle(topic);
+}
+
 export function topicTitle(topic: ResearchTopic): string {
   const named = topic.title?.trim();
   if (named) return named;

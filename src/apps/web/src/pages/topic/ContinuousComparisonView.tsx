@@ -1,3 +1,4 @@
+import { extent, MetricBar } from "../../ui/MetricBar";
 import { useState } from "react";
 import { ContinuousTaskTools } from "./ContinuousTaskTools";
 import {
@@ -17,10 +18,10 @@ import { showToast } from "../../ui/toast";
 import { describeError } from "../research/errors";
 
 const TIER_LABELS: Readonly<Record<RecommendationTier, { label: string; color: string }>> = {
-  prefer: { label: "优先考虑", color: "#0f766e" },
-  conditional: { label: "有条件考虑", color: "#b45309" },
-  low_appeal: { label: "吸引力较低", color: "#6b7280" },
-  needs_verification: { label: "待核实", color: "#dc2626" },
+  prefer: { label: "优先考虑", color: "var(--success)" },
+  conditional: { label: "有条件考虑", color: "var(--warning)" },
+  low_appeal: { label: "吸引力较低", color: "var(--on-variant)" },
+  needs_verification: { label: "待核实", color: "var(--error)" },
 };
 
 const PROPOSAL_STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -31,7 +32,7 @@ const PROPOSAL_STATUS_LABELS: Readonly<Record<string, string>> = {
 };
 
 const TRIGGER_LABELS: Readonly<Record<string, string>> = {
-  initial_t0: "初始对比 T0",
+  initial_t0: "首次研究",
   candidate_added: "新增标的",
   filing_update: "新披露增量更新",
   price_update: "股价更新",
@@ -218,6 +219,10 @@ export function ContinuousComparisonView({
     );
   };
 
+  const returnScale = extent(active.candidates.flatMap(candidate => [
+    baseScenario(candidate)?.total_return_pct, downsideScenario(candidate)?.total_return_pct,
+  ]));
+
   const handleExport = async () => {
     setExporting(true);
     try {
@@ -235,16 +240,19 @@ export function ContinuousComparisonView({
     <section
       className="continuous-comparison-panel"
       aria-label="持续研究多公司对比视图"
-      style={{
-        border: "1px solid var(--border, #e5e7eb)",
-        borderRadius: 12,
-        overflowWrap: "anywhere",
-        minWidth: 0,
-        padding: 16,
-        marginBottom: 16,
-        background: "var(--surface-elevated, rgba(255,255,255,0.03))",
-      }}
     >
+      {history.latest_check_status === "check_failed" ? (
+        <div
+          className="callout"
+          role="alert"
+          data-testid="check-failed-banner"
+          style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: "rgba(220,38,38,0.1)" }}
+        >
+          当前主题检查未完成（{history.latest_check_error || "原因未提供"}）。当前判断截至 {latest.as_of.slice(0, 10)}，缺失数据未当作新证据。
+          {history.last_successful_check_at ? `（最后成功核查：${history.last_successful_check_at}）` : ""}。
+        </div>
+      ) : null}
+
       <div
         style={{
           display: "flex",
@@ -255,9 +263,9 @@ export function ContinuousComparisonView({
           marginBottom: 12,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <strong style={{ fontSize: 15 }}>{valuation ? active.candidates.length === 1 ? "公司投资价值研究" : "多标的持仓期对比" : active.task?.goal === "facts" ? "披露事实核查" : "分红安全性研究"}</strong>
-          <span style={{ fontSize: 12, opacity: 0.8 }}>
+        <div className="decision-head">
+          <strong>{valuation ? active.candidates.length === 1 ? "公司投资价值研究" : "投资价值对比" : active.task?.goal === "facts" ? "披露事实核查" : "分红安全性研究"}</strong>
+          <span>
             {valuation ? `期限 ${active.horizon_months} 个月 · 计价 ${active.currency} · 情景排序 ${snapshotRanking(active)}` : active.question}
           </span>
           {active.is_simulated ? (
@@ -267,8 +275,8 @@ export function ContinuousComparisonView({
                 fontSize: 11,
                 padding: "2px 8px",
                 borderRadius: 999,
-                background: "#fef3c7",
-                color: "#92400e",
+                background: "var(--warning-t)",
+                color: "var(--warning)",
                 fontWeight: 600,
               }}
             >
@@ -276,12 +284,39 @@ export function ContinuousComparisonView({
             </span>
           ) : null}
           {active.reused_operating_research ? (
-            <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "#e0f2fe", color: "#075985" }}>
+            <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "var(--badge-blue-bg)", color: "var(--badge-blue-fg)" }}>
               复用已有经营研究
             </span>
           ) : null}
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", maxWidth: "100%" }}>
+        {valuation && active.candidates.length > 0 ? (
+          <div className="decision-summary">
+            <table aria-label="持有期情景回报对比">
+              <thead><tr><th>公司</th><th>参考价</th><th>基准回报</th><th>下行回报</th></tr></thead>
+              <tbody>
+                {active.candidates.map(candidate => {
+                  const anchor = candidate.reference_price;
+                  const stale = !isHistoricalPinned && history.source_checks?.some(row =>
+                    row.kind === "price" && row.symbol === candidate.symbol && row.status !== "ok");
+                  return <tr key={candidate.symbol}>
+                    <th>{candidate.symbol}<small>{TIER_LABELS[candidate.recommendation_tier].label}</small></th>
+                    <td>{metric(anchor?.price_usd, "$")}
+                      <small>{anchor?.is_simulated ? "模拟 " : stale ? "上次有效 " : ""}{anchor?.price_date}</small>
+                    </td>
+                    {[baseScenario(candidate), downsideScenario(candidate)].map((scenario, i) => (
+                      <td key={i}>
+                        <b>{metric(scenario?.total_return_pct, "", "%")}</b>
+                        <MetricBar raw={scenario?.total_return_pct} scale={returnScale} tone="signed" />
+                      </td>
+                    ))}
+                  </tr>;
+                })}
+              </tbody>
+            </table>
+            <p>回报按持有期情景估算，可能与实际表现不同。{active.comparability_warnings.length ? "公司间存在口径差异，请核对下方说明。" : ""}</p>
+          </div>
+        ) : null}
+        <div className="snapshot-actions">
           <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, maxWidth: "100%" }}>
             <span>快照版本</span>
             <select
@@ -308,7 +343,7 @@ export function ContinuousComparisonView({
           </label>
           <button
             type="button"
-            className="btn"
+            className="btn primary"
             disabled={checkNow.isPending || Boolean(active.task?.stop_reason)}
             onClick={handleCheckNow}
           >
@@ -364,7 +399,7 @@ export function ContinuousComparisonView({
             marginBottom: 12,
             padding: 10,
             borderRadius: 8,
-            border: "1px dashed var(--border, #d1d5db)",
+            background: "var(--warning-t)",
           }}
         >
           <strong style={{ fontSize: 12 }}>模拟调价试算（与真实证据隔离）：</strong>
@@ -411,25 +446,14 @@ export function ContinuousComparisonView({
       <ContinuousTaskTools key={active.snapshot_id} snapshot={active} history={history}
         current={!isHistoricalPinned && !active.is_simulated} sourceTitles={sourceTitles} onOpenEvidence={onOpenEvidence}
         onReturn={() => onSelectSnapshot(null)} />
-      {history.latest_check_status === "check_failed" ? (
-        <div
-          className="callout"
-          role="alert"
-          data-testid="check-failed-banner"
-          style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: "rgba(220,38,38,0.1)" }}
-        >
-          当前主题检查未完成（{history.latest_check_error || "原因未提供"}）。当前判断截至 {latest.as_of.slice(0, 10)}，缺失数据未当作新证据。
-          {history.last_successful_check_at ? `（最后成功核查：${history.last_successful_check_at}）` : ""}。
-        </div>
-      ) : null}
-
-      <div style={{ marginBottom: 12, fontSize: 13 }}>
+      <div className="proposal-count">
         {pendingCount > 0 ? (
           <a href="#snapshot-proposals">需要你的决定：{pendingCount} 项判断修改建议待确认。</a>
         ) : "当前快照没有待确认的判断修改建议。"}
       </div>
 
-      <div data-testid="snapshot-lineage" style={{ marginBottom: 12, fontSize: 13 }}>
+      <details key={"lineage-" + active.snapshot_id} open={isHistoricalPinned || active.is_simulated} className="lineage" data-testid="snapshot-lineage">
+        <summary>版本与比较基准</summary>
         <div><strong>当前查看：</strong>{snapshotLabel(active)}</div>
         <div>
           <strong>比较基准：</strong>
@@ -447,7 +471,7 @@ export function ContinuousComparisonView({
             ) : null}</>
             : "暂无可用的真实研究"}
         </div>
-      </div>
+      </details>
 
       {active.update_diff ? (
         <div
@@ -456,11 +480,11 @@ export function ContinuousComparisonView({
             marginBottom: 12,
             padding: 12,
             borderRadius: 8,
-            border: "1px solid var(--border, #d1d5db)",
+            background: "var(--s-low)",
           }}
         >
           <div style={{ fontWeight: 600, marginBottom: 4 }}>
-            更新摘要：{active.update_diff.explanation}
+            更新摘要
           </div>
           <div style={{ fontSize: 13, marginTop: 6 }}>
             {parent ? (
@@ -472,6 +496,9 @@ export function ContinuousComparisonView({
             {valuation ? <>{active.is_simulated ? "模拟" : ""}排序：{showScopeChange ? "可比范围变化" : (isHistoricalPinned ? active.update_diff.check_status : history.latest_check_status) === "check_failed" ? "核查未完成，详见各来源状态" : !active.update_diff.old_ranking.length || !active.update_diff.new_ranking.length ? "待核实" : active.update_diff.ranking_changed ? "已变化" : "维持"}
             {active.update_diff.old_ranking.length && active.update_diff.new_ranking.length ? `（${rankingText(active.update_diff.old_ranking_groups, active.update_diff.old_ranking)} → ${rankingText(active.update_diff.new_ranking_groups, active.update_diff.new_ranking)}）` : ""}</> : null}
           </div>
+          <details className="change-details">
+            <summary>查看变化依据与假设</summary>
+            <p>{active.update_diff.explanation}</p>
           {active.update_diff.metric_changes.length > 0 ? (
             <div style={{ fontSize: 12, marginTop: 6 }}>
               <strong>事实变化</strong>
@@ -493,11 +520,6 @@ export function ContinuousComparisonView({
               沿用上期经营资料的公司：{active.update_diff.reused_symbols.join("、")}
             </div>
           ) : null}
-          {active.update_diff.report_period_mismatch_notes.map((note, idx) => (
-            <div key={idx} style={{ fontSize: 12, color: "#b45309", marginTop: 4 }}>
-              ⚠ {note}
-            </div>
-          ))}
           {active.update_diff.dual_price_decompositions.length > 0 ? (
             <div style={{ fontSize: 12, marginTop: 6 }}>
               经营资料和股价变化对基准情景回报的影响（pp 为百分点）：
@@ -510,13 +532,19 @@ export function ContinuousComparisonView({
               ))}
             </div>
           ) : null}
+          </details>
+          {active.update_diff.report_period_mismatch_notes.map((note, idx) => (
+            <div key={idx} style={{ fontSize: 12, color: "var(--warning)", marginTop: 4 }}>
+              ⚠ {note}
+            </div>
+          ))}
         </div>
       ) : null}
 
       {active.comparability_warnings.length > 0 ? (
-        <div style={{ fontSize: 12, color: "#b45309", marginBottom: 10 }}>
+        <div style={{ fontSize: 12, color: "var(--warning)", marginBottom: 10 }}>
           {active.comparability_warnings.filter((w) => !active.update_diff?.report_period_mismatch_notes.includes(w)).map((w, idx) => (
-            <div key={idx}>⚠ {w}</div>
+            <div key={idx}>⚠ {w.replaceAll("bank_total_return_v1", "银行总回报模型").replaceAll("corp_fcf_total_return_v1", "企业自由现金流模型")}</div>
           ))}
         </div>
       ) : null}
@@ -551,9 +579,7 @@ export function ContinuousComparisonView({
               key={cand.symbol}
               data-testid={`candidate-card-${cand.symbol}`}
               style={{
-                border: "1px solid var(--border, #e5e7eb)",
-                borderRadius: 10,
-                padding: 12,
+                padding: "16px 0",
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6 }}>
@@ -568,7 +594,7 @@ export function ContinuousComparisonView({
                         padding: "1px 6px",
                         borderRadius: 999,
                         background: heldPos.is_watchlist ? "rgba(59,130,246,0.12)" : "rgba(16,185,129,0.14)",
-                        color: heldPos.is_watchlist ? "#1d4ed8" : "#047857",
+                        color: heldPos.is_watchlist ? "var(--counter)" : "var(--success)",
                         fontWeight: 600,
                       }}
                     >
@@ -579,7 +605,7 @@ export function ContinuousComparisonView({
                 </div>
               </div>
               {heldPos?.holding_thesis ? (
-                <div style={{ fontSize: 12, color: "#047857", marginBottom: 4 }}>
+                <div style={{ fontSize: 12, color: "var(--success)", marginBottom: 4 }}>
                   我的持有理由：{heldPos.holding_thesis}
                 </div>
               ) : null}
@@ -597,7 +623,7 @@ export function ContinuousComparisonView({
                   <> · <a href={filingIndexUrl(cand.cik, cand.fact_bundle.accession)!} target="_blank" rel="noopener noreferrer">SEC 披露目录</a></>
                 ) : null}
                 {cand.reused_from_snapshot_id ? (
-                  <span style={{ marginLeft: 6, color: "#0369a1" }}>
+                  <span style={{ marginLeft: 6, color: "var(--counter)" }}>
                     [沿用 {cand.reused_from_snapshot_id.slice(0, 10)}]
                   </span>
                 ) : null}
@@ -659,7 +685,7 @@ export function ContinuousComparisonView({
                   {dSc ? `，下行情景 ${dSc.total_return_pct}%` : ""}）
                 </div>
               ) : (
-                <div style={{ fontSize: 12, color: "#dc2626", marginBottom: 6 }}>
+                <div style={{ fontSize: 12, color: "var(--error)", marginBottom: 6 }}>
                   待补齐输入：{cand.missing_inputs.join("、") || "参考价/情景参数"}
                 </div>
               )}
@@ -730,7 +756,7 @@ export function ContinuousComparisonView({
       ) : null}
 
       {active.pending_proposals.length > 0 ? (
-        <div id="snapshot-proposals" style={{ marginTop: 12, paddingTop: 10, borderTop: "1px dashed var(--border, #d1d5db)" }}>
+        <div id="snapshot-proposals" style={{ marginTop: 12, paddingTop: 10 }}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>判断修改建议</div>
           {active.pending_proposals.map((prop) => (
             <div
@@ -739,7 +765,7 @@ export function ContinuousComparisonView({
               style={{
                 padding: 10,
                 borderRadius: 8,
-                border: "1px solid var(--border, #e5e7eb)",
+                background: "var(--s-low)",
                 marginBottom: 8,
               }}
             >

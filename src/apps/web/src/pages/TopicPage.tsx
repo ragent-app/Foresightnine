@@ -1,6 +1,7 @@
+import { CalculationPanel } from "./topic/CalculationPanel";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { Link, useBlocker, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { formatQuoteLocationBadge, type GroundedQuoteRef } from "../api/callVerification";
 import {
   getEarningsDossier,
@@ -17,7 +18,7 @@ import type { AvailableVersionSource, CreatedSource, ResearchInstruction } from 
 import { gapText } from "../lib/copy";
 import { saveJson } from "../lib/download";
 import { displayTurnNumber, formatDateTimeWithOffset } from "../lib/format";
-import { buildCitationIndex, claimRole, reviewEditsAfter, suggestionsFor, topicTitle, versionWithTurn, type AnswerTab } from "../lib/research";
+import { buildCitationIndex, claimRole, reviewEditsAfter, suggestionsFor, fullTopicTitle, topicTitle, versionWithTurn, type AnswerTab } from "../lib/research";
 import { buildVersionInput, draftProblem, isDirty, type ReviewDraft } from "../lib/review";
 import { ineligibility, INELIGIBLE_TEXT } from "../lib/sources";
 import { useLayout } from "../ui/AppLayout";
@@ -245,6 +246,7 @@ function parseInspectLocation(location?: string | null): readonly [number, numbe
 
 export function TopicPage() {
   const { topicId = "" } = useParams();
+  const { state: navigationState } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const callAuditDeepLink = searchParams.get("panel") === "call-audit";
   const selectedSnapshotId = searchParams.get("snapshot");
@@ -273,10 +275,10 @@ export function TopicPage() {
           else next.delete("snapshot");
           return next;
         },
-        { replace: true },
+        { replace: true, state: navigationState },
       );
     },
-    [setSearchParams],
+    [setSearchParams, navigationState],
   );
   const [attachedTrigger, setAttachedTrigger] = useState<AttachedSourceTrigger | null>(null);
   const topicIdRef = useRef(topicId);
@@ -1138,7 +1140,7 @@ export function TopicPage() {
   };
 
 
-  const title = topic ? topicTitle(topic) : "";
+  const title = topic ? fullTopicTitle(topic) : "";
   // The origin may have been deleted since; then it is named generically.
   const forkOrigin = topic?.forked_from ? topicList.data?.find((item) => item.topic_id === topic.forked_from!.topic_id) : undefined;
   const forkOriginTitle = forkOrigin ? topicTitle(forkOrigin) : "原研究";
@@ -1375,6 +1377,12 @@ export function TopicPage() {
     ...(focus ? [{ key: "focus", label: `深挖引用 ${focus.n}`, removeLabel: "移除深挖", onRemove: () => setFocus(null) }] : []),
     ...optionTokens(options, setOptions),
   ];
+  const records = [
+    { tab: "claims", count: version?.content.claims?.length, label: "条判断" },
+    { tab: "sources", count: version?.source_ids?.length, label: "份资料" },
+    { tab: "numbers", count: version?.content.calculations?.length, label: "项计算" },
+  ] as const;
+  const availableRecords = records.filter(record => record.count);
   const suggestions = view && !locked && !pinnedSnapshotId ? suggestionsFor(content) : [];
 
   if (topicQuery.isError && topicQuery.error instanceof ApiError && topicQuery.error.status === 404) {
@@ -1415,10 +1423,10 @@ export function TopicPage() {
 
   return (
     <>
-      <Toolbar title={title} scrolled={scrolled}>
+      <Toolbar detail title={title} scrolled={scrolled}>
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn record-trigger"
           aria-label="研究记录"
           title="研究记录"
           aria-pressed={panel?.kind === "record"}
@@ -1456,6 +1464,7 @@ export function TopicPage() {
           ) : (
             <TopicContext.Provider value={view}>
               <header className="large-title">
+
                 {renaming && topic ? (
                   <TitleEditor
                     initial={title}
@@ -1482,6 +1491,13 @@ export function TopicPage() {
                     ) : null}
                     {topic!.request.as_of ? <span>数据截止 {formatDateTimeWithOffset(topic!.request.as_of)}</span> : null}
                     {dirty ? <button type="button" className="link meta-link unsaved" onClick={() => setPanel({ kind: "review" })}>有未保存的修改</button> : null}
+                  </div>
+                ) : null}
+                {!pinnedSnapshotId && !turns.length && availableRecords.length > 0 ? (
+                  <div className="record-links">
+                    {availableRecords.map(({ tab, count, label }) => (
+                      <button key={tab} className="link" onClick={() => setPanel({ kind: "record", tab })}>{count} {label}</button>
+                    ))}
                   </div>
                 ) : null}
               </header>
@@ -1768,6 +1784,7 @@ export function TopicPage() {
               />
             </div>
           </div>
+          {panel?.kind === "calculation" ? <CalculationPanel turnId={panel.turnId} calculationId={panel.calculationId} onClose={() => setPanel(null)} /> : null}
           {panel?.kind === "record" ? (
             <RecordPanel
               tab={panel.tab}

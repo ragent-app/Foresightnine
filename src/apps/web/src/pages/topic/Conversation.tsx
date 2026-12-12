@@ -224,8 +224,10 @@ function StatLine({ calculations, turnId }: { calculations: readonly ResearchV2.
       {calculations.map((calc) => {
         const quantity = formatQuantity(calc.value, calc.unit, calc.currency);
         return (
-          <button key={calc.calculation_id} type="button" className="stat" onClick={() => view.openPanel({ kind: "record", tab: "numbers", turnKey: turnId })}>
-            <b>{quantity.value}{quantity.unit ? <small> {quantity.unit}</small> : null}</b>
+          <button key={calc.calculation_id} type="button" className="stat" onClick={() => view.openPanel({ kind: "calculation", turnId, calculationId: calc.calculation_id })}>
+            {calc.legacy_unit_warning || calc.result_status === "mismatch" ?
+              <b className="metric-warning">待复核</b> :
+              <b>{quantity.value}{quantity.unit ? <small> {quantity.unit}</small> : null}</b>}
             <span title={calculationTitle(calc)}>
               <span className="stat-name">{statCaption(calc).name}</span>
               {statCaption(calc).when ? <span className="stat-when">{statCaption(calc).when}</span> : null}
@@ -426,7 +428,15 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
             <MarkdownContent content={lead} variant="report" />
           </div>
         ) : null}
-        <StatLine calculations={keyCalculations(items.calculations, reportText || null)} turnId={turn.turn_id} />
+        {!inlineTableIds.size && !trailingTables.length && !/^\s*\|.+\|/m.test(reportText) ?
+          <StatLine calculations={keyCalculations(items.calculations, reportText || null)} turnId={turn.turn_id} /> : null}
+        {items.calculations.length ? <div className="check-numbers">
+          <button type="button" className="back-link" onClick={() => view.openPanel({ kind: "calculation", turnId: turn.turn_id })}>
+            查看计算与原文 <Icon name="chev" size={15} />
+          </button>
+          {items.calculations.some(calc => calc.legacy_unit_warning || calc.result_status === "mismatch") ?
+            <span className="flag">部分计算待复核</span> : null}
+        </div> : null}
         {rest ? (
           <div className="report">
             <MarkdownContent

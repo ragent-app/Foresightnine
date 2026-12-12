@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AdminKeysPage } from "./AdminKeysPage";
@@ -10,7 +11,7 @@ describe("AdminKeysPage", () => {
     storeSession();
     const fetchMock = vi.fn(async () => jsonResponse({ enabled: true, eligible: false, passphrase_required: false, elevated: false, expires_at: null }));
     vi.stubGlobal("fetch", fetchMock);
-    render(<AdminKeysPage />);
+    render(<MemoryRouter><AdminKeysPage /></MemoryRouter>);
     expect(await screen.findByText(/无权访问此页面/)).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Exa")).toBeNull();
@@ -28,7 +29,7 @@ describe("AdminKeysPage", () => {
       return jsonResponse({}, { status: 404 });
     });
     vi.stubGlobal("fetch", fetchMock);
-    render(<AdminKeysPage />);
+    render(<MemoryRouter><AdminKeysPage /></MemoryRouter>);
     fireEvent.change(await screen.findByLabelText(/管理员口令/), { target: { value: "passphrase" } });
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/v1/admin/keys"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: /验证/ }));

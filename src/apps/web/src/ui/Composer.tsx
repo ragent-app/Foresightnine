@@ -14,6 +14,9 @@ export interface ComposerHandle {
 }
 
 interface ComposerProps {
+  controls?: ReactNode;
+  controlsOpen?: boolean;
+  children?: ReactNode;
   variant: "home" | "dock";
   value: string;
   onChange: (value: string) => void;
@@ -37,7 +40,7 @@ interface ComposerProps {
   stopping?: boolean;
 }
 
-const MAX_HEIGHT = 200;
+const MAX_HEIGHT = 144;
 
 /**
  * The composer grows with input; Enter sends and Shift+Enter inserts a newline.
@@ -70,6 +73,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`;
   }, [value]);
 
+  const [focused, setFocused] = useState(false);
+  const expanded = focused || props.controlsOpen || Boolean(value || tokens.length || error || props.children);
   const ready = canSubmit && !disabled && !busy;
   const submit = () => {
     if (ready) onSubmit();
@@ -98,6 +103,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const textarea = (
     <textarea
       ref={textareaRef}
+      onFocus={() => setFocused(true)}
       rows={1}
       value={value}
       disabled={disabled}
@@ -114,32 +120,27 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   );
 
   return (
-    <div className={`composer glass${dragging ? " dragover" : ""}`} {...dropHandlers}>
+    <div
+      onBlur={event => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+      className={`composer composer-${variant}${expanded ? " expanded" : ""}${focused ? " typing" : ""}${dragging ? " dragover" : ""}`}
+      {...dropHandlers}
+    >
       {tokens.length > 0 ? (
         <div className="tokens">
           {tokens.map((token) => <Token key={token.key} label={token.label} removeLabel={token.removeLabel} onRemove={token.onRemove} />)}
         </div>
       ) : null}
-      {variant === "home" ? (
-        <>
-          {textarea}
-          <div className="bar">
-            {addButton}
-            <span className="grow" />
-            {settingsButton}
-            {stopButton}
-          {sendButton}
-          </div>
-        </>
-      ) : (
-        <div className="bar">
-          {addButton}
-          {textarea}
-          {settingsButton}
-          {stopButton}
-          {sendButton}
-        </div>
-      )}
+      {textarea}
+      {props.children}
+      <div className="bar">
+        {addButton}
+        <div className="mode-control">{props.controls ?? settingsButton}</div>
+        <span className="grow" />
+        {stopButton}
+        {sendButton}
+      </div>
       {error ? <div className="error" role="alert">{error}</div> : null}
     </div>
   );

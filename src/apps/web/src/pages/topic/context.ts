@@ -11,6 +11,7 @@ export interface LiveStreamStore {
 }
 
 export type PanelState =
+  | { kind: "calculation"; turnId: string; calculationId?: string }
   | { kind: "record"; tab: AnswerTab; turnKey?: string }
   | { kind: "reader"; sourceId: string; range: readonly [number, number] | null; locBadge?: string | null }
   | { kind: "settings" }

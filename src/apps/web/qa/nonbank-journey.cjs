@@ -63,10 +63,13 @@ fs.mkdirSync(output, { recursive: true, mode: 0o700 });
     await page.getByLabel('密码').fill('local-test-password-only!');
     await page.getByRole('button', { name: '注册' }).click();
     await page.waitForURL('**/research');
-    await page.getByText('多股并排对比与持续追踪').click();
-    await page.getByLabel('输入 2–6 个美股代码（逗号/空格分隔）').fill(symbols.join(', '));
-    assert.equal(await page.getByLabel('自动开启 SEC 新披露与价格翻转追踪').isChecked(), false);
-    await page.getByRole('button', { name: '生成多公司对比并进入工作台' }).click();
+    await page.getByLabel('研究问题', { exact: true }).focus();
+    await page.getByRole('button', { name: '研究方式' }).click();
+    await page.getByRole('menuitem', { name: '多股研究' }).click();
+    await page.getByLabel('输入 1–6 个美股代码').fill(symbols.join(', '));
+    assert.equal(await page.getByLabel('持续追踪这些公司的披露与价格变化').isChecked(), false);
+    await page.getByRole('button', { name: '应用' }).click();
+    await page.getByRole('button', { name: '开始研究' }).click();
     await page.getByRole('button', { name: '开启持续跟踪', exact: true }).waitFor({ timeout });
     for (const symbol of symbols) await page.getByTestId(`candidate-card-${symbol}`).waitFor();
     await expandEvidence('T0');
@@ -103,7 +106,7 @@ fs.mkdirSync(output, { recursive: true, mode: 0o700 });
       }
     }
     await page.goto(root + '/inbox');
-    await page.getByRole('heading', { name: '变化收件箱 & SEC 雷达' }).waitFor();
+    await page.getByRole('heading', { name: '更新' }).waitFor();
     check('update inbox item exists', Boolean(update.data.inbox_item_id));
     await capture('inbox');
     await Promise.all(pending);
@@ -113,6 +116,7 @@ fs.mkdirSync(output, { recursive: true, mode: 0o700 });
     if (update.data.inbox_item_id && t1Snapshot?.snapshot_id) {
       const expected = `/research/${encodeURIComponent(initial.data.topic.topic_id)}?snapshot=${encodeURIComponent(t1Snapshot.snapshot_id)}`;
       const link = page.locator('a.inbox-link-btn').filter({ hasText: '查看对应对比快照' }).and(page.locator(`a[href="${expected}"]`));
+      await link.locator('xpath=ancestor::details/summary').click();
       await link.waitFor({ timeout });
       check('inbox links to T1', (await link.getAttribute('href')) === expected);
       await link.click();

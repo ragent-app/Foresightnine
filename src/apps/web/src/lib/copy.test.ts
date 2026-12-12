@@ -85,7 +85,9 @@ describe("labels", () => {
     expect(turnReasonLabel("boom")).toBe("模型服务返回错误（boom）");
   });
   it("labels recovery reasons", () => {
-    expect(Object.keys(RECOVERY_REASON_LABEL)).toHaveLength(9);
+    expect(Object.keys(RECOVERY_REASON_LABEL)).toHaveLength(11);
+    expect(recoveryReasonLabel("repeated_interruption_no_progress")).toMatch(/中断.*保存/);
+    expect(recoveryReasonLabel("replaced_turn_run")).toMatch(/原来的回答保持不变/);
     expect(recoveryReasonLabel("budget_exhausted")).toBe("预算已用完");
     const repeated = recoveryReasonLabel("repeated_truncation");
     expect(repeated).toBe(RECOVERY_REASON_LABEL["repeated_truncation"]);

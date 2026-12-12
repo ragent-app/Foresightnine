@@ -1,3 +1,4 @@
+import { Github, BookOpen } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -55,6 +56,29 @@ function LocalAccount() {
   );
 }
 
+function ExampleReport() {
+  return (
+    <section className="sample-report" aria-label="示例研究报告">
+      <div><BookOpen size={17} /> 示例报告 · 虚构数据</div>
+      <h2>收入增长 20%，营业利润率却下降了</h2>
+      <p>星河科技营业利润增长 8%，落后于收入增速。</p>
+      <dl className="sample-metrics">
+        <div><dt>本年营业利润率</dt><dd>18.0%</dd></div>
+        <div><dt>上年营业利润率</dt><dd>20.0%</dd></div>
+        <div><dt>同比变化</dt><dd>−2.0 <small>个百分点</small></dd></div>
+      </dl>
+      <p className="sample-gap">待复核 · 缺少成本明细，利润率能否恢复仍待确认。</p>
+      <details>
+        <summary>查看依据与计算</summary>
+        <p>示例年报摘录（虚构）</p>
+        <blockquote>本年营业收入 1,200 万元，营业利润 216 万元。上年分别为 1,000 万元和 200 万元。</blockquote>
+        <p>收入增长率 = 1,200 ÷ 1,000 − 1 = 20%<br />本年营业利润率 = 216 ÷ 1,200 = 18%</p>
+        <p>营业利润增长率 = 216 ÷ 200 − 1 = 8%<br />上年营业利润率 = 200 ÷ 1,000 = 20%</p>
+      </details>
+    </section>
+  );
+}
+
 /** Spec §4.1. Only providers the backend reports as enabled are offered. */
 export function LoginPage() {
   const [params] = useSearchParams();
@@ -65,22 +89,27 @@ export function LoginPage() {
 
   return (
     <div className="login-wrap" data-page="LoginPage">
-      <main className="login glass">
-        <span className="brand-mark lg" aria-hidden="true">F9</span>
-        <h1 className="heading">登录 ForesightNine</h1>
-        <p className="lede">比较关注公司的投资价值，跟踪影响判断的新证据。</p>
+      <div className="login-layout">
+      <main className="login">
+        <div className="login-brand"><span className="brand-mark lg" aria-hidden="true" />ForesightNine</div>
+        <h1 className="heading">登录研究工作台</h1>
+        <p className="lede">从一个问题开始，无需先填写持仓。</p>
         {params.get("oauth") === "failed" ? <div className="banner" role="alert">登录没有完成，请重试。</div> : null}
-        {providers.isError ? <div className="banner warn" role="status">暂时无法读取登录方式，请稍后刷新。</div> : null}
+        {providers.isLoading ? <span role="status">正在读取登录方式…</span> : null}
+        {providers.isError ? <div className="banner warn" role="status">暂时无法读取登录方式。<button className="link" onClick={() => void providers.refetch()}>重试</button></div> : null}
         {enabled.map((provider, index) => (
           <button key={provider} type="button" className={`btn lg block${index === 0 ? " primary" : ""}`} onClick={() => startOAuth(provider)}>
+            {provider === "github" ? <Github size={19} aria-hidden="true" /> : <b aria-hidden="true" className="google-mark">G</b>}
             {PROVIDER_LABEL[provider]}
           </button>
         ))}
         {oauthReady && providers.isSuccess && enabled.length === 0 && !local ? <p className="meta">当前没有可用的登录方式。</p> : null}
         {!oauthReady && !local ? <p className="meta">这个环境没有配置登录方式。</p> : null}
         {local ? <LocalAccount /> : null}
+        <details className="login-example"><summary>查看示例报告</summary><ExampleReport /></details>
         <p className="meta legal"><a href="/privacy.html">隐私政策</a> · <a href="/delete-account.html">删除账户说明</a></p>
       </main>
+      </div>
     </div>
   );
 }

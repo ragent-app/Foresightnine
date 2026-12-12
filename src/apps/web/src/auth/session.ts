@@ -13,6 +13,7 @@ export interface Session {
 
 export type SessionChangeReason = "signed_in" | "signed_out" | "expired" | "deleted";
 
+export const HOME_DRAFT_KEY = "foresightnine.web.research-draft.v1";
 export const SESSION_STORAGE_KEY = "foresightnine.web.session.v2";
 export const SESSION_CHANGED_EVENT = "foresightnine:session-changed";
 
@@ -76,6 +77,7 @@ function readRaw(): string | null {
 function removeRaw(): void {
   try {
     sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    sessionStorage.removeItem(HOME_DRAFT_KEY);
   } catch {
     // Storage unavailable: behaves as no session.
   }

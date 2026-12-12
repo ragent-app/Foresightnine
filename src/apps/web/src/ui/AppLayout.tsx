@@ -1,12 +1,20 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useRef, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useSession } from "../auth/session";
 import { rememberSection } from "../app/landing";
 import { MEDIA, useMedia } from "./media";
+import { WorkspaceNav } from "./WorkspaceNav";
 import { Sidebar } from "./Sidebar";
 import { Toasts } from "./toast";
 
 const SIDE_KEY = "foresightnine.web.sidebar.v1";
+
+const emptyInbox = () => ({ state: "all", impact: "all", symbol: "", top: 0, expanded: new Set<string>() });
+const InboxMemory = createContext<React.MutableRefObject<ReturnType<typeof emptyInbox>> | null>(null);
+export function useInboxMemory() {
+  const local = useRef(emptyInbox());
+  return useContext(InboxMemory) ?? local;
+}
 
 interface LayoutState {
   /** Sidebar collapsed on wide screens. */
@@ -31,6 +39,12 @@ function readCollapsed(): boolean {
 }
 
 export function AppLayout({ children }: { children: ReactNode }) {
+  const session = useSession();
+  return <Workspace key={session?.account.account_id}>{children}</Workspace>;
+}
+
+function Workspace({ children }: { children: ReactNode }) {
+  const inbox = useRef(emptyInbox());
   const wide = useMedia(MEDIA.wide);
   const inspector = useMedia(MEDIA.inspector);
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -39,7 +53,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
   const session = useSession();
 
-  useEffect(() => setDrawerOpen(false), [location.pathname, wide]);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  useEffect(closeDrawer, [location.key, wide, closeDrawer]);
 
   const toggleSide = useCallback(() => {
     if (!wide) {
@@ -63,6 +78,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   if (panelOpen && inspector) classes.push("with-panel");
 
   return (
+    <InboxMemory.Provider value={inbox}>
     <LayoutContext.Provider value={value}>
       <div className={classes.join(" ")} data-layout="app" onClickCapture={(event) => {
         if (!session || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -71,11 +87,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
         if (link.pathname === "/research") rememberSection(session.account.account_id, "research");
         if (link.pathname === "/inbox") rememberSection(session.account.account_id, "updates");
       }}>
-        {!wide && drawerOpen ? <div className="side-scrim" onClick={() => setDrawerOpen(false)} aria-hidden="true" /> : null}
-        <Sidebar drawer={!wide} open={wide ? !collapsed : drawerOpen} onClose={() => setDrawerOpen(false)} onToggle={toggleSide} />
+        {!wide && drawerOpen ? <div className="side-scrim" onClick={closeDrawer} aria-hidden="true" /> : null}
+        <Sidebar drawer={!wide} open={wide ? !collapsed : drawerOpen} onClose={closeDrawer} onToggle={toggleSide} />
         <main className="main">{location.state?.landingNotice ? <div className="banner warn" role="status">更新状态暂不完整，已按上次使用的栏目进入。你可以继续研究或查看更新。</div> : null}{children}</main>
+        {!wide && !location.pathname.startsWith("/research/") ? <WorkspaceNav mobile /> : null}
         <Toasts />
       </div>
     </LayoutContext.Provider>
+    </InboxMemory.Provider>
   );
 }

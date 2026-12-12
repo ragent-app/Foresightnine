@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { MetricBar } from "../ui/MetricBar";
+import { localInputToIso } from "./research/options";
+import { formatDateTimeWithOffset } from "../lib/format";
+import { useState } from "react";
 import {
   usePortfolio,
   usePortfolioExposure,
@@ -68,7 +70,11 @@ export function PortfolioPage() {
   const saveMutation = useSavePortfolio();
   const scanMutation = useScanSupplyChain();
 
-  useEffect(() => {
+  const [editing, setEditing] = useState(false);
+  const [editVersion, setEditVersion] = useState<number | null>(null);
+  const beginEdit = () => {
+    setEditing(true);
+    setEditVersion(portfolioQuery.data?.version ?? null);
     const snap = portfolioQuery.data;
     if (!snap) {
       setDrafts([newDraftRow()]);
@@ -90,7 +96,7 @@ export function PortfolioPage() {
           )
         : [newDraftRow()],
     );
-  }, [portfolioQuery.data, mode]);
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,21 +114,22 @@ export function PortfolioPage() {
           holding_thesis: r.holding_thesis.trim() || null,
         };
       });
-    const curVer = portfolioQuery.data?.version ?? null;
+    if (!editing || saveMutation.isPending) return;
     saveMutation.mutate(
       {
         mode,
-        expected_version: curVer,
+        expected_version: editVersion,
         positions: cleaned,
         auto_watch: mode === "real" ? autoWatch : false,
       },
       {
         onSuccess: (saved) => {
+          setEditing(false);
           showToast(`已保存${mode === "real" ? "实盘" : "模拟"}组合 v${saved.version}`);
         },
         onError: (err) => {
           if (err instanceof ApiError && err.status === 409) {
-            showToast("组合版本已更新，请刷新后重试保存。", { tone: "error" });
+            showToast("组合版本已变化。已保留你的输入，请核对后重新编辑最新版本。", { tone: "error" });
             void portfolioQuery.refetch();
             return;
           }
@@ -159,15 +166,18 @@ export function PortfolioPage() {
     );
   };
 
-  const exp = exposureQuery.data;
+  const exp = exposureQuery.isError ? undefined : exposureQuery.data;
+  const hasPortfolio = Boolean(portfolioQuery.data?.positions.length);
+  const showRisk = Boolean(exp?.has_snapshot && (hasPortfolio || appliedAsOf));
+  const unavailable = portfolioQuery.isPending || portfolioQuery.isError;
 
   return (
-    <main className="inbox-page" style={{ maxWidth: 1080, margin: "0 auto", padding: "24px 20px" }}>
-      <header style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+    <div className="inbox-page assets-page">
+      <header className="inbox-header">
         <div>
-          <h1 style={{ margin: 0, fontSize: 22 }}>资产与风险暴露（V5 供应链读穿）</h1>
-          <p style={{ margin: "4px 0 0", fontSize: 13, opacity: 0.8 }}>
-            选择自选或已持有；已持有可暂不填写权重，0 表示显式零仓位，基于可核验 SEC 证据复算直接红灯与共同客户支出因子敞口。
+          <h1>我的资产</h1>
+          <p>
+            管理关注公司和持仓，了解共同客户与供应链风险。
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }} role="group" aria-label="组合账户模式">
@@ -175,6 +185,7 @@ export function PortfolioPage() {
             type="button"
             className={mode === "real" ? "btn primary" : "btn"}
             aria-pressed={mode === "real"}
+            disabled={editing}
             onClick={() => setMode("real")}
           >
             实盘组合
@@ -183,13 +194,11 @@ export function PortfolioPage() {
             type="button"
             className={mode === "simulation" ? "btn primary" : "btn"}
             aria-pressed={mode === "simulation"}
+            disabled={editing}
             onClick={() => setMode("simulation")}
           >
             模拟演练（已隔离）
           </button>
-          <Link className="btn" to="/inbox">
-            查看变化收件箱
-          </Link>
         </div>
       </header>
 
@@ -198,91 +207,38 @@ export function PortfolioPage() {
           className="callout"
           role="status"
           data-testid="simulation-mode-banner"
-          style={{ marginBottom: 14, padding: 10, borderRadius: 8, background: "rgba(245,158,11,0.12)" }}
+          style={{ marginBottom: 14, padding: 10, borderRadius: 8, background: "var(--warning-t)" }}
         >
           当前处于「模拟演练」组合模式：权重变更与试算严格与真实证据和变化收件箱隔离，不会触发真实监控告警。
         </div>
       ) : null}
 
-      <section
-        aria-label="组合暴露汇总"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-          gap: 10,
-          marginBottom: 18,
-        }}
-      >
-        {[
-          { label: "已配置仓位", val: `${exp?.input_weight_pct ?? portfolioQuery.data?.input_weight_pct ?? "0"}%` },
-          { label: "已知权重的剩余比例", val: `${exp?.unallocated_pct ?? portfolioQuery.data?.unallocated_pct ?? "100"}%` },
-          { label: "已核验覆盖", val: `${exp?.checked_pct ?? "0"}%` },
-          { label: "未核验 / 缺口", val: `${exp?.unknown_pct ?? "0"}%` },
-          { label: "直接红灯暴露", val: `${exp?.red_flag_pct ?? "0"}%`, warn: Number(exp?.red_flag_pct ?? 0) > 0 },
-        ].map((kpi) => (
-          <div
-            key={kpi.label}
-            style={{
-              padding: 12,
-              borderRadius: 10,
-              border: "1px solid var(--border, #e5e7eb)",
-            }}
-          >
-            <div style={{ fontSize: 12, opacity: 0.75 }}>{kpi.label}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4, color: kpi.warn ? "#dc2626" : "inherit" }}>
-              {kpi.val}
-            </div>
-          </div>
-        ))}
-      </section>
-
-      {portfolioQuery.data?.positions.some((p) => !p.is_watchlist && p.weight_pct == null) ? (
-        <p role="status">存在比例未知的持仓；剩余比例不代表现金，暴露汇总仅包含已填写权重。</p>
-      ) : null}
-
-      <section
-        aria-label="时点回放控制"
-        style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 16 }}
-      >
-        <label style={{ fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
-          <span>按截止时点回放（可选）：</span>
-          <input
-            type="text"
-            value={asOfInput}
-            onChange={(e) => setAsOfInput(e.target.value)}
-            placeholder="例如 2024-01-01T00:00:00Z"
-            style={{ width: 220 }}
-          />
-        </label>
-        <button type="button" className="btn" onClick={() => setAppliedAsOf(asOfInput.trim() || null)}>
-          应用时点回放
-        </button>
-        {appliedAsOf ? (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setAsOfInput("");
-              setAppliedAsOf(null);
-            }}
-          >
-            回到当前最新
-          </button>
-        ) : null}
-        {exp?.has_snapshot ? (
-          <span style={{ fontSize: 12, opacity: 0.75 }}>
-            当前基于快照 v{exp.portfolio_version}（as_of: {exp.as_of.slice(0, 19)}Z）
-          </span>
-        ) : null}
-      </section>
-
-      <section
+      {portfolioQuery.isError ? <p role="alert" className="inline-error">暂时无法读取组合。<button className="btn" onClick={() => void portfolioQuery.refetch()}>重试</button></p> : null}
+      {portfolioQuery.isPending ? <p role="status">正在读取组合…</p> : null}
+      {exposureQuery.isError ? <p role="alert" className="inline-error">风险数据暂不可用。<button className="btn" onClick={() => void exposureQuery.refetch()}>重试</button></p> : null}
+      {exposureQuery.isPending && hasPortfolio ? <p role="status">正在读取风险数据…</p> : null}
+      {appliedAsOf && exp && !exp.has_snapshot ? <p role="status">所选时间之前没有可用的组合记录。</p> : null}
+      {!unavailable && !editing ? <section className="position-list" aria-label="当前资产名单">
+        {hasPortfolio ? [true, false].map(watch => {
+          const items = portfolioQuery.data!.positions.filter(position => position.is_watchlist === watch);
+          return items.length ? <div key={String(watch)}>
+            <h2>{watch ? "观察名单" : "已有持仓"}</h2>
+            {items.map((item, i) => <div className="position" key={item.security_id + i}>
+              <span className="grow"><strong>{item.symbol || item.security_id}</strong> {item.company_name}
+                {item.holding_thesis ? <small>{item.holding_thesis}</small> : null}</span>
+              {!watch ? <span>{item.weight_pct == null ? "比例未知" : item.weight_pct + "%"}</span> : null}
+            </div>)}
+          </div> : null;
+        }) : <p>关注一家公司的披露，或记录你的持仓。</p>}
+        <button className={hasPortfolio ? "btn" : "btn primary"} type="button" onClick={beginEdit}>{hasPortfolio ? "编辑名单" : "添加标的"}</button>
+      </section> : null}
+      {editing ? <section
         aria-label="持仓与观察名单维护"
-        style={{ border: "1px solid var(--border, #e5e7eb)", borderRadius: 12, padding: 16, marginBottom: 18 }}
+        style={{ padding: "10px 0", marginBottom: 18 }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <h2 style={{ margin: 0, fontSize: 16 }}>
-            持仓与关注列表 {portfolioQuery.data ? `（当前 v${portfolioQuery.data.version}）` : "（尚未建档）"}
+            持仓与关注列表 {editVersion != null ? `· 基于版本 ${editVersion}` : ""}
           </h2>
           <button
             type="button"
@@ -293,18 +249,18 @@ export function PortfolioPage() {
           </button>
         </div>
 
+        <p className="asset-guide">{!hasPortfolio ? "输入股票代码，从关注一家公司开始。选择「已持有」可记录仓位和理由。" : ""}持仓权重可留空，填 0 表示零仓位。</p>
+        {editVersion !== (portfolioQuery.data?.version ?? null) ? <p className="inline-error" role="alert">当前记录已更新。请保留需要的修改，取消后重新编辑。</p> : null}
         <form onSubmit={handleSave}>
+          {drafts.length > 0 ? <div className="holding-legend" aria-hidden="true">
+            <span>股票代码</span><span>持有状态</span><span>{drafts.some(row => !row.is_watchlist) ? "权重 (%)" : ""}</span><span>持有理由或关键前提</span>
+          </div> : null}
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {drafts.map((row, idx) => (
               <div
                 key={row.key}
                 data-testid={`holding-row-${idx}`}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "110px 120px 110px 1fr auto",
-                  gap: 8,
-                  alignItems: "center",
-                }}
+                className={row.is_watchlist ? "holding-row watch" : "holding-row"}
               >
                 <input
                   type="text"
@@ -313,7 +269,7 @@ export function PortfolioPage() {
                   value={row.symbol}
                   onChange={(e) =>
                     setDrafts((prev) =>
-                      prev.map((r) => (r.key === row.key ? { ...r, symbol: e.target.value } : r)),
+                      prev.map((r) => (r.key === row.key ? { ...r, symbol: e.target.value, issuer_id: "", security_id: "", company_name: "" } : r)),
                     )
                   }
                 />
@@ -327,22 +283,21 @@ export function PortfolioPage() {
                   <option value="watchlist">自选观察</option>
                   <option value="held">已持有</option>
                 </select>
-                <input
+                {!row.is_watchlist ? <input
                   type="text"
                   aria-label={`第 ${idx + 1} 行权重`}
-                  placeholder="权重%（可留空）"
-                  disabled={row.is_watchlist}
+                  placeholder="权重 %"
                   value={row.weight_pct}
                   onChange={(e) =>
                     setDrafts((prev) =>
                       prev.map((r) => (r.key === row.key ? { ...r, weight_pct: e.target.value } : r)),
                     )
                   }
-                />
+                /> : null}
                 <input
                   type="text"
                   aria-label={`第 ${idx + 1} 行持有理由`}
-                  placeholder="持有理由或关键前提（可选）"
+                  placeholder={row.is_watchlist ? "观察理由（可选）" : "持有理由或关键前提（可选）"}
                   value={row.holding_thesis}
                   onChange={(e) =>
                     setDrafts((prev) =>
@@ -369,21 +324,78 @@ export function PortfolioPage() {
                   checked={autoWatch}
                   onChange={(e) => setAutoWatch(e.target.checked)}
                 />
-                <span>保存后自动开启实盘标的雷达与供应链读穿监控</span>
+                <span>保存后开启公司披露雷达和供应链监控</span>
               </label>
             ) : null}
-            <button type="submit" className="btn primary" disabled={saveMutation.isPending}>
+            <button type="button" className="btn" disabled={saveMutation.isPending} onClick={() => setEditing(false)}>取消</button>
+            <button type="submit" className="btn primary" disabled={unavailable || saveMutation.isPending || editVersion !== (portfolioQuery.data?.version ?? null)}>
               {saveMutation.isPending ? "保存中…" : "保存组合版本"}
             </button>
           </div>
         </form>
-      </section>
+      </section> : null}
 
-      <section
-        aria-label="供应链关联因子敞口"
-        style={{ border: "1px solid var(--border, #e5e7eb)", borderRadius: 12, padding: 16, marginBottom: 18 }}
+      {appliedAsOf ? <p className="meta">以下为历史风险，截至 {formatDateTimeWithOffset(appliedAsOf)}。名单显示当前记录。</p> : null}
+      {showRisk && exp ? <section className="exposure-summary" aria-label="组合暴露汇总">
+        {[
+          { label: "已配置仓位", val: exp.input_weight_pct },
+          { label: "剩余比例", val: exp.unallocated_pct },
+          { label: "已核验覆盖", val: exp.checked_pct },
+          { label: "未核验 / 缺口", val: exp.unknown_pct },
+          { label: "重大风险持仓占比", val: exp.red_flag_pct, warn: Number(exp.red_flag_pct) > 0 },
+        ].map((kpi) => (
+          <div key={kpi.label}>
+            <span>{kpi.label}</span>
+            <strong className={kpi.warn ? "risk-number" : undefined}>{kpi.val == null ? "待核实" : kpi.val + "%"}</strong>
+            <MetricBar raw={kpi.val} scale={{ min: 0, max: 100 }} tone={kpi.warn ? "risk" : "reference"} />
+          </div>
+        ))}
+      </section> : null}
+
+      {portfolioQuery.data?.positions.some((p) => !p.is_watchlist && p.weight_pct == null) ? (
+        <p role="status">存在比例未知的持仓；剩余比例不代表现金，暴露汇总仅包含已填写权重。</p>
+      ) : null}
+
+      {hasPortfolio || appliedAsOf || portfolioQuery.data ? <details className="history-risk"><summary>历史风险与版本{exp?.has_snapshot ? " · " + formatDateTimeWithOffset(exp.as_of) : ""}</summary><section
+        aria-label="时点回放控制"
+        style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 16 }}
       >
-        <h2 style={{ margin: "0 0 10px", fontSize: 16 }}>供应链共同客户因子敞口（V5 读穿）</h2>
+        <label style={{ fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
+          <span>历史时点（本地时间）</span>
+          <input
+            type="datetime-local"
+            value={asOfInput}
+            onChange={(e) => setAsOfInput(e.target.value)}
+            style={{ width: 220 }}
+          />
+        </label>
+        <button type="button" className="btn" disabled={!localInputToIso(asOfInput)} onClick={() => setAppliedAsOf(localInputToIso(asOfInput))}>
+          查看历史风险
+        </button>
+        {appliedAsOf ? (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setAsOfInput("");
+              setAppliedAsOf(null);
+            }}
+          >
+            回到当前最新
+          </button>
+        ) : null}
+        {exp?.has_snapshot ? (
+          <span style={{ fontSize: 12, opacity: 0.75 }}>
+            风险数据截至 {formatDateTimeWithOffset(exp.as_of)} · 版本 {exp.portfolio_version}
+          </span>
+        ) : null}
+      </section></details> : null}
+
+      {showRisk ? <section
+        aria-label="供应链关联因子敞口"
+        style={{ padding: "10px 0", marginBottom: 18 }}
+      >
+        <h2 style={{ margin: "0 0 10px", fontSize: 16 }}>共同客户带来的集中风险</h2>
         {!exp || exp.factor_exposures.length === 0 ? (
           <p style={{ margin: 0, fontSize: 13, opacity: 0.78 }}>
             当前时点暂无影响所持有标的的已核验供应链支出因子。未完成双端原文核验的持仓自动归入「未核验 / 缺口」。
@@ -397,7 +409,7 @@ export function PortfolioPage() {
                 <article
                   key={fe.factor_id}
                   data-testid={`factor-card-${fe.factor_id}`}
-                  style={{ border: "1px solid var(--border, #e5e7eb)", borderRadius: 10, padding: 12 }}
+                  style={{ padding: "16px 0" }}
                 >
                   <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8 }}>
                     <strong>
@@ -417,7 +429,7 @@ export function PortfolioPage() {
                         {rt.period_start} 至 {rt.period_end}）
                       </div>
                       {rt.limitations.length > 0 ? (
-                        <div style={{ fontSize: 12, color: "#b45309", marginTop: 6 }}>
+                        <div style={{ fontSize: 12, color: "var(--warning)", marginTop: 6 }}>
                           局限提示：{rt.limitations.map((lim) => LIMITATION_LABELS[lim] ?? lim).join("；")}
                         </div>
                       ) : null}
@@ -454,24 +466,24 @@ export function PortfolioPage() {
             })}
           </div>
         )}
-      </section>
+      </section> : null}
 
-      <section
+      <details className="scan"><summary>从年报查找供应商</summary><section
         aria-label="扫描客户 10-K 具名供应商"
-        style={{ border: "1px solid var(--border, #e5e7eb)", borderRadius: 12, padding: 16 }}
+        style={{ padding: "10px 0" }}
       >
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>按客户公司 10-K 扫描具名供应商</h2>
+
         <form onSubmit={handleScanCustomer} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <input
             type="text"
             aria-label="客户公司代码或 CIK"
-            placeholder="输入客户代码（如 NVDA）或 CIK"
+            placeholder="客户股票代码或 CIK"
             value={scanCustomer}
             onChange={(e) => setScanCustomer(e.target.value)}
             style={{ width: 240 }}
           />
           <button type="submit" className="btn" disabled={scanMutation.isPending}>
-            {scanMutation.isPending ? "扫描中…" : "提取具名供应链"}
+            {scanMutation.isPending ? "扫描中…" : "分析供应商关系"}
           </button>
         </form>
         {scanResult ? (
@@ -482,7 +494,7 @@ export function PortfolioPage() {
               {scanResult.gaps.length > 0 ? ` · 缺口：${scanResult.gaps.join("、")}` : ""}
             </div>
             {scanResult.relationships.map((rel) => (
-              <div key={rel.relation_id} style={{ marginTop: 6, paddingLeft: 10, borderLeft: "2px solid var(--border, #d1d5db)" }}>
+              <div key={rel.relation_id} style={{ marginTop: 6, paddingLeft: 10 }}>
                 <strong>
                   {rel.supplier_symbol ?? rel.supplier_name ?? rel.supplier_cik}
                 </strong>{" "}
@@ -491,7 +503,7 @@ export function PortfolioPage() {
             ))}
           </div>
         ) : null}
-      </section>
-    </main>
+      </section></details>
+    </div>
   );
 }

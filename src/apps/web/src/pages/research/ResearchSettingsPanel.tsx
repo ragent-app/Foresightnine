@@ -9,8 +9,8 @@ import { BUDGET_FIELDS, budgetError, optionsValid, type RunOptions } from "./opt
 const SEARCH = [{ value: "on" as const, label: "开启" }, { value: "off" as const, label: "关闭" }];
 const SWITCH = [{ value: "auto" as const, label: "自动" }, { value: "off" as const, label: "关闭" }];
 const DEPTH = [
-  { value: "standard" as const, label: "标准分析（省额度）" },
-  { value: "deep_squad" as const, label: "专家深度小组" },
+  { value: "standard" as const, label: "标准研究" },
+  { value: "deep_squad" as const, label: "深度研究" },
 ];
 
 export interface TopicFields {
@@ -80,7 +80,7 @@ export function ResearchSettingsPanel(props: Props) {
           <div className="line"><span className="grow">研究深度模式</span>
             <Segmented inline label="研究深度模式" options={DEPTH} value={options.depthTier} onChange={(depthTier) => setOptions({ ...options, depthTier })} />
           </div>
-          <span className="meta">默认「标准分析」节省 Token 额度；单家美股财报可随时切到或升级「专家深度小组」。</span>
+          <span className="meta">标准研究适合日常提问。单家美股财报可选择深度研究，进一步核查盈利质量、估值与风险。</span>
         </div>
       </div>
       {props.mode === "topic" && props.sources.length > 0 ? (

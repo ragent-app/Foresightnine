@@ -40,8 +40,14 @@ export function ReaderPanel({
 }) {
   const view = useTopicView();
   const source = view.sources.get(sourceId);
-  const text = useSourceText(view.topicId, view.version.version_id, sourceId, true);
-  const forbidden = text.error instanceof ApiError && text.error.status === 403;
+  const canRead = source?.permissions?.display !== false;
+  const text = useSourceText(view.topicId, view.version.version_id, sourceId, canRead);
+  const forbidden = !canRead || text.data?.permissions?.display === false ||
+    (text.error instanceof ApiError && text.error.status === 403);
+  const mismatch = Boolean(text.data && (
+    (text.data.source_id && text.data.source_id !== sourceId) ||
+    (source?.content_sha256 && text.data.content_sha256 !== source.content_sha256)
+  ));
 
   // Every cited span in this source: claim citations and recorded facts, ordered by position.
   const cited = useMemo(() => {
@@ -66,9 +72,9 @@ export function ReaderPanel({
   const [index, setIndex] = useState(initial);
   const current = index >= 0 ? cited[index] ?? null : null;
 
-  const body = text.data?.text ?? "";
+  const body = forbidden || mismatch || text.isError ? "" : text.data?.text ?? "";
   const length = body.length;
-  const currentOutOfBounds = Boolean(current && length > 0 && (current[0] >= length || current[1] <= 0));
+  const currentOutOfBounds = Boolean(current && length > 0 && (current[0] < 0 || current[1] > length || current[0] >= current[1]));
   const [windowRange, setWindowRange] = useState<Range>([0, 0]);
   useEffect(() => {
     if (!length) return;
@@ -181,6 +187,7 @@ export function ReaderPanel({
       </div>
       {text.isLoading ? <><div className="skeleton line" /><div className="skeleton line" /><div className="skeleton line short" /></> : null}
       {forbidden ? <p className="empty-note">这份资料不允许展示原文。</p> : null}
+      {mismatch && !forbidden ? <p className="empty-note" role="alert">原文与当前版本不匹配，无法核对该处引用。</p> : null}
       {text.isError && !forbidden ? <p className="empty-note">原文暂时无法加载。</p> : null}
       {length ? (
         <>

@@ -22,15 +22,15 @@ export interface ChartTheme {
 }
 
 const LIGHT_DEFAULTS: Omit<ChartTheme, "isDark"> = {
-  palette: ["#2b5aa8", "#2f7a5b", "#b86b1b", "#6d59a8", "#2c7a7b", "#9e4b5b"],
-  onSurface: "#1d1f24",
-  onVariant: "#5d636e",
-  onTertiary: "#8d929c",
+  palette: ["#b36400", "#3266a7", "#357662", "#6d59a8", "#2c7a7b", "#9e4b5b"],
+  onSurface: "#211c14",
+  onVariant: "#655f55",
+  onTertiary: "#716b61",
   separator: "rgba(60, 66, 80, 0.13)",
   grid: "rgba(60, 66, 80, 0.10)",
   surface: "#ffffff",
   group: "rgba(255, 255, 255, 0.8)",
-  warning: "#9a6200",
+  warning: "#604598",
   positive: "#2f7a42",
   negative: "#c0262d",
   total: "#2b5aa8",
@@ -39,15 +39,15 @@ const LIGHT_DEFAULTS: Omit<ChartTheme, "isDark"> = {
 };
 
 const DARK_DEFAULTS: Omit<ChartTheme, "isDark"> = {
-  palette: ["#7ca7f2", "#6ec49c", "#e3a754", "#a896e0", "#65b8b8", "#df8594"],
-  onSurface: "#f5f5f7",
-  onVariant: "#b3b5bb",
-  onTertiary: "#8a8c92",
+  palette: ["#f9b940", "#88b6fa", "#6ec49c", "#a896e0", "#65b8b8", "#df8594"],
+  onSurface: "#f5f1e9",
+  onVariant: "#bbb4a7",
+  onTertiary: "#aca699",
   separator: "rgba(255, 255, 255, 0.11)",
   grid: "rgba(255, 255, 255, 0.09)",
-  surface: "#000000",
+  surface: "#201f1c",
   group: "rgba(255, 255, 255, 0.06)",
-  warning: "#f5bd4f",
+  warning: "#cfc2fb",
   positive: "#8fd19a",
   negative: "#ffb4ab",
   total: "#7ca7f2",

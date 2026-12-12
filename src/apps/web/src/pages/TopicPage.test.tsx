@@ -1,3 +1,5 @@
+// Load the route module during collection, outside the DOM interaction timeouts.
+import "./TopicPage";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -112,6 +114,49 @@ const CLAIMS: ResearchV2.ResearchClaim[] = [
 ];
 
 describe("TopicPage", () => {
+  it.each(["permitted", "restricted", "changed", "misplaced"])("opens turn-specific calculations with %s evidence", async scenario => {
+    const topic = topicWith([turn(1, { calculation_ids: ["calc"], fact_ids: ["F1"] })]);
+    const version = topic.versions[1]!;
+    const input = { fact_id: "F1", value: "48612", unit: "millions", currency: "USD", period: "FY2026" };
+    const calc: ResearchV2.ResearchCalculation = {
+      calculation_id: "calc", turn_id: "turn_1", formula_id: "sum", formula_version: "1", expression: "48612",
+      value: input.value, unit: input.unit, currency: input.currency, decimal_places: 0, rounding: "half_up",
+      inputs: [input], input_verification: "not_verified_by_calculator", input_precision_status: "not_established",
+    };
+    const source = {
+      source_id: "s1", status: "available", title: "示例年报", content_sha256: "a".repeat(64),
+      kind: "user_supplied", permissions: { display: scenario !== "restricted", model_input: false, store: true, export: false },
+    };
+    const fact: ResearchV2.ResearchFact = {
+      ...input, label: "收入", turn_id: "turn_1", source_id: "s1", quotation: scenario === "misplaced" ? "其他段落" : QUOTE, character_start: START,
+      character_end: END, location: { character_start: START, character_end: END }, verification: "user_declared_not_verified",
+    };
+    let reads = 0;
+    mockApi(url => {
+      if (url.pathname === "/v2/research/topics/t1") return jsonResponse({ ...topic, versions: [
+        { ...version, source_ids: ["s1"], content: { ...version.content, facts: [fact], calculations: [calc] } },
+      ] });
+      if (url.pathname.endsWith("/runs")) return jsonResponse([]);
+      if (url.pathname.endsWith("/versions/v2/sources")) return jsonResponse([source]);
+      if (url.pathname.endsWith("/versions/v2/sources/s1/text")) {
+        reads++;
+        return jsonResponse({ source_id: "s1", text: TEXT, content_sha256: scenario === "changed" ? "other" : source.content_sha256 });
+      }
+      return undefined;
+    });
+    renderTopic();
+    fireEvent.click(await screen.findByRole("button", { name: "查看计算与原文" }));
+    const proof = within(await screen.findByRole("dialog", { name: "计算与原文" }));
+    if (scenario === "permitted") {
+      expect((await proof.findByText(QUOTE)).tagName).toBe("MARK");
+      expect(proof.getByText("定位到原文")).toBeTruthy();
+    } else {
+      expect(await proof.findByText(scenario === "restricted" ? /未授权展示原文/ : /定位不匹配/)).toBeTruthy();
+      expect(proof.queryByText(QUOTE)).toBeNull();
+    }
+    expect(reads).toBe(scenario === "restricted" ? 0 : 1);
+  });
+
   it("shows the missing-topic page after an asynchronous 404 on a snapshot deep link", async () => {
     storeSession();
     let resolveTopic!: (response: Response) => void;

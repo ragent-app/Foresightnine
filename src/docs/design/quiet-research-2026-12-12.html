@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>ForesightNine · 离线交互样稿</title>
+<style>
+:root{--ink:#19191b;--sub:#66666c;--line:#e6e6e8;--paper:white;--soft:#f7f7f8;--tint:#fff0cb;--amber:#ffb21a;--side:248px}
+.dark{--ink:#f4f4f5;--sub:#b4b4bb;--line:#39393e;--paper:#19191c;--soft:#222225;--tint:#51390d;--amber:#f9b940;color-scheme:dark}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+button,a,textarea,input{color:inherit;font:inherit;text-decoration:none;background:none;border:0;padding:0}
+button,a{cursor:pointer;display:inline-flex;align-items:center;gap:10px;min-height:44px;justify-content:center;border-radius:10px;text-align:left}
+button:disabled{cursor:default}button:hover:enabled,a:hover{background:var(--soft)}
+:focus-visible{outline:2px solid #a35b00;outline-offset:2px}
+.dark :focus-visible{outline-color:var(--amber)}
+svg{width:21px;height:21px;flex:none}
+.icon{width:44px;flex:none;border-radius:50%}
+#frame{display:flex;height:100vh;height:100dvh}
+#rail{background:var(--soft);width:var(--side);padding:18px 14px;flex:none;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+#rail button:hover,#rail a:hover,#rail a.on{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.brand{display:flex;align-items:center;margin:0 0 20px 10px;font-size:17px;font-weight:650;letter-spacing:-.6px;gap:8px}
+.brand .icon{margin-left:auto}.brand svg.logo{width:29px;height:29px}
+#rail .history{font-size:13px;color:var(--sub);margin:24px 0 5px;padding:22px 11px 4px;border-top:1px solid var(--line)}
+#rail .line{font-size:15px;border:none;border-radius:9px;min-height:43px}#rail .foot{margin-top:auto;padding-top:24px}
+main{display:flex;flex:1;min-width:0;flex-direction:column;position:relative}
+header{display:flex;align-items:center;justify-content:space-between;padding:4px 12px;min-height:52px}
+section{overflow:auto;flex:1;min-height:0;scroll-padding:12px}
+article{width:min(100% - 44px,690px);margin:clamp(16px,5vh,70px) auto 40px}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,2.3vw,34px);font-weight:640;line-height:1.4;letter-spacing:-.035em;text-wrap:balance}
+h2{font-size:20px;font-weight:620;line-height:1.5;margin:32px 0 8px}
+.meta,small,.muted{color:var(--sub);font-size:14px}.meta{margin-top:8px}
+.lead{font-size:clamp(18px,1.55vw,23px);font-weight:580;margin:30px 0 20px;line-height:1.6}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:16px;margin:14px 0 8px}
+td,th{padding:10px 6px;border-bottom:1px solid var(--line);text-align:right;font-weight:450}
+th{color:var(--sub);font-size:14px}th:first-child,td:first-child{text-align:left;padding-left:0}
+.small{font-size:14px;color:var(--sub);gap:2px}.small svg,.suggest svg{width:17px;height:17px}
+#home{margin:auto;width:min(100% - 40px,690px);transform:translateY(-4vh);display:flex;flex-direction:column;align-items:center;overflow:auto;max-height:100%;padding:6px}
+#home h1{margin:6px 0 26px;text-align:center;font-size:clamp(26px,2.25vw,34px)}
+.suggest{display:flex;flex-direction:column;align-items:stretch;color:var(--sub)}
+.suggest button{justify-content:start;padding:0 10px;font-size:16px;gap:12px}
+#dock{width:min(100% - 32px,696px);margin:0 auto;padding:8px 0 max(24px,env(safe-area-inset-bottom))}
+.box{background:var(--paper);box-shadow:0 3px 16px #0000000c,0 1px 3px #00000006;border:1px solid var(--line);border-radius:21px;display:flex;align-items:center;padding:5px 6px;gap:5px}
+.box:not(.expanded) [data-do=add]{order:-1}.box:not(.expanded) textarea{border-left:1px solid var(--line);padding-left:14px}.box:focus-within{border-color:var(--sub)}
+textarea{resize:none;min-width:0;flex:1;outline:none!important;line-height:24px;font-size:16px;display:block;padding:0 4px}
+textarea::placeholder{color:var(--sub)}
+.send span{background:var(--line);color:var(--sub);display:grid;place-items:center;border-radius:50%;width:35px;height:35px}
+.send:enabled span{background:var(--amber);color:#211c14}.send:enabled:hover span{filter:brightness(.95)}
+.box.expanded{display:grid;grid-template-columns:44px 1fr 44px;gap:0 4px}
+.expanded textarea{grid-column:1/-1;width:100%;padding:0 11px;margin:9px 0 2px}
+#params{grid-column:1/-1;justify-self:start;margin-left:11px}
+#mode{justify-self:start;font-size:14px;gap:5px}#mode svg{width:15px}
+.rule{grid-column:1/-1;margin:7px 10px 3px;border-top:1px solid var(--line)}
+nav{display:none}
+#inspect{width:clamp(342px,29vw,470px);border-left:1px solid var(--line);padding:48px 30px;overflow:auto}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.head h2{margin:0;font-size:22px}
+mark{background:var(--tint);color:inherit;border-radius:3px;padding:0 3px}
+.quote{margin:8px 0 2px} .formula{font-variant-numeric:tabular-nums;font-size:15px;color:var(--sub)}
+dialog{width:min(440px,100% - 32px);max-height:85dvh;border:1px solid var(--line);border-radius:20px;background:var(--paper);color:inherit;box-shadow:0 18px 65px #0001;padding:22px}
+dialog::backdrop{background:#12121935}
+.line{padding:12px 10px;justify-content:start;width:100%;border-radius:0;border-bottom:1px solid var(--line);gap:13px}
+.line span{flex:1}.line small{display:block;margin-top:3px}
+.action{background:var(--amber);color:#211c14;font-weight:580;padding:6px 18px;margin-top:22px;border-radius:13px}.action:hover:enabled{background:#ffc047}
+dialog input[type=number]{display:block;border:1px solid var(--line);width:100%;padding:9px;border-radius:9px;margin:10px 0}
+@media(min-width:900px){
+#frame.home main{justify-content:center}#frame.home header{position:absolute;top:4px;left:2px}
+#frame.home #home{position:relative;margin:0 auto;transform:none;overflow:visible}#frame.home #dock{position:relative;top:-2vh;margin-top:10px}
+#frame.home:not(.writing) .suggest{position:absolute;top:calc(100% + 80px)}
+#frame.home.writing .suggest{display:none}
+#frame:not(.folded) #open,#fresh{display:none}
+}
+@media(max-width:899px){
+#rail,#inspect{display:none}#home{transform:none;padding-bottom:5vh}
+nav{display:flex;padding:3px 14px max(8px,env(safe-area-inset-bottom));justify-content:space-around}
+nav a{flex-direction:column;gap:2px;font-size:12px;min-width:72px;color:var(--sub)}
+nav span{display:grid;place-items:center;border-radius:18px;width:60px;height:30px}
+nav .on{font-weight:600;color:var(--ink)}nav .on span{background:var(--tint)}
+#dock{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.home.writing #home{visibility:hidden}.typing nav{display:none}
+article{margin-top:24px}h2{font-size:19px}
+dialog{width:100%;max-width:none;margin:auto 0 0;border-radius:22px 22px 0 0;padding:18px 22px max(32px,env(safe-area-inset-bottom))}
+}
+@media(max-height:540px){#home{padding:0;transform:none}#home h1{margin:0 0 6px;font-size:21px}.suggest button{min-height:38px}.writing #home{display:none}.home.writing main{justify-content:end}}
+@media(max-width:360px){article{width:calc(100% - 32px)}h1{font-size:21px}table{font-size:15px}}
+</style>
+<div id="frame">
+<aside id="rail"></aside>
+<main>
+<header></header>
+<div id="home">
+<h1>今天想研究什么？</h1>
+<div class="suggest">
+<button data-do="demo">对比两家公司的收入增速</button>
+<button data-do="verify">核对一份年报里的数字</button>
+</div>
+</div>
+<section hidden></section>
+<div id="dock">
+<div class="box">
+<textarea rows="1" placeholder="输入研究问题" aria-label="研究问题"></textarea>
+<button id="params" class="small" data-do="params" hidden></button>
+<div class="rule" hidden></div>
+<button class="icon" aria-label="添加资料" data-do="add"></button>
+<button id="mode" data-do="mode" hidden></button>
+<button class="icon send" aria-label="发送" data-do="send" disabled></button>
+</div>
+</div>
+<nav aria-label="主导航"></nav>
+</main>
+<aside id="inspect" hidden></aside>
+</div>
+<dialog aria-labelledby="heading"></dialog>
+<script>
+const $=q=>document.querySelector(q), frame=$('#frame'), area=$('textarea'), dlg=$('dialog')
+const paths={
+ menu:'M3 7h18M3 16h15',edit:'M14 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-9M10 14l-1 3 3-1L22 6l-2-2z',
+ back:'M20 12H4m7-7-7 7 7 7',close:'M6 6l12 12M6 18 18 6',up:'M12 20V4m-7 7 7-7 7 7',
+ plus:'M12 3v18M3 12h18',next:'m9 6 6 6-6 6',down:'m6 9 6 6 6-6',arrow:'M5 19 19 5M6 5h13v13',
+ talk:'M21 11.5a9 8.5 0 0 1-9 8.5q-2 0-4-1l-5 2 1.5-5Q3 14 3 11.5a9 8.5 0 0 1 18 0Z',
+ bell:'M5 10a7 7 0 0 1 14 0q0 5 2 7H3q2-2 2-7M10 20q2 3 4 0',more:'M4 12h.3m7.5 0h.3m7.5 0h.3',
+ fold:'m11 6-6 6 6 6m8-12-6 6 6 6',book:'M12 6Q6 3 2 5v14q4-2 10 1 6-3 10-1V5Q18 3 12 6v14',
+ tune:'M3 7h6m5 0h7M3 17h10m5 0h3M9 4v6h5V4zM13 14v6h5v-6z',bars:'M5 19v-6m7 6V4m7 15V8'
+}
+const icon=n=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(n==='more'?3.8:1.75)+'"><path d="'+paths[n]+'"/></svg>'
+const btn=(name,doit,label,id='')=>'<button class="icon" id="'+id+'" aria-label="'+label+'" data-do="'+doit+'">'+icon(name)+'</button>'
+const row=(title,doit,s='',glyph='')=>'<button class="line" data-do="'+doit+'">'+(glyph?icon(glyph):'')+'<span>'+title+(s?'<small>'+s+'</small>':'')+'</span>'+icon('next')+'</button>'
+const items=[['home','研究','talk'],['changes','更新','bell'],['more','更多','more']]
+const menu=items.map(([key,title,glyph])=>'<a class="line" href="#'+key+'">'+icon(key==='home'?'edit':glyph)+(key==='home'?'新研究':title)+'</a>').join('')
+const historyLinks='<a class="line" href="#report">云杉与远峰的收入增速</a><a class="line" href="#check">年报数字核对</a>'
+$('#rail').innerHTML='<div class="brand"><svg aria-hidden="true" class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="#211c14">  <rect width="48" height="48" rx="13" fill="#ffb21a"/>  <path d="M8 12h17l-4 5H13.5v5h6v5h-6v9H8z"/>  <path fill-rule="evenodd" d="M40 21a9.5 9.5 0 1 0-11.5 9.3L24 36h6.6l7.1-8.8A10 10 0 0 0 40 21zm-5.2 0a4.3 4.3 0 1 1-8.6 0 4.3 4.3 0 1 1 8.6 0"/></svg> ForesightNine'+btn('fold','fold','收起侧栏')+'</div>'+menu+'<div class="history">研究历史</div>'+historyLinks+'<div class="foot"><button class="line" data-do="prefs">'+icon('tune')+'设置</button></div>'
+$('nav').innerHTML=items.map(([key,title,glyph])=>'<a href="#'+key+'"><span>'+icon(glyph)+'</span>'+title+'</a>').join('')
+document.querySelectorAll('.suggest button').forEach(el=>el.insertAdjacentHTML('afterbegin',icon('arrow')))
+$('[data-do=add]').innerHTML=icon('plus')
+$('.send').innerHTML='<span>'+icon('up')+'</span>'
+const demo='对比云杉和远峰 2025 财年的收入增速', verify='核对云杉年报中的收入增长率'
+const example='MSFT 和 AAPL 未来 2 年哪家更值得投资？'
+const large=matchMedia('(min-width:1280px)'), wide=matchMedia('(min-width:900px)')
+let view, draft='', follow='', deep=false, omit=false, months=24, attached=false, read=false, fold=false
+const quotes='<h2>云杉 · 2025 年报</h2><p class="quote">营业收入由 100 万元增至 <mark>120 万元</mark>。</p><p class="formula">(120 − 100) ÷ 100 = 20%</p><h2>远峰 · 2025 年报</h2><p class="quote">营业收入由 100 万元增至 <mark>112 万元</mark>。</p><p class="formula">(112 − 100) ÷ 100 = 12%</p><h2>增速差</h2><p>20% − 12% = 8 个百分点</p><p class="meta">虚构摘录 · 仅用于演示核查流程</p>'
+const report='<h1>哪家公司的收入增长更快？</h1><p class="meta">虚构示例 · 2025 财年 · 人民币万元</p><p class="lead">云杉增长 20%，领先远峰 8 个百分点。</p><table aria-label="营业收入，单位为人民币万元"><tr><th>公司</th><th>2024</th><th>2025</th><th>增速</th></tr><tr><td>云杉</td><td>100</td><td>120</td><td>20%</td></tr><tr><td>远峰</td><td>100</td><td>112</td><td>12%</td></tr></table><button class="small" data-do="proof">查看计算与原文 '+icon('next')+'</button><h2>还需要核实什么？</h2><p>收入增长不代表利润同步增长。两家公司都缺少同期的成本与利润明细。</p>'
+const check='<h1>云杉的收入增长了多少？</h1><p class="meta">虚构示例 · 2025 财年</p><p class="lead">收入同比增长 20%。</p><p>上年收入为 100 万元，本年为 120 万元，两期口径相同。</p><button class="small" data-do="proof">查看计算与原文 '+icon('next')+'</button>'
+function modal(title,content){
+ dlg.innerHTML='<div class="head"><h2 id="heading">'+title+'</h2>'+btn('close','close','关闭')+'</div>'+content
+ if(!dlg.open)dlg.showModal()
+}
+function go(dest){if(dlg.open)dlg.close();if(location.hash==='#'+dest)render();else location.hash=dest}
+function sources(){
+ if(large.matches){
+ $('#inspect').innerHTML='<div class="head"><h2>计算与原文</h2>'+btn('close','dismiss','关闭原文')+'</div>'+quotes
+ $('#inspect').hidden=false
+ $('#inspect button').focus({preventScroll:true})
+ }else modal('计算与原文',quotes)
+}
+function update(){
+ const text=area.value.trim(), home=view==='home'
+ const active=!!(text||document.activeElement===area||attached||home&&deep)
+ frame.classList.toggle('writing',active)
+ frame.classList.toggle('typing',document.activeElement===area)
+ $('.box').classList.toggle('expanded',active)
+ $('#mode').hidden=$('.rule').hidden=!active
+ $('#mode').innerHTML=(home&&deep?'深度研究':'标准研究')+icon('down')
+ area.style.height='auto'
+ area.style.height=Math.min(144,area.scrollHeight)+'px'
+ const compare=text===example&&!omit&&!deep
+ const info=((home&&compare?('MSFT · AAPL · '+months+' 个月'):'')||(attached?'示例年报 · 1 份':''))
+ $('#params').hidden=!info
+ if(info)$('#params').innerHTML=info+icon('next')
+ $('.send').disabled=!text&&!(home&&attached)
+}
+function render(){
+ if(dlg.open)dlg.close()
+ let route=location.hash.slice(1)
+ if(route==='draft'){draft=example;omit=false;deep=false;months=24;route='home'}
+ view=['changes','more','report','check','proof'].includes(route)?route:'home'
+ const home=view==='home', reading=['report','proof','check'].includes(view)
+ frame.classList.toggle('home',home);frame.classList.toggle('folded',fold);$('#rail').hidden=fold
+ $('#home').hidden=!home;$('section').hidden=home;$('#dock').hidden=!home&&!reading;$('nav').hidden=reading;$('#inspect').hidden=true
+ $('header').innerHTML=reading?btn('back','back','返回研究')+btn('more','record','研究选项'):btn('menu','history','研究历史','open')+btn('edit','fresh','新研究','fresh')
+ const content={
+ report,proof:report,check,
+ changes:'<h1>更新</h1><p class="meta">虚构示例 · '+(read?'已读':'1 条未读')+'</p><h2>云杉补充披露了收入明细</h2><p>本年收入仍为 120 万元。新增分部数据，原增速计算不变。</p>'+row('查看影响与依据','change'),
+ more:'<h1>更多</h1><p class="meta">离线交互样稿 · 虚构数据</p><h2>研究工具</h2>'+row('同业横评','peers','','bars')+row('我的资产','assets','','book')+row('设置','prefs','','tune')+'<h2>体验其他状态</h2>'+row('识别公司和期限','draft')+row('证据不足时的回答','partial')+row('监控故障','outage')
+ }
+ $('section').innerHTML='<article>'+(content[view]||'')+'</article>';$('section').scrollTop=0
+ document.querySelectorAll('a').forEach(a=>{const on=a.hash==='#'+(view==='proof'?'report':view);a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})
+ area.value=home?draft:follow;area.placeholder=home?'输入研究问题':'继续追问';area.setAttribute('aria-label',area.placeholder)
+ update();if(view==='proof')sources()
+}
+function start(value){
+ draft=value;omit=false;deep=false;attached=false;months=24
+ if(view==='home'){render();area.focus()}else go('home')
+}
+const notice=()=>modal('这是离线交互样稿','<p>问题会留在当前页面。样稿只提供两份虚构报告，不会查询真实公司或发送数据。</p>'+row('查看两家公司对比','report')+row('查看年报核对','check'))
+function send(){
+ if($('.send').disabled)return
+ if(view!=='home')return notice()
+ const q=draft.trim()
+ if(q===example&&!deep&&!omit&&months!==24)return modal('研究期限不一致','<p>问题里是 2 年，已选 '+months+' 个月。请先调整期限。</p>'+row('恢复为 24 个月','restore')+row('只研究原问题','omit'))
+ if(!deep&&!attached&&q===demo){draft='';return go('report')}
+ if(!deep&&(q===verify||(!q&&attached))){draft='';attached=false;return go('check')}
+ notice()
+}
+const actions={
+ demo:()=>start(demo),verify:()=>start(verify),draft:()=>start(example),report:()=>go('report'),check:()=>go('check'),
+ back:()=>go('home'),fold:()=>{fold=!fold;render()},
+ history:()=>wide.matches?actions.fold():modal('研究历史',historyLinks),
+ fresh:()=>draft||attached||deep?modal('新建研究','<p>新建会清空这份草稿。</p>'+row('清空并新建','clear')+row('保留草稿','close')):area.focus(),
+ clear:()=>start(''),close:()=>dlg.close(),send,proof:sources,
+ dismiss:()=>{if(view==='proof')return go('report');$('#inspect').hidden=true;$('article button').focus()},
+ add:()=>modal('添加资料','<p class="muted">样稿使用虚构示例，不读取本地文件。</p>'+row(attached?'移除示例年报':'添加示例年报','attach','云杉 · 2025 年报')+(view==='home'?row('试试多股研究','draft','填入示例问题，不会发送'):'')),
+ attach:()=>{attached=!attached;dlg.close();update();area.focus()},
+ params:()=>draft.trim()===example&&!omit&&!deep?modal('研究范围','<p>MSFT · AAPL</p><label>持有期（月）<input type="number" min="1" max="120" value="'+months+'"></label><button class="action" data-do="apply">应用</button>'+row('只研究原问题','omit')):actions.add(),
+ apply:()=>{const el=$('dialog input');el.required=true;if(el.reportValidity()){months=Number(el.value);dlg.close();update()}},
+ restore:()=>{months=24;dlg.close();update()},omit:()=>{omit=true;dlg.close();update()},
+ mode:()=>modal('研究设置',row('标准研究','standard','直接研究问题或核对资料')+(view==='home'?row('深度研究','deep','限单家美股财报，可能消耗更多额度')+row('清空草稿','fresh'):'')+'<p class="meta">样稿只演示选择，不调用模型。</p>'),
+ standard:()=>{deep=false;dlg.close();update()},deep:()=>{deep=true;dlg.close();update()},
+ record:()=>modal('研究选项',row('查看计算与原文','proof')+row('查看另一份示例',view==='check'?'report':'check')+row('返回研究','back')),
+ prefs:()=>modal('设置',row(document.body.classList.contains('dark')?'切换浅色':'切换深色','theme')+'<p class="meta">外观仅在当前页面生效。</p>'),
+ theme:()=>{document.body.classList.toggle('dark');dlg.close()},
+ change:()=>modal('收入明细有补充','<p>虚构示例 · 2025 财年</p><h2>原判断</h2><p>云杉增速领先远峰 8 个百分点。</p><h2>新增信息</h2><p>两项业务收入分别为 90 万元和 30 万元，合计与原年报相符。</p>'+row('回到原研究','report')+(read?'':row('标为已读','read','不会改变原判断'))),
+ read:()=>{read=true;render()},
+ peers:()=>modal('同业横评','<p class="meta">虚构示例 · 2025 财年</p><table><tr><th>指标</th><th>云杉</th><th>远峰</th></tr><tr><td>收入增速</td><td>20%</td><td>12%</td></tr><tr><td>利润率</td><td>缺失</td><td>缺失</td></tr></table>'+row('查看原研究','report')),
+ assets:()=>modal('我的资产','<p class="meta">模拟演练 · 与实际持仓隔离</p><h2>观察名单</h2>'+row('云杉','check','未记录持仓比例')),
+ partial:()=>modal('仅取得部分资料','<p>虚构示例 · 只找到云杉的年报，无法比较两家公司的增速。</p>'+row('查看已核对的数字','check')),
+ outage:()=>modal('监控状态未知','<p>暂时无法读取监控状态。以下为上次载入的记录，待复核数量未知。</p>'+row('查看已有记录','changes'))
+}
+area.oninput=()=>{if(view==='home'){draft=area.value;omit=false;months=24}else follow=area.value;update()}
+area.onfocus=update
+area.onblur=()=>setTimeout(()=>{if(!dlg.open)update()},150)
+area.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('button[data-do]')
+ if(!button)return
+ const key=button.dataset.do
+ if(dlg.open&&['draft','proof','clear'].includes(key))dlg.close()
+ actions[key]()
+})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.open&&!$('#inspect').hidden)actions.dismiss()})
+dlg.addEventListener('close',()=>{if(view==='proof'&&!large.matches&&!dlg.open)go('report');update()})
+addEventListener('hashchange',render)
+large.addEventListener('change',render);wide.addEventListener('change',render)
+render()
+</script>
+</html>

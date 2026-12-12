@@ -38,21 +38,31 @@ vi.mock("./research/AddSourcesPanel", () => ({
   AddSourcesPanel: ({ onAdded, onClose }: any) => <button onClick={() => { onAdded({ source_id: "source-1", title: "报告" }); onClose(); }}>加入资料</button>,
 }));
 
+function openMode(label: string) {
+  fireEvent.focus(screen.getByLabelText("研究问题"));
+  fireEvent.click(screen.getByRole("button", { name: "研究方式" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: label }));
+}
+function applyRange() {
+  fireEvent.click(screen.getByRole("button", { name: "应用" }));
+}
+
 describe("HomePage continuous entry", () => {
   it("submits the same task from the question and professional form with identical inputs", () => {
     calls.launch.mockClear();
     render(<MemoryRouter><HomePage /></MemoryRouter>);
-    fireEvent.click(screen.getByRole("button", { name: "研究设置" }));
+    openMode("研究设置");
     fireEvent.click(screen.getByRole("button", { name: "保存设置" }));
     fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
     fireEvent.click(screen.getByRole("button", { name: "加入资料" }));
     const question = "JPM 和 BAC 未来 24 个月哪个更有投资价值？";
     fireEvent.change(screen.getByLabelText("研究问题"), { target: { value: question } });
     fireEvent.click(screen.getByRole("button", { name: "开始研究" }));
-    fireEvent.click(screen.getByRole("button", { name: /多股并排对比与持续追踪/ }));
+    fireEvent.click(screen.getByText(/JPM · BAC · 24 个月/));
     fireEvent.change(screen.getByLabelText(/输入 1–6 个美股代码/), { target: { value: "JPM, BAC" } });
     fireEvent.change(screen.getByLabelText(/持有期（月）/), { target: { value: "24" } });
-    fireEvent.click(screen.getByRole("button", { name: "开始公司研究" }));
+    applyRange();
+    fireEvent.click(screen.getByRole("button", { name: "开始研究" }));
     expect(calls.launch).toHaveBeenCalledTimes(2);
     expect(calls.launch.mock.calls[0]![0]).toMatchObject({
       symbols: ["JPM", "BAC"], question, horizon_months: 24, source_ids: ["source-1"],
@@ -63,12 +73,14 @@ describe("HomePage continuous entry", () => {
   it("preserves source, scope, cutoff, explicit zero budgets, restrictions and tracking", () => {
     calls.launch.mockClear();
     render(<MemoryRouter><HomePage /></MemoryRouter>);
-    fireEvent.click(screen.getByRole("button", { name: "研究设置" }));
+    openMode("研究设置");
     fireEvent.click(screen.getByRole("button", { name: "保存设置" }));
     fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
     fireEvent.click(screen.getByRole("button", { name: "加入资料" }));
     fireEvent.change(screen.getByLabelText("研究问题"), { target: { value: "JPM 的分红是否安全？" } });
+    fireEvent.click(screen.getByText(/JPM · 默认 12 个月/));
     fireEvent.click(screen.getByLabelText("持续追踪这些公司的披露与价格变化"));
+    applyRange();
     fireEvent.click(screen.getByRole("button", { name: "开始研究" }));
     expect(calls.launch).toHaveBeenCalledWith(expect.objectContaining({
       symbols: ["JPM"], source_ids: ["source-1"], scope: "银行", auto_track: true,
@@ -83,5 +95,72 @@ describe("HomePage continuous entry", () => {
     fireEvent.click(screen.getByRole("button", { name: "开始研究" }));
     expect(screen.getByRole("alert").textContent).toContain("一次最多研究 6 家");
     expect(calls.launch).not.toHaveBeenCalled();
+  });
+});
+
+describe("single research composer", () => {
+  it("routes Enter and the only submit button through the same validated fields", () => {
+    calls.launch.mockClear();
+    render(<MemoryRouter><HomePage /></MemoryRouter>);
+    const question = screen.getByLabelText("研究问题");
+    const text = "MSFT 和 AAPL 未来 2 年哪家更值得投资？";
+    fireEvent.change(question, { target: { value: text } });
+    expect(screen.queryByLabelText("持有期（月）")).toBeNull();
+    fireEvent.click(screen.getByText("MSFT · AAPL · 24 个月"));
+    const symbols = screen.getByLabelText(/输入 1–6 个美股代码/) as HTMLInputElement;
+    const months = screen.getByLabelText("持有期（月）") as HTMLInputElement;
+    expect(symbols.value).toBe("MSFT, AAPL");
+    expect(months.value).toBe("24");
+    fireEvent.change(symbols, { target: { value: "JPM, BAC" } });
+    applyRange();
+    expect(screen.getByRole("alert").textContent).toContain("不一致");
+    expect(calls.launch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("恢复识别结果"));
+    fireEvent.change(months, { target: { value: "12" } });
+    applyRange();
+    expect(screen.getByRole("alert").textContent).toContain("不一致");
+    fireEvent.change(months, { target: { value: "24" } });
+    applyRange();
+    fireEvent.change(question, { target: { value: "MSFT 和 AAPL 未来 3 年哪个值得投资？" } });
+    fireEvent.keyDown(question, { key: "Enter" });
+    expect(screen.getByRole("alert").textContent).toContain("不一致");
+    fireEvent.click(screen.getByRole("button", { name: "开始研究" }));
+    expect(calls.launch).not.toHaveBeenCalled();
+    fireEvent.change(question, { target: { value: text } });
+    fireEvent.keyDown(question, { key: "Enter" });
+    expect(calls.launch).toHaveBeenCalledTimes(1);
+    expect(calls.launch.mock.calls[0]![0]).toMatchObject({ symbols: ["MSFT", "AAPL"], horizon_months: 24, question: text });
+  });
+
+  it("lets a user opt out of ticker detection without losing the question", () => {
+    calls.launch.mockClear();
+    calls.create.mockClear();
+    render(<MemoryRouter><HomePage /></MemoryRouter>);
+    const text = "MSFT 的股息是否安全？";
+    fireEvent.change(screen.getByLabelText("研究问题"), { target: { value: text } });
+    fireEvent.click(screen.getByText(/MSFT · 默认/));
+    fireEvent.click(screen.getByText("只研究原问题"));
+    expect(screen.queryByLabelText("持有期（月）")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "开始研究" }));
+    expect(calls.launch).not.toHaveBeenCalled();
+    expect(calls.create.mock.calls[0]![0].input.question).toBe(text);
+  });
+
+  it("does not preselect example companies or silently discard a price for a different company", () => {
+    calls.launch.mockClear();
+    render(<MemoryRouter><HomePage /></MemoryRouter>);
+    openMode("多股研究");
+    const symbols = screen.getByLabelText(/输入 1–6 个美股代码/) as HTMLInputElement;
+    expect(symbols.value).toBe("");
+    fireEvent.change(symbols, { target: { value: "AAPL, MSFT" } });
+    const prices = screen.getByLabelText("参考价");
+    fireEvent.change(prices, { target: { value: "JPM:100" } });
+    applyRange();
+    expect(screen.getByRole("alert").textContent).toContain("参考价");
+    expect(calls.launch).not.toHaveBeenCalled();
+    fireEvent.change(prices, { target: { value: "AAPL:100" } });
+    applyRange();
+    fireEvent.click(screen.getByRole("button", { name: "开始研究" }));
+    expect(calls.launch.mock.calls[0]![0]).toMatchObject({ manual_prices: { AAPL: "100" }, auto_track: false });
   });
 });

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { extent, MetricBar, plottingValue } from "../ui/MetricBar";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLaunchContinuousTopic } from "../api/continuous";
 import {
@@ -86,6 +87,32 @@ function formatMetricCell(raw: unknown, unit: MetricRowSpec["unit"]): string {
   return String(raw);
 }
 
+function PeerChart({ matrix }: { matrix: PeerComparisonMatrix }) {
+  const [key, setKey] = useState("ttm_revenue_yoy_pct");
+  const available = METRIC_ROWS.filter(row =>
+    matrix.companies.filter(company => plottingValue(company[row.key]) !== null).length >= 2);
+  const selected = available.find(row => row.key === key) ?? available[0];
+  if (!selected) return null;
+  const scale = extent(matrix.companies.map(company => company[selected.key]));
+  return <details className="peer-visual"><summary>图表对比</summary><figure className="peer-chart">
+    <figcaption>
+      <strong>指标对比</strong>
+      <select aria-label="图表指标" value={selected.key} onChange={e => setKey(e.target.value)}>
+        {available.map(row => <option key={row.key} value={row.key}>{row.label}</option>)}
+      </select>
+    </figcaption>
+    {matrix.companies.map(company => {
+      const raw = company[selected.key];
+      const primary = company.symbol === matrix.primary_symbol;
+      return <div key={company.symbol} className="chart-row">
+        <span>{primary ? "★ " : ""}{company.symbol}</span>
+        <div><MetricBar raw={raw} scale={scale} tone={primary ? "selected" : "reference"} /></div>
+        <b>{formatMetricCell(raw, selected.unit)}</b>
+      </div>;
+    })}
+  </figure></details>;
+}
+
 export function ComparePage() {
   const navigate = useNavigate();
   const launchContinuous = useLaunchContinuousTopic();
@@ -100,6 +127,7 @@ export function ComparePage() {
   const [symbols, setSymbols] = useState<string[]>(
     initialPeers.length > 0 ? Array.from(new Set([initialPrimary, ...initialPeers])) : [initialPrimary, "AMD", "AVGO", "INTC", "TSM"],
   );
+  const [editing, setEditing] = useState(false);
   const [tickerInput, setTickerInput] = useState("");
   const [groupNameInput, setGroupNameInput] = useState("");
   const [excludeNonComparable, setExcludeNonComparable] = useState(true);
@@ -125,7 +153,7 @@ export function ComparePage() {
           symbols: Array.from(new Set([initialPrimary, ...initialPeers])),
           exclude_non_comparable_from_median: excludeNonComparable,
         },
-        { onSuccess: (data) => setMatrix(data) },
+        { onSuccess: (data) => { setMatrix(data); setEditing(false); } },
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -150,6 +178,8 @@ export function ComparePage() {
       showToast("请至少选择 2 家公司进行同业对比。", { tone: "error" });
       return;
     }
+    setMatrix(null);
+    setAutoTrackContinuous(false);
     setPrimary(primarySymbol);
     setSymbols(clean);
     setSearchParams({ primary: primarySymbol, peers: peers.join(",") }, { replace: true });
@@ -161,7 +191,7 @@ export function ComparePage() {
         exclude_non_comparable_from_median: nextExclude,
       },
       {
-        onSuccess: (data) => setMatrix(data),
+        onSuccess: (data) => { setMatrix(data); setEditing(false); },
         onError: (err) => showToast(`对比失败：${err.message}`, { tone: "error" }),
       },
     );
@@ -178,13 +208,19 @@ export function ComparePage() {
       showToast("单次横评最多支持 6 家标的。", { tone: "error" });
       return;
     }
+    setMatrix(null);
+    setAutoTrackContinuous(false);
+    if (!symbols.length) setPrimary(clean);
     setSymbols([...symbols, clean]);
     setTickerInput("");
   }
 
   function handleRemoveTicker(sym: string) {
     const next = symbols.filter((s) => s !== sym);
+    setMatrix(null);
+    setAutoTrackContinuous(false);
     setSymbols(next);
+    if (!next.length) setPrimary("");
     const [nextPrimary] = next;
     if (sym === primary && nextPrimary) {
       setPrimary(nextPrimary);
@@ -210,32 +246,24 @@ export function ComparePage() {
   }
 
   return (
-    <main className="peer-page">
+    <div className="peer-page">
       <header className="peer-header">
         <div>
-          <h1 className="peer-title">同业对齐与相对估值</h1>
-          <p className="peer-subtitle">
-            0-LLM SEC XBRL 确定性财务矩阵 · 统一口径 Reverse-DCF（10% WACC / 3% 永续）· 可按需生成 AI 归因简评
-          </p>
-        </div>
-        <div className="peer-header-actions">
-          <button
-            type="button"
-            className="btn primary"
-            disabled={compareMutation.isPending || symbols.length < 2}
-            onClick={() => runCompare()}
-          >
-            {compareMutation.isPending ? "拉取并计算中…" : "开始同业对比 (0 LLM)"}
-          </button>
+          <h1 className="peer-title">同业横评</h1>
+          {!matrix ? <p className="peer-subtitle">选择 2–6 家美股公司，比较增长、盈利与估值。基础对比不消耗模型额度。</p> : null}
         </div>
       </header>
 
-      <section className="peer-controls-card">
+      {matrix ? <div className="peer-selection"><span>{symbols.join(" · ")}</span>
+        <button type="button" className="btn" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "收起配置" : "修改公司"}</button>
+      </div> : null}
+      {!matrix || editing ? <>
+      <fieldset className="peer-controls-card" disabled={compareMutation.isPending} aria-label="选择比较公司">
         <div className="peer-chip-row">
-          <span className="peer-label">当前标的（点击设为主标的）：</span>
+          <span className="peer-label">点击代码设为主公司</span>
           {symbols.map((sym) => (
             <span key={sym} className={`peer-chip${sym === primary ? " peer-chip-primary" : ""}`}>
-              <button type="button" className="peer-chip-btn" onClick={() => setPrimary(sym)}>
+              <button type="button" className="peer-chip-btn" onClick={() => { setMatrix(null); setAutoTrackContinuous(false); setPrimary(sym); }}>
                 {sym === primary ? `★ ${sym}` : sym}
               </button>
               <button
@@ -267,7 +295,8 @@ export function ComparePage() {
           </form>
         </div>
 
-        <div className="peer-presets-row">
+        {suggest.isError ? <div role="status">行业预设加载失败，可以直接输入代码。</div> : null}
+        {suggest.data?.curated_groups.length ? <div className="peer-presets-row">
           <span className="peer-label">行业预设：</span>
           {(suggest.data?.curated_groups ?? []).slice(0, 8).map((g) => (
             <button
@@ -279,7 +308,7 @@ export function ComparePage() {
               {g.name}
             </button>
           ))}
-        </div>
+        </div> : null}
 
         {(suggest.data?.user_groups ?? []).length > 0 ? (
           <div className="peer-presets-row">
@@ -317,9 +346,9 @@ export function ComparePage() {
                 if (matrix) runCompare(primary, symbols, nextVal);
               }}
             />
-            <span>仅按可比标的（同 US-GAAP/USD 且非金融豁免）计算同业中位数</span>
+            <span>仅用可比公司计算中位数</span>
           </label>
-          <div className="peer-save-group">
+          <details><summary>保存自定义分组</summary><div className="peer-save-group">
             <input
               className="peer-input"
               value={groupNameInput}
@@ -335,81 +364,31 @@ export function ComparePage() {
             >
               保存分组
             </button>
-          </div>
+          </div></details>
         </div>
-      </section>
+      </fieldset>
+        <div className="peer-header-actions">
+          <button
+            type="button"
+            className={matrix ? "btn" : "btn primary"}
+            disabled={compareMutation.isPending || symbols.length < 2}
+            onClick={() => runCompare()}
+          >
+            {compareMutation.isPending ? "拉取并计算中…" : "开始同业对比"}
+          </button>
+        </div>
+      </> : null}
 
+      <details className="method-note"><summary>计算方法与数据口径</summary>
+        {matrix ? <p>计算耗时 {matrix.elapsed_ms} ms · 缓存命中 {matrix.cache_hits}/{matrix.cache_hits + matrix.cache_misses}</p> : null}
+        财务数据来自 SEC 结构化披露。可比公司采用美国会计准则和美元口径，排除不适用的金融公司。反向现金流折现默认使用 10% 折现率和 3% 永续增长率，具体以结果说明为准。AI 简评需另行生成。
+      </details>
       {matrix ? (
         <>
           <section className="peer-summary-strip">
             <div className="peer-summary-main">
               <strong>{matrix.primary_symbol} 相对坐标：</strong>
               <span>{matrix.primary_coordinate_summary}</span>
-            </div>
-            <div className="peer-summary-meta">
-              <span>耗时 {matrix.elapsed_ms}ms</span>
-              <span>缓存命中 {matrix.cache_hits}/{matrix.cache_hits + matrix.cache_misses}</span>
-              <label className="peer-toggle">
-                <input type="checkbox" checked={autoTrackContinuous} onChange={(event) => setAutoTrackContinuous(event.target.checked)} />
-                持续追踪披露与价格变化
-              </label>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={launchContinuous.isPending || matrix.companies.length < 1 || matrix.companies.length > 6}
-                onClick={() => {
-                  const syms = matrix.companies.map((c) => c.symbol);
-                  const manualPrices: Record<string, string> = {};
-                  for (const c of matrix.companies) {
-                    if (c.price_usd && c.price_source === "manual") manualPrices[c.symbol] = c.price_usd;
-                  }
-                  launchContinuous.mutate(
-                    {
-                      symbols: syms,
-                      question: `对比 ${syms.join(" vs ")} 未来 12 个月投资价值`,
-                      horizon_months: 12,
-                      auto_track: autoTrackContinuous,
-                      ...(Object.keys(manualPrices).length > 0 ? { manual_prices: manualPrices } : {}),
-                    },
-                    {
-                      onSuccess: (res) => navigate(`/research/${encodeURIComponent(res.topic.topic_id)}`),
-                      onError: () => showToast("转为持续研究失败，请稍后重试", { tone: "error" }),
-                    },
-                  );
-                }}
-              >
-                {launchContinuous.isPending ? "生成 T0 快照中…" : "转为持续对比研究（生成 T0）"}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={watchMutation.isPending}
-                onClick={() =>
-                  watchMutation.mutate(
-                    {
-                      primary_symbol: matrix.primary_symbol,
-                      symbols: matrix.companies.map((c) => c.symbol),
-                      metric_key: "peer_reverse_dcf_spread_bps",
-                      operator: "<=",
-                      threshold_decimal: "1500",
-                    },
-                    {
-                      onSuccess: () => showToast(`已为 ${matrix.primary_symbol} 开启同业估值偏离雷达监控（0 LLM）`),
-                      onError: (err) => showToast(`监控订阅失败：${err.message}`, { tone: "error" }),
-                    },
-                  )
-                }
-              >
-                {watchMutation.isPending ? "订阅中…" : "监控相对估值偏离"}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={briefMutation.isPending}
-                onClick={() => briefMutation.mutate({ comparison_id: matrix.comparison_id })}
-              >
-                {briefMutation.isPending ? "生成 AI 归因中…" : "生成 AI 同业归因简评"}
-              </button>
             </div>
           </section>
 
@@ -468,11 +447,12 @@ export function ComparePage() {
             </section>
           ) : null}
 
-          <section className="peer-table-wrap">
+          <PeerChart matrix={matrix} />
+          <section className="peer-table-wrap" tabIndex={0} aria-label="同业指标比较，可横向滚动">
             <table className="peer-table">
               <thead>
                 <tr>
-                  <th className="peer-col-metric">指标 / 口径</th>
+                  <th scope="col" className="peer-col-metric">指标 / 口径</th>
                   {matrix.companies.map((c) => (
                     <th key={c.symbol} className={c.symbol === matrix.primary_symbol ? "peer-col-primary" : ""}>
                       <div className="peer-th-sym">
@@ -494,9 +474,9 @@ export function ComparePage() {
               </thead>
               <tbody>
                 {groupedRows.map(({ group, rows }) => (
-                  <>
-                    <tr key={`grp-${group}`} className="peer-group-row">
-                      <td colSpan={matrix.companies.length + 2}>{GROUP_TITLES[group]}</td>
+                  <Fragment key={group}>
+                    <tr className="peer-group-row">
+                      <td colSpan={matrix.companies.length + 2}><span>{GROUP_TITLES[group]}</span></td>
                     </tr>
                     {rows.map((spec) => {
                       const kStr = String(spec.key);
@@ -533,18 +513,80 @@ export function ComparePage() {
                         </tr>
                       );
                     })}
-                  </>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
           </section>
-          <p className="peer-footnote">{matrix.reverse_dcf_assumptions}</p>
+          {matrix.reverse_dcf_assumptions ? <p className="peer-footnote">{matrix.reverse_dcf_assumptions}</p> : null}
+          <details className="peer-follow"><summary>持续研究、监控与 AI 简评</summary>
+            <p className="meta">持续研究和 AI 简评可能产生额外用量。开启追踪后会监控披露与价格变化。</p>
+            <div className="peer-summary-meta">
+              <label className="peer-toggle">
+                <input type="checkbox" checked={autoTrackContinuous} onChange={(event) => setAutoTrackContinuous(event.target.checked)} />
+                持续追踪披露与价格变化
+              </label>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={launchContinuous.isPending || matrix.companies.length < 1 || matrix.companies.length > 6}
+                onClick={() => {
+                  const syms = matrix.companies.map((c) => c.symbol);
+                  const manualPrices: Record<string, string> = {};
+                  for (const c of matrix.companies) {
+                    if (c.price_usd && c.price_source === "manual") manualPrices[c.symbol] = c.price_usd;
+                  }
+                  launchContinuous.mutate(
+                    {
+                      symbols: syms,
+                      question: `对比 ${syms.join(" vs ")} 未来 12 个月投资价值`,
+                      horizon_months: 12,
+                      auto_track: autoTrackContinuous,
+                      ...(Object.keys(manualPrices).length > 0 ? { manual_prices: manualPrices } : {}),
+                    },
+                    {
+                      onSuccess: (res) => navigate(`/research/${encodeURIComponent(res.topic.topic_id)}`),
+                      onError: () => showToast("转为持续研究失败，请稍后重试", { tone: "error" }),
+                    },
+                  );
+                }}
+              >
+                {launchContinuous.isPending ? "正在创建研究…" : "转为持续研究"}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={watchMutation.isPending}
+                onClick={() =>
+                  watchMutation.mutate(
+                    {
+                      primary_symbol: matrix.primary_symbol,
+                      symbols: matrix.companies.map((c) => c.symbol),
+                      metric_key: "peer_reverse_dcf_spread_bps",
+                      operator: "<=",
+                      threshold_decimal: "1500",
+                    },
+                    {
+                      onSuccess: () => showToast(`已为 ${matrix.primary_symbol} 开启同业估值偏离雷达监控（0 LLM）`),
+                      onError: (err) => showToast(`监控订阅失败：${err.message}`, { tone: "error" }),
+                    },
+                  )
+                }
+              >
+                {watchMutation.isPending ? "订阅中…" : "监控相对估值偏离"}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={briefMutation.isPending}
+                onClick={() => briefMutation.mutate({ comparison_id: matrix.comparison_id })}
+              >
+                {briefMutation.isPending ? "生成 AI 归因中…" : "生成 AI 简评"}
+              </button>
+            </div>
+          </details>
         </>
-      ) : (
-        <section className="peer-empty">
-          <p>选择行业预设或输入 2–6 个美股代码，点击「开始同业对比 (0 LLM)」即可生成确定性财务与相对估值矩阵。</p>
-        </section>
-      )}
-    </main>
+      ) : compareMutation.isError ? <p className="inline-error" role="alert">对比失败，请检查公司代码后重试。</p> : null}
+    </div>
   );
 }

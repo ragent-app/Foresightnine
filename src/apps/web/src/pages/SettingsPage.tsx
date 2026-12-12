@@ -1,37 +1,36 @@
-import { useSearchParams } from "react-router-dom";
-import { Segmented } from "../ui/controls";
+import { ArrowLeft, ChevronRight, Database, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Appearance } from "../ui/Appearance";
 import { NetworkBanner, Toolbar } from "../ui/Toolbar";
 import { AccountSection } from "./settings/AccountSection";
 import { DataSection } from "./settings/DataSection";
 import { ModelSection } from "./settings/ModelSection";
 
-type Tab = "account" | "model" | "data";
-const TABS: { value: Tab; label: string }[] = [
-  { value: "account", label: "账户" },
-  { value: "model", label: "模型" },
-  { value: "data", label: "数据源" },
+const sections = [
+  { value: "account", label: "账户与使用量", icon: UserRound, component: AccountSection },
+  { value: "appearance", label: "外观与显示", icon: Monitor, component: Appearance },
+  { value: "model", label: "研究模型", icon: SlidersHorizontal, component: ModelSection },
+  { value: "data", label: "数据来源", icon: Database, component: DataSection },
 ];
 
-/** Spec §4.8. The tab lives in `?tab=` so a section can be linked to directly. */
 export function SettingsPage() {
-  const [params, setParams] = useSearchParams();
-  const raw = params.get("tab");
-  const tab: Tab = raw === "model" || raw === "data" ? raw : "account";
-  return (
-    <>
-      <Toolbar scrolled={false} />
-      <NetworkBanner />
-      <div className="scroll" data-page="SettingsPage">
-        <div className="prefs">
-          <h1>设置</h1>
-          <div className="prefs-tabs">
-            <Segmented asTabs inline label="设置分类" options={TABS} value={tab} onChange={(next) => setParams(next === "account" ? {} : { tab: next }, { replace: true })} />
-          </div>
-          {tab === "account" ? <AccountSection /> : null}
-          {tab === "model" ? <ModelSection /> : null}
-          {tab === "data" ? <DataSection /> : null}
-        </div>
-      </div>
-    </>
-  );
+  const [params] = useSearchParams();
+  const section = sections.find(item => item.value === params.get("tab"));
+  return <>
+    <Toolbar scrolled={false} />
+    <NetworkBanner />
+    <div className="scroll" key={section?.value ?? "index"} data-page="SettingsPage">
+      {section ? <div className="prefs">
+        <Link className="back-link" to="/settings"><ArrowLeft size={17} />设置</Link>
+        <h1>{section.label}</h1>
+        <section.component />
+      </div> : <div className="prefs tools-index">
+        <h1>设置</h1>
+        {sections.map(({ value, label, icon: Glyph }) =>
+          <Link key={value} className="tool-row" to={"?tab=" + value}>
+            <Glyph size={20} aria-hidden="true" /><span className="grow">{label}</span><ChevronRight size={18} aria-hidden="true" />
+          </Link>)}
+      </div>}
+    </div>
+  </>;
 }

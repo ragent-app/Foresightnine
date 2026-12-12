@@ -1,3 +1,5 @@
+// Load the route module during collection, outside the DOM interaction timeouts.
+import "./SettingsPage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
@@ -58,6 +60,7 @@ describe("SettingsPage", () => {
   it("shows this period's usage on the account tab", async () => {
     mockApi(() => undefined);
     renderSettings("/settings");
+    fireEvent.click(await screen.findByRole("link", { name: "账户与使用量" }));
     expect(await screen.findByText("免费方案")).toBeTruthy();
     expect(screen.getByText(/剩余 150,000 Token/)).toBeTruthy();
   });

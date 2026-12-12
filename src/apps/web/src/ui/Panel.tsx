@@ -97,6 +97,7 @@ function SheetPanel(props: PanelProps) {
   const { title, onClose, detents } = props;
   const narrow = !useMedia(MEDIA.wide);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const previous = useRef<HTMLElement | null>(null);
   const [large, setLarge] = useState(false);
   const detentClass = narrow && detents ? (large ? " large" : " medium") : "";
 
@@ -110,7 +111,14 @@ function SheetPanel(props: PanelProps) {
           data-panel={narrow ? "sheet" : "overlay"}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
+            previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             closeRef.current?.focus({ preventScroll: true });
+          }}
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            if (previous.current?.isConnected && !document.querySelector("[data-panel]")) {
+              previous.current.focus({ preventScroll: true });
+            }
           }}
         >
           <header>

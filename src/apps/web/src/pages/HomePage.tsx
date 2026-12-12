@@ -1,36 +1,28 @@
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { Menu } from "../ui/Menu";
+import { Panel } from "../ui/Panel";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useLaunchContinuousTopic } from "../api/continuous";
 import { useCreateResearch } from "../api/queries";
-import type { CreatedSource } from "../api/types";
+import { ChartNoAxesColumn, ChevronDown, ChevronRight, FileSearch } from "lucide-react";
+import { readDraft, saveDraft, freshDraft, type HomeDraft } from "./research/homeDraft";
+import { researchRange, tickerCodes, validateRange } from "./research/range";
+import { RecentResearch } from "./research/RecentResearch";
+import { useSession } from "../auth/session";
 import { formatDateTime } from "../lib/format";
 import { Composer, type ComposerHandle, type ComposerToken } from "../ui/Composer";
 import { useLayout } from "../ui/AppLayout";
-import { Segmented } from "../ui/controls";
 import { NetworkBanner, Toolbar } from "../ui/Toolbar";
 import { describeError } from "./research/errors";
 import { AddSourcesPanel, type AddSourceInitial } from "./research/AddSourcesPanel";
-import { DEFAULT_OPTIONS, localInputToIso, optionsValid, runRequestFields, type RunOptions } from "./research/options";
+import { localInputToIso, optionsValid, runRequestFields, type RunOptions } from "./research/options";
 import { optionTokens } from "./research/optionTokens";
-import { ResearchSettingsPanel, type TopicFields } from "./research/ResearchSettingsPanel";
+import { ResearchSettingsPanel } from "./research/ResearchSettingsPanel";
 
-type HomePanel = { kind: "settings" } | { kind: "add"; initial?: AddSourceInitial } | null;
+type HomePanel = { kind: "range" } | { kind: "settings" } | { kind: "add"; initial?: AddSourceInitial } | null;
 
-const DEPTH_CHOICES = [
-  { value: "standard" as const, label: "标准研究（默认 · 省额度）" },
-  { value: "deep_squad" as const, label: "专家深度小组（6阶段）" },
-];
-
-const NON_TICKER_WORDS = new Set(["A", "I", "AI", "AM", "AND", "ARE", "AS", "AT", "BE", "CEO", "CFO", "DCF", "EPS", "ETF", "FCF", "FOR", "FROM", "IN", "IS", "IT", "NYSE", "NASDAQ", "OF", "OR", "PE", "ROE", "SEC", "THE", "TO", "US", "USD", "VS", "WHAT", "WHICH", "WITH"]);
-
-/** Route only explicit ticker questions that ask for a decision, never ordinary fact queries. */
-export function continuousQuestionSymbols(question: string): string[] | null {
-  const decision = /投资价值|值得(?:买|投资|持有|关注|优先)|买入|估值是否|股息.{0,8}(?:安全|可持续|稳定)|分红.{0,8}(?:安全|可持续|稳定)|(?:worth|attractive|good|better)\s+(?:buy|investment|investing)|(?:\bbuy\b|invest in|investment value)|(?:safe|safest|sustainable).{0,18}dividend|dividend.{0,24}(?:safe|safety|sustainable|sustainability)/i;
-  if (!decision.test(question) || /深度|专家|deep\s+(?:research|analysis)|detailed\s+(?:research|analysis)/i.test(question)) return null;
-  const symbols = Array.from(question.matchAll(/(?<![A-Za-z0-9])(?:\$[A-Za-z]{1,5}|[A-Z]{1,5})(?:\.[A-Z])?(?![A-Za-z0-9])/g), (match) => match[0]);
-  const unique = [...new Set(symbols.filter((symbol) => !NON_TICKER_WORDS.has(symbol)).map(s => s.replace(/^\$/, "").toUpperCase()))];
-  return unique.length ? unique : null;
-}
+export { continuousQuestionSymbols } from "./research/range";
 
 /** Spec §4.2: the research home doubles as the new-research entry. */
 export function HomePage() {
@@ -39,17 +31,19 @@ export function HomePage() {
   const launchCompare = useLaunchContinuousTopic();
   const { setPanelOpen } = useLayout();
   const composerRef = useRef<ComposerHandle>(null);
-  const [question, setQuestion] = useState("");
-  const [topic, setTopic] = useState<TopicFields>({ asOf: "", scope: "" });
-  const [options, setOptions] = useState<RunOptions>(DEFAULT_OPTIONS);
+  const session = useSession();
+  const [draft, setDraft] = useState(readDraft);
+  const { question, topic, options, staged, entry, autoTrack, prices } = draft;
+  const [entryError, setEntryError] = useState<string | null>(null);
   const [panel, setPanel] = useState<HomePanel>(null);
-  // Sources created before the topic exists; they become the topic's initial sources.
-  const [staged, setStaged] = useState<CreatedSource[]>([]);
-  const [compareOpen, setCompareOpen] = useState(false);
-  const [compareSymbolsText, setCompareSymbolsText] = useState("JPM, BAC");
-  const [compareHorizon, setCompareHorizon] = useState<number>(12);
-  const [compareAutoTrack, setCompareAutoTrack] = useState<boolean>(false);
-  const [compareManualPricesText, setCompareManualPricesText] = useState("");
+  const patch = (changes: Partial<HomeDraft>) => {
+    setEntryError(null);
+    if (create.isError) create.reset();
+    if (launchCompare.isError) launchCompare.reset();
+    setDraft(prev => ({ ...prev, ...changes }));
+  };
+  const setOptions = (next: RunOptions) => patch({ options: next });
+  useEffect(() => saveDraft(draft), [draft]);
 
   useEffect(() => {
     setPanelOpen(panel !== null);
@@ -60,250 +54,134 @@ export function HomePage() {
     key: `source-${source.source_id}`,
     label: `资料：${source.title}`,
     removeLabel: `移除资料 ${source.title}`,
-    onRemove: () => setStaged((list) => list.filter((item) => item.source_id !== source.source_id)),
+    onRemove: () => patch({ staged: staged.filter(item => item.source_id !== source.source_id) }),
   }));
-  if (topic.asOf) tokens.push({ key: "asof", label: `截止 ${formatDateTime(localInputToIso(topic.asOf))}`, removeLabel: "移除截止时间", onRemove: () => setTopic({ ...topic, asOf: "" }) });
-  if (topic.scope.trim()) tokens.push({ key: "scope", label: `范围：${topic.scope.trim()}`, removeLabel: "移除研究范围", onRemove: () => setTopic({ ...topic, scope: "" }) });
+  if (topic.asOf) tokens.push({ key: "asof", label: `截止 ${formatDateTime(localInputToIso(topic.asOf))}`, removeLabel: "移除截止时间", onRemove: () => patch({ topic: { ...topic, asOf: "" } }) });
+  if (topic.scope.trim()) tokens.push({ key: "scope", label: `范围：${topic.scope.trim()}`, removeLabel: "移除研究范围", onRemove: () => patch({ topic: { ...topic, scope: "" } }) });
   tokens.push(...optionTokens(options, setOptions));
 
-  const recognizedSymbols = options.depthTier === "standard" ? continuousQuestionSymbols(question) : null;
-  const horizon = question.match(/(?<![0-9])(\d{1,3})\s*(个月|年|months?\b|years?\b)/i);
-  const questionHorizon = horizon ? Number(horizon[1]) * (/年|year/i.test(horizon[2]!) ? 12 : 1) : compareHorizon;
-  const [entryError, setEntryError] = useState<string | null>(null);
-  const canSubmit = question.trim().length > 0 || staged.length > 0;
-  const submit = () => {
-    const text = question.trim();
-    if (!canSubmit || create.isPending || launchCompare.isPending || !optionsValid(options)) return;
-    const asOf = localInputToIso(topic.asOf);
-    setEntryError(null);
-    if (recognizedSymbols) {
-      if (questionHorizon < 1 || questionHorizon > 120) {
-        setEntryError("请指定 1 至 120 个月的研究期限。");
-        return;
-      }
-      if (recognizedSymbols.length > 6) {
-        setEntryError("一次最多研究 6 家公司，请调整问题中的代码。");
-        return;
-      }
-      launchCompare.mutate({
-        symbols: recognizedSymbols, question: text, horizon_months: questionHorizon, auto_track: compareAutoTrack,
-        source_ids: staged.map((source) => source.source_id),
-        ...(topic.scope.trim() ? { scope: topic.scope.trim() } : {}),
-        ...(asOf ? { as_of: asOf } : {}), controls: runRequestFields(options),
-      }, { onSuccess: (result) => navigate(`/research/${encodeURIComponent(result.topic.topic_id)}`) });
-      return;
-    }
-    create.mutate(
-      {
-        // With sources and no question the backend asks for a document overview.
-        input: {
-          question: text,
-          source_ids: staged.map((source) => source.source_id),
-          ...(topic.scope.trim() ? { scope: topic.scope.trim() } : {}),
-          ...(asOf ? { as_of: asOf } : {}),
-        },
-        run: runRequestFields(options),
-      },
-      { onSuccess: (result) => navigate(`/research/${encodeURIComponent(result.topic.topic_id)}`) },
-    );
+  const [modeOpen, setModeOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const { standard, detected, comparison, horizonMonths, selected, explicitMonths } = researchRange(draft);
+  const hasDraft = Boolean(question || tokens.length || comparison || !standard || entry === "compare");
+  const canSubmit = Boolean(question.trim() || staged.length || (comparison && selected.length));
+  // Keep the form locked while the lazily loaded topic route opens after a successful request.
+  const busy = create.isPending || launchCompare.isPending || create.isSuccess || launchCompare.isSuccess;
+  const finish = (result: { topic: { topic_id: string } }) => {
+    saveDraft(null);
+    navigate('/research/' + encodeURIComponent(result.topic.topic_id));
   };
 
-  const handleLaunchCompare = (event: React.FormEvent) => {
-    event.preventDefault();
-    const syms = Array.from(
-      new Set(
-        compareSymbolsText
-          .split(/[\s,，、/]+/)
-          .map((s) => s.trim().toUpperCase())
-          .filter(Boolean),
-      ),
-    );
-    if (syms.length < 1 || syms.length > 6) {
-      setEntryError("请输入 1–6 个美股代码。");
+  function submit() {
+    if (!canSubmit || busy) return;
+    if (!optionsValid(options)) {
+      setPanel({ kind: "settings" });
       return;
     }
-    if (launchCompare.isPending || !optionsValid(options)) return;
-    setEntryError(null);
-    const manualPrices: Record<string, string> = {};
-    for (const pair of compareManualPricesText.split(/[,\n，]+/)) {
-      const m = pair.split(/[:=]/);
-      if (m.length === 2) {
-        const k = m[0]?.trim().toUpperCase();
-        const v = m[1]?.trim();
-        if (k && v) manualPrices[k] = v;
-      }
-    }
+    const text = question.trim();
     const asOf = localInputToIso(topic.asOf);
-    launchCompare.mutate(
-      {
-        symbols: syms,
-        question: question.trim() || `对比 ${syms.join(" vs ")} 未来 ${compareHorizon} 个月投资价值`,
-        horizon_months: compareHorizon,
-        auto_track: compareAutoTrack,
-        source_ids: staged.map((source) => source.source_id),
-        ...(topic.scope.trim() ? { scope: topic.scope.trim() } : {}),
-        controls: runRequestFields(options),
-        ...(asOf ? { as_of: asOf } : {}),
-        ...(Object.keys(manualPrices).length > 0 ? { manual_prices: manualPrices } : {}),
-      },
-      { onSuccess: (res) => navigate(`/research/${encodeURIComponent(res.topic.topic_id)}`) },
-    );
-  };
+    const input = {
+      source_ids: staged.map(source => source.source_id),
+      ...(topic.scope.trim() ? { scope: topic.scope.trim() } : {}),
+      ...(asOf ? { as_of: asOf } : {}),
+    };
+    setEntryError(null);
+    if (!comparison) {
+      create.mutate({ input: { ...input, question: text }, run: runRequestFields(options) }, { onSuccess: finish });
+      return;
+    }
+    const result = validateRange(draft);
+    if ("error" in result) return setEntryError(result.error);
+    const { manual } = result;
+    launchCompare.mutate({
+      ...input, symbols: selected, horizon_months: horizonMonths, auto_track: autoTrack,
+      question: text || `对比 ${selected.join(" vs ")} 未来 ${horizonMonths} 个月投资价值`,
+      controls: runRequestFields(options),
+      ...(Object.keys(manual).length ? { manual_prices: manual } : {}),
+    }, { onSuccess: finish });
+  }
 
   return (
     <>
-      <Toolbar scrolled={false} />
+      <Toolbar scrolled={false} onNew={() => {
+        if (busy) return;
+        if (hasDraft) setClearOpen(true);
+        else composerRef.current?.focus();
+      }} />
       <NetworkBanner />
       <div className="scroll" data-page="HomePage">
-      <div className="home">
-        <h1>你想研究什么？</h1>
-        <div className="home-dock">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-            <Segmented
-              inline
-              label="研究深度"
-              options={DEPTH_CHOICES}
-              value={options.depthTier}
-              onChange={(depthTier) => setOptions({ ...options, depthTier })}
-            />
-            <span style={{ fontSize: 12, opacity: 0.75 }}>
-              {options.depthTier === "standard"
-                ? "优先使用免费官方数据 + 单协调者综合"
-                : "仅单家美股财报提问可直进 6 阶段买方小组"}
-            </span>
+        <div className={hasDraft ? "home writing" : "home"}>
+          <h1>今天想研究什么？</h1>
+          <div className="prompts">
+            {session ? <RecentResearch /> : null}
+            <button type="button" onClick={() => {
+              patch({ question: "对比微软和苹果最近两年的收入增速，核对财年口径与数据来源。" });
+              composerRef.current?.focus();
+            }}><ChartNoAxesColumn size={19} aria-hidden="true" />对比两家公司的收入增速</button>
+            <button type="button" onClick={() => setPanel({ kind: "add" })}>
+              <FileSearch size={18} aria-hidden="true" />核对一份年报里的数字
+            </button>
           </div>
           <Composer
             ref={composerRef}
             variant="home"
             value={question}
-            onChange={setQuestion}
+            onChange={value => {
+              const previous = tickerCodes(question);
+              const next = tickerCodes(value);
+              const changed = previous?.join() !== next?.join();
+              patch({ question: value, ...(!value && entry === "question" ? { entry: "auto" } : {}), ...(changed ? { autoTrack: false } : {}) });
+            }}
             onSubmit={submit}
             onOpenSettings={() => setPanel({ kind: "settings" })}
             onAddSources={() => setPanel({ kind: "add" })}
-            onDropFiles={(files) => { if (files[0]) setPanel({ kind: "add", initial: { tab: "file", file: files[0] } }); }}
+            onDropFiles={files => { if (files[0]) setPanel({ kind: "add", initial: { tab: "file", file: files[0] } }); }}
             label="研究问题"
-            placeholder={staged.length > 0 ? "写下问题；也可以直接开始，先概括这些资料" : "例如：分析 NVDA 最新季度财报，或先点击下方场景快捷开始"}
+            placeholder={staged.length ? "写下问题，或直接概括资料" : "输入研究问题"}
             submitLabel="开始研究"
-            busy={create.isPending || launchCompare.isPending}
+            busy={busy}
+            disabled={busy}
             canSubmit={canSubmit}
             tokens={tokens}
+            controlsOpen={modeOpen}
+            controls={<Menu
+              onOpenChange={setModeOpen}
+              label="研究方式"
+              trigger={<>{standard ? "标准研究" : "深度研究"}<ChevronDown size={15} /></>}
+              triggerClassName="mode-picker"
+              align="start"
+              items={[
+                { key: "standard", label: "标准研究", onSelect: () => setOptions({ ...options, depthTier: "standard" }) },
+                { key: "deep", label: "深度研究", onSelect: () => setOptions({ ...options, depthTier: "deep_squad" }) },
+                { key: "compare", label: "多股研究", onSelect: () => setPanel({ kind: "range" }) },
+                { key: "settings", label: "研究设置", icon: "tune", onSelect: () => setPanel({ kind: "settings" }) },
+                ...(hasDraft ? [{ key: "clear", label: "清空草稿", destructive: true, onSelect: () => setClearOpen(true) }] : []),
+              ]}
+            />}
             error={entryError ?? (create.isError ? describeError(create.error) : launchCompare.isError ? describeError(launchCompare.error) : null)}
-          />
-          {recognizedSymbols ? (
-            <div style={{ marginTop: 8, fontSize: 13 }}>
-              <div>持续研究 · {recognizedSymbols.join("、")} · {questionHorizon} 个月</div>
-              <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <input type="checkbox" checked={compareAutoTrack} onChange={(event) => setCompareAutoTrack(event.target.checked)} />
-              持续追踪这些公司的披露与价格变化
-              </label>
-            </div>
-          ) : null}
+          >
+            {comparison ? (
+              <button className="range-summary" type="button" onClick={() => setPanel({ kind: "range" })}>
+                <span>{selected.join(" · ") || "选择公司"} · {explicitMonths === null && draft.months === null ? "默认 " : ""}{horizonMonths} 个月{autoTrack ? " · 持续追踪" : ""}{prices ? " · 手动价格" : ""}</span>
+                <ChevronRight size={16} />
+              </button>
+            ) : !standard ? <p className="mode-note">适用于单家美股财报，可能消耗更多额度。{entry === "compare" ? "多股设置已保留，本轮不使用。" : ""}</p>
+              : detected && entry === "question" ? <button type="button" className="range-summary" onClick={() => patch({ entry: "auto" })}>已仅研究原问题 · 恢复识别</button> : null}
+          </Composer>
         </div>
-        <div className="examples" style={{ marginTop: 14 }}>
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              setQuestion("深度拆解 NVDA 最新季度财报，对比估值隐含预期与风险");
-              composerRef.current?.focus();
-            }}
-          >
-            1. 单股财报体检（如 NVDA / JPM）
-          </button>
-          <button
-            type="button"
-            className="link"
-            onClick={() => setCompareOpen((v) => !v)}
-          >
-            2. 多股并排对比与持续追踪（如 JPM vs BAC）
-          </button>
-          <button
-            type="button"
-            className="link"
-            onClick={() => setPanel({ kind: "add" })}
-          >
-            3. 上传研报 / 电话会纪要核验
-          </button>
-          <Link className="link" to="/compare">
-            4. 同业财务估值筛查（0 Token）
-          </Link>
-          <Link className="link" to="/inbox">
-            变化收件箱 →
-          </Link>
-        </div>
-
-        {compareOpen ? (
-          <form
-            onSubmit={handleLaunchCompare}
-            style={{
-              marginTop: 14,
-              padding: 14,
-              borderRadius: 12,
-              border: "1px solid var(--border, #e5e7eb)",
-              maxWidth: 680,
-              width: "100%",
-              textAlign: "left",
-            }}
-          >
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>研究公司与比较投资价值</div>
-            <div style={{ display: "grid", gap: 8 }}>
-              <label style={{ fontSize: 13 }}>
-                <span>输入 1–6 个美股代码（逗号/空格分隔）</span>
-                <input
-                  value={compareSymbolsText}
-                  onChange={(e) => setCompareSymbolsText(e.target.value)}
-                  placeholder="例如：JPM, BAC 或 NVDA, AMD"
-                  style={{ width: "100%", marginTop: 4 }}
-                />
-              </label>
-              <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-                <label style={{ fontSize: 13 }}>
-                  <span>持有期（月） </span>
-                  <select value={compareHorizon} onChange={(e) => setCompareHorizon(Number(e.target.value))}>
-                    <option value={6}>6 个月</option>
-                    <option value={12}>12 个月</option>
-                    <option value={24}>24 个月</option>
-                  </select>
-                </label>
-                <label style={{ fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
-                  <input
-                    type="checkbox"
-                    checked={compareAutoTrack}
-                    onChange={(e) => setCompareAutoTrack(e.target.checked)}
-                  />
-                  <span>跟踪新披露与价格变化</span>
-                </label>
-              </div>
-              <label style={{ fontSize: 12, opacity: 0.9 }}>
-                <span>可选参考价（未配行情 Key 时可填，格式如 JPM:311.68, BAC:52.45）</span>
-                <input
-                  value={compareManualPricesText}
-                  onChange={(e) => setCompareManualPricesText(e.target.value)}
-                  placeholder="留空时按授权获取行情，缺价可在结果页补填"
-                  style={{ width: "100%", marginTop: 4 }}
-                />
-              </label>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <button type="submit" className="btn primary" disabled={launchCompare.isPending}>
-                  {launchCompare.isPending ? "正在拉取 SEC 与生成对比…" : "开始公司研究"}
-                </button>
-                <button type="button" className="btn plain" onClick={() => setCompareOpen(false)}>收起</button>
-              </div>
-              {entryError ? <span className="inline-error" role="alert">{entryError}</span> : null}
-              {launchCompare.isError ? (
-                <span className="inline-error" role="alert">{describeError(launchCompare.error)}</span>
-              ) : null}
-            </div>
-          </form>
-        ) : null}
       </div>
-      </div>
+      {clearOpen ? <ConfirmDialog title="清空草稿？" description="问题、已选资料和本次研究设置都会清空。"
+        onCancel={() => setClearOpen(false)} actions={[{ key: "clear", label: "清空草稿", tone: "danger", onSelect: () => {
+          patch(freshDraft()); setClearOpen(false);
+        } }]} /> : null}
+      {panel?.kind === "range" ? <RangeEditor draft={draft} onClose={() => setPanel(null)}
+        onApply={changes => { patch(changes); setPanel(null); }} /> : null}
       {panel?.kind === "settings" ? (
         <ResearchSettingsPanel
           mode="new"
           options={options}
           topic={topic}
-          onApply={(nextOptions, nextTopic) => { setOptions(nextOptions); setTopic(nextTopic); }}
+          onApply={(nextOptions, nextTopic) => { patch({ options: nextOptions, topic: nextTopic }); }}
           onClose={() => setPanel(null)}
         />
       ) : null}
@@ -311,10 +189,53 @@ export function HomePage() {
         <AddSourcesPanel
           asOfIso={localInputToIso(topic.asOf)}
           initial={panel.initial}
-          onAdded={async (source) => { setStaged((list) => (list.some((item) => item.source_id === source.source_id) ? list : [...list, source])); }}
+          onAdded={async (source) => { if (!staged.some(item => item.source_id === source.source_id)) patch({ staged: [...staged, { source_id: source.source_id, title: source.title }] }); }}
           onClose={() => setPanel(null)}
         />
       ) : null}
     </>
   );
+}
+
+function RangeEditor({ draft, onApply, onClose }: {
+  draft: HomeDraft;
+  onApply: (changes: Partial<HomeDraft>) => void;
+  onClose: () => void;
+}) {
+  const [edited, setEdited] = useState<HomeDraft>(() => ({
+    ...draft, entry: "compare", options: { ...draft.options, depthTier: "standard" },
+  }));
+  const [error, setError] = useState("");
+  const { codes, explicitMonths, detected } = researchRange(edited);
+  const change = (changes: Partial<HomeDraft>) => {
+    setError("");
+    setEdited(prev => ({ ...prev, ...changes }));
+  };
+  const apply = () => {
+    const result = validateRange(edited);
+    if ("error" in result) return setError(result.error);
+    onApply({ entry: "compare", symbols: edited.symbols, months: edited.months,
+      prices: edited.prices, autoTrack: edited.autoTrack, options: edited.options });
+  };
+  return <Panel title="多股研究" onClose={onClose} footer={<button type="button" className="btn primary" onClick={apply}>应用</button>}>
+    <div className="comparison-input">
+      <p>比较 1–6 家美股公司，使用标准研究。{!draft.months && explicitMonths === null ? "未指定期限时默认 12 个月。" : ""}</p>
+      <label>美股代码<input aria-label="输入 1–6 个美股代码" placeholder="如 MSFT, AAPL" value={codes}
+        onChange={e => change({ symbols: e.target.value, autoTrack: false })} /></label>
+      <label>持有期（月）<input type="number" min={1} max={120} value={edited.months ?? String(explicitMonths ?? 12)}
+        onChange={e => change({ months: e.target.value })} /></label>
+      <details open={edited.prices ? true : undefined}>
+        <summary>手动填写参考价（可选）</summary>
+        <input aria-label="参考价" placeholder="例如 MSFT:400, AAPL:200" value={edited.prices} onChange={e => change({ prices: e.target.value })} />
+      </details>
+      <label className="track"><input type="checkbox" checked={edited.autoTrack}
+        onChange={e => change({ autoTrack: e.target.checked })} />持续追踪这些公司的披露与价格变化</label>
+      {error ? <div role="alert" className="inline-error">{error}</div> : null}
+      {detected ? <button type="button" className="link" onClick={() => change({ symbols: null, months: null, autoTrack: false })}>恢复识别结果</button> : null}
+      {draft.entry === "compare" || detected ? <button type="button" className="link" onClick={() =>
+        onApply({ entry: draft.question ? "question" : "auto", symbols: null, months: null, prices: "", autoTrack: false })}>
+        {detected ? "只研究原问题" : "退出多股研究"}{draft.prices || draft.autoTrack ? "（移除手动价格与追踪）" : ""}
+      </button> : null}
+    </div>
+  </Panel>;
 }

@@ -2,18 +2,17 @@ import type { ResearchV2 } from "@foresightnine/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { useTopicActions, useTopics, useTurnStatuses } from "../api/queries";
-import { useRadarHealth } from "../api/radar";
+import { WorkspaceNav } from "./WorkspaceNav";
 import { ApiError } from "../api/http";
 import { exportFull, latestVersion } from "../api/research";
 import { signOut } from "../auth/account";
 import { useSession } from "../auth/session";
-import { rememberSection } from "../app/landing";
 import { copyText } from "../lib/clipboard";
 import { saveJson } from "../lib/download";
 import { DATE_GROUP_LABEL, dateGroup, type DateGroup } from "../lib/format";
 import { describeError } from "../pages/research/errors";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { topicTitle } from "../lib/research";
+import { fullTopicTitle, topicTitle } from "../lib/research";
 import { StatusDot } from "./controls";
 import { Icon } from "./icons";
 import { Menu, type MenuEntry } from "./Menu";
@@ -61,7 +60,7 @@ function TopicRow({ topic, current, tone, items, renaming, onRename }: {
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const longPress = useLongPress(() => setMenuOpen(true));
-  const title = topicTitle(topic);
+  const title = fullTopicTitle(topic);
   if (renaming) return <RenameField initial={title} onDone={onRename} />;
   return (
     <div
@@ -131,11 +130,6 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
   const location = useLocation();
   const topics = useTopics();
   const match = useMatch("/research/:topicId");
-  const inboxActive = Boolean(useMatch("/inbox"));
-  const compareActive = Boolean(useMatch("/compare"));
-  const portfolioActive = Boolean(useMatch("/portfolio"));
-  const radarHealth = useRadarHealth();
-  const unreadInbox = radarHealth.data?.unread_inbox_count ?? 0;
   const currentId = match?.params.topicId ?? null;
   const [filter, setFilter] = useState("");
   const asideRef = useRef<HTMLElement>(null);
@@ -156,10 +150,19 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
 
   useEffect(() => {
     if (!drawer || !open) return undefined;
+    const previous = document.activeElement;
+    const behind = asideRef.current?.parentElement?.querySelectorAll<HTMLElement>("main, .bottom-nav");
+    behind?.forEach(node => { node.inert = true; });
     asideRef.current?.querySelector<HTMLElement>("button, a, input")?.focus({ preventScroll: true });
-    const handler = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"], [role="menu"]')) onClose();
+    };
     document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
+    return () => {
+      document.removeEventListener("keydown", handler);
+      behind?.forEach(node => { node.inert = false; });
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
   }, [drawer, open, onClose]);
 
   // Pinned topics form their own group on top (most recently pinned first); the rest group by date.
@@ -170,7 +173,7 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
     const result = new Map<DateGroup, ResearchV2.ResearchTopic[]>();
     for (const topic of sorted) {
       // Search the summarised title and the question as asked.
-      if (needle && ![topicTitle(topic), topic.request.question ?? ""].some((text) => text.toLowerCase().includes(needle))) continue;
+      if (needle && ![fullTopicTitle(topic), topic.request.question ?? ""].some((text) => text.toLowerCase().includes(needle))) continue;
       if (topic.pinned_at) { pinned.push(topic); continue; }
       const group = dateGroup(topic.updated_at);
       result.set(group, [...(result.get(group) ?? []), topic]);
@@ -187,7 +190,7 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
     if (title === null) return;
     const next = title.trim();
     // Saving the shown name unchanged is a no-op; clearing it restores the question as the name.
-    if (next === topicTitle(topic) || (!next && !topic.title)) return;
+    if (next === fullTopicTitle(topic) || (!next && !topic.title)) return;
     actions.update.mutate({ topicId: topic.topic_id, update: { title: next } }, {
       onError: (error) => showToast(`重命名失败：${describeError(error)}`, { tone: "error" }),
     });
@@ -240,48 +243,21 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
   return (
     <aside ref={asideRef} className={className} aria-label="侧栏">
       <div className="side-head">
-        <span className="brand-mark" aria-hidden="true">F9</span>
-        <span className="grow" />
-        <button type="button" className="icon-btn" onClick={() => { if (session) rememberSection(session.account.account_id, "research"); navigate("/research"); }} aria-label="新研究" title="新研究">
-          <Icon name="compose" />
-        </button>
+        <span className="brand-mark" aria-hidden="true" />
+        <strong className="grow">ForesightNine</strong>
         <button type="button" className="icon-btn" onClick={onToggle} aria-label="收起侧栏" title="收起侧栏">
           <Icon name="sidebar" />
         </button>
       </div>
+      {!drawer ? <WorkspaceNav /> : null}
       <label className="search">
         <Icon name="search" size={16} />
-        <input value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="搜索研究" placeholder="搜索" type="search" />
+        <input value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="搜索研究" placeholder="搜索研究、公司或代码" type="search" />
       </label>
-      <Link
-        className="side-inbox-link"
-        to="/research"
-        aria-current={location.pathname === "/research" ? "page" : undefined}
-      >研究</Link>
-      <Link
-        className="side-inbox-link"
-        to="/inbox"
-        aria-current={inboxActive ? "page" : undefined}
-      >
-        <span>更新</span>
-        {unreadInbox > 0 ? <span className="side-inbox-badge">{unreadInbox}</span> : null}
-      </Link>
-      <Link
-        className="side-inbox-link"
-        to="/compare"
-        aria-current={compareActive ? "page" : undefined}
-      >
-        <span>同业横评</span>
-      </Link>
-      <Link
-        className="side-inbox-link"
-        to="/portfolio"
-        aria-current={portfolioActive ? "page" : undefined}
-      >
-        <span>资产与暴露</span>
-      </Link>
+
+      <strong className="history-label">研究历史</strong>
       {topics.isLoading ? <div className="empty">正在加载…</div> : null}
-      {topics.isError ? <div className="empty">研究列表暂时无法加载。</div> : null}
+      {topics.isError ? <div className="empty">研究列表暂时无法加载。<button className="link" onClick={() => void topics.refetch()}>重试</button></div> : null}
       {topics.data && groups.length === 0 ? <div className="empty">{filter.trim() ? "没有匹配的研究。" : "还没有研究。"}</div> : null}
       <nav aria-label="研究列表">
         {groups.map(([label, items]) => (
@@ -341,6 +317,7 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
             { key: "logout", label: "退出登录", icon: "logout", onSelect: () => void signOut() },
           ]}
         />
+        <Link to="/settings" aria-label="外观与账户设置" title="外观与账户设置"><Icon name="settings" size={18} /></Link>
       </div>
     </aside>
   );
