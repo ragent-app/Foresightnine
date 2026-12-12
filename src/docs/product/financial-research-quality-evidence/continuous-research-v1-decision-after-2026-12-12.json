@@ -1,0 +1,164 @@
+{
+  "base_commit": "ba0728c5",
+  "working_tree": "uncommitted continuous research upgrade, 2026-12-12. Separate decisions and lifecycle observations, same fixed script.",
+  "data": "synthetic only",
+  "script_sha256": "585184a985bdb94470782ddc4e181f9f695b2ed79bdfef1bda8b5eeecbf125db",
+  "decisions": {
+    "tie": [
+      [
+        "AAA",
+        "-17.50",
+        "-37.60",
+        "needs_verification"
+      ],
+      [
+        "BBB",
+        "-17.50",
+        "-37.60",
+        "needs_verification"
+      ]
+    ],
+    "negative": [
+      [
+        "AAA",
+        "-17.50",
+        "-37.60",
+        "needs_verification"
+      ],
+      [
+        "BBB",
+        "-20.80",
+        "-40.10",
+        "needs_verification"
+      ]
+    ],
+    "single": [
+      [
+        "AAA",
+        "10.00",
+        "-16.80",
+        "needs_verification"
+      ]
+    ],
+    "close_peer": [
+      [
+        "AAA",
+        "10.00",
+        "-16.80",
+        "needs_verification"
+      ],
+      [
+        "BBB",
+        "9.39",
+        "-17.26",
+        "needs_verification"
+      ]
+    ],
+    "missing": [
+      [
+        "AAA",
+        "10.00",
+        "-16.80",
+        "needs_verification"
+      ],
+      [
+        "BBB",
+        "9.39",
+        "-17.26",
+        "needs_verification"
+      ],
+      [
+        "CCC",
+        "needs_verification"
+      ]
+    ],
+    "only_question_changed_same_returns_and_tiers": false,
+    "threshold_symbols": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "third_breaches": 1,
+    "forced_recalculation": [
+      "CCC",
+      "AAA",
+      "BBB"
+    ],
+    "price_only_proposals": [],
+    "background_third": {
+      "ranking": [
+        "CCC",
+        "AAA",
+        "BBB"
+      ],
+      "inbox": 1
+    },
+    "all_quotes_absent": [
+      "check_failed",
+      [
+        "CCC",
+        "AAA",
+        "BBB"
+      ],
+      [
+        "current_close",
+        "current_close",
+        "current_close"
+      ]
+    ],
+    "same_event_deduplicated": [
+      false,
+      true,
+      true
+    ],
+    "versions_after_retries": 2,
+    "late_old_parent_became_current": [
+      "2026-12-12T12:34:23.593373+00:00",
+      [
+        "CCC",
+        "AAA",
+        "BBB"
+      ]
+    ]
+  },
+  "lifecycle": {
+    "holding_watch_before_during_after_topic": [
+      [
+        true
+      ],
+      [
+        true
+      ],
+      [
+        true
+      ]
+    ],
+    "draft_before_simulation": "AAA",
+    "latest_real_after_simulation": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "draft_after_simulation": {
+      "symbol": "AAA",
+      "based_on_simulation": false
+    },
+    "proposals_by_claim": [
+      [
+        "clm_cont_ccc_3",
+        "CCC"
+      ]
+    ],
+    "ledger_versions": [
+      1,
+      2,
+      2,
+      2
+    ],
+    "responses": [
+      200,
+      200,
+      409
+    ]
+  }
+}

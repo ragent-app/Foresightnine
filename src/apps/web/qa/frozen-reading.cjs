@@ -137,7 +137,7 @@ const checks = [],
     // Capture only in memory; no price-bearing screenshot or trace is written.
     const screenshot = await page.screenshot();
     report('screenshot', screenshot.length > 0, 'viewport captured in memory only');
-    await diff.getByRole('button', { name: '查看原判断与依据（前一快照）' }).click();
+    await page.getByTestId('snapshot-lineage').getByRole('button', { name: '查看比较基准' }).click();
     await page.getByTestId('pinned-snapshot-banner').waitFor();
     const old = page.getByTestId('candidate-card-JPM');
     report(
@@ -161,8 +161,8 @@ const checks = [],
         : 'T0 metric provenance absent; only filing index is available',
     );
     await page
-      .getByTestId('pinned-snapshot-banner')
-      .getByRole('button', { name: '回到最新快照', exact: true })
+      .getByTestId('snapshot-lineage')
+      .getByRole('button', { name: '查看当前真实判断', exact: true })
       .click();
     await diff.waitFor();
     report(

@@ -24,6 +24,7 @@ export interface WatchTrigger {
 }
 
 export interface ThesisClaim {
+  symbol?: string | null;
   claim_id: string;
   pillar: ThesisPillar;
   statement: string;

@@ -21,6 +21,17 @@ const DEPTH_CHOICES = [
   { value: "deep_squad" as const, label: "专家深度小组（6阶段）" },
 ];
 
+const NON_TICKER_WORDS = new Set(["A", "I", "AI", "AM", "AND", "ARE", "AS", "AT", "BE", "CEO", "CFO", "DCF", "EPS", "ETF", "FCF", "FOR", "FROM", "IN", "IS", "IT", "NYSE", "NASDAQ", "OF", "OR", "PE", "ROE", "SEC", "THE", "TO", "US", "USD", "VS", "WHAT", "WHICH", "WITH"]);
+
+/** Route only explicit ticker questions that ask for a decision, never ordinary fact queries. */
+export function continuousQuestionSymbols(question: string): string[] | null {
+  const decision = /投资价值|值得(?:买|投资|持有|关注|优先)|买入|估值是否|股息.{0,8}(?:安全|可持续|稳定)|分红.{0,8}(?:安全|可持续|稳定)|(?:worth|attractive|good|better)\s+(?:buy|investment|investing)|(?:\bbuy\b|invest in|investment value)|(?:safe|safest|sustainable).{0,18}dividend|dividend.{0,24}(?:safe|safety|sustainable|sustainability)/i;
+  if (!decision.test(question) || /深度|专家|deep\s+(?:research|analysis)|detailed\s+(?:research|analysis)/i.test(question)) return null;
+  const symbols = Array.from(question.matchAll(/(?<![A-Za-z0-9])(?:\$[A-Za-z]{1,5}|[A-Z]{1,5})(?:\.[A-Z])?(?![A-Za-z0-9])/g), (match) => match[0]);
+  const unique = [...new Set(symbols.filter((symbol) => !NON_TICKER_WORDS.has(symbol)).map(s => s.replace(/^\$/, "").toUpperCase()))];
+  return unique.length ? unique : null;
+}
+
 /** Spec §4.2: the research home doubles as the new-research entry. */
 export function HomePage() {
   const navigate = useNavigate();
@@ -55,11 +66,33 @@ export function HomePage() {
   if (topic.scope.trim()) tokens.push({ key: "scope", label: `范围：${topic.scope.trim()}`, removeLabel: "移除研究范围", onRemove: () => setTopic({ ...topic, scope: "" }) });
   tokens.push(...optionTokens(options, setOptions));
 
+  const recognizedSymbols = options.depthTier === "standard" ? continuousQuestionSymbols(question) : null;
+  const horizon = question.match(/(?<![0-9])(\d{1,3})\s*(个月|年|months?\b|years?\b)/i);
+  const questionHorizon = horizon ? Number(horizon[1]) * (/年|year/i.test(horizon[2]!) ? 12 : 1) : compareHorizon;
+  const [entryError, setEntryError] = useState<string | null>(null);
   const canSubmit = question.trim().length > 0 || staged.length > 0;
   const submit = () => {
     const text = question.trim();
-    if (!canSubmit || create.isPending || !optionsValid(options)) return;
+    if (!canSubmit || create.isPending || launchCompare.isPending || !optionsValid(options)) return;
     const asOf = localInputToIso(topic.asOf);
+    setEntryError(null);
+    if (recognizedSymbols) {
+      if (questionHorizon < 1 || questionHorizon > 120) {
+        setEntryError("请指定 1 至 120 个月的研究期限。");
+        return;
+      }
+      if (recognizedSymbols.length > 6) {
+        setEntryError("一次最多研究 6 家公司，请调整问题中的代码。");
+        return;
+      }
+      launchCompare.mutate({
+        symbols: recognizedSymbols, question: text, horizon_months: questionHorizon, auto_track: compareAutoTrack,
+        source_ids: staged.map((source) => source.source_id),
+        ...(topic.scope.trim() ? { scope: topic.scope.trim() } : {}),
+        ...(asOf ? { as_of: asOf } : {}), controls: runRequestFields(options),
+      }, { onSuccess: (result) => navigate(`/research/${encodeURIComponent(result.topic.topic_id)}`) });
+      return;
+    }
     create.mutate(
       {
         // With sources and no question the backend asks for a document overview.
@@ -84,8 +117,13 @@ export function HomePage() {
           .map((s) => s.trim().toUpperCase())
           .filter(Boolean),
       ),
-    ).slice(0, 6);
-    if (syms.length < 2 || launchCompare.isPending) return;
+    );
+    if (syms.length < 1 || syms.length > 6) {
+      setEntryError("请输入 1–6 个美股代码。");
+      return;
+    }
+    if (launchCompare.isPending || !optionsValid(options)) return;
+    setEntryError(null);
     const manualPrices: Record<string, string> = {};
     for (const pair of compareManualPricesText.split(/[,\n，]+/)) {
       const m = pair.split(/[:=]/);
@@ -102,6 +140,9 @@ export function HomePage() {
         question: question.trim() || `对比 ${syms.join(" vs ")} 未来 ${compareHorizon} 个月投资价值`,
         horizon_months: compareHorizon,
         auto_track: compareAutoTrack,
+        source_ids: staged.map((source) => source.source_id),
+        ...(topic.scope.trim() ? { scope: topic.scope.trim() } : {}),
+        controls: runRequestFields(options),
         ...(asOf ? { as_of: asOf } : {}),
         ...(Object.keys(manualPrices).length > 0 ? { manual_prices: manualPrices } : {}),
       },
@@ -143,11 +184,20 @@ export function HomePage() {
             label="研究问题"
             placeholder={staged.length > 0 ? "写下问题；也可以直接开始，先概括这些资料" : "例如：分析 NVDA 最新季度财报，或先点击下方场景快捷开始"}
             submitLabel="开始研究"
-            busy={create.isPending}
+            busy={create.isPending || launchCompare.isPending}
             canSubmit={canSubmit}
             tokens={tokens}
-            error={create.isError ? describeError(create.error) : null}
+            error={entryError ?? (create.isError ? describeError(create.error) : launchCompare.isError ? describeError(launchCompare.error) : null)}
           />
+          {recognizedSymbols ? (
+            <div style={{ marginTop: 8, fontSize: 13 }}>
+              <div>持续研究 · {recognizedSymbols.join("、")} · {questionHorizon} 个月</div>
+              <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <input type="checkbox" checked={compareAutoTrack} onChange={(event) => setCompareAutoTrack(event.target.checked)} />
+              持续追踪这些公司的披露与价格变化
+              </label>
+            </div>
+          ) : null}
         </div>
         <div className="examples" style={{ marginTop: 14 }}>
           <button
@@ -195,10 +245,10 @@ export function HomePage() {
               textAlign: "left",
             }}
           >
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>发起可追踪的多公司对比（0-LLM 直出 T0 快照）</div>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>研究公司与比较投资价值</div>
             <div style={{ display: "grid", gap: 8 }}>
               <label style={{ fontSize: 13 }}>
-                <span>输入 2–6 个美股代码（逗号/空格分隔）</span>
+                <span>输入 1–6 个美股代码（逗号/空格分隔）</span>
                 <input
                   value={compareSymbolsText}
                   onChange={(e) => setCompareSymbolsText(e.target.value)}
@@ -221,7 +271,7 @@ export function HomePage() {
                     checked={compareAutoTrack}
                     onChange={(e) => setCompareAutoTrack(e.target.checked)}
                   />
-                  <span>自动开启 SEC 新披露与价格翻转追踪</span>
+                  <span>跟踪新披露与价格变化</span>
                 </label>
               </div>
               <label style={{ fontSize: 12, opacity: 0.9 }}>
@@ -229,16 +279,17 @@ export function HomePage() {
                 <input
                   value={compareManualPricesText}
                   onChange={(e) => setCompareManualPricesText(e.target.value)}
-                  placeholder="留空则尝试平台/BYOK 行情；缺价可在结果卡直接补填"
+                  placeholder="留空时按授权获取行情，缺价可在结果页补填"
                   style={{ width: "100%", marginTop: 4 }}
                 />
               </label>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <button type="submit" className="btn primary" disabled={launchCompare.isPending}>
-                  {launchCompare.isPending ? "正在拉取 SEC 与生成对比…" : "生成多公司对比并进入工作台"}
+                  {launchCompare.isPending ? "正在拉取 SEC 与生成对比…" : "开始公司研究"}
                 </button>
                 <button type="button" className="btn plain" onClick={() => setCompareOpen(false)}>收起</button>
               </div>
+              {entryError ? <span className="inline-error" role="alert">{entryError}</span> : null}
               {launchCompare.isError ? (
                 <span className="inline-error" role="alert">{describeError(launchCompare.error)}</span>
               ) : null}

@@ -1,0 +1,124 @@
+{
+  "results": [
+    {
+      "name": "new_research",
+      "strategy": "research",
+      "initial": "/research",
+      "target": "/research",
+      "switches": 0
+    },
+    {
+      "name": "new_research",
+      "strategy": "updates",
+      "initial": "/inbox",
+      "target": "/research",
+      "switches": 1
+    },
+    {
+      "name": "new_research",
+      "strategy": "contextual",
+      "initial": "/research",
+      "target": "/research",
+      "switches": 0
+    },
+    {
+      "name": "important_update",
+      "strategy": "research",
+      "initial": "/research",
+      "target": "/inbox",
+      "switches": 1
+    },
+    {
+      "name": "important_update",
+      "strategy": "updates",
+      "initial": "/inbox",
+      "target": "/inbox",
+      "switches": 0
+    },
+    {
+      "name": "important_update",
+      "strategy": "contextual",
+      "initial": "/inbox",
+      "target": "/inbox",
+      "switches": 0
+    },
+    {
+      "name": "ordinary_return",
+      "strategy": "research",
+      "initial": "/research",
+      "target": "/research",
+      "switches": 0
+    },
+    {
+      "name": "ordinary_return",
+      "strategy": "updates",
+      "initial": "/inbox",
+      "target": "/research",
+      "switches": 1
+    },
+    {
+      "name": "ordinary_return",
+      "strategy": "contextual",
+      "initial": "/research",
+      "target": "/research",
+      "switches": 0
+    },
+    {
+      "name": "read_pending",
+      "strategy": "research",
+      "initial": "/research",
+      "target": "/inbox",
+      "switches": 1
+    },
+    {
+      "name": "read_pending",
+      "strategy": "updates",
+      "initial": "/inbox",
+      "target": "/inbox",
+      "switches": 0
+    },
+    {
+      "name": "read_pending",
+      "strategy": "contextual",
+      "initial": "/inbox",
+      "target": "/inbox",
+      "switches": 0
+    },
+    {
+      "name": "handled",
+      "strategy": "research",
+      "initial": "/research",
+      "target": "/research",
+      "switches": 0
+    },
+    {
+      "name": "handled",
+      "strategy": "updates",
+      "initial": "/inbox",
+      "target": "/research",
+      "switches": 1
+    },
+    {
+      "name": "handled",
+      "strategy": "contextual",
+      "initial": "/research",
+      "target": "/research",
+      "switches": 0
+    },
+    {
+      "name": "ordinary_return_last_updates",
+      "actual": "/inbox"
+    },
+    {
+      "name": "failed_state_fallback",
+      "actual": "/inbox",
+      "warningVisible": true
+    },
+    {
+      "name": "missing_historical_deep_link",
+      "actual": "/research/fixture-topic?snapshot=historical-fixture",
+      "notFoundVisible": true
+    }
+  ],
+  "pageErrors": []
+}

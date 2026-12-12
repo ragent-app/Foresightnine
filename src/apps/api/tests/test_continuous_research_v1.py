@@ -229,8 +229,8 @@ def test_t0_jpm_vs_bac_comparison_exact_decimal_math_and_flip_conditions(env: di
     assert snap["is_simulated"] is False
 
     by_sym = {c["symbol"]: c for c in snap["candidates"]}
-    assert by_sym["BAC"]["recommendation_tier"] == "prefer"
-    assert by_sym["JPM"]["recommendation_tier"] == "low_appeal"
+    assert by_sym["BAC"]["recommendation_tier"] == "needs_verification"
+    assert by_sym["JPM"]["recommendation_tier"] == "needs_verification"
 
     for sym in ("BAC", "JPM"):
         ref_px = Decimal(by_sym[sym]["reference_price"]["price_usd"])
@@ -244,10 +244,10 @@ def test_t0_jpm_vs_bac_comparison_exact_decimal_math_and_flip_conditions(env: di
         f["target_symbol"] == "JPM" and f["metric_key"] == "reference_price_usd" and f["operator"] == "lte"
         for f in snap["flip_conditions"]
     )
-    assert any(f["metric_key"] == "rotce_pct" for f in snap["flip_conditions"])
+    assert not any(f["metric_key"] == "rotce_pct" for f in snap["flip_conditions"])
 
     # The published cent threshold must agree with the rounded-return sort,
-    # including its symbol tie-break, at the boundary and its adjacent cent.
+    # with strict crossings and ties preserved at the adjacent cent.
     from app.research_continuous import ContinuousResearchSnapshot, apply_continuous_update
     frozen = ContinuousResearchSnapshot.model_validate(snap)
     for condition in frozen.flip_conditions:
@@ -262,7 +262,11 @@ def test_t0_jpm_vs_bac_comparison_exact_decimal_math_and_flip_conditions(env: di
                 frozen, as_of=frozen.as_of, trigger_kind="price_control_sim",
                 updated_prices={candidate.symbol: candidate.reference_price.model_copy(update={"price_usd": str(price), "is_simulated": True})},
             )
-            assert (updated.ranking_order != frozen.ranking_order) is should_flip
+            groups = updated.ranking_groups
+            candidate_group = next(i for i, group in enumerate(groups) if candidate.symbol in group)
+            peer_group = next(i for i, group in enumerate(groups) if candidate.symbol not in group) if len(groups) > 1 else candidate_group
+            crossed = candidate_group > peer_group if condition.operator == "gte" else candidate_group < peer_group
+            assert crossed is should_flip
 
     topic_resp = env["client"].get(f"/v2/research/topics/{env['topic_id']}", headers=env["headers"]).json()
     assert topic_resp["versions"][-1]["version_id"] == snap["version_id"]
@@ -270,12 +274,13 @@ def test_t0_jpm_vs_bac_comparison_exact_decimal_math_and_flip_conditions(env: di
 
 def test_missing_price_downgrades_to_needs_verification(env: dict[str, Any]) -> None:
     snap = _create_t0(env, omit_bac_price=True)
-    assert snap["ranking_order"] == []
+    assert snap["ranking_order"] == ["JPM"]
+    assert snap["ranking_scope"] == "partial"
     by_sym = {c["symbol"]: c for c in snap["candidates"]}
     assert by_sym["BAC"]["recommendation_tier"] == "needs_verification"
     assert by_sym["BAC"]["missing_inputs"] == ["reference_price_usd"]
     assert by_sym["JPM"]["recommendation_tier"] == "needs_verification"
-    assert any("missing inputs" in w.lower() or "missing price" in w.lower() for w in snap["comparability_warnings"])
+    assert any("full-group ranking is pending" in w for w in snap["comparability_warnings"])
 
 
 @pytest.mark.parametrize("pending_release", [False, True])
@@ -289,21 +294,20 @@ def test_unverified_bank_inputs_cannot_publish_relative_ranking(env: dict[str, A
     else:
         gap = "dividends_per_share_annual_usd"
         bundle[gap] = None
+    # A correction to the same filing must be newer than the original retrieval.
+    bundle["content_sha256"] = "a" * 64
+    bundle["revised_at"] = env["manifest"]["cutoffs"]["T1"]["as_of"]
     result = env["client"].post(
-        f"/v2/research/topics/{env['topic_id']}/continuous/updates",
-        headers=env["headers"],
-        json={
-            "as_of": env["manifest"]["cutoffs"]["T1"]["as_of"],
-            "trigger_kind": "filing_update",
-            "updated_bundles": {"JPM": bundle},
-        },
+        f"/v2/research/topics/{env['topic_id']}/continuous/updates", headers=env["headers"],
+        json={"as_of": bundle["revised_at"], "trigger_kind": "filing_update", "updated_bundles": {"JPM": bundle}},
     )
     assert result.status_code == 200, result.text
     snap = result.json()["snapshot"]
-    assert snap["ranking_order"] == []
+    assert snap["ranking_order"] == ["BAC"]
+    assert snap["ranking_scope"] == "partial"
     assert all(c["recommendation_tier"] == "needs_verification" for c in snap["candidates"])
     assert gap in next(c for c in snap["candidates"] if c["symbol"] == "JPM")["missing_inputs"]
-    assert "pending verification" in snap["update_diff"]["explanation"]
+    assert "partial" in snap["update_diff"]["explanation"]
 
 
 def test_t1_staggered_update_reuses_bac_dual_price_and_dedup(env: dict[str, Any]) -> None:
@@ -412,7 +416,7 @@ def test_confirmed_ledger_proposal_and_accept_updates_thesis_version(env: dict[s
                     "pillar": "margin",
                     "statement": "JPM sustains 20.00% ROTCE on diversified NII and markets fees.",
                     "stance": "bull",
-                    "watch_triggers": [],
+                    "watch_triggers": [{"kind": "metric_rule", "description": "ROTCE", "metric_key": "rotce_pct"}],
                     "invalidation_condition": "ROTCE drops >= 100 bps",
                     "status": "active",
                     "evidence_refs": [env["sources"]["jpm_t0"]],
@@ -617,6 +621,29 @@ def test_pinned_historical_t0_qa_strict_isolation_and_export_gate(
     )
     assert exp_ok.status_code == 200
     assert "Continuous Research Snapshot" in exp_ok.text
+    assert "Comparison baseline" not in exp_ok.text
+
+    # Use public inputs and a synthetic price so this assertion exercises
+    # the licensed Markdown export, independently of the restricted replay.
+    continuous_path = f"/v2/research/topics/{env['topic_id']}/continuous"
+    simulated = env["client"].post(
+        f"{continuous_path}/reprice",
+        headers=env["headers"],
+        json={
+            "parent_snapshot_id": public_id, "as_of": t1_cutoff, "is_simulated": True,
+            "prices": {"JPM": {"symbol": "JPM", "price_usd": "100.00", "provider": "simulated_control",
+                               "is_simulated": True, "status": "current_close"}},
+        },
+    )
+    assert simulated.status_code == 200, simulated.text
+    sim_export = env["client"].get(
+        f"{continuous_path}/snapshots/{simulated.json()['snapshot_id']}/export?format=markdown",
+        headers=env["headers"],
+    )
+    assert sim_export.status_code == 200, sim_export.text
+    assert f"**Comparison baseline**: initial research, as of {t0['as_of']} (`{public_id}`)" in sim_export.text
+    assert "hypothetical branch" in sim_export.text
+    assert t0["snapshot_id"] not in sim_export.text
 
     # Non-exportable source permission blocks export with 403
     noexp_src = env["create_src"]("Restricted Excerpt", m["sources"]["jpm_3q25_ex99_2"]["excerpt_file"], export=False)

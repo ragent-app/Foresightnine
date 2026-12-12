@@ -9,6 +9,9 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .research_continuous_coverage import SourceCheck
+from .research_continuous_task import ContinuousTask, Goal, goal_for
+
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
@@ -197,6 +200,8 @@ class DualPriceDecomposition(_FrozenContinuousModel):
     price_effect_pp: str | None = None
     ranking_at_old_price: list[str] = Field(default_factory=list)
     ranking_at_new_price: list[str] = Field(default_factory=list)
+    ranking_groups_at_old_price: list[list[str]] = Field(default_factory=list)
+    ranking_groups_at_new_price: list[list[str]] = Field(default_factory=list)
 
 
 class MetricChangeEntry(_FrozenContinuousModel):
@@ -216,6 +221,8 @@ class SnapshotDiff(_FrozenContinuousModel):
     ranking_changed: bool = False
     old_ranking: list[str] = Field(default_factory=list)
     new_ranking: list[str] = Field(default_factory=list)
+    old_ranking_groups: list[list[str]] = Field(default_factory=list)
+    new_ranking_groups: list[list[str]] = Field(default_factory=list)
     affected_symbols: list[str] = Field(default_factory=list)
     reused_symbols: list[str] = Field(default_factory=list)
     report_period_mismatch_notes: list[str] = Field(default_factory=list)
@@ -231,10 +238,12 @@ class SnapshotDiff(_FrozenContinuousModel):
 class PendingJudgmentProposal(_FrozenContinuousModel):
     proposal_id: str = Field(default_factory=lambda: _new_id("prop"), min_length=1, max_length=120)
     target_claim_id: str = Field(min_length=1, max_length=120)
+    base_ledger_version: int | None = Field(default=None, ge=1)
+    affected_metric_keys: list[str] = Field(default_factory=list)
     target_kind: Literal["confirmed_thesis", "holding_reason"] = "confirmed_thesis"
     symbol: str = Field(min_length=1, max_length=24)
-    old_statement: str = Field(min_length=1, max_length=1500)
-    proposed_statement: str = Field(min_length=1, max_length=1500)
+    old_statement: str = Field(min_length=1, max_length=2000)
+    proposed_statement: str = Field(min_length=1, max_length=2000)
     evidence_refs: list[str] = Field(default_factory=list)
     rationale: str = Field(min_length=1, max_length=1500)
     status: ProposalStatus = "pending"
@@ -243,6 +252,7 @@ class PendingJudgmentProposal(_FrozenContinuousModel):
 
 
 class ContinuousResearchSnapshot(_FrozenContinuousModel):
+    task: ContinuousTask | None = None
     schema_version: Literal["v1"] = "v1"
     snapshot_id: str = Field(default_factory=lambda: _new_id("csnp"), min_length=1, max_length=120)
     topic_id: str = Field(min_length=1, max_length=120)
@@ -257,6 +267,8 @@ class ContinuousResearchSnapshot(_FrozenContinuousModel):
     currency: str = Field(default="USD", max_length=16)
     candidates: list[CandidateAssessment] = Field(default_factory=list)
     ranking_order: list[str] = Field(default_factory=list)
+    ranking_groups: list[list[str]] = Field(default_factory=list)
+    ranking_scope: Literal["complete", "partial", "unavailable"] = "unavailable"
     flip_conditions: list[FlipCondition] = Field(default_factory=list)
     comparability_warnings: list[str] = Field(default_factory=list)
     update_diff: SnapshotDiff | None = None
@@ -267,8 +279,14 @@ class ContinuousResearchSnapshot(_FrozenContinuousModel):
     exportable: bool = True
     is_simulated: bool = False
 
+    @property
+    def comparison_baseline_id(self) -> str | None:
+        return self.parent_snapshot_id or (self.update_diff.parent_snapshot_id if self.update_diff else None)
+
 
 class ContinuousTopicHistoryView(_FrozenContinuousModel):
+    source_checks: list[SourceCheck] = Field(default_factory=list)
+    tracking_reasons: dict[str, list[Literal["holding", "watchlist", "explicit", "this_topic", "other_topic", "disabled", "unresolved"]]] = Field(default_factory=dict)
     topic_id: str
     tracking_status: Literal["untracked", "tracked"] = "untracked"
     latest_snapshot_id: str | None = None
@@ -305,7 +323,6 @@ def compute_bank_holding_period_scenarios(
     ref_price = _dec(price_anchor.price_usd) if price_anchor is not None else None
     valid_price_status = price_anchor is not None and price_anchor.status in (
         "current_close",
-        "stale_close",
         "historical_reference",
     )
     if ref_price is None or ref_price <= 0 or not valid_price_status:
@@ -437,7 +454,6 @@ def compute_corp_holding_period_scenarios(
     ref_price = _dec(price_anchor.price_usd) if price_anchor is not None else None
     valid_price_status = price_anchor is not None and price_anchor.status in (
         "current_close",
-        "stale_close",
         "historical_reference",
     )
     if ref_price is None or ref_price <= 0 or not valid_price_status:
@@ -553,6 +569,8 @@ def compute_candidate_holding_period_scenarios(
 
 
 def _base_return(c: CandidateAssessment) -> Decimal | None:
+    if c.missing_inputs:
+        return None
     for s in c.scenarios:
         if s.scenario_name == "base":
             return _dec(s.total_return_pct)
@@ -574,12 +592,56 @@ def _display_value(value: str | None, *, prefix: str = "", suffix: str = "", sig
     return f"{prefix}{sign}{value}{suffix}"
 
 
+def _assess_evidence(bundle: CompanyFactBundleRef, goal: Goal, reused: str | None) -> CandidateAssessment:
+    reasons: list[str] = []
+    missing: list[str] = []
+    if goal == "dividend_safety":
+        dividend = _dec(bundle.dividends_per_share_annual_usd)
+        if dividend is None or dividend < 0:
+            missing.append("缺少核实的年度每股股息")
+        elif dividend == 0:
+            reasons.append("已披露年度股息为零，无法计算分红覆盖倍数。")
+        else:
+            reasons.append(f"年度每股股息为 ${dividend}。")
+        if bundle.valuation_model == "corp_fcf_total_return_v1":
+            cash = _dec(bundle.fcf_per_share_ttm_usd)
+            if cash is None:
+                missing.append("缺少近十二个月每股自由现金流")
+            elif dividend is not None and dividend > 0:
+                reasons.append(f"近十二个月每股自由现金流 ${cash} ÷ 年度每股股息 ${dividend} = {_q(cash / dividend)} 倍。"
+                               + ("现金流未覆盖年度股息。" if cash < dividend else "现金流覆盖年度股息。"))
+                missing.append("需核对现金流与股息期间并核实未来资本开支")
+        else:
+            buffer = _dec(bundle.cet1_buffer_bps)
+            if buffer is None:
+                missing.append("缺少核心一级资本缓冲")
+            else:
+                reasons.append(f"核心一级资本缓冲为 {buffer} 个基点，仅反映监管空间。")
+            missing.append("需核对银行分派限制与压力测试结果")
+        counter = "分红政策可能改变，历史分派与现金流不能保证未来分红。"
+    else:
+        for name, value in (("每股收益（美元）", bundle.eps_ttm_usd), ("营收同比（%）", bundle.revenue_yoy_pct),
+                            ("每股有形账面价值（美元）", bundle.tbvps_reported_usd), ("ROTCE（%）", bundle.rotce_pct),
+                            ("年度每股股息（美元）", bundle.dividends_per_share_annual_usd)):
+            if value is not None:
+                reasons.append(f"{name} {value}")
+        if not reasons:
+            missing.append("缺少可核对的披露指标")
+        counter = "仅展示已提取的期间指标，其他事实请回到原始披露核对。"
+    return CandidateAssessment(symbol=bundle.symbol, cik=bundle.cik, company_name=bundle.company_name,
+        fact_bundle=bundle, recommendation_tier="needs_verification", decisive_reasons=reasons,
+        missing_inputs=missing, strongest_counterpoint=counter, reused_from_snapshot_id=reused)
+
+
 def _assess_and_rank_candidates(
     raw_items: list[tuple[CompanyFactBundleRef, ReferencePriceAnchor | None, str | None]],
     *,
     horizon_months: int,
     currency: str,
+    goal: Goal = "valuation",
 ) -> tuple[list[CandidateAssessment], list[str], list[FlipCondition], list[str]]:
+    if goal != "valuation":
+        return [_assess_evidence(b, goal, reused) for b, _, reused in raw_items], [], [], []
     interim: list[tuple[CompanyFactBundleRef, ReferencePriceAnchor | None, list[HoldingPeriodScenario], list[SensitivityPoint], list[str], str | None]] = []
     warnings: list[str] = []
     period_labels = {b.period_label for b, _, _ in raw_items}
@@ -598,6 +660,12 @@ def _assess_and_rank_candidates(
             "报告截止日相同也可能采用不同的指标期间；情景假设并非预测。"
         )
 
+    priced = [p for _, p, _ in raw_items if p and p.price_usd and not p.is_simulated]
+    if len({p.price_date for p in priced}) > 1:
+        dates = "、".join(f"{p.symbol} {p.price_date or '日期未知'}" for p in priced)
+        warnings.append(f"各公司报价日期不同（{dates}）。仅按各自参考价重估，全组同日排序仍待核实。")
+    if len({(p.split_basis, p.dividend_basis) for p in priced}) > 1:
+        warnings.append("公司间复权或分红口径不同，需核实公司行为后再判断相对吸引力。")
     for bundle, price_anchor, reused_id in raw_items:
         scenarios, grid, missing = compute_candidate_holding_period_scenarios(
             bundle, price_anchor, horizon_months=horizon_months, currency=currency
@@ -611,21 +679,18 @@ def _assess_and_rank_candidates(
 
     def _sort_key(item: tuple[CompanyFactBundleRef, Any, list[HoldingPeriodScenario], Any, list[str], Any]) -> tuple[int, Decimal, str]:
         sc = item[2]
-        if sc:
+        if sc and not item[4]:
             ret = Decimal(sc[0].total_return_pct)
             return (0, -ret, item[0].symbol)
         return (1, Decimal("0"), item[0].symbol)
 
     sorted_interim = sorted(interim, key=_sort_key)
     all_symbols = [it[0].symbol for it in sorted_interim]
-    priced_count = sum(1 for it in sorted_interim if it[2])
+    priced_count = sum(1 for it in sorted_interim if it[2] and not it[4])
     incomplete_peer_set = len(sorted_interim) >= 2 and priced_count < len(sorted_interim)
     if incomplete_peer_set:
-        missing_syms = [f"{it[0].symbol} (missing {', '.join(it[4])})" for it in sorted_interim if it[4]]
-        warnings.append(
-            "Relative ranking requires price & scenario inputs for all candidates; missing inputs on: "
-            + "; ".join(missing_syms)
-        )
+        missing_syms = [f"{it[0].symbol} (missing {', '.join(it[4]) or 'scenario'})" for it in sorted_interim if not it[2] or it[4]]
+        warnings.append("Only the available subset can be compared; full-group ranking is pending: " + "; ".join(missing_syms))
 
     assessed: list[CandidateAssessment] = []
     for idx, (bundle, price_anchor, scenarios, grid, missing, reused_id) in enumerate(sorted_interim):
@@ -655,20 +720,13 @@ def _assess_and_rank_candidates(
                 f"{horizon_months}m base total return {b_sc.total_return_pct}% at ${price_anchor.price_usd if price_anchor else 'n/a'} "
                 f"(ending ${b_sc.ending_price_usd} + ${b_sc.period_cash_dividends_per_share_usd} div; downside {d_sc.total_return_pct}%)."
             )
-            if incomplete_peer_set:
-                tier = "needs_verification"
-                reasons.append("Relative peer ranking downgraded to needs_verification until missing candidate quote/valuation is supplied.")
-            elif idx == 0:
-                ret = Decimal(b_sc.total_return_pct)
-                d_ret = Decimal(d_sc.total_return_pct)
-                runner_ret = Decimal(sorted_interim[1][2][0].total_return_pct) if len(sorted_interim) > 1 and sorted_interim[1][2] else Decimal("-999")
-                if ret >= Decimal("5.00") and ((ret - runner_ret) >= Decimal("3.00") or d_ret >= Decimal("-10.00")):
-                    tier = "prefer"
-                else:
-                    tier = "conditional"
-            else:
-                ret = Decimal(b_sc.total_return_pct)
-                tier = "conditional" if ret >= Decimal("0.00") else "low_appeal"
+            tier = "needs_verification"
+            reasons.append("Illustrative valuation assumptions and downside require verification before assigning a recommendation tier.")
+            peer_returns = [Decimal(it[2][0].total_return_pct) for it in sorted_interim if it[0].symbol != bundle.symbol and it[2] and not it[4]]
+            if peer_returns and grid:
+                values = [Decimal(point.total_return_pct) for point in grid]
+                if any(min(values) <= ret <= max(values) for ret in peer_returns):
+                    reasons.append("The sensitivity grid overlaps a peer's base return; ordering depends on the modeled growth or valuation assumptions and requires evidence.")
 
         counterpoint = (
             bundle.counter_evidence[0]
@@ -703,106 +761,75 @@ def _assess_and_rank_candidates(
             )
         )
 
-    ranking_order = [] if any(c.recommendation_tier == "needs_verification" for c in assessed) else all_symbols
+    ranking_order = [c.symbol for c in assessed if _base_return(c) is not None]
     flips: list[FlipCondition] = []
-    if len(ranking_order) >= 2:
-        leader, runner = assessed[0], assessed[1]
-        l_sc, r_sc = leader.scenarios[0], runner.scenarios[0]
-        r_ret = Decimal(r_sc.total_return_pct)
-        l_ret = Decimal(l_sc.total_return_pct)
-        # Find the first/last whole-cent price that actually changes the rank.
-        # Ranking uses returns rounded to 0.01% and symbol order for ties, so
-        # rounding the algebraic break-even price can signal a false flip.
-        def ranks_before(candidate: CandidateAssessment, scenario: HoldingPeriodScenario,
-                         price_cents: int, peer: CandidateAssessment, peer_return: Decimal) -> bool:
-            price = Decimal(price_cents) / Decimal("100")
-            proceeds = Decimal(scenario.ending_price_usd) + Decimal(scenario.period_cash_dividends_per_share_usd)
-            ret = ((proceeds / price - 1) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            return (-ret, candidate.symbol) < (-peer_return, peer.symbol)
-
-        max_cents = 10**12
-        if not ranks_before(leader, l_sc, max_cents, runner, r_ret):
-            lo, hi = 1, max_cents
+    comparable = [c for c in assessed if _base_return(c) is not None]
+    for candidate in comparable:
+        peers = [c for c in comparable if c.symbol != candidate.symbol]
+        if not peers:
+            continue
+        peer = max(peers, key=lambda c: _base_return(c))
+        peer_return = _base_return(peer)
+        scenario = next(s for s in candidate.scenarios if s.scenario_name == "base")
+        proceeds = Decimal(scenario.ending_price_usd) + Decimal(scenario.period_cash_dividends_per_share_usd)
+        if proceeds <= 0:
+            continue
+        def ret_at(cents: int) -> Decimal:
+            return ((proceeds / (Decimal(cents) / 100) - 1) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if _base_return(candidate) >= peer_return:
+            if ret_at(10**12) >= peer_return:
+                continue
+            lo, hi = 1, 10**12
             while lo < hi:
                 mid = (lo + hi) // 2
-                if ranks_before(leader, l_sc, mid, runner, r_ret):
-                    lo = mid + 1
-                else:
-                    hi = mid
-            l_flip_px = Decimal(lo) / 100
-            flips.append(
-                FlipCondition(
-                    kind="price_threshold", target_symbol=leader.symbol,
-                    metric_key="reference_price_usd", operator="gte",
-                    threshold_value=f"{l_flip_px:.2f}", unit="USD_per_share",
-                    description=f"If {leader.symbol} trades >= ${l_flip_px:.2f}, its rounded {horizon_months}m base return ranks below {runner.symbol} ({r_ret}%), with symbol order breaking ties.",
-                    effect_summary=f"Flips #1 ranking from {leader.symbol} to {runner.symbol}.",
-                )
-            )
-        if ranks_before(runner, r_sc, 1, leader, l_ret):
-            lo, hi = 1, max_cents
+                if ret_at(mid) >= peer_return: lo = mid + 1
+                else: hi = mid
+            operator, cents = "gte", lo
+            effect = f"{candidate.symbol} falls below {peer.symbol} on the base scenario."
+        else:
+            if ret_at(1) <= peer_return:
+                continue
+            lo, hi = 1, 10**12
             while lo < hi:
                 mid = (lo + hi + 1) // 2
-                if ranks_before(runner, r_sc, mid, leader, l_ret):
-                    lo = mid
-                else:
-                    hi = mid - 1
-            r_flip_px = Decimal(lo) / 100
-            flips.append(
-                FlipCondition(
-                    kind="price_threshold", target_symbol=runner.symbol,
-                    metric_key="reference_price_usd", operator="lte",
-                    threshold_value=f"{r_flip_px:.2f}", unit="USD_per_share",
-                    description=f"If {runner.symbol} drops <= ${r_flip_px:.2f}, its rounded {horizon_months}m base return ranks above {leader.symbol} ({l_ret}%), with symbol order breaking ties.",
-                    effect_summary=f"Flips #1 ranking from {leader.symbol} to {runner.symbol}.",
-                )
-            )
-        l_rotce = _dec(leader.fact_bundle.rotce_pct)
-        if l_rotce is not None:
-            rotce_thr = max(Decimal("5.00"), l_rotce - Decimal("2.00"))
-            flips.append(
-                FlipCondition(
-                    kind="metric_threshold",
-                    target_symbol=leader.symbol,
-                    metric_key="rotce_pct",
-                    operator="lte",
-                    threshold_value=_q(rotce_thr, 2) or "10.00",
-                    unit="%",
-                    description=f"If {leader.symbol} quarterly ROTCE drops to <= {_q(rotce_thr, 2)}%, justified P/TBV compresses and requires re-ranking.",
-                    effect_summary=f"Re-evaluate {leader.symbol} leadership vs {runner.symbol}.",
-                )
-            )
-        else:
-            l_growth = _dec(leader.fact_bundle.revenue_yoy_pct)
-            growth_thr = (l_growth - Decimal("5.00")) if l_growth is not None else Decimal("0.00")
-            flips.append(
-                FlipCondition(
-                    kind="metric_threshold",
-                    target_symbol=leader.symbol,
-                    metric_key="revenue_yoy_pct",
-                    operator="lte",
-                    threshold_value=_q(growth_thr, 2) or "0.00",
-                    unit="%",
-                    description=f"If {leader.symbol} revenue YoY decelerates to <= {_q(growth_thr, 2)}%, target exit multiple compresses and requires re-ranking.",
-                    effect_summary=f"Re-evaluate {leader.symbol} leadership vs {runner.symbol}.",
-                )
-            )
-    elif len(assessed) >= 1:
-        target = next((c for c in assessed if c.missing_inputs), assessed[0])
-        flips.append(
-            FlipCondition(
-                condition_id=_new_id("flp"),
-                kind="disclosure_event",
-                target_symbol=target.symbol,
-                metric_key=target.missing_inputs[0].split(":")[0] if target.missing_inputs else "next_quarterly_filing",
-                operator="event",
-                threshold_value="verified_input_supplied",
-                unit="status",
-                description=f"Supply verified {', '.join(target.missing_inputs) or 'next quarterly filing'} for {target.symbol} to unlock complete ranking.",
-                effect_summary="Transitions recommendation from needs_verification to full ranking.",
-            )
-        )
+                if ret_at(mid) > peer_return: lo = mid
+                else: hi = mid - 1
+            operator, cents = "lte", lo
+            effect = f"{candidate.symbol} moves above {peer.symbol} on the base scenario."
+        price = Decimal(cents) / 100
+        flips.append(FlipCondition(kind="price_threshold", target_symbol=candidate.symbol,
+            metric_key="reference_price_usd", operator=operator, threshold_value=f"{price:.2f}", unit="USD_per_share",
+            description=f"At {candidate.symbol} {operator} ${price:.2f}, its rounded {horizon_months}m base return crosses {peer.symbol} ({peer_return}%); other inputs fixed.", effect_summary=effect))
+    for candidate in assessed:
+        if candidate.missing_inputs:
+            flips.append(FlipCondition(kind="disclosure_event", target_symbol=candidate.symbol,
+                metric_key=candidate.missing_inputs[0].split(":")[0], operator="event", threshold_value="verified_input_supplied", unit="status",
+                description=f"Supply verified {', '.join(candidate.missing_inputs)} for {candidate.symbol} to reassess comparability.",
+                effect_summary="Reassess comparability; recommendation assumptions still require verification."))
     return assessed, ranking_order, flips, warnings
+
+
+def _ranking_groups(candidates: list[CandidateAssessment]) -> list[list[str]]:
+    groups: list[list[str]] = []
+    previous: Decimal | None = None
+    for candidate in candidates:
+        value = _base_return(candidate)
+        if value is None:
+            continue
+        if not groups or value != previous:
+            groups.append([])
+        groups[-1].append(candidate.symbol)
+        previous = value
+    return groups
+
+
+def _ranking_scope(candidates: list[CandidateAssessment]) -> Literal["complete", "partial", "unavailable"]:
+    count = sum(_base_return(c) is not None for c in candidates)
+    return "unavailable" if count == 0 else "complete" if count == len(candidates) else "partial"
+
+
+def _ranking_text(groups: list[list[str]]) -> str:
+    return " > ".join(" = ".join(group) for group in groups) or "pending verification"
 
 
 def build_initial_continuous_snapshot(
@@ -817,15 +844,18 @@ def build_initial_continuous_snapshot(
     currency: str = "USD",
     tracking_status: Literal["untracked", "tracked"] = "untracked",
     source_event_keys: list[str] | None = None,
+    task: ContinuousTask | None = None,
 ) -> ContinuousResearchSnapshot:
     assessed, ranking_order, flips, warnings = _assess_and_rank_candidates(
         [(b, p, None) for b, p in candidates],
+        goal=task.goal if task else goal_for(question),
         horizon_months=horizon_months,
         currency=currency,
     )
     exportable = all(b.exportable and (p is None or p.exportable) for b, p in candidates)
     is_sim = any(p is not None and p.is_simulated for _, p in candidates)
     return ContinuousResearchSnapshot(
+        task=task,
         topic_id=topic_id,
         version_id=version_id,
         parent_snapshot_id=None,
@@ -837,6 +867,8 @@ def build_initial_continuous_snapshot(
         currency=currency,
         candidates=assessed,
         ranking_order=ranking_order,
+        ranking_groups=_ranking_groups(assessed),
+        ranking_scope=_ranking_scope(assessed),
         flip_conditions=flips,
         comparability_warnings=warnings,
         update_diff=None,
@@ -847,6 +879,41 @@ def build_initial_continuous_snapshot(
         exportable=exportable,
         is_simulated=is_sim,
     )
+
+
+_PRICE_KEYS = {"price", "price_usd", "reference_price", "reference_price_usd"}
+
+
+def _price_premise_changed(before: ReferencePriceAnchor | None, after: ReferencePriceAnchor | None,
+                            conditions: list[tuple[str, str]]) -> bool:
+    if not before or not after or before.status in {"stale_close", "missing_close", "future_close"} or after.status in {
+        "stale_close", "missing_close", "future_close"
+    }:
+        return False
+    old, new = _dec(before.price_usd), _dec(after.price_usd)
+    if old is None or new is None or old == new:
+        return False
+    if not conditions:
+        return True
+    for operator, raw in conditions:
+        threshold = _dec(raw)
+        if threshold is None:
+            continue
+        if ((operator == "<=" and old > threshold >= new) or (operator == "<" and old >= threshold > new)
+                or (operator == ">=" and old < threshold <= new) or (operator == ">" and old <= threshold < new)):
+            return True
+    return False
+
+
+def _premise_value(candidate: CandidateAssessment, key: str) -> str:
+    if key in _PRICE_KEYS:
+        return f"${candidate.reference_price.price_usd}"
+    value = getattr(candidate.fact_bundle, key)
+    if key.endswith("_pct"):
+        return f"{value}%"
+    if key.endswith("_bps"):
+        return f"{value} bps"
+    return f"${value}" if key.endswith("_usd") else str(value)
 
 
 def apply_continuous_update(
@@ -879,6 +946,8 @@ def apply_continuous_update(
             ranking_changed=False,
             old_ranking=list(parent.ranking_order),
             new_ranking=list(parent.ranking_order),
+            old_ranking_groups=_ranking_groups(parent.candidates),
+            new_ranking_groups=_ranking_groups(parent.candidates),
             affected_symbols=[],
             reused_symbols=[c.symbol for c in parent.candidates],
             explanation=f"Update check failed ({check_error}); preserved prior verified conclusions from {parent.snapshot_id}.",
@@ -906,15 +975,17 @@ def apply_continuous_update(
     for sym_key, old_c in old_map.items():
         new_b = upd_bundles.get(sym_key)
         new_p = upd_prices.get(sym_key)
+        # Repeated retrieval metadata alone does not change research; corrected
+        # metrics, provenance, permissions and quality gaps do.
         bundle_changed = new_b is not None and (
-            new_b.accession != old_c.fact_bundle.accession
-            or new_b.content_sha256 != old_c.fact_bundle.content_sha256
-            or new_b.period_label != old_c.fact_bundle.period_label
+            new_b.model_dump(exclude={"bundle_id", "obtained_at"})
+            != old_c.fact_bundle.model_dump(exclude={"bundle_id", "obtained_at"})
         )
         price_changed = new_p is not None and (
             old_c.reference_price is None
             or new_p.price_usd != old_c.reference_price.price_usd
             or new_p.price_date != old_c.reference_price.price_date
+            or new_p.status != old_c.reference_price.status
             or new_p.is_simulated != old_c.reference_price.is_simulated
         )
         final_b = new_b if new_b is not None else old_c.fact_bundle
@@ -932,10 +1003,12 @@ def apply_continuous_update(
             raw_items.append((new_b, upd_prices.get(sym_key), None))
             affected.append(new_b.symbol)
 
+    goal = parent.task.goal if parent.task else goal_for(parent.question)
     assessed, new_ranking, flips, warnings = _assess_and_rank_candidates(
         raw_items,
         horizon_months=parent.horizon_months,
         currency=parent.currency,
+        goal=goal,
     )
     new_map = {c.symbol.upper(): c for c in assessed}
 
@@ -952,6 +1025,7 @@ def apply_continuous_update(
         old_price_items,
         horizon_months=parent.horizon_months,
         currency=parent.currency,
+        goal=goal,
     )
     old_px_map = {c.symbol.upper(): c for c in old_px_assessed}
 
@@ -963,6 +1037,7 @@ def apply_continuous_update(
             ("tbvps_reported_usd", "Reported TBVPS", "USD"),
             ("rotce_pct", "ROTCE", "%"),
             ("cet1_pct", "CET1 Ratio", "%"),
+            ("cet1_buffer_bps", "CET1 Buffer", "bps"),
             ("fcf_per_share_ttm_usd", "FCF/Share TTM", "USD"),
             ("eps_ttm_usd", "EPS TTM", "USD"),
             ("revenue_yoy_pct", "Revenue YoY", "%"),
@@ -972,6 +1047,11 @@ def apply_continuous_update(
             ov = getattr(old_c.fact_bundle, field_key)
             nv = getattr(new_c.fact_bundle, field_key)
             if ov != nv:
+                provenance = new_c.fact_bundle.metric_provenance.get(field_key, {})
+                cited_source = provenance.get("source_id")
+                if not cited_source:
+                    new_sources = [source for source in new_c.fact_bundle.source_ids if source not in old_c.fact_bundle.source_ids]
+                    cited_source = new_sources[0] if len(new_sources) == 1 else None
                 metric_changes.append(
                     MetricChangeEntry(
                         symbol=new_c.symbol,
@@ -979,10 +1059,12 @@ def apply_continuous_update(
                         old_value=ov,
                         new_value=nv,
                         unit=unit,
-                        source_id=new_c.fact_bundle.source_ids[0] if new_c.fact_bundle.source_ids else None,
+                        source_id=cited_source,
                         impact_note=f"Updated from {old_c.fact_bundle.period_label} to {new_c.fact_bundle.period_label}.",
                     )
                 )
+        if goal != "valuation":
+            continue
         old_ret = _base_return(old_c)
         mid_ret = _base_return(old_px_map[sym_key]) if sym_key in old_px_map else None
         new_ret = _base_return(new_c)
@@ -1000,100 +1082,93 @@ def apply_continuous_update(
                 price_effect_pp=_q(px_eff, 2),
                 ranking_at_old_price=ranking_at_old_px,
                 ranking_at_new_price=new_ranking,
+                ranking_groups_at_old_price=_ranking_groups(old_px_assessed),
+                ranking_groups_at_new_price=_ranking_groups(assessed),
             )
         )
         if fund_eff is not None and fund_eff != Decimal("0.00"):
             assumption_impacts.append(
-                f"{new_c.symbol} operating/fundamental shift moved 1Y base total return by {fund_eff:+.2f}pp at old T0 price."
+                f"{new_c.symbol} operating/fundamental shift moved {parent.horizon_months}m base total return by {fund_eff:+.2f}pp at the comparison baseline price."
             )
         if px_eff is not None and px_eff != Decimal("0.00"):
             assumption_impacts.append(
-                f"{new_c.symbol} reference price move shifted 1Y base total return by {px_eff:+.2f}pp."
+                f"{new_c.symbol} reference price move shifted {parent.horizon_months}m base total return by {px_eff:+.2f}pp."
             )
 
     period_mismatch_notes = [w for w in warnings if w.startswith("Reporting period mismatch")]
-    ranking_changed = new_ranking != parent.ranking_order
+    old_groups = _ranking_groups(parent.candidates)
+    new_groups = _ranking_groups(assessed)
+    common_symbols = {symbol for group in old_groups for symbol in group} & {symbol for group in new_groups for symbol in group}
+    def common_groups(groups: list[list[str]]) -> list[list[str]]:
+        return [sorted(members) for group in groups if (members := [symbol for symbol in group if symbol in common_symbols])]
+    ranking_changed = common_groups(new_groups) != common_groups(old_groups)
+    scope_changed = {symbol for group in old_groups for symbol in group} != {symbol for group in new_groups for symbol in group}
     tiers_changed = any(
         old_map[s].recommendation_tier != new_map[s].recommendation_tier
         for s in old_map
         if s in new_map
     )
-    conclusion_changed = bool(ranking_changed or tiers_changed or metric_changes or trigger_kind == "price_control_sim")
+    conclusion_changed = bool(ranking_changed or scope_changed or tiers_changed or metric_changes or trigger_kind == "price_control_sim")
     check_status: CheckStatus = "checked_changed" if conclusion_changed or affected else "checked_unchanged"
 
-    reused_operating = not any(sym in upd_bundles and (sym not in old_map or upd_bundles[sym].content_sha256 != old_map[sym].fact_bundle.content_sha256 or upd_bundles[sym].accession != old_map[sym].fact_bundle.accession) for sym in new_map)
+    reused_operating = not any(
+        sym in upd_bundles and (sym not in old_map or
+            upd_bundles[sym].model_dump(exclude={"bundle_id", "obtained_at"}) !=
+            old_map[sym].fact_bundle.model_dump(exclude={"bundle_id", "obtained_at"}))
+        for sym in new_map
+    )
 
     proposals: list[PendingJudgmentProposal] = []
-    if confirmed_claims:
-        for clm in confirmed_claims:
-            clm_id = str(clm.get("claim_id") or "")
-            stmt = str(clm.get("statement") or "")
-            clm_sym = str(clm.get("symbol") or "").upper()
-            if not clm_id or not stmt:
-                continue
-            if clm_sym:
-                cand_pairs = [
-                    (old_map.get(clm_sym), new_map.get(clm_sym))
-                ]
-            else:
-                # Topic-level confirmed claim: match against updated/affected candidates (leader first)
-                cand_pairs = [
-                    (old_map.get(sym.upper()), new_map.get(sym.upper()))
-                    for sym in new_ranking
-                    if sym.upper() in upd_bundles or sym in affected
-                ]
-                if not cand_pairs:
-                    cand_pairs = [(old_map.get(s), new_map.get(s)) for s in old_map]
-            for old_c, target_c in cand_pairs:
-                if target_c is None or old_c is None:
-                    continue
-                rotce_old, rotce_new = _dec(old_c.fact_bundle.rotce_pct), _dec(target_c.fact_bundle.rotce_pct)
-                cet1_old, cet1_new = _dec(old_c.fact_bundle.cet1_pct), _dec(target_c.fact_bundle.cet1_pct)
-                rotce_drop = (rotce_new - rotce_old) if (rotce_old is not None and rotce_new is not None) else Decimal("0")
-                cet1_drop = (cet1_new - cet1_old) if (cet1_old is not None and cet1_new is not None) else Decimal("0")
-                rev_old, rev_new = _dec(old_c.fact_bundle.revenue_yoy_pct), _dec(target_c.fact_bundle.revenue_yoy_pct)
-                rev_drop = (rev_new - rev_old) if (rev_old is not None and rev_new is not None) else Decimal("0")
-                fcf_old, fcf_new = _dec(old_c.fact_bundle.fcf_per_share_ttm_usd), _dec(target_c.fact_bundle.fcf_per_share_ttm_usd)
-                fcf_pct_drop = (
-                    ((fcf_new - fcf_old) / fcf_old * Decimal("100"))
-                    if (fcf_old is not None and fcf_old > 0 and fcf_new is not None)
-                    else Decimal("0")
-                )
-                corp_shifted = rev_drop <= Decimal("-5.00") or fcf_pct_drop <= Decimal("-10.00")
-                if rotce_drop <= Decimal("-1.00") or cet1_drop <= Decimal("-0.25") or corp_shifted or ranking_changed or tiers_changed:
-                    detail_str = (
-                        f"ROTCE {_display_value(old_c.fact_bundle.rotce_pct, suffix='%')} -> {_display_value(target_c.fact_bundle.rotce_pct, suffix='%')}, "
-                        f"CET1 {_display_value(old_c.fact_bundle.cet1_pct, suffix='%')} -> {_display_value(target_c.fact_bundle.cet1_pct, suffix='%')}."
-                        if (rotce_old is not None or cet1_old is not None)
-                        else f"FCF/sh {_display_value(old_c.fact_bundle.fcf_per_share_ttm_usd, prefix='$')} -> {_display_value(target_c.fact_bundle.fcf_per_share_ttm_usd, prefix='$')}, Rev YoY {_display_value(old_c.fact_bundle.revenue_yoy_pct, suffix='%')} -> {_display_value(target_c.fact_bundle.revenue_yoy_pct, suffix='%')}."
-                    )
-                    proposals.append(
-                        PendingJudgmentProposal(
-                            target_claim_id=clm_id,
-                            target_kind="confirmed_thesis" if clm.get("kind") != "holding_reason" else "holding_reason",
-                            symbol=target_c.symbol,
-                            old_statement=stmt,
-                            proposed_statement=(
-                                f"Reassess {target_c.symbol} thesis after {target_c.fact_bundle.period_label} update: {detail_str}"
-                            ),
-                            evidence_refs=list(target_c.fact_bundle.source_ids[:4]),
-                            rationale=(
-                                f"{target_c.fact_bundle.period_label} ({target_c.fact_bundle.accession}) shifted key operating/valuation inputs "
-                                f"supporting the user-confirmed judgment."
-                            ),
-                        )
-                    )
-                    break
+    for clm in confirmed_claims or []:
+        claim_id = str(clm.get("claim_id") or "")
+        statement = str(clm.get("statement") or "")
+        symbol = str(clm.get("symbol") or "").upper()
+        metrics = {str(key).lower() for key in clm.get("metric_keys", [])}
+        if not claim_id or not statement or symbol not in old_map or symbol not in new_map or not metrics:
+            continue
+        old_c, target_c = old_map[symbol], new_map[symbol]
+        changed: list[str] = []
+        for metric in metrics:
+            if metric in _PRICE_KEYS:
+                if symbol in upd_prices and _price_premise_changed(
+                        old_c.reference_price, target_c.reference_price, clm.get("price_conditions") or []):
+                    changed.append(metric)
+            elif symbol in upd_bundles and metric in CompanyFactBundleRef.model_fields and metric.endswith(("_usd", "_pct", "_bps")):
+                previous = _dec(getattr(old_c.fact_bundle, metric))
+                current = _dec(getattr(target_c.fact_bundle, metric))
+                if previous is not None and current is not None and previous != current:
+                    changed.append(metric)
+        if not changed:
+            continue
+        proposals.append(PendingJudgmentProposal(
+            target_claim_id=claim_id, base_ledger_version=clm.get("ledger_version"),
+            affected_metric_keys=sorted(changed),
+            target_kind="holding_reason" if clm.get("kind") == "holding_reason" else "confirmed_thesis",
+            symbol=symbol, old_statement=statement,
+            proposed_statement=(f"{statement} [Updated premises: " + "; ".join(
+                f"{metric} {_premise_value(old_c, metric)} -> {_premise_value(target_c, metric)}"
+                for metric in sorted(changed)) + "]")[:2000],
+            evidence_refs=list(dict.fromkeys([
+                *([target_c.reference_price.source_ref] if set(changed) & _PRICE_KEYS and target_c.reference_price
+                  and target_c.reference_price.source_ref else []),
+                *(target_c.fact_bundle.source_ids if set(changed) - _PRICE_KEYS else []),
+            ]))[:4],
+            rationale=f"Changed observable premise: {', '.join(sorted(changed))}.",
+        ))
 
     expl_parts = []
-    if not new_ranking:
+    if goal != "valuation":
+        expl_parts.append("已核对本次披露与原有证据，本任务不进行价格排序。")
+    elif not new_ranking:
         expl_parts.append("Relative ranking is pending verification of the missing inputs.")
+    elif scope_changed:
+        expl_parts.append(f"Comparable scope changed: {_ranking_text(new_groups)} ({_ranking_scope(assessed)}); full-group ranking requires verification." if _ranking_scope(assessed) != "complete" else f"Comparable scope changed: {_ranking_text(new_groups)} (complete).")
     elif not parent.ranking_order:
-        expl_parts.append(f"Verified inputs now support the ranking {' > '.join(new_ranking)}.")
+        expl_parts.append(f"Available inputs support the scenario ranking {_ranking_text(new_groups)} ({_ranking_scope(assessed)}).")
     elif ranking_changed:
-        expl_parts.append(f"Ranking shifted from {' > '.join(parent.ranking_order)} to {' > '.join(new_ranking)}.")
+        expl_parts.append(f"Scenario ranking shifted from {_ranking_text(old_groups)} to {_ranking_text(new_groups)} ({_ranking_scope(assessed)}).")
     else:
-        expl_parts.append(f"Ranking maintained ({' > '.join(new_ranking)}).")
+        expl_parts.append(f"Scenario ranking maintained ({_ranking_text(new_groups)}; {_ranking_scope(assessed)}).")
     if reused_operating:
         expl_parts.append("Operating research reused identically; only valuation inputs updated.")
     elif reused:
@@ -1112,6 +1187,8 @@ def apply_continuous_update(
         ranking_changed=ranking_changed,
         old_ranking=list(parent.ranking_order),
         new_ranking=list(new_ranking),
+        old_ranking_groups=old_groups,
+        new_ranking_groups=new_groups,
         affected_symbols=sorted(set(affected)),
         reused_symbols=sorted(set(reused)),
         report_period_mismatch_notes=period_mismatch_notes,
@@ -1126,7 +1203,12 @@ def apply_continuous_update(
     exportable = all(b.exportable and (p is None or p.exportable) for b, p, _ in raw_items)
     is_sim = any(p is not None and p.is_simulated for _, p, _ in raw_items) or trigger_kind == "price_control_sim"
 
+    task = parent.task
+    if task and trigger_kind == "candidate_added":
+        task = task.model_copy(update={"symbols": list(dict.fromkeys([*task.symbols, *upd_bundles])),
+            "requested_symbols": list(dict.fromkeys([*task.requested_symbols, *upd_bundles])) if not task.stop_reason else []})
     new_snap = ContinuousResearchSnapshot(
+        task=task,
         topic_id=parent.topic_id,
         version_id=version_id,
         parent_snapshot_id=parent.snapshot_id,
@@ -1138,6 +1220,8 @@ def apply_continuous_update(
         currency=parent.currency,
         candidates=assessed,
         ranking_order=new_ranking,
+        ranking_groups=new_groups,
+        ranking_scope=_ranking_scope(assessed),
         flip_conditions=flips,
         comparability_warnings=warnings,
         update_diff=diff,
@@ -1169,6 +1253,10 @@ def decide_judgment_proposal(
     for prop in snapshot.pending_proposals:
         if prop.proposal_id == proposal_id:
             found = True
+            if prop.status != "pending":
+                if prop.status == status_map[decision] and prop.decision_note == decision_note:
+                    return snapshot
+                raise ValueError("Proposal already has a different decision.")
             new_props.append(
                 prop.model_copy(
                     update={
@@ -1186,7 +1274,7 @@ def decide_judgment_proposal(
 
 
 def pinned_snapshot_source_ids(snapshot: ContinuousResearchSnapshot) -> set[str]:
-    out: set[str] = set()
+    out = set(snapshot.task.source_ids) if snapshot.task else set()
     for cand in snapshot.candidates:
         out.update(cand.fact_bundle.source_ids)
     return out
@@ -1203,6 +1291,9 @@ def build_pinned_snapshot_context(snapshot: ContinuousResearchSnapshot) -> dict[
         "horizon_months": snapshot.horizon_months,
         "currency": snapshot.currency,
         "ranking_order": list(snapshot.ranking_order),
+        "ranking_groups": _ranking_groups(snapshot.candidates),
+        "ranking_scope": _ranking_scope(snapshot.candidates),
+        "comparability_warnings": list(snapshot.comparability_warnings),
         "is_simulated": snapshot.is_simulated,
         "candidates": [
             {
@@ -1236,6 +1327,8 @@ def build_pinned_snapshot_context(snapshot: ContinuousResearchSnapshot) -> dict[
                     }
                     for s in c.scenarios
                 ],
+                "sensitivity_grid": [point.model_dump(mode="json") for point in c.sensitivity_grid],
+                "missing_inputs": list(c.missing_inputs),
                 "decisive_reasons": list(c.decisive_reasons),
                 "strongest_counterpoint": c.strongest_counterpoint,
                 "source_ids": list(c.fact_bundle.source_ids),
@@ -1246,27 +1339,75 @@ def build_pinned_snapshot_context(snapshot: ContinuousResearchSnapshot) -> dict[
     }
 
 
-def render_continuous_snapshot_markdown(snapshot: ContinuousResearchSnapshot) -> str:
-    ranking = " > ".join(snapshot.ranking_order) or "pending verification"
+def render_continuous_snapshot_markdown(
+    snapshot: ContinuousResearchSnapshot, *, baseline: ContinuousResearchSnapshot | None = None,
+    source_excerpts: Mapping[str, str] | None = None,
+) -> str:
+    ranking = _ranking_text(_ranking_groups(snapshot.candidates))
+    scope = _ranking_scope(snapshot.candidates)
     lines = [
         f"# Continuous Research Snapshot ({snapshot.snapshot_id})",
         "",
         f"- **Topic**: `{snapshot.topic_id}` | **As-Of**: `{snapshot.as_of}` | **Trigger**: `{snapshot.trigger_kind}`",
         f"- **Question**: {snapshot.question}",
-        f"- **Horizon**: {snapshot.horizon_months}m | **Currency**: {snapshot.currency} | **Ranking**: `{ranking}`",
+        f"- **Horizon**: {snapshot.horizon_months}m | **Currency**: {snapshot.currency} | **Scenario ranking ({scope})**: `{ranking}`",
         f"- **Simulated Price Control**: `{snapshot.is_simulated}` | **Tracking**: `{snapshot.tracking_status}`",
         "",
     ]
+    if snapshot.task:
+        lines.extend(["## 研究依据", "、".join(snapshot.task.evidence_required), snapshot.task.stop_reason or ""])
+        if snapshot.task.goal != "valuation":
+            lines = [line for line in lines if "Scenario ranking" not in line]
+    baseline_id = snapshot.comparison_baseline_id
+    if baseline_id:
+        caption = f"`{baseline_id}`"
+        if baseline and baseline.snapshot_id == baseline_id:
+            if baseline.is_simulated:
+                kind = "simulated comparison"
+            elif baseline.trigger_kind == "initial_t0":
+                kind = "initial research"
+            else:
+                kind = "actual update"
+            caption = f"{kind}, as of {baseline.as_of} ({caption})"
+        lines.append(f"- **Comparison baseline**: {caption}")
+    if snapshot.is_simulated:
+        lines.append("- This is a hypothetical branch. The actual research judgment remains in effect.")
+    if baseline_id or snapshot.is_simulated:
+        lines.append("")
     if snapshot.update_diff is not None:
         d = snapshot.update_diff
         lines.extend([
             "## Update Summary",
-            f"- **Status**: `{d.check_status}` | **Ranking Changed**: `{d.ranking_changed}` (`{' > '.join(d.old_ranking)}` -> `{' > '.join(d.new_ranking)}`)",
+            f"- **Status**: `{d.check_status}` | **Ranking Changed**: `{d.ranking_changed}` (`{_ranking_text(d.old_ranking_groups)}` -> `{_ranking_text(d.new_ranking_groups)}`)",
             f"- **Explanation**: {d.explanation}",
+            *[f"- **Changed metric**: {m.symbol} {m.metric_name}: {m.old_value or 'unavailable'} → {m.new_value or 'unavailable'} {m.unit}; source: `{m.source_id or 'unavailable'}`" for m in d.metric_changes],
             "",
         ])
+        if d.dual_price_decompositions:
+            lines.extend([
+                f"### {snapshot.horizon_months} 个月基准情景回报变化",
+                "先在原价下更新经营资料，再以新参考价计算。下列贡献均为百分点。公司披露不能单独核实行情或解释价格变化的原因。",
+                "",
+            ])
+            for effect in d.dual_price_decompositions:
+                old_price = f"${effect.old_price_usd}" if effect.old_price_usd is not None else "缺失"
+                new_price = f"${effect.new_price_usd}" if effect.new_price_usd is not None else "缺失"
+                lines.append(
+                    f"- **{effect.symbol}** 参考价 `{old_price} → {new_price}`，"
+                    f"基本面贡献 {effect.fundamental_effect_pp or '待核实'}，股价贡献 {effect.price_effect_pp or '待核实'}"
+                )
+            lines.append("")
+    if snapshot.comparability_warnings:
+        lines.extend(["## Comparability", *[f"- {w}" for w in snapshot.comparability_warnings], ""])
     lines.append("## Candidates")
     for c in snapshot.candidates:
+        source_line = f"- **Sources**: {', '.join(c.fact_bundle.source_ids) or 'unavailable'}"
+        provenance_lines = [f"- **Source location** ({name}): {details.get('source_id', 'unavailable')} · {details.get('location', 'unavailable')}" for name, details in c.fact_bundle.metric_provenance.items()]
+        if snapshot.task and snapshot.task.goal != "valuation":
+            lines.extend([f"### {c.symbol} — {c.company_name}",
+                          f"{c.fact_bundle.period_label} · {c.fact_bundle.accession}", source_line, *provenance_lines,
+                          *c.decisive_reasons, *c.missing_inputs, c.strongest_counterpoint, ""])
+            continue
         px = f"${c.reference_price.price_usd} ({c.reference_price.price_date})" if c.reference_price and c.reference_price.price_usd else "MISSING"
         b_ret = next((s.total_return_pct for s in c.scenarios if s.scenario_name == "base"), "n/a")
         d_ret = next((s.total_return_pct for s in c.scenarios if s.scenario_name == "downside"), "n/a")
@@ -1287,16 +1428,33 @@ def render_continuous_snapshot_markdown(snapshot: ContinuousResearchSnapshot) ->
             f"### {c.symbol} — {c.company_name} (`{c.recommendation_tier}`)",
             f"- **Filing**: `{c.fact_bundle.form_type}` `{c.fact_bundle.accession}` (`{c.fact_bundle.period_label}`, disclosed `{c.fact_bundle.disclosed_at}`)",
             m_line,
-            f"- **Reference Price**: {px} | **1Y Base Return**: `{b_ret}%` | **Downside**: `{d_ret}%`",
+            source_line,
+            *provenance_lines,
+            f"- **Reference Price**: {px} | **{snapshot.horizon_months}m Base Return**: `{b_ret}%` | **Downside**: `{d_ret}%`",
+            f"- **Reasons**: {"; ".join(c.decisive_reasons)}",
             f"- **Counterpoint**: {c.strongest_counterpoint}",
+            f"- **Sensitivity**: {"; ".join(str(p.model_dump(exclude_none=True)) for p in c.sensitivity_grid) or "unavailable"}",
         ])
         if c.missing_inputs:
             lines.append(f"- **Missing Inputs**: `{', '.join(c.missing_inputs)}`")
         lines.append("")
+    if snapshot.pending_proposals:
+        lines.append("## Judgment proposals")
+        for proposal in snapshot.pending_proposals:
+            lines.extend([f"### {proposal.symbol} · {proposal.status}",
+                f"- **Previous**: {proposal.old_statement}", f"- **Proposed**: {proposal.proposed_statement}",
+                f"- **Rationale**: {proposal.rationale}", f"- **Evidence sources**: {', '.join(proposal.evidence_refs) or 'unavailable'}", ""])
+    if not any(p.status == "pending" for p in snapshot.pending_proposals):
+        lines.extend(["当前快照没有待确认的判断修改建议。", ""])
     if snapshot.flip_conditions:
         lines.append("## Flip Conditions")
         for f in snapshot.flip_conditions:
             lines.append(f"- **{f.target_symbol}** `{f.metric_key} {f.operator} {f.threshold_value} {f.unit}`: {f.description}")
+    if source_excerpts:
+        lines.extend(["## 授权原文摘录", "每份资料最多展示开头 1,000 字，段落仅供核对。", ""])
+        for sid, text in source_excerpts.items():
+            # Indented code blocks keep external markup inert, including embedded links.
+            lines.extend([f"资料 `{sid}`", "", *["    " + row for row in text[:1000].splitlines()], ""])
     return "\n".join(lines).strip() + "\n"
 
 

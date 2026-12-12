@@ -10,11 +10,20 @@ const source = await readFile(input, "utf8");
 const schemas = JSON.parse(source).components?.schemas;
 if (!schemas || typeof schemas !== "object") throw new Error("V2 OpenAPI schemas are missing");
 
+// FastAPI may give the validation and serialization schemas different names
+// (for instance, with the "-Input" and "-Output" suffixes on Decimal fields).
+const identifiers = new Map(Object.keys(schemas).map((name) => [
+  name, name.replace(/[^A-Za-z0-9_$]/g, "_").replace(/^(?=\d)/, "_"),
+]));
+if (new Set(identifiers.values()).size !== identifiers.size) {
+  throw new Error("V2 OpenAPI schema names collide after conversion to TypeScript identifiers");
+}
+
 function render(node, where) {
   if (node.$ref) {
     const prefix = "#/components/schemas/";
     if (!node.$ref.startsWith(prefix) || !schemas[node.$ref.slice(prefix.length)]) throw new Error(`Invalid reference in ${where}`);
-    return node.$ref.slice(prefix.length);
+    return identifiers.get(node.$ref.slice(prefix.length));
   }
   if (Object.hasOwn(node, "const")) return JSON.stringify(node.const);
   if (node.enum) return node.enum.map(JSON.stringify).join(" | ");
@@ -40,7 +49,7 @@ function render(node, where) {
 }
 
 const hash = createHash("sha256").update(source).digest("hex");
-const types = Object.entries(schemas).map(([name, schema]) => `export type ${name} = ${render(schema, name)};`).join("\n");
+const types = Object.entries(schemas).map(([name, schema]) => `export type ${identifiers.get(name)} = ${render(schema, name)};`).join("\n");
 const generated = `/** GENERATED FILE — DO NOT EDIT. Source: openapi/v2/openapi.json\n * SHA-256: ${hash}\n */\n${types}\n`;
 if (process.argv.includes("--check")) {
   if (await readFile(output, "utf8").catch(() => "") !== generated) {

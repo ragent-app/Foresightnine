@@ -98,11 +98,12 @@ export function ComparePage() {
 
   const [primary, setPrimary] = useState<string>(initialPrimary);
   const [symbols, setSymbols] = useState<string[]>(
-    initialPeers.length > 0 ? Array.from(new Set([initialPrimary, ...initialPeers])).slice(0, 6) : [initialPrimary, "AMD", "AVGO", "INTC", "TSM"],
+    initialPeers.length > 0 ? Array.from(new Set([initialPrimary, ...initialPeers])) : [initialPrimary, "AMD", "AVGO", "INTC", "TSM"],
   );
   const [tickerInput, setTickerInput] = useState("");
   const [groupNameInput, setGroupNameInput] = useState("");
   const [excludeNonComparable, setExcludeNonComparable] = useState(true);
+  const [autoTrackContinuous, setAutoTrackContinuous] = useState(false);
   const [matrix, setMatrix] = useState<PeerComparisonMatrix | null>(null);
 
   const suggest = usePeerSuggest(primary);
@@ -114,10 +115,14 @@ export function ComparePage() {
 
   useEffect(() => {
     if (initialPeers.length > 0 && !matrix && !compareMutation.isPending) {
+      if (new Set([initialPrimary, ...initialPeers]).size > 6) {
+        showToast("一次最多选择 6 家公司，请移除多余代码。", { tone: "error" });
+        return;
+      }
       compareMutation.mutate(
         {
           primary_symbol: initialPrimary,
-          symbols: Array.from(new Set([initialPrimary, ...initialPeers])).slice(0, 6),
+          symbols: Array.from(new Set([initialPrimary, ...initialPeers])),
           exclude_non_comparable_from_median: excludeNonComparable,
         },
         { onSuccess: (data) => setMatrix(data) },
@@ -135,7 +140,11 @@ export function ComparePage() {
   }, []);
 
   function runCompare(nextPrimary = primary, nextSymbols = symbols, nextExclude = excludeNonComparable) {
-    const clean = Array.from(new Set([nextPrimary, ...nextSymbols].map((s) => s.trim().toUpperCase()).filter(Boolean))).slice(0, 6);
+    const clean = Array.from(new Set([nextPrimary, ...nextSymbols].map((s) => s.trim().toUpperCase()).filter(Boolean)));
+    if (clean.length > 6) {
+      showToast("一次最多选择 6 家公司，请移除多余代码。", { tone: "error" });
+      return;
+    }
     const [primarySymbol, ...peers] = clean;
     if (!primarySymbol || peers.length === 0) {
       showToast("请至少选择 2 家公司进行同业对比。", { tone: "error" });
@@ -340,10 +349,14 @@ export function ComparePage() {
             <div className="peer-summary-meta">
               <span>耗时 {matrix.elapsed_ms}ms</span>
               <span>缓存命中 {matrix.cache_hits}/{matrix.cache_hits + matrix.cache_misses}</span>
+              <label className="peer-toggle">
+                <input type="checkbox" checked={autoTrackContinuous} onChange={(event) => setAutoTrackContinuous(event.target.checked)} />
+                持续追踪披露与价格变化
+              </label>
               <button
                 type="button"
                 className="btn primary"
-                disabled={launchContinuous.isPending || matrix.companies.length < 2}
+                disabled={launchContinuous.isPending || matrix.companies.length < 1 || matrix.companies.length > 6}
                 onClick={() => {
                   const syms = matrix.companies.map((c) => c.symbol);
                   const manualPrices: Record<string, string> = {};
@@ -355,7 +368,7 @@ export function ComparePage() {
                       symbols: syms,
                       question: `对比 ${syms.join(" vs ")} 未来 12 个月投资价值`,
                       horizon_months: 12,
-                      auto_track: false,
+                      auto_track: autoTrackContinuous,
                       ...(Object.keys(manualPrices).length > 0 ? { manual_prices: manualPrices } : {}),
                     },
                     {

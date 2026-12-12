@@ -113,6 +113,65 @@
         "title": "AttachSourcesInput",
         "type": "object"
       },
+      "AttachmentEvidence": {
+        "properties": {
+          "character_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character End"
+          },
+          "character_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Start"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "lead",
+              "unmatched",
+              "restricted",
+              "after_cutoff",
+              "simulated"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symbols",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_id",
+          "sha256",
+          "status"
+        ],
+        "title": "AttachmentEvidence",
+        "type": "object"
+      },
       "BalanceSheetLeverageGroup": {
         "additionalProperties": false,
         "properties": {
@@ -5194,6 +5253,9 @@
             "title": "Cache Only",
             "type": "boolean"
           },
+          "controls": {
+            "$ref": "#/components/schemas/TaskControls-Input"
+          },
           "currency": {
             "default": "USD",
             "maxLength": 16,
@@ -5233,12 +5295,26 @@
             ],
             "title": "Question"
           },
+          "scope": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Scope",
+            "type": "string"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Source Ids",
+            "type": "array"
+          },
           "symbols": {
             "items": {
               "type": "string"
             },
             "maxItems": 6,
-            "minItems": 2,
+            "minItems": 1,
             "title": "Symbols",
             "type": "array"
           },
@@ -5277,6 +5353,91 @@
           "snapshot"
         ],
         "title": "ContinuousLaunchResponse",
+        "type": "object"
+      },
+      "ContinuousNewsCheckRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "original_source_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Source Id"
+          },
+          "source_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "symbol": {
+            "maxLength": 24,
+            "minLength": 1,
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "symbol"
+        ],
+        "title": "ContinuousNewsCheckRequest",
+        "type": "object"
+      },
+      "ContinuousNewsCheckResponse": {
+        "properties": {
+          "original_source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Source Id"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContinuousResearchSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "lead_only",
+              "verified",
+              "duplicate",
+              "corrected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "source_id"
+        ],
+        "title": "ContinuousNewsCheckResponse",
         "type": "object"
       },
       "ContinuousProposalDecisionRequest": {
@@ -5440,12 +5601,32 @@
             "title": "Question",
             "type": "string"
           },
+          "ranking_groups": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Ranking Groups",
+            "type": "array"
+          },
           "ranking_order": {
             "items": {
               "type": "string"
             },
             "title": "Ranking Order",
             "type": "array"
+          },
+          "ranking_scope": {
+            "default": "unavailable",
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable"
+            ],
+            "title": "Ranking Scope",
+            "type": "string"
           },
           "reused_operating_research": {
             "default": false,
@@ -5470,6 +5651,16 @@
             },
             "title": "Source Event Keys",
             "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContinuousTask"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "topic_id": {
             "maxLength": 120,
@@ -5543,7 +5734,7 @@
             "items": {
               "$ref": "#/components/schemas/ContinuousCandidateInput"
             },
-            "maxItems": 8,
+            "maxItems": 6,
             "minItems": 1,
             "title": "Candidates",
             "type": "array"
@@ -5595,6 +5786,120 @@
           "candidates"
         ],
         "title": "ContinuousSnapshotCreateRequest",
+        "type": "object"
+      },
+      "ContinuousTask": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentEvidence"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "cache_only": {
+            "default": false,
+            "title": "Cache Only",
+            "type": "boolean"
+          },
+          "controls": {
+            "$ref": "#/components/schemas/TaskControls-Output"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "evidence_required": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Required",
+            "type": "array"
+          },
+          "goal": {
+            "enum": [
+              "valuation",
+              "dividend_safety",
+              "facts"
+            ],
+            "title": "Goal",
+            "type": "string"
+          },
+          "horizon_months": {
+            "title": "Horizon Months",
+            "type": "integer"
+          },
+          "model_calls": {
+            "default": 0,
+            "title": "Model Calls",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "requested_symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Requested Symbols",
+            "type": "array"
+          },
+          "scope": {
+            "default": "",
+            "title": "Scope",
+            "type": "string"
+          },
+          "search_calls": {
+            "default": 0,
+            "title": "Search Calls",
+            "type": "integer"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symbols",
+            "type": "array"
+          },
+          "tracking_requested": {
+            "default": false,
+            "title": "Tracking Requested",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "question",
+          "goal",
+          "symbols",
+          "horizon_months",
+          "currency",
+          "as_of"
+        ],
+        "title": "ContinuousTask",
         "type": "object"
       },
       "ContinuousTopicHistoryView": {
@@ -5666,9 +5971,35 @@
             "title": "Snapshots",
             "type": "array"
           },
+          "source_checks": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCheck"
+            },
+            "title": "Source Checks",
+            "type": "array"
+          },
           "topic_id": {
             "title": "Topic Id",
             "type": "string"
+          },
+          "tracking_reasons": {
+            "additionalProperties": {
+              "items": {
+                "enum": [
+                  "holding",
+                  "watchlist",
+                  "explicit",
+                  "this_topic",
+                  "other_topic",
+                  "disabled",
+                  "unresolved"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Tracking Reasons",
+            "type": "object"
           },
           "tracking_status": {
             "default": "untracked",
@@ -6358,6 +6689,26 @@
               "type": "string"
             },
             "title": "Ranking At Old Price",
+            "type": "array"
+          },
+          "ranking_groups_at_new_price": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Ranking Groups At New Price",
+            "type": "array"
+          },
+          "ranking_groups_at_old_price": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Ranking Groups At Old Price",
             "type": "array"
           },
           "symbol": {
@@ -8977,6 +9328,11 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "explicit_watch": {
+            "default": false,
+            "title": "Explicit Watch",
+            "type": "boolean"
+          },
           "failed_accessions": {
             "additionalProperties": {
               "additionalProperties": {
@@ -9039,6 +9395,11 @@
             "title": "Lookback Days",
             "type": "integer"
           },
+          "manually_disabled": {
+            "default": false,
+            "title": "Manually Disabled",
+            "type": "boolean"
+          },
           "next_check_at": {
             "anyOf": [
               {
@@ -9060,6 +9421,11 @@
                 "type": "null"
               }
             ]
+          },
+          "portfolio_watch": {
+            "default": false,
+            "title": "Portfolio Watch",
+            "type": "boolean"
           },
           "seen_accessions": {
             "additionalProperties": {
@@ -13354,6 +13720,25 @@
       "PendingJudgmentProposal": {
         "additionalProperties": false,
         "properties": {
+          "affected_metric_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Affected Metric Keys",
+            "type": "array"
+          },
+          "base_ledger_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Ledger Version"
+          },
           "decided_at": {
             "anyOf": [
               {
@@ -13384,7 +13769,7 @@
             "type": "array"
           },
           "old_statement": {
-            "maxLength": 1500,
+            "maxLength": 2000,
             "minLength": 1,
             "title": "Old Statement",
             "type": "string"
@@ -13396,7 +13781,7 @@
             "type": "string"
           },
           "proposed_statement": {
-            "maxLength": 1500,
+            "maxLength": 2000,
             "minLength": 1,
             "title": "Proposed Statement",
             "type": "string"
@@ -20673,11 +21058,31 @@
             "title": "New Ranking",
             "type": "array"
           },
+          "new_ranking_groups": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "New Ranking Groups",
+            "type": "array"
+          },
           "old_ranking": {
             "items": {
               "type": "string"
             },
             "title": "Old Ranking",
+            "type": "array"
+          },
+          "old_ranking_groups": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Old Ranking Groups",
             "type": "array"
           },
           "parent_snapshot_id": {
@@ -20727,6 +21132,74 @@
           "trigger_kind"
         ],
         "title": "SnapshotDiff",
+        "type": "object"
+      },
+      "SourceCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "price",
+              "disclosure"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_successful_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Successful At"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "missing",
+              "stale",
+              "failed",
+              "blocked",
+              "future"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "kind",
+          "provider",
+          "status",
+          "checked_at"
+        ],
+        "title": "SourceCheck",
         "type": "object"
       },
       "SourceInput": {
@@ -22576,6 +23049,262 @@
         "title": "TableRow",
         "type": "object"
       },
+      "TaskControls-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_auto_squad": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Auto Squad"
+          },
+          "auto_fetch_official": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Fetch Official"
+          },
+          "discover_sources": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discover Sources"
+          },
+          "max_cost_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Cost Usd"
+          },
+          "max_elapsed_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Elapsed Seconds"
+          },
+          "max_input_tokens_per_call": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Input Tokens Per Call"
+          },
+          "max_model_calls": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Model Calls"
+          },
+          "max_search_calls": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Search Calls"
+          },
+          "max_total_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Total Tokens"
+          },
+          "selected_source_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Source Ids"
+          }
+        },
+        "title": "TaskControls",
+        "type": "object"
+      },
+      "TaskControls-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_auto_squad": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Auto Squad"
+          },
+          "auto_fetch_official": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Fetch Official"
+          },
+          "discover_sources": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discover Sources"
+          },
+          "max_cost_usd": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Cost Usd"
+          },
+          "max_elapsed_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Elapsed Seconds"
+          },
+          "max_input_tokens_per_call": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Input Tokens Per Call"
+          },
+          "max_model_calls": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Model Calls"
+          },
+          "max_search_calls": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Search Calls"
+          },
+          "max_total_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Total Tokens"
+          },
+          "selected_source_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Source Ids"
+          }
+        },
+        "title": "TaskControls",
+        "type": "object"
+      },
       "TbvpsReconciliationBridge": {
         "additionalProperties": false,
         "properties": {
@@ -22911,6 +23640,17 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
           },
           "user_note": {
             "anyOf": [
@@ -31437,6 +32177,135 @@
           }
         },
         "summary": "Check Continuous Now Endpoint"
+      }
+    },
+    "/v2/research/topics/{topic_id}/continuous/news-check": {
+      "post": {
+        "operationId": "check_continuous_news_v2_research_topics__topic_id__continuous_news_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "topic_id",
+            "required": true,
+            "schema": {
+              "title": "Topic Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContinuousNewsCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinuousNewsCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Check Continuous News"
       }
     },
     "/v2/research/topics/{topic_id}/continuous/reprice": {

@@ -273,11 +273,13 @@ from .research_thesis_ledger import (
     build_thesis_draft_from_dossier,
     build_thesis_draft_from_topic,
     confirm_thesis_ledger_version,
+    continuous_claim_inputs,
     diff_thesis_ledgers,
 )
 from .research_radar_scheduler import (
     ChangeInboxItem,
     FilingWatchSubscription,
+    update_tracking_reasons,
     InboxDecisionAction,
     InboxImpactLevel,
     InboxReviewState,
@@ -293,6 +295,8 @@ from .research_radar_scheduler import (
     upsert_inbox_item_with_folding,
     upsert_inbox_item_with_status,
 )
+from .research_continuous_task import ContinuousTask, TaskControls, goal_for, inspect_attachment, evidence_for
+from .research_continuous_coverage import checks as _source_checks, merge_checks as _merge_continuous_checks, price_state
 from .research_continuous import (
     CandidateAssessment,
     CheckStatus,
@@ -3921,7 +3925,12 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
     resuming_checkpoint = continuation_input is not None and not continuation_input.get('unstarted')
     try:
         topic = research_topics.get(account.account_id, topic_id)
-        available_ids = list(dict.fromkeys([*topic.request.source_ids, *topic.versions[-1].source_ids, *request.source_ids]))
+        requested_snapshot_sources: list[str] = []
+        if request.pinned_snapshot_id:
+            selected_snapshot = _get_continuous_snapshot_or_404(account.account_id, topic_id, request.pinned_snapshot_id)
+            requested_snapshot_sources = sorted(pinned_snapshot_source_ids(selected_snapshot))
+        available_ids = list(dict.fromkeys([*topic.request.source_ids, *topic.versions[-1].source_ids,
+                                            *requested_snapshot_sources, *request.source_ids]))
         if request.selected_source_ids is not None and not set(request.selected_source_ids).issubset(available_ids):
             raise ApiProblem(422, "invalid_request", "Selected sources must belong to this research request.")
         source_ids = (list(continuation_input['source_ids']) if continuation_input is not None else
@@ -3930,7 +3939,23 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
         # selection excludes them from this particular model input.
         for source_id in request.source_ids:
             research_sources.get(account.account_id, source_id)
-        sources = [research_sources.get(account.account_id, source_id) for source_id in source_ids]
+        # SEC evidence keys identify disclosures in continuous snapshots; they
+        # are not necessarily stored ResearchSource documents. Only tolerate a
+        # missing key when it is actually referenced by this account's topic.
+        external_sec_ids = {sid for snap in _topic_continuous_snapshots(account.account_id, topic_id)
+                            for sid in pinned_snapshot_source_ids(snap) if sid.startswith("sec:")}
+        sources = []
+        stored_source_ids = []
+        for source_id in source_ids:
+            try:
+                source = research_sources.get(account.account_id, source_id)
+            except SourceNotFound:
+                if source_id in external_sec_ids and source_id not in request.source_ids:
+                    continue
+                raise
+            sources.append(source)
+            stored_source_ids.append(source_id)
+        source_ids = stored_source_ids
     except (TopicNotFound, SourceNotFound) as error:
         raise ApiProblem(404, "not_found", "Research topic or source not found.") from error
     user_question = request.question_override if request.question_override is not None else topic.request.question
@@ -3994,9 +4019,9 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
                      'started_at': lifecycle_clock.now().isoformat(), 'parent_version_id': request.parent_version_id,
                      'operation_ids': []}
     pinned_snapshot: ContinuousResearchSnapshot | None = None
-    effective_pinned_id = request.pinned_snapshot_id or (
-        turn_meta.get('pinned_snapshot_id') if isinstance(turn_meta.get('pinned_snapshot_id'), str) else None
-    )
+    # The saved request carries explicit pinning on continuation. A snapshot
+    # recorded for an ordinary follow-up is provenance, not a new restriction.
+    effective_pinned_id = request.pinned_snapshot_id
     if effective_pinned_id:
         snap_obj = CONTINUOUS_RESEARCH_SNAPSHOTS.get(effective_pinned_id)
         if (
@@ -4010,9 +4035,51 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
         allowed_pinned_sids = pinned_snapshot_source_ids(snap_obj)
         source_ids = [sid for sid in source_ids if sid in allowed_pinned_sids]
         sources = [s for s in sources if s.source_id in allowed_pinned_sids]
+    # Default follow-up uses the newest real comparison as additional context,
+    # without imposing the historical snapshot's no-retrieval policy.
+    context_snapshot = pinned_snapshot
+    if context_snapshot is None and continuation_input is not None and isinstance(turn_meta.get('pinned_snapshot_id'), str):
+        context_snapshot = _get_continuous_snapshot_or_404(account.account_id, topic_id, turn_meta['pinned_snapshot_id'])
+    if context_snapshot is None and continuation_input is None and request.question_override is not None and request.replace_turn_id is None:
+        real_snapshots = [snap for snap in _topic_continuous_snapshots(account.account_id, topic_id) if not snap.is_simulated]
+        if real_snapshots:
+            context_snapshot = real_snapshots[-1]
+            turn_meta['pinned_snapshot_id'] = context_snapshot.snapshot_id
+
+    def authorized_snapshot_context(snapshot: ContinuousResearchSnapshot) -> dict[str, Any]:
+        data = build_pinned_snapshot_context(snapshot)
+        try:
+            snapshot_cutoff = datetime.fromisoformat(snapshot.as_of.replace("Z", "+00:00"))
+            if snapshot_cutoff.tzinfo is None:
+                snapshot_cutoff = snapshot_cutoff.replace(tzinfo=timezone.utc)
+        except ValueError:
+            snapshot_cutoff = topic.request.as_of
+        if topic.request.as_of is not None and snapshot_cutoff is not None:
+            snapshot_cutoff = min(topic.request.as_of, snapshot_cutoff)
+        eligible_ids = {source.source_id for source in prepare_sources(sources, snapshot_cutoff)[0]}
+        selected = None if request.selected_source_ids is None else set(request.selected_source_ids)
+        hidden = False
+        for candidate in data['candidates']:
+            ids = set(candidate.get('source_ids') or [])
+            allowed = all((sid in eligible_ids or (sid in external_sec_ids and selected is None))
+                          and (selected is None or sid in selected) for sid in ids)
+            if selected is not None and not ids:
+                allowed = False
+            if not allowed:
+                symbol = candidate.get('symbol')
+                candidate.clear()
+                candidate.update({'symbol': symbol, 'unavailable': 'Source is not authorized for this run.'})
+                hidden = True
+        if hidden:
+            data.update({'ranking_order': [], 'ranking_groups': [], 'ranking_scope': 'unavailable',
+                         'comparability_warnings': ['Some snapshot inputs are not authorized for this run.'],
+                         'flip_conditions': []})
+        return data
+
     # Default-entry deterministic auto-routing to Scheme 2 US Earnings Buy-Side Squad.
     should_check_auto_squad = (
         pinned_snapshot is None
+        and (context_snapshot is None or request.allow_auto_squad is True)
         and continuation_input is None
         and request.replace_turn_id is None
         and request.focus_citation is None
@@ -4428,30 +4495,27 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
                 )
         def _prior_with_failed_sources(version_obj: Any) -> dict | None:
             if pinned_snapshot is not None:
-                pinned_ver = (
-                    next((item for item in topic.versions if item.version_id == pinned_snapshot.version_id), None)
-                    if pinned_snapshot.version_id
-                    else None
-                )
-                prior_data = prior_research_input(pinned_ver) if pinned_ver is not None else None
-                if prior_data is None:
-                    prior_data = {}
-                prior_data['pinned_continuous_snapshot'] = build_pinned_snapshot_context(pinned_snapshot)
-                return prior_data
-            prior_data = prior_research_input(version_obj)
+                # The historical snapshot itself is the isolated context;
+                # version prose could contain later or unauthorized sources.
+                return {'pinned_continuous_snapshot': authorized_snapshot_context(pinned_snapshot)}
+            snapshot_context = authorized_snapshot_context(context_snapshot) if context_snapshot is not None else None
+            restricted_snapshot = bool(snapshot_context and any(candidate.get('unavailable') for candidate in snapshot_context['candidates']))
+            prior_data = {} if restricted_snapshot else prior_research_input(version_obj)
             # R2-D5: Inject <=2,500-char verified V3a call digest on Turn 1 AND all follow-up turns
-            v3a_digest = _build_topic_v3a_digest_for_account(
+            v3a_digest = None if restricted_snapshot else _build_topic_v3a_digest_for_account(
                 account_id=account.account_id,
                 topic_id=topic_id,
                 topic_source_ids={s.source_id for s in sources},
                 as_of=topic.request.as_of,
             )
             if prior_data is None:
-                if v3a_digest is None:
+                if v3a_digest is None and context_snapshot is None:
                     return None
                 prior_data = {}
             if v3a_digest is not None:
                 prior_data['call_verification_digest'] = v3a_digest
+            if context_snapshot is not None:
+                prior_data['pinned_continuous_snapshot'] = snapshot_context
             if version_obj is None:
                 return prior_data
             failed_records: list[dict[str, Any]] = []
@@ -4507,12 +4571,14 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
                 if not current_title or (generated and renaming):
                     title_question = str(turn_meta.get('question') or '') or None
             pinned_as_of = topic.request.as_of
-            if pinned_snapshot is not None and topic.request.as_of is not None:
+            if pinned_snapshot is not None:
                 try:
-                    snap_dt = datetime.fromisoformat(pinned_snapshot.as_of)
-                    pinned_as_of = min(topic.request.as_of, snap_dt) if snap_dt.tzinfo else topic.request.as_of
+                    snap_dt = datetime.fromisoformat(pinned_snapshot.as_of.replace("Z", "+00:00"))
+                    if snap_dt.tzinfo is None:
+                        snap_dt = snap_dt.replace(tzinfo=timezone.utc)
+                    pinned_as_of = min(topic.request.as_of, snap_dt) if topic.request.as_of is not None else snap_dt
                 except ValueError:
-                    pinned_as_of = topic.request.as_of
+                    raise ApiProblem(422, "invalid_request", "Pinned snapshot cutoff is invalid.")
             outcome = run_research_agent(question=effective_question, sources=sources, model=provider,
                 title_question=title_question,
                 on_title=lambda title: research_topics.set_generated_title(
@@ -4520,7 +4586,7 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
                 context=context,
                 discover=False if pinned_snapshot is not None else discover,
                 acquire=acquire if (retrieval_permitted and pinned_snapshot is None) else None,
-                fin_data=fin_data, capabilities=capabilities,
+                fin_data=fin_data if pinned_snapshot is None else None, capabilities=capabilities,
                 news_providers=run_news_providers if pinned_snapshot is None else None,
                 issuer_docs=(IssuerDocuments(remaining_seconds=lambda: context.budget.deadline - context.now(),
                                              ensure_running=context.ensure_running, reserve_call=context.reserve_search,
@@ -8603,6 +8669,19 @@ def _account_subscriptions(account_id: str) -> list[FilingWatchSubscription]:
     return subs
 
 
+def _save_radar_check_subscription(result: FilingWatchSubscription) -> None:
+    """A completed check may update its observations, never its stale tracking choices."""
+    def save() -> None:
+        current = WATCH_SUBSCRIPTIONS.get(result.subscription_id)
+        if not isinstance(current, FilingWatchSubscription) or current.account_id != result.account_id:
+            return
+        fields = ("seen_accessions", "failed_accessions", "last_checked_at", "next_check_at",
+                  "last_signal_at", "health_status", "last_error")
+        WATCH_SUBSCRIPTIONS.put(current.subscription_id, current.model_copy(
+            update={key: getattr(result, key) for key in fields}))
+    CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"tracking:{result.account_id}", save)
+
+
 def _account_inbox_items(account_id: str) -> list[ChangeInboxItem]:
     items = [
         val
@@ -8660,7 +8739,7 @@ def generate_topic_thesis_ledger_draft(topic_id: str, http_request: Request) -> 
             draft = build_thesis_draft_from_continuous_snapshot(
                 account_id=account.account_id,
                 topic_id=topic_id,
-                snapshot=cont_snaps[-1],
+                snapshot=next((s for s in reversed(cont_snaps) if not s.is_simulated), cont_snaps[-1]),
                 existing_version=existing_ver,
             )
         else:
@@ -8694,24 +8773,27 @@ def confirm_topic_thesis_ledger(
     request: ThesisLedgerConfirmRequest,
 ) -> ThesisLedger:
     account = _authenticated_account(http_request.headers.get("Authorization"))
-    prev_conf = _latest_confirmed_ledger(account.account_id, topic_id)
-    draft_key = f"{account.account_id}:{topic_id}:draft"
-    base_draft = THESIS_LEDGERS.get(draft_key)
-    confirmed = confirm_thesis_ledger_version(
-        account_id=account.account_id,
-        topic_id=topic_id,
-        claims=request.claims,
-        previous_confirmed=prev_conf,
-        base_draft=base_draft if isinstance(base_draft, ThesisLedger) else None,
-        symbol=request.symbol,
-        cik=request.cik,
-        company_name=request.company_name,
-        decision_summary=request.decision_summary,
-    )
-    THESIS_LEDGERS.put(f"{account.account_id}:{topic_id}:v{confirmed.version}", confirmed)
-    if base_draft is not None:
-        THESIS_LEDGERS.delete(draft_key)
-    return confirmed
+    def confirm() -> ThesisLedger:
+        prev_conf = _latest_confirmed_ledger(account.account_id, topic_id)
+        draft_key = f"{account.account_id}:{topic_id}:draft"
+        base_draft = THESIS_LEDGERS.get(draft_key)
+        confirmed = confirm_thesis_ledger_version(
+            account_id=account.account_id,
+            topic_id=topic_id,
+            claims=request.claims,
+            previous_confirmed=prev_conf,
+            base_draft=base_draft if isinstance(base_draft, ThesisLedger) else None,
+            symbol=request.symbol,
+            cik=request.cik,
+            company_name=request.company_name,
+            decision_summary=request.decision_summary,
+        )
+        THESIS_LEDGERS.put(f"{account.account_id}:{topic_id}:v{confirmed.version}", confirmed)
+        if base_draft is not None:
+            THESIS_LEDGERS.delete(draft_key)
+        return confirmed
+
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"continuous:{account.account_id}:{topic_id}", confirm)
 
 
 @app.get(
@@ -8736,59 +8818,64 @@ def create_radar_subscription(
     request: WatchSubscriptionCreateRequest,
 ) -> FilingWatchSubscription:
     account = _authenticated_account(http_request.headers.get("Authorization"))
-    if not (request.cik or request.symbol):
-        raise ApiProblem(422, "invalid_request", "Either cik or symbol is required to create a radar subscription.")
-    if request.cik and request.cik.strip():
-        try:
-            cik_val = f"{int(request.cik.strip()):010d}"
-        except ValueError as err:
-            raise ApiProblem(422, "invalid_request", f"Invalid CIK: {request.cik}") from err
-        sym_val = request.symbol.strip().upper() if request.symbol and request.symbol.strip() else None
-    else:
-        cfg = _sec_events_config_from_hook({})
-        scan_proxy = SecEventsScanApiRequest(cik=request.cik, symbol=request.symbol)
-        cik_val, sym_val, _ent = _resolve_sec_events_cik(scan_proxy, cfg)
-    # Upsert if subscription for same (account_id, cik) already exists
-    for existing in _account_subscriptions(account.account_id):
-        if existing.cik == cik_val:
-            merged_topics = list(
-                dict.fromkeys(
-                    [
-                        *(existing.topic_ids or []),
-                        *([existing.topic_id] if existing.topic_id else []),
-                        *([request.topic_id] if request.topic_id else []),
-                    ]
+    def mutate() -> FilingWatchSubscription:
+        if not (request.cik or request.symbol):
+            raise ApiProblem(422, "invalid_request", "Either cik or symbol is required to create a radar subscription.")
+        if request.cik and request.cik.strip():
+            try:
+                cik_val = f"{int(request.cik.strip()):010d}"
+            except ValueError as err:
+                raise ApiProblem(422, "invalid_request", f"Invalid CIK: {request.cik}") from err
+            sym_val = request.symbol.strip().upper() if request.symbol and request.symbol.strip() else None
+        else:
+            cfg = _sec_events_config_from_hook({})
+            scan_proxy = SecEventsScanApiRequest(cik=request.cik, symbol=request.symbol)
+            cik_val, sym_val, _ent = _resolve_sec_events_cik(scan_proxy, cfg)
+        # Upsert if subscription for same (account_id, cik) already exists
+        for existing in _account_subscriptions(account.account_id):
+            if existing.cik == cik_val:
+                merged_topics = list(
+                    dict.fromkeys(
+                        [
+                            *(existing.topic_ids or []),
+                            *([existing.topic_id] if existing.topic_id else []),
+                            *([request.topic_id] if request.topic_id else []),
+                        ]
+                    )
                 )
-            )
-            updated = existing.model_copy(
-                update={
-                    "symbol": sym_val or existing.symbol,
-                    "company_name": request.company_name or existing.company_name,
-                    "topic_id": existing.topic_id or request.topic_id,
-                    "topic_ids": merged_topics,
-                    "watched_channels": list(request.watched_channels),
-                    "lookback_days": request.lookback_days,
-                    "check_interval_minutes": request.check_interval_minutes,
-                    "enabled": request.enabled,
-                    "updated_at": datetime.now(timezone.utc),
-                }
-            )
-            WATCH_SUBSCRIPTIONS.put(updated.subscription_id, updated)
-            return updated
-    sub = FilingWatchSubscription(
-        account_id=account.account_id,
-        topic_id=request.topic_id,
-        topic_ids=[request.topic_id] if request.topic_id else [],
-        cik=cik_val,
-        symbol=sym_val,
-        company_name=request.company_name,
-        enabled=request.enabled,
-        watched_channels=list(request.watched_channels),
-        lookback_days=request.lookback_days,
-        check_interval_minutes=request.check_interval_minutes,
-    )
-    WATCH_SUBSCRIPTIONS.put(sub.subscription_id, sub)
-    return sub
+                updated = existing.model_copy(
+                    update={
+                        "symbol": sym_val or existing.symbol,
+                        "company_name": request.company_name or existing.company_name,
+                        "topic_id": existing.topic_id or request.topic_id,
+                        "topic_ids": merged_topics,
+                        "watched_channels": list(request.watched_channels),
+                        "lookback_days": request.lookback_days,
+                        "check_interval_minutes": request.check_interval_minutes,
+                        "enabled": request.enabled,
+                        "updated_at": datetime.now(timezone.utc),
+                    }
+                )
+                updated = update_tracking_reasons(updated, explicit_watch=request.enabled, manually_disabled=not request.enabled)
+                WATCH_SUBSCRIPTIONS.put(updated.subscription_id, updated)
+                return updated
+        sub = FilingWatchSubscription(
+            account_id=account.account_id,
+            topic_id=request.topic_id,
+            topic_ids=[request.topic_id] if request.topic_id else [],
+            cik=cik_val,
+            symbol=sym_val,
+            company_name=request.company_name,
+            enabled=request.enabled,
+            watched_channels=list(request.watched_channels),
+            lookback_days=request.lookback_days,
+            check_interval_minutes=request.check_interval_minutes,
+        )
+        sub = update_tracking_reasons(sub, explicit_watch=request.enabled, manually_disabled=not request.enabled)
+        WATCH_SUBSCRIPTIONS.put(sub.subscription_id, sub)
+        return sub
+
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"tracking:{account.account_id}", mutate)
 
 
 @app.patch(
@@ -8803,23 +8890,28 @@ def patch_radar_subscription(
     request: WatchSubscriptionPatchRequest,
 ) -> FilingWatchSubscription:
     account = _authenticated_account(http_request.headers.get("Authorization"))
-    sub = WATCH_SUBSCRIPTIONS.get(subscription_id)
-    if not isinstance(sub, FilingWatchSubscription) or sub.account_id != account.account_id:
-        raise ApiProblem(404, "not_found", "Radar subscription not found.")
-    updates: dict[str, Any] = {"updated_at": datetime.now(timezone.utc)}
-    if request.enabled is not None:
-        updates["enabled"] = request.enabled
-    if request.topic_id is not None:
-        updates["topic_id"] = request.topic_id
-    if request.watched_channels is not None:
-        updates["watched_channels"] = list(request.watched_channels)
-    if request.lookback_days is not None:
-        updates["lookback_days"] = request.lookback_days
-    if request.check_interval_minutes is not None:
-        updates["check_interval_minutes"] = request.check_interval_minutes
-    updated = sub.model_copy(update=updates)
-    WATCH_SUBSCRIPTIONS.put(updated.subscription_id, updated)
-    return updated
+    def mutate() -> FilingWatchSubscription:
+        sub = WATCH_SUBSCRIPTIONS.get(subscription_id)
+        if not isinstance(sub, FilingWatchSubscription) or sub.account_id != account.account_id:
+            raise ApiProblem(404, "not_found", "Radar subscription not found.")
+        updates: dict[str, Any] = {"updated_at": datetime.now(timezone.utc)}
+        if request.enabled is not None:
+            updates["enabled"] = request.enabled
+        if request.topic_id is not None:
+            updates["topic_id"] = request.topic_id
+        if request.watched_channels is not None:
+            updates["watched_channels"] = list(request.watched_channels)
+        if request.lookback_days is not None:
+            updates["lookback_days"] = request.lookback_days
+        if request.check_interval_minutes is not None:
+            updates["check_interval_minutes"] = request.check_interval_minutes
+        updated = sub.model_copy(update=updates)
+        if request.enabled is not None:
+            updated = update_tracking_reasons(updated, explicit_watch=request.enabled, manually_disabled=not request.enabled)
+        WATCH_SUBSCRIPTIONS.put(updated.subscription_id, updated)
+        return updated
+
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"tracking:{account.account_id}", mutate)
 
 
 @app.delete(
@@ -8829,11 +8921,14 @@ def patch_radar_subscription(
 )
 def delete_radar_subscription(subscription_id: str, http_request: Request) -> Response:
     account = _authenticated_account(http_request.headers.get("Authorization"))
-    sub = WATCH_SUBSCRIPTIONS.get(subscription_id)
-    if not isinstance(sub, FilingWatchSubscription) or sub.account_id != account.account_id:
-        raise ApiProblem(404, "not_found", "Radar subscription not found.")
-    WATCH_SUBSCRIPTIONS.delete(subscription_id)
-    return Response(status_code=204)
+    def mutate() -> Response:
+        sub = WATCH_SUBSCRIPTIONS.get(subscription_id)
+        if not isinstance(sub, FilingWatchSubscription) or sub.account_id != account.account_id:
+            raise ApiProblem(404, "not_found", "Radar subscription not found.")
+        WATCH_SUBSCRIPTIONS.put(subscription_id, update_tracking_reasons(sub, explicit_watch=False, manually_disabled=True))
+        return Response(status_code=204)
+
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"tracking:{account.account_id}", mutate)
 
 
 @app.get(
@@ -9169,7 +9264,7 @@ def radar_check_now_endpoint(
             analyze_v1_fn=_analyze_sub,
             ledger_loader=lambda sub: _latest_confirmed_ledger(account.account_id, sub.topic_id),
             existing_inbox_loader=_account_inbox_items,
-            save_subscription=lambda s: WATCH_SUBSCRIPTIONS.put(s.subscription_id, s),
+            save_subscription=_save_radar_check_subscription,
             save_inbox_item=lambda it: CHANGE_INBOX_ITEMS.put(it.inbox_item_id, it),
             earnings_delta_fn=_earnings_delta_for_sub,
             peer_compare_fn=_peer_compare_for_sub,
@@ -9319,21 +9414,29 @@ def decide_change_inbox_item(
     item = CHANGE_INBOX_ITEMS.get(inbox_item_id)
     if not isinstance(item, ChangeInboxItem) or item.account_id != account.account_id:
         raise ApiProblem(404, "not_found", "Change inbox item not found.")
-    if item.snapshot_id and request.action != "mark_read":
-        raise ApiProblem(409, "lifecycle_conflict", "Review the individual proposal in the linked research snapshot.")
-    confirmed_ledger = _latest_confirmed_ledger(account.account_id, item.topic_id)
-    updated_item, new_ledger = apply_inbox_decision(
-        item=item,
-        action=request.action,
-        user_note=request.user_note,
-        confirmed_ledger=confirmed_ledger,
-        edited_claims=request.edited_claims,
-    )
-    CHANGE_INBOX_ITEMS.put(updated_item.inbox_item_id, updated_item)
-    if new_ledger is not None:
-        THESIS_LEDGERS.put(f"{account.account_id}:{new_ledger.topic_id}:v{new_ledger.version}", new_ledger)
-    snapshot = CONTINUOUS_RESEARCH_SNAPSHOTS.get(item.snapshot_id) if item.snapshot_id else None
-    return ChangeInboxDecisionResponse(item=_inbox_item_view(updated_item, snapshot), new_ledger=new_ledger)
+    def decide() -> ChangeInboxDecisionResponse:
+        item = CHANGE_INBOX_ITEMS.get(inbox_item_id)
+        if not isinstance(item, ChangeInboxItem) or item.account_id != account.account_id:
+            raise ApiProblem(404, "not_found", "Change inbox item not found.")
+        if item.snapshot_id and request.action != "mark_read":
+            raise ApiProblem(409, "lifecycle_conflict", "Review the individual proposal in the linked research snapshot.")
+        confirmed_ledger = _latest_confirmed_ledger(account.account_id, item.topic_id)
+        updated_item, new_ledger = apply_inbox_decision(
+            item=item,
+            action=request.action,
+            user_note=request.user_note,
+            confirmed_ledger=confirmed_ledger,
+            edited_claims=request.edited_claims,
+        )
+        CHANGE_INBOX_ITEMS.put(updated_item.inbox_item_id, updated_item)
+        if new_ledger is not None:
+            THESIS_LEDGERS.put(f"{account.account_id}:{new_ledger.topic_id}:v{new_ledger.version}", new_ledger)
+        snapshot = CONTINUOUS_RESEARCH_SNAPSHOTS.get(item.snapshot_id) if item.snapshot_id else None
+        return ChangeInboxDecisionResponse(item=_inbox_item_view(updated_item, snapshot), new_ledger=new_ledger)
+
+
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(
+        f"continuous:{account.account_id}:{item.topic_id or 'sub:' + str(item.subscription_id)}", decide)
 
 
 # --------------------------------------------------------------------------- V2 Peer Alignment & Relative Valuation API
@@ -9548,7 +9651,6 @@ def _resolve_peer_quote_usd(
     close = _resolve_peer_close(symbol, account_id=account_id, as_of=as_of, cache_only=cache_only,
                                 manual_prices=manual_prices, policy=policy)
     return close.price, close.session, close.source
-
 
 @app.get(
     "/v2/research/peers/suggest",
@@ -11946,7 +12048,7 @@ def _run_background_radar_sweep_once(*, max_subs_per_sweep: int = 20) -> int:
                     ),
                     ledger_loader=lambda s: _latest_confirmed_ledger(acct_id, s.topic_id),
                     existing_inbox_loader=_account_inbox_items,
-                    save_subscription=lambda s: WATCH_SUBSCRIPTIONS.put(s.subscription_id, s),
+                    save_subscription=_save_radar_check_subscription,
                     save_inbox_item=lambda it: CHANGE_INBOX_ITEMS.put(it.inbox_item_id, it),
                     earnings_delta_fn=_delta_bg,
                     peer_compare_fn=_peer_bg,
@@ -12904,7 +13006,7 @@ def check_call_audit_filings(
                 new_failed_c = {k_f: dict(v_f) for k_f, v_f in sub.failed_accessions.items()}
                 for pf in new_pf:
                     new_failed_c.setdefault(pf.accession, {})["call_verify"] = "xbrl_indexing_lag"
-                WATCH_SUBSCRIPTIONS.put(sub.subscription_id, sub.model_copy(update={"failed_accessions": new_failed_c, "updated_at": now}))
+                _save_radar_check_subscription(sub.model_copy(update={"failed_accessions": new_failed_c, "updated_at": now}))
             continue
         existing_inbox = _account_inbox_items(account.account_id)
         latest_pf_date = max((pf.filed_at for pf in new_pf), default=None)
@@ -12917,7 +13019,7 @@ def check_call_audit_filings(
         new_seen = {k_s: dict(v_s) for k_s, v_s in sub.seen_accessions.items()}
         for pf in new_pf:
             new_seen.setdefault(pf.accession, {})["call_verify"] = "checked"
-        WATCH_SUBSCRIPTIONS.put(sub.subscription_id, sub.model_copy(update={"seen_accessions": new_seen, "updated_at": now}))
+        _save_radar_check_subscription(sub.model_copy(update={"seen_accessions": new_seen, "updated_at": now}))
 
     if request.async_dispatch and pending_async_jobs:
         acct_id = account.account_id
@@ -12951,13 +13053,13 @@ def check_call_audit_filings(
                     ns = {k_s: dict(v_s) for k_s, v_s in _sub.seen_accessions.items()}
                     for pf in _pf:
                         ns.setdefault(pf.accession, {})["call_verify"] = "checked"
-                    WATCH_SUBSCRIPTIONS.put(_sub.subscription_id, _sub.model_copy(update={"seen_accessions": ns, "updated_at": now_bg}))
+                    _save_radar_check_subscription(_sub.model_copy(update={"seen_accessions": ns, "updated_at": now_bg}))
                 except Exception as exc_bg:
                     if "xbrl_indexing_lag" in str(exc_bg):
                         nf = {k_f: dict(v_f) for k_f, v_f in _sub.failed_accessions.items()}
                         for pf in _pf:
                             nf.setdefault(pf.accession, {})["call_verify"] = "xbrl_indexing_lag"
-                        WATCH_SUBSCRIPTIONS.put(_sub.subscription_id, _sub.model_copy(update={"failed_accessions": nf, "updated_at": lifecycle_clock.now()}))
+                        _save_radar_check_subscription(_sub.model_copy(update={"failed_accessions": nf, "updated_at": lifecycle_clock.now()}))
 
             Thread(target=_bg_p2c, daemon=True, name=f"v3a-p2c-{op_id_p2c}").start()
 
@@ -14536,7 +14638,7 @@ class ContinuousSnapshotCreateRequest(BaseModel):
     as_of: str = Field(min_length=4, max_length=64)
     horizon_months: int = Field(default=12, ge=1, le=120)
     currency: str = Field(default="USD", max_length=16)
-    candidates: list[ContinuousCandidateInput] = Field(min_length=1, max_length=8)
+    candidates: list[ContinuousCandidateInput] = Field(min_length=1, max_length=6)
     tracking_status: Literal["untracked", "tracked"] = "untracked"
     source_event_keys: list[str] = Field(default_factory=list)
 
@@ -14661,11 +14763,11 @@ def _append_continuous_research_version(
     topic = research_topics.get(account_id, topic_id)
     head = topic.versions[-1]
     updated_content = head.content.model_copy(deep=True)
-    ranking = " > ".join(snapshot.ranking_order) or "pending verification"
-    updated_content.summary = (
-        f"[{snapshot.trigger_kind}] Ranking: {ranking} "
-        f"({snapshot.horizon_months}m {snapshot.currency})"
-    )
+    ranking = " > ".join(" = ".join(group) for group in snapshot.ranking_groups) or "待核实"
+    if snapshot.task and snapshot.task.goal != "valuation":
+        updated_content.summary = f"[{snapshot.trigger_kind}] {snapshot.question} · 披露依据与缺口"
+    else:
+        updated_content.summary = f"[{snapshot.trigger_kind}] 情景比较（{snapshot.ranking_scope}） {ranking} ({snapshot.horizon_months}m {snapshot.currency})"
     updated_topic = research_topics.add_version(
         account_id,
         topic_id,
@@ -14679,6 +14781,58 @@ def _append_continuous_research_version(
         created_by="agent",
     )
     return updated_topic.versions[-1].version_id
+
+
+def _continuous_input_time(raw: str, *, cutoff: bool = False) -> datetime:
+    try:
+        value = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ApiProblem(422, "invalid_request", "Invalid continuous research input time.") from error
+    if cutoff and len(raw) == 10:
+        value = value.replace(hour=23, minute=59, second=59, microsecond=999999)
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+def _continuous_later_time(left: str, right: str) -> str:
+    return left if _continuous_input_time(left, cutoff=True) >= _continuous_input_time(right, cutoff=True) else right
+
+
+def _check_continuous_cutoff(as_of: str, bundles: list[CompanyFactBundleRef], prices: list[ReferencePriceAnchor]) -> None:
+    cutoff = _continuous_input_time(as_of, cutoff=True)
+    for bundle in bundles:
+        if _continuous_input_time(bundle.disclosed_at) > cutoff or (
+            bundle.revised_at and _continuous_input_time(bundle.revised_at) > cutoff
+        ):
+            raise ApiProblem(422, "invalid_request", "A disclosure is later than the research cutoff.")
+    for price in prices:
+        stamps = (price.price_date, price.session_close_at, price.published_at)
+        if price.price_usd is not None and any(_continuous_input_time(value) > cutoff for value in stamps if value):
+            raise ApiProblem(422, "invalid_request", "A price observation is later than the research cutoff.")
+
+
+def _publish_initial_continuous_snapshot(snapshot: ContinuousResearchSnapshot, *, note: str, observations: list[dict] | None = None) -> ContinuousResearchSnapshot:
+    """Atomically append the initial topic version, snapshot and check state."""
+    def publish() -> ContinuousResearchSnapshot:
+        snap = snapshot
+        if snap.is_simulated:
+            raise ApiProblem(422, "invalid_request", "Start a simulation from a real research snapshot.")
+        if len({c.symbol.upper() for c in snap.candidates}) != len(snap.candidates):
+            raise ApiProblem(422, "invalid_request", "Candidate symbols must be unique.")
+        _check_continuous_cutoff(snap.as_of, [c.fact_bundle for c in snap.candidates],
+            [c.reference_price for c in snap.candidates if c.reference_price])
+        if not _snapshot_sources_exportable(snap.account_id, snap):
+            snap = snap.model_copy(update={"exportable": False})
+        version_id = _append_continuous_research_version(snap.account_id, snap.topic_id, snap, note=note)
+        snap = snap.model_copy(update={"version_id": version_id})
+        CONTINUOUS_RESEARCH_SNAPSHOTS.put(snap.snapshot_id, snap)
+        meta, issue = _merge_continuous_checks({}, observations or [], None)
+        CONTINUOUS_RESEARCH_EVENTS.put(_topic_check_key(snap.account_id, snap.topic_id), {
+            **meta, "account_id": snap.account_id, "topic_id": snap.topic_id, "tracking_status": snap.tracking_status,
+            "latest_check_status": "check_failed" if issue else "checked_changed", "latest_check_error": issue,
+            "last_successful_check_at": None if issue else snap.created_at,
+        })
+        return snap
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"continuous:{snapshot.account_id}:{snapshot.topic_id}", publish)
 
 
 @app.post(
@@ -14709,28 +14863,39 @@ def create_continuous_snapshot(
         tracking_status=request.tracking_status,
         source_event_keys=request.source_event_keys,
     )
-    if not _snapshot_sources_exportable(account.account_id, snap):
-        snap = snap.model_copy(update={"exportable": False})
-    version_id = _append_continuous_research_version(
-        account.account_id,
-        topic_id,
-        snap,
-        note=f"Continuous T0 snapshot {snap.snapshot_id}",
-    )
-    snap = snap.model_copy(update={"version_id": version_id})
-    CONTINUOUS_RESEARCH_SNAPSHOTS.put(snap.snapshot_id, snap)
-    CONTINUOUS_RESEARCH_EVENTS.put(
-        _topic_check_key(account.account_id, topic_id),
-        {
-            "account_id": account.account_id,
-            "topic_id": topic_id,
-            "tracking_status": snap.tracking_status,
-            "latest_check_status": "checked_changed",
-            "latest_check_error": None,
-            "last_successful_check_at": snap.created_at,
-        },
-    )
+    snap = _publish_initial_continuous_snapshot(snap, note=f"Continuous T0 snapshot {snap.snapshot_id}")
     return snap
+
+
+def _tracking_reasons_for_topic(account_id: str, snapshot: ContinuousResearchSnapshot) -> dict[str, list[str]]:
+    subscriptions = {s.cik: s for s in _account_subscriptions(account_id)}
+    holdings = set()
+    if any(s.portfolio_watch for s in subscriptions.values()):
+        portfolios, meta = load_account_portfolio_snapshots(PORTFOLIO_SNAPSHOTS, account_id, "real")
+        if portfolios:
+            positions = _portfolio_snapshot_to_response(portfolios[-1], meta).positions
+            holdings = {p.issuer_id for p in positions if not p.is_watchlist}
+    reasons = {}
+    for cand in snapshot.candidates:
+        sub = subscriptions.get(cand.cik)
+        if not sub or cand.cik == "0000000000":
+            reasons[cand.symbol] = ["unresolved"] if snapshot.tracking_status == "tracked" else []
+            continue
+        if not sub.enabled:
+            reasons[cand.symbol] = ["disabled"] if sub.manually_disabled else []
+            continue
+        topics = set(sub.topic_ids) | ({sub.topic_id} if sub.topic_id else set())
+        entries = []
+        if sub.portfolio_watch:
+            entries.append("holding" if cand.cik in holdings else "watchlist")
+        if sub.explicit_watch:
+            entries.append("explicit")
+        if snapshot.topic_id in topics:
+            entries.append("this_topic")
+        if topics - {snapshot.topic_id}:
+            entries.append("other_topic")
+        reasons[cand.symbol] = entries
+    return reasons
 
 
 @app.get(
@@ -14761,8 +14926,10 @@ def list_continuous_snapshots_endpoint(
         tracking_status="tracked" if tracking == "tracked" else "untracked",
         latest_snapshot_id=latest.snapshot_id if latest else None,
         latest_check_status=check_meta.get("latest_check_status"),
+        source_checks=check_meta.get("source_checks", []),
+        tracking_reasons=_tracking_reasons_for_topic(account.account_id, latest) if latest and not latest.is_simulated else {},
         latest_check_error=check_meta.get("latest_check_error"),
-        last_successful_check_at=check_meta.get("last_successful_check_at") or (latest.created_at if latest else None),
+        last_successful_check_at=check_meta.get("last_successful_check_at", latest.created_at if latest else None),
         snapshots=snaps,
         latest_snapshot=latest,
     )
@@ -14806,12 +14973,183 @@ def export_continuous_snapshot_endpoint(
     if not _snapshot_sources_exportable(account.account_id, snap):
         raise ApiProblem(403, "invalid_request", "This snapshot references a source whose license prohibits export.")
     if format == "markdown":
+        baseline_id = snap.comparison_baseline_id
+        baseline = CONTINUOUS_RESEARCH_SNAPSHOTS.get(baseline_id) if baseline_id else None
+        if baseline is not None and (
+            not isinstance(baseline, ContinuousResearchSnapshot)
+            or baseline.topic_id != topic_id
+            or baseline.account_id != account.account_id
+            or not _snapshot_sources_exportable(account.account_id, baseline)
+        ):
+            baseline = None
+        excerpts = {}
+        for sid in sorted({sid for c in snap.candidates for sid in c.fact_bundle.source_ids}):
+            try:
+                source = research_sources.get(account.account_id, sid)
+            except SourceNotFound:
+                continue
+            if source.permissions.export and source.permissions.display and not source.is_simulated:
+                excerpts[sid] = source.text[:1000]
         return PlainTextResponse(
-            render_continuous_snapshot_markdown(snap),
+            render_continuous_snapshot_markdown(snap, baseline=baseline, source_excerpts=excerpts),
             media_type="text/markdown; charset=utf-8",
             headers={"Cache-Control": "no-store"},
         )
     return JSONResponse(snap.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+
+
+def _publish_continuous_update(
+    account_id: str, topic_id: str, *, as_of: str, trigger_kind: TriggerKind,
+    parent_snapshot_id: str | None = None, canonical_event_key: str | None = None,
+    updated_bundles: dict[str, CompanyFactBundleRef] | None = None,
+    updated_prices: dict[str, ReferencePriceAnchor] | None = None,
+    confirmed_claims: list[dict[str, Any]] | None = None, check_error: str | None = None,
+    simulated: bool = False, event_symbol: str | None = None,
+    force_emit_reason: str | None = None, require_tracking: bool = False,
+    observations: list[dict[str, Any]] | None = None,
+) -> ContinuousUpdateResponse:
+    """Serialize read, rebase, event record, version and inbox publication per topic."""
+    def publish() -> ContinuousUpdateResponse:
+        requested_parent = _resolve_parent_continuous_snapshot(account_id, topic_id, parent_snapshot_id)
+        parent = requested_parent if simulated else _resolve_parent_continuous_snapshot(account_id, topic_id, None)
+        if not simulated and requested_parent.is_simulated:
+            raise ApiProblem(409, "lifecycle_conflict", "A real update cannot use a simulated parent.")
+        check_key = _topic_check_key(account_id, topic_id)
+        meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
+        merged_error = check_error
+        accepted_observations = observations
+        stale_observations: set[tuple[str, str]] = set()
+        if observations:
+            prior_checks = {(row["symbol"], row["kind"]): row for row in meta.get("source_checks", [])}
+            accepted_observations = []
+            for row in observations:
+                key = (row["symbol"], row["kind"])
+                if prior_checks.get(key, {}).get("checked_at", "") > row["checked_at"]:
+                    stale_observations.add(key)
+                else:
+                    accepted_observations.append(row)
+            # A late failed request must not overwrite a newer successful observation.
+            effective_error = check_error if any(row["kind"] == "disclosure" and row["status"] != "ok" for row in accepted_observations) else None
+            meta, merged_error = _merge_continuous_checks(meta, accepted_observations, effective_error)
+        if require_tracking and meta.get("tracking_status", parent.tracking_status) != "tracked":
+            return ContinuousUpdateResponse(snapshot=parent, check_status="checked_unchanged")
+        _check_continuous_cutoff(as_of, list((updated_bundles or {}).values()), list((updated_prices or {}).values()))
+        if any(k.upper() != v.symbol.upper() for mapping in (updated_bundles or {}, updated_prices or {}) for k, v in mapping.items()):
+            raise ApiProblem(422, "invalid_request", "Update symbols must match the supplied financial inputs.")
+        # Ignore stale observations while keeping newer facts from the current head.
+        old = {c.symbol.upper(): c for c in parent.candidates}
+        bundles = {}
+        late_corrections = []
+        for symbol, bundle in (updated_bundles or {}).items():
+            if (symbol.upper(), "disclosure") in stale_observations:
+                continue
+            existing = old.get(symbol.upper())
+            if existing and not _continuous_bundle_unavailable(existing.fact_bundle) and bundle.period_end_date < existing.fact_bundle.period_end_date:
+                late_corrections.append(symbol.upper())
+                continue
+            if existing and not _continuous_bundle_unavailable(existing.fact_bundle) and bundle.period_end_date == existing.fact_bundle.period_end_date:
+                current = existing.fact_bundle
+                if (bundle.accession != current.accession and _continuous_input_time(bundle.disclosed_at) < _continuous_input_time(current.disclosed_at)) or (
+                    bundle.accession == current.accession and bundle.content_sha256 != current.content_sha256
+                    and _continuous_input_time(bundle.revised_at or bundle.obtained_at) < _continuous_input_time(current.revised_at or current.obtained_at)
+                ):
+                    continue
+            bundles[symbol.upper()] = bundle
+        prices = {}
+        for symbol, price in (updated_prices or {}).items():
+            if (symbol.upper(), "price") in stale_observations:
+                continue
+            existing = old.get(symbol.upper())
+            prior = existing.reference_price if existing else None
+            if not simulated and price.price_usd is not None and prior and prior.price_date and (not price.price_date or price.price_date < prior.price_date):
+                continue
+            prices[symbol.upper()] = price
+        # The previous all-failed sweep may have preserved the dated comparison.
+        # On a single-source recovery, exclude peers still known to lack a usable price.
+        if observations:
+            for row in meta.get("source_checks", []):
+                symbol = row["symbol"]
+                if row["kind"] != "price" or row["status"] == "ok" or symbol not in old or symbol in prices:
+                    continue
+                prior = old[symbol].reference_price
+                prices[symbol] = ReferencePriceAnchor(symbol=symbol, provider=row["provider"],
+                    status="stale_close" if row["status"] == "stale" else "missing_close",
+                    price_date=row.get("price_date") or (prior.price_date if prior else None))
+        # When every candidate would lose its valid quote, preserve the last useful
+        # comparison while recording source failures. A partial loss is published.
+        if observations and prices:
+            resulting_prices = [prices.get(symbol, candidate.reference_price) for symbol, candidate in old.items()]
+            has_valid_price = any(price and price.price_usd is not None and price.status not in {"stale_close", "future_close", "missing_close"} for price in resulting_prices)
+            changed_bundles = any(symbol not in old or bundle.model_dump(exclude={"bundle_id", "obtained_at"}) != old[symbol].fact_bundle.model_dump(exclude={"bundle_id", "obtained_at"}) for symbol, bundle in bundles.items())
+            if not has_valid_price and not changed_bundles:
+                prices = {}
+                bundles = {}
+        if len(set(old) | set(bundles)) > 6:
+            raise ApiProblem(422, "invalid_request", "A continuous comparison supports at most six candidates.")
+        material = {
+            "event": canonical_event_key,
+            "bundles": {k: v.model_dump(mode="json", exclude={"bundle_id", "obtained_at"}) for k, v in sorted((updated_bundles or {}).items())},
+            "prices": {k: v.model_dump(mode="json") for k, v in sorted((updated_prices or {}).items())},
+        }
+        digest = sha256(json.dumps(material, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        event_key = f"continuous_event:{account_id}:{topic_id}:{digest}"
+        previous = None if simulated or merged_error or observations else CONTINUOUS_RESEARCH_EVENTS.get(event_key)
+        if isinstance(previous, Mapping):
+            recorded = CONTINUOUS_RESEARCH_SNAPSHOTS.get(str(previous.get("snapshot_id") or ""))
+            if isinstance(recorded, ContinuousResearchSnapshot):
+                return ContinuousUpdateResponse(snapshot=recorded, deduplicated=True, check_status="checked_unchanged", inbox_item_id=previous.get("inbox_item_id"))
+        ledger = _latest_confirmed_ledger(account_id, topic_id)
+        claims = continuous_claim_inputs(ledger)
+        updated, _ = apply_continuous_update(parent, as_of=_continuous_later_time(as_of, parent.as_of) if not simulated else as_of,
+            trigger_kind=trigger_kind, updated_bundles=bundles or None, updated_prices=prices or None,
+            confirmed_claims=claims or None, check_error=merged_error if not bundles and not prices else None)
+        if canonical_event_key and not simulated:
+            updated = updated.model_copy(update={"source_event_keys": list(dict.fromkeys([*updated.source_event_keys, canonical_event_key, f"revision:{digest}"]))})
+        status: CheckStatus = updated.update_diff.check_status if updated.update_diff else "checked_unchanged"
+        affected = bool(updated.update_diff and updated.update_diff.affected_symbols)
+        if late_corrections and updated.update_diff:
+            updated = updated.model_copy(update={"update_diff": updated.update_diff.model_copy(update={
+                "explanation": f"{updated.update_diff.explanation} Historical correction recorded for {', '.join(late_corrections)}; current-period facts retained.",
+            })})
+        if not affected and not simulated and not late_corrections:
+            CONTINUOUS_RESEARCH_EVENTS.put(check_key, {**meta, "account_id": account_id, "topic_id": topic_id,
+                "tracking_status": meta.get("tracking_status") or parent.tracking_status,
+                "latest_check_status": "check_failed" if merged_error else "checked_unchanged",
+                "latest_check_error": merged_error,
+                "last_successful_check_at": (meta.get("last_successful_check_at", parent.created_at)) if merged_error else _continuous_later_time(as_of, str(meta.get("last_successful_check_at") or as_of))})
+            if not merged_error:
+                CONTINUOUS_RESEARCH_EVENTS.put(event_key, {"account_id": account_id, "topic_id": topic_id, "snapshot_id": parent.snapshot_id, "canonical_event_key": canonical_event_key, "as_of": as_of, "input": material})
+            return ContinuousUpdateResponse(snapshot=updated if merged_error else parent, check_status="check_failed" if merged_error else "checked_unchanged")
+        if merged_error and updated.update_diff:
+            updated = updated.model_copy(update={"update_diff": updated.update_diff.model_copy(update={
+                "check_status": "check_failed", "check_error": merged_error,
+                "last_successful_check_at": meta.get("last_successful_check_at", parent.created_at),
+                "explanation": f"{updated.update_diff.explanation} {merged_error}",
+            })})
+            status = "check_failed"
+        if not _snapshot_sources_exportable(account_id, updated):
+            updated = updated.model_copy(update={"exportable": False})
+        # Simulations are selectable snapshots but never advance the real version chain.
+        if not simulated and not updated.is_simulated:
+            version_id = _append_continuous_research_version(account_id, topic_id, updated, note=f"Continuous update {updated.snapshot_id} ({trigger_kind})")
+            updated = updated.model_copy(update={"version_id": version_id})
+        else:
+            updated = updated.model_copy(update={"version_id": parent.version_id})
+        CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated.snapshot_id, updated)
+        if simulated or updated.is_simulated:
+            return ContinuousUpdateResponse(snapshot=updated, check_status=status)
+        CONTINUOUS_RESEARCH_EVENTS.put(check_key, {**meta, "account_id": account_id, "topic_id": topic_id,
+            "tracking_status": meta.get("tracking_status") or updated.tracking_status,
+            "latest_check_status": status, "latest_check_error": merged_error,
+            "last_successful_check_at": (meta.get("last_successful_check_at", parent.created_at)) if merged_error else _continuous_later_time(as_of, str(meta.get("last_successful_check_at") or as_of))})
+        inbox_id = _emit_continuous_inbox_item(account_id, topic_id, parent, updated,
+            canonical_event_key=canonical_event_key, confirmed_ledger=ledger,
+            event_symbol=event_symbol, force_emit_reason=force_emit_reason)
+        CONTINUOUS_RESEARCH_EVENTS.put(event_key, {"account_id": account_id, "topic_id": topic_id,
+            "snapshot_id": updated.snapshot_id, "parent_snapshot_id": parent.snapshot_id,
+            "canonical_event_key": canonical_event_key, "as_of": as_of, "input": material, "inbox_item_id": inbox_id})
+        return ContinuousUpdateResponse(snapshot=updated, check_status=status, inbox_item_id=inbox_id)
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"continuous:{account_id}:{topic_id}", publish)
 
 
 @app.post(
@@ -14830,105 +15168,13 @@ def apply_continuous_update_endpoint(
         research_topics.get(account.account_id, topic_id)
     except TopicNotFound as error:
         raise ApiProblem(404, "not_found", "Research topic not found.") from error
-    parent = _resolve_parent_continuous_snapshot(account.account_id, topic_id, request.parent_snapshot_id)
-
-    merged_claims: list[dict[str, Any]] = list(request.confirmed_claims or [])
-    confirmed_ledger = _latest_confirmed_ledger(account.account_id, topic_id)
-    if confirmed_ledger is not None:
-        existing_ids = {str(c.get("claim_id") or "") for c in merged_claims}
-        for clm in confirmed_ledger.claims:
-            if clm.status != "superseded" and clm.claim_id not in existing_ids:
-                merged_claims.append(
-                    {
-                        "claim_id": clm.claim_id,
-                        "statement": clm.statement,
-                        "symbol": confirmed_ledger.symbol or "",
-                        "kind": "confirmed_thesis",
-                    }
-                )
-
-    updated_snap, deduplicated = apply_continuous_update(
-        parent,
-        as_of=request.as_of,
-        trigger_kind=request.trigger_kind,
-        canonical_event_key=request.canonical_event_key,
-        updated_bundles=request.updated_bundles,
-        updated_prices=request.updated_prices,
-        confirmed_claims=merged_claims or None,
-        check_error=request.check_error,
+    return _publish_continuous_update(
+        account.account_id, topic_id, as_of=request.as_of, trigger_kind=request.trigger_kind,
+        parent_snapshot_id=request.parent_snapshot_id, canonical_event_key=request.canonical_event_key,
+        updated_bundles=request.updated_bundles, updated_prices=request.updated_prices,
+        confirmed_claims=request.confirmed_claims, check_error=request.check_error,
+        simulated=request.trigger_kind == "price_control_sim" or any(p.is_simulated for p in (request.updated_prices or {}).values()),
     )
-    check_key = _topic_check_key(account.account_id, topic_id)
-    prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
-
-    if deduplicated:
-        return ContinuousUpdateResponse(
-            snapshot=parent,
-            deduplicated=True,
-            check_status="checked_unchanged",
-            inbox_item_id=None,
-        )
-
-    if request.check_error:
-        CONTINUOUS_RESEARCH_EVENTS.put(
-            check_key,
-            {
-                **prev_meta,
-                "account_id": account.account_id,
-                "topic_id": topic_id,
-                "tracking_status": prev_meta.get("tracking_status") or parent.tracking_status,
-                "latest_check_status": "check_failed",
-                "latest_check_error": request.check_error,
-                "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
-            },
-        )
-        return ContinuousUpdateResponse(
-            snapshot=updated_snap,
-            deduplicated=False,
-            check_status="check_failed",
-            inbox_item_id=None,
-        )
-
-    if not _snapshot_sources_exportable(account.account_id, updated_snap):
-        updated_snap = updated_snap.model_copy(update={"exportable": False})
-    version_id = _append_continuous_research_version(
-        account.account_id,
-        topic_id,
-        updated_snap,
-        note=f"Continuous update {updated_snap.snapshot_id} ({updated_snap.trigger_kind})",
-    )
-    updated_snap = updated_snap.model_copy(update={"version_id": version_id})
-    CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated_snap.snapshot_id, updated_snap)
-    diff = updated_snap.update_diff
-    c_status: CheckStatus = diff.check_status if diff is not None else "checked_unchanged"
-    CONTINUOUS_RESEARCH_EVENTS.put(
-        check_key,
-        {
-            **prev_meta,
-            "account_id": account.account_id,
-            "topic_id": topic_id,
-            "tracking_status": prev_meta.get("tracking_status") or updated_snap.tracking_status,
-            "latest_check_status": c_status,
-            "latest_check_error": None,
-            "last_successful_check_at": request.as_of,
-        },
-    )
-
-    inbox_item_id = _emit_continuous_inbox_item(
-        account.account_id,
-        topic_id,
-        parent,
-        updated_snap,
-        canonical_event_key=request.canonical_event_key,
-        confirmed_ledger=confirmed_ledger,
-    )
-
-    return ContinuousUpdateResponse(
-        snapshot=updated_snap,
-        deduplicated=False,
-        check_status=c_status,
-        inbox_item_id=inbox_item_id,
-    )
-
 
 @app.post(
     "/v2/research/topics/{topic_id}/continuous/reprice",
@@ -14955,25 +15201,12 @@ def reprice_continuous_snapshot_endpoint(
         )
         for sym, anchor in request.prices.items()
     }
-    repriced, _dedup = apply_continuous_update(
-        parent,
-        as_of=request.as_of,
+    return _publish_continuous_update(
+        account.account_id, topic_id, as_of=request.as_of,
         trigger_kind="price_control_sim" if request.is_simulated else "price_update",
-        updated_bundles=None,
-        updated_prices=enforced_prices,
-    )
-    if not _snapshot_sources_exportable(account.account_id, repriced):
-        repriced = repriced.model_copy(update={"exportable": False})
-    version_id = _append_continuous_research_version(
-        account.account_id,
-        topic_id,
-        repriced,
-        note=f"Continuous reprice {repriced.snapshot_id} (simulated={repriced.is_simulated})",
-    )
-    repriced = repriced.model_copy(update={"version_id": version_id})
-    CONTINUOUS_RESEARCH_SNAPSHOTS.put(repriced.snapshot_id, repriced)
-    return repriced
-
+        parent_snapshot_id=request.parent_snapshot_id, updated_prices=enforced_prices,
+        simulated=request.is_simulated,
+    ).snapshot
 
 @app.post(
     "/v2/research/topics/{topic_id}/continuous/snapshots/{snapshot_id}/proposals/{proposal_id}/decide",
@@ -14989,49 +15222,39 @@ def decide_continuous_proposal_endpoint(
     http_request: Request,
 ) -> ContinuousResearchSnapshot:
     account = _authenticated_account(http_request.headers.get("Authorization"))
-    try:
-        research_topics.get(account.account_id, topic_id)
-    except TopicNotFound as error:
-        raise ApiProblem(404, "not_found", "Research topic not found.") from error
-    snap = _get_continuous_snapshot_or_404(account.account_id, topic_id, snapshot_id)
-    try:
-        updated = decide_judgment_proposal(
-            snap,
-            proposal_id=proposal_id,
-            decision=request.decision,
-            decision_note=request.decision_note,
-        )
-    except KeyError as error:
-        raise ApiProblem(404, "not_found", str(error)) from error
-    CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated.snapshot_id, updated)
-
-    if request.decision == "accept":
+    def decide() -> ContinuousResearchSnapshot:
+        try:
+            research_topics.get(account.account_id, topic_id)
+        except TopicNotFound as error:
+            raise ApiProblem(404, "not_found", "Research topic not found.") from error
+        snap = _get_continuous_snapshot_or_404(account.account_id, topic_id, snapshot_id)
+        prop = next((p for p in snap.pending_proposals if p.proposal_id == proposal_id), None)
+        if prop is None:
+            raise ApiProblem(404, "not_found", "Proposal not found.")
+        try:
+            updated = decide_judgment_proposal(snap, proposal_id=proposal_id,
+                decision=request.decision, decision_note=request.decision_note)
+        except ValueError as error:
+            raise ApiProblem(409, "lifecycle_conflict", str(error)) from error
+        if updated is snap:
+            return snap
         confirmed = _latest_confirmed_ledger(account.account_id, topic_id)
-        prop = next(p for p in updated.pending_proposals if p.proposal_id == proposal_id)
-        if confirmed is not None:
-            new_claims = [
-                (
-                    clm.model_copy(
-                        update={
-                            "statement": prop.proposed_statement,
-                            "evidence_refs": list(dict.fromkeys([*clm.evidence_refs, *prop.evidence_refs]))[:12],
-                            "user_note": request.decision_note or clm.user_note,
-                        }
-                    )
-                    if clm.claim_id == prop.target_claim_id
-                    else clm
-                )
-                for clm in confirmed.claims
-            ]
-            new_ledger = confirm_thesis_ledger_version(
-                account_id=account.account_id,
-                topic_id=topic_id,
-                claims=new_claims,
-                previous_confirmed=confirmed,
-                decision_summary=f"Accepted proposal {proposal_id} on snapshot {snapshot_id}",
-            )
-            THESIS_LEDGERS.put(f"{account.account_id}:{topic_id}:v{new_ledger.version}", new_ledger)
-    return updated
+        if (confirmed is None or prop.base_ledger_version is None
+                or confirmed.version != prop.base_ledger_version
+                or not any(c.claim_id == prop.target_claim_id and c.statement == prop.old_statement for c in confirmed.claims)):
+            raise ApiProblem(409, "lifecycle_conflict", "The confirmed judgment has changed; refresh the proposal.")
+        if request.decision == "accept":
+            claims = [c.model_copy(update={"statement": prop.proposed_statement,
+                "evidence_refs": list(dict.fromkeys([*c.evidence_refs, *prop.evidence_refs]))[:12],
+                "user_note": request.decision_note or c.user_note}) if c.claim_id == prop.target_claim_id else c
+                for c in confirmed.claims]
+            ledger = confirm_thesis_ledger_version(account_id=account.account_id, topic_id=topic_id,
+                claims=claims, previous_confirmed=confirmed,
+                decision_summary=f"Accepted proposal {proposal_id} on snapshot {snapshot_id}")
+            THESIS_LEDGERS.put(f"{account.account_id}:{topic_id}:v{ledger.version}", ledger)
+        CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated.snapshot_id, updated)
+        return updated
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"continuous:{account.account_id}:{topic_id}", decide)
 
 
 @app.post(
@@ -15046,87 +15269,70 @@ def set_continuous_tracking_endpoint(
     http_request: Request,
 ) -> ContinuousTrackingResponse:
     account = _authenticated_account(http_request.headers.get("Authorization"))
-    try:
-        research_topics.get(account.account_id, topic_id)
-    except TopicNotFound as error:
-        raise ApiProblem(404, "not_found", "Research topic not found.") from error
-    snaps = _topic_continuous_snapshots(account.account_id, topic_id)
-    if not snaps:
-        raise ApiProblem(404, "not_found", "No continuous research snapshot exists for this topic.")
-    latest = snaps[-1]
-    status_val: Literal["untracked", "tracked"] = "tracked" if request.enabled else "untracked"
-    updated_latest = latest.model_copy(update={"tracking_status": status_val})
-    CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated_latest.snapshot_id, updated_latest)
+    def set_tracking() -> ContinuousTrackingResponse:
+        try:
+            research_topics.get(account.account_id, topic_id)
+        except TopicNotFound as error:
+            raise ApiProblem(404, "not_found", "Research topic not found.") from error
+        snaps = _topic_continuous_snapshots(account.account_id, topic_id)
+        if not snaps:
+            raise ApiProblem(404, "not_found", "No continuous research snapshot exists for this topic.")
+        latest = _resolve_parent_continuous_snapshot(account.account_id, topic_id, None)
+        if request.enabled and not _continuous_fetch_allowed(latest):
+            raise ApiProblem(409, "lifecycle_conflict", "The research task does not permit automatic fetching.")
+        status_val: Literal["untracked", "tracked"] = "tracked" if request.enabled else "untracked"
+        updated_latest = latest.model_copy(update={"tracking_status": status_val})
+        CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated_latest.snapshot_id, updated_latest)
 
-    check_key = _topic_check_key(account.account_id, topic_id)
-    prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
-    CONTINUOUS_RESEARCH_EVENTS.put(
-        check_key,
-        {
-            **prev_meta,
-            "account_id": account.account_id,
-            "topic_id": topic_id,
-            "tracking_status": status_val,
-            "latest_check_status": prev_meta.get("latest_check_status") or "checked_unchanged",
-            "last_successful_check_at": prev_meta.get("last_successful_check_at") or latest.created_at,
-        },
-    )
+        check_key = _topic_check_key(account.account_id, topic_id)
+        prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
+        CONTINUOUS_RESEARCH_EVENTS.put(
+            check_key,
+            {
+                **prev_meta,
+                "account_id": account.account_id,
+                "topic_id": topic_id,
+                "tracking_status": status_val,
+                "latest_check_status": prev_meta.get("latest_check_status") or "checked_unchanged",
+                "last_successful_check_at": prev_meta.get("last_successful_check_at", latest.created_at),
+            },
+        )
 
-    existing_subs = {s.cik: s for s in _account_subscriptions(account.account_id)}
-    sub_ids: list[str] = []
-    for cand in latest.candidates:
-        prev_sub = existing_subs.get(cand.cik)
-        if prev_sub is not None:
-            current_topics = list(
-                dict.fromkeys([*(prev_sub.topic_ids or []), *([prev_sub.topic_id] if prev_sub.topic_id else [])])
-            )
-            if request.enabled:
-                next_topics = list(dict.fromkeys([*current_topics, topic_id]))
-                next_primary = prev_sub.topic_id or topic_id
-                next_enabled = True
-            else:
-                next_topics = [tid for tid in current_topics if tid != topic_id]
-                next_primary = (next_topics[0] if next_topics else None) if prev_sub.topic_id == topic_id else prev_sub.topic_id
-                next_enabled = bool(next_topics)
-            upd_sub = prev_sub.model_copy(
-                update={
-                    "topic_id": next_primary,
-                    "topic_ids": next_topics,
-                    "symbol": cand.symbol,
-                    "company_name": cand.company_name,
-                    "enabled": next_enabled,
-                    "lookback_days": request.lookback_days,
-                    "check_interval_minutes": request.check_interval_minutes,
-                    "updated_at": datetime.now(timezone.utc),
-                }
-            )
-        else:
-            upd_sub = FilingWatchSubscription(
-                account_id=account.account_id,
-                topic_id=topic_id if request.enabled else None,
-                topic_ids=[topic_id] if request.enabled else [],
-                cik=cand.cik,
-                symbol=cand.symbol,
-                company_name=cand.company_name,
-                enabled=request.enabled,
-                watched_channels=["v1_events", "earnings_delta"],
-                lookback_days=request.lookback_days,
-                check_interval_minutes=request.check_interval_minutes,
-            )
-        WATCH_SUBSCRIPTIONS.put(upd_sub.subscription_id, upd_sub)
-        sub_ids.append(upd_sub.subscription_id)
+        existing_subs = {s.cik: s for s in _account_subscriptions(account.account_id)}
+        sub_ids: list[str] = []
+        for cand in latest.candidates:
+            if cand.cik == "0000000000":
+                continue
+            prev_sub = existing_subs.get(cand.cik)
+            if prev_sub is None:
+                if not request.enabled:
+                    continue
+                prev_sub = FilingWatchSubscription(account_id=account.account_id, cik=cand.cik,
+                    symbol=cand.symbol, company_name=cand.company_name, enabled=False,
+                    watched_channels=["v1_events", "earnings_delta"])
+            upd_sub = update_tracking_reasons(prev_sub, topic_id=topic_id, topic_enabled=request.enabled)
+            upd_sub = upd_sub.model_copy(update={"lookback_days": request.lookback_days,
+                "check_interval_minutes": request.check_interval_minutes})
+            WATCH_SUBSCRIPTIONS.put(upd_sub.subscription_id, upd_sub)
+            sub_ids.append(upd_sub.subscription_id)
 
-    return ContinuousTrackingResponse(
-        topic_id=topic_id,
-        tracking_status=status_val,
-        subscription_ids=sub_ids,
-    )
+        return ContinuousTrackingResponse(
+            topic_id=topic_id,
+            tracking_status=status_val,
+            subscription_ids=sub_ids,
+        )
+
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"continuous:{account.account_id}:{topic_id}",
+        lambda: CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"tracking:{account.account_id}", set_tracking))
 
 
 class ContinuousLaunchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    symbols: list[str] = Field(min_length=2, max_length=6)
+    symbols: list[str] = Field(min_length=1, max_length=6)
+    source_ids: list[str] = Field(default_factory=list, max_length=100)
+    scope: str = Field(default="", max_length=10000)
+    controls: TaskControls = Field(default_factory=TaskControls)
     question: str | None = Field(default=None, max_length=10000)
     horizon_months: int = Field(default=12, ge=1, le=120)
     currency: str = Field(default="USD", max_length=16)
@@ -15180,6 +15386,17 @@ def _latest_fact_decimal(snap: Any, line_name: str, as_of_date: date | None) -> 
     return candidates[0][1]
 
 
+def _continuous_fetch_allowed(snapshot: ContinuousResearchSnapshot) -> bool:
+    return not snapshot.task or not snapshot.task.controls.restriction()
+
+
+def _unavailable_continuous_bundle(symbol: str, as_of: str) -> CompanyFactBundleRef:
+    return CompanyFactBundleRef(entity_id=f"sym:{symbol}", cik="0000000000", symbol=symbol,
+        company_name=symbol, accession="unavailable", form_type="n/a", period_end_date=as_of[:10],
+        period_label="unavailable", disclosed_at=as_of, obtained_at=as_of,
+        content_sha256=content_hash({"symbol": symbol, "status": "unavailable"}), open_gaps=["snapshot_unavailable"])
+
+
 def _fetch_continuous_candidate_inputs(
     account_id: str,
     symbol: str,
@@ -15190,6 +15407,7 @@ def _fetch_continuous_candidate_inputs(
     cache_only: bool = False,
     hook_dict: Mapping[str, Any] | None = None,
     refresh_disclosure: bool = False,
+    needs_price: bool = True,
 ) -> tuple[CompanyFactBundleRef, ReferencePriceAnchor | None]:
     hooks = hook_dict or {}
     sym_u = symbol.strip().upper()
@@ -15201,56 +15419,47 @@ def _fetch_continuous_candidate_inputs(
     snap_cache = hooks.get("snapshot_cache") if hooks.get("snapshot_cache") is not None else PEER_COMPANY_SNAPSHOTS
     bank_cache = hooks.get("bank_cache") if hooks.get("bank_cache") is not None else BANK_DISCLOSURE_SNAPSHOTS
 
-    snap, _hit = load_or_fetch_company_snapshot(
-        symbol=sym_u,
-        user_agent=user_agent,
-        limiter=limiter,
-        snapshot_cache=snap_cache,
-        min_projection_version=7,
-        cache_only=cache_only,
-        force_refresh=refresh_disclosure and not cache_only,
-        transport=transport,
-        stream_transport=stream_transport,
-        policy=policy,
-    )
-    if snap is None:
-        return (
-            CompanyFactBundleRef(
-                entity_id=f"sym:{sym_u}",
-                cik="0000000000",
-                symbol=sym_u,
-                company_name=sym_u,
-                accession="unavailable",
-                form_type="n/a",
-                period_end_date=(as_of_date or lifecycle_clock.now().date()).isoformat(),
-                period_label="unavailable",
-                disclosed_at=as_of_iso,
-                obtained_at=as_of_iso,
-                content_sha256=content_hash({"symbol": sym_u, "status": "unavailable"}),
-                open_gaps=["snapshot_unavailable"],
-            ),
-            None,
-        )
-
-    if callable(hooks.get("quote_resolver")):
-        close = _PeerClose(*hooks["quote_resolver"](sym_u, as_of_date))
-    else:
-        close = _resolve_peer_close(
-            sym_u,
-            account_id=account_id,
-            as_of=as_of_date,
+    try:
+        snap, _hit = load_or_fetch_company_snapshot(
+            symbol=sym_u,
+            user_agent=user_agent,
+            limiter=limiter,
+            snapshot_cache=snap_cache,
+            min_projection_version=7,
             cache_only=cache_only,
-            manual_prices=manual_prices,
+            force_refresh=refresh_disclosure and not cache_only,
+            transport=transport,
+            stream_transport=stream_transport,
             policy=policy,
         )
+    except (TimeoutError, ConnectionError, OSError):
+        snap = None
+    try:
+        if not needs_price:
+            close = _PeerClose()
+        elif callable(hooks.get("quote_resolver")):
+            close = _PeerClose(*hooks["quote_resolver"](sym_u, as_of_date))
+        else:
+            close = _resolve_peer_close(
+                sym_u,
+                account_id=account_id,
+                as_of=as_of_date,
+                cache_only=cache_only,
+                manual_prices=manual_prices,
+                policy=policy,
+            )
+    except (TimeoutError, ConnectionError, OSError, ValueError):
+        # A quote provider outage must not discard usable disclosure evidence.
+        close = _PeerClose()
     p_dec, p_date, p_src = close.price, close.session, close.source
     price_exportable = p_src not in ("twelve_data", "yahoo")
     price_anchor: ReferencePriceAnchor | None = None
     if p_dec is not None and p_dec > 0:
+        state = price_state(p_date, as_of_iso, close.exchange, p_src == "manual")
         price_anchor = ReferencePriceAnchor(
             symbol=sym_u,
-            price_usd=str(p_dec.quantize(Decimal("0.01"))),
-            price_date=p_date or (as_of_date or lifecycle_clock.now().date()).isoformat(),
+            price_usd=str(p_dec.quantize(Decimal("0.01"))) if state == "current_close" else None,
+            price_date=p_date,
             provider="manual_input" if p_src == "manual" else (p_src or "market"),
             exchange=close.exchange,
             split_basis=close.split_basis,
@@ -15258,12 +15467,15 @@ def _fetch_continuous_candidate_inputs(
             # The quote resolver supplies a date, not a close timestamp.  Even
             # on a filing day we cannot infer which event happened first.
             price_disclosure_order="disclosure_order_unknown",
-            status="current_close",
+            status=state,
             source_ref=f"{p_src or 'market'}:{sym_u}:{p_date or 'latest'}",
             exportable=price_exportable,
         )
 
+    if snap is None:
+        return _unavailable_continuous_bundle(sym_u, as_of_iso), price_anchor
     qual = qualify_bank_sector_applicability(sic=snap.sic, snap=snap, as_of=as_of_date)
+
     if qual.is_bank_v4a:
         disc_loader = hooks.get("disclosure_loader")
         disc = None
@@ -15447,14 +15659,24 @@ def _emit_continuous_inbox_item(
     diff = updated_snap.update_diff
     if diff is None or updated_snap.is_simulated:
         return None
-    if not (diff.conclusion_changed or updated_snap.pending_proposals or force_emit_reason):
+    # Only evidence that changes a decision input, available coverage, or a
+    # confirmed premise merits an interruption. Other disclosures remain in history.
+    goal = updated_snap.task.goal if updated_snap.task else "valuation"
+    relevant = {"Annual DPS", "FCF/Share TTM", "CET1 Ratio", "CET1 Buffer"}
+    if goal == "valuation":
+        relevant |= {"Reported TBVPS", "ROTCE", "EPS TTM", "Revenue YoY"}
+    changed_inputs = [m.symbol for m in diff.metric_changes if goal == "facts" or m.metric_name in relevant]
+    scope_changed = set(diff.old_ranking) != set(diff.new_ranking)
+    if updated_snap.trigger_kind == "candidate_added" or not (
+        changed_inputs or diff.ranking_changed or scope_changed or updated_snap.pending_proposals or force_emit_reason
+    ):
         return None
     old_candidates = {c.symbol.upper(): c for c in parent.candidates}
     disclosure_symbols = [c.symbol for c in updated_snap.candidates if c.symbol.upper() not in old_candidates or (
         c.fact_bundle.accession != old_candidates[c.symbol.upper()].fact_bundle.accession
         or c.fact_bundle.content_sha256 != old_candidates[c.symbol.upper()].fact_bundle.content_sha256
     )]
-    primary_sym = event_symbol or next(iter(disclosure_symbols), None) or (diff.affected_symbols[0] if diff.affected_symbols else updated_snap.candidates[0].symbol)
+    primary_sym = event_symbol or next(iter(changed_inputs), None) or next(iter(disclosure_symbols), None) or (diff.affected_symbols[0] if diff.affected_symbols else updated_snap.candidates[0].symbol)
     cand = next((c for c in updated_snap.candidates if c.symbol == primary_sym), updated_snap.candidates[0])
     is_price_event = cand.symbol not in disclosure_symbols
     price = cand.reference_price if is_price_event else None
@@ -15462,12 +15684,16 @@ def _emit_continuous_inbox_item(
     thread_key = canonical_event_key or (f"continuous_price:{topic_id}:{cand.symbol}:{price_date}:{price.price_usd}" if price else f"continuous:{topic_id}:{cand.fact_bundle.accession}")
     summary_base = diff.explanation or "Incremental research update recorded."
     summary_text = f"{force_emit_reason}. {summary_base}" if force_emit_reason else summary_base
-    if not diff.new_ranking:
-        headline = f"[{cand.symbol}] Ranking pending verification"
-    elif diff.ranking_changed and not diff.old_ranking:
-        headline = f"[{cand.symbol}] New ranking: {' > '.join(diff.new_ranking)}"
+    ordering = " > ".join(" = ".join(group) for group in updated_snap.ranking_groups)
+    if goal != "valuation":
+        headline = f"[{cand.symbol}] 研究依据发生变化"
+    elif not diff.new_ranking:
+        headline = f"[{cand.symbol}] 证据不足，排序待核实"
+    elif scope_changed:
+        label = "仅部分可比，全组待核实" if updated_snap.ranking_scope == "partial" else "恢复可比"
+        headline = f"[{cand.symbol}] {label} · {ordering}"
     elif diff.ranking_changed:
-        headline = f"[{cand.symbol}] Ranking flipped to {' > '.join(diff.new_ranking)}"
+        headline = f"[{cand.symbol}] 情景排序变化 · {ordering}"
     elif is_price_event:
         headline = f"[{cand.symbol}] Price update ({updated_snap.snapshot_id})"
     else:
@@ -15564,7 +15790,9 @@ def _refresh_continuous_topics_for_subscription(
     for tid, t_snaps in by_topic.items():
         t_snaps.sort(key=lambda s: (s.created_at, s.snapshot_id))
         non_sim = [s for s in t_snaps if not s.is_simulated]
-        parent = non_sim[-1] if non_sim else t_snaps[-1]
+        if not non_sim:
+            continue
+        parent = non_sim[-1]
         check_meta = CONTINUOUS_RESEARCH_EVENTS.get(_topic_check_key(account_id, tid)) or {}
         tracking_status = check_meta.get("tracking_status")
         if tracking_status is not None:
@@ -15579,109 +15807,36 @@ def _refresh_continuous_topics_for_subscription(
         if sym_match is None:
             continue
 
+        if not _continuous_fetch_allowed(parent):
+            continue
+        needs_price = not parent.task or parent.task.goal == "valuation"
         try:
             new_bundle, new_price = _fetch_continuous_candidate_inputs(
                 account_id, sym_match, as_of_date=as_of_date or now_dt.date(), as_of_iso=as_of_iso,
-                cache_only=cache_only, hook_dict=hook_dict, refresh_disclosure=True,
+                cache_only=cache_only or bool(parent.task and parent.task.cache_only), hook_dict=hook_dict, refresh_disclosure=True, **({} if needs_price else {"needs_price": False}),
             )
             unavailable = _continuous_bundle_unavailable(new_bundle)
         except Exception:
             new_bundle, new_price, unavailable = None, None, True
-        check_key = _topic_check_key(account_id, tid)
-        prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
-        if prev_meta.get("tracking_status") == "untracked":
-            continue
+        observations = _source_checks(sym_match, now_dt.isoformat(), unavailable, new_price, failed=new_bundle is None, needs_price=needs_price)
         error = f"Disclosure refresh failed for {sym_match}; prior disclosure retained." if unavailable else None
-        if error:
-            CONTINUOUS_RESEARCH_EVENTS.put(check_key, {
-                **prev_meta, "account_id": account_id, "topic_id": tid,
-                "tracking_status": "tracked", "latest_check_status": "check_failed",
-                "latest_check_error": error,
-                "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
-            })
-        px_dec = Decimal(new_price.price_usd) if (new_price and new_price.price_usd) else None
-        breached_flips = evaluate_price_flip_conditions(parent, {sym_match: px_dec} if px_dec else {})
         old_cand = next(c for c in parent.candidates if c.symbol == sym_match)
         bundle_changed = not unavailable and new_bundle is not None and (
             new_bundle.accession != old_cand.fact_bundle.accession
             or new_bundle.content_sha256 != old_cand.fact_bundle.content_sha256
         )
-        if not new_accessions and not bundle_changed and not breached_flips:
-            continue
-
-        confirmed_ledger = _latest_confirmed_ledger(account_id, tid)
-        claims_arg = (
-            [
-                {
-                    "claim_id": clm.claim_id,
-                    "statement": clm.statement,
-                    "symbol": confirmed_ledger.symbol or "",
-                    "kind": "confirmed_thesis",
-                }
-                for clm in confirmed_ledger.claims
-                if clm.status != "superseded"
-            ]
-            if confirmed_ledger is not None
-            else None
-        )
-        ev_key = (
-            f"radar:{tid}:{sym_match}:{new_accessions[0]}"
-            if new_accessions and not unavailable
-            else (f"radar_px:{tid}:{sym_match}:{new_price.price_date}:{new_price.price_usd}" if new_price else None)
-        )
-        updated_snap, dedup = apply_continuous_update(
-            parent,
-            as_of=as_of_iso,
-            trigger_kind="filing_update" if (new_accessions or bundle_changed) else "price_update",
+        ev_key = f"sec:{new_bundle.accession}" if bundle_changed and new_bundle else None
+        result = _publish_continuous_update(
+            account_id, tid, as_of=as_of_iso,
+            trigger_kind="filing_update" if bundle_changed else "price_update",
             canonical_event_key=ev_key,
-            updated_bundles={sym_match: new_bundle} if bundle_changed else None,
+            updated_bundles={sym_match: new_bundle} if not unavailable and new_bundle else None,
             updated_prices={sym_match: new_price} if new_price is not None else None,
-            confirmed_claims=claims_arg,
+            check_error=error, event_symbol=sym_match, require_tracking=True,
+            observations=observations,
         )
-        if dedup or (updated_snap.update_diff and updated_snap.update_diff.check_status == "checked_unchanged"):
-            continue
-        if error and updated_snap.update_diff:
-            updated_snap = updated_snap.model_copy(update={"update_diff": updated_snap.update_diff.model_copy(update={
-                "check_status": "check_failed", "check_error": error,
-                "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
-                "explanation": f"{updated_snap.update_diff.explanation} {error}",
-            })})
-        if not _snapshot_sources_exportable(account_id, updated_snap):
-            updated_snap = updated_snap.model_copy(update={"exportable": False})
-        version_id = _append_continuous_research_version(
-            account_id,
-            tid,
-            updated_snap,
-            note=f"Radar auto-update {updated_snap.snapshot_id} ({updated_snap.trigger_kind})",
-        )
-        updated_snap = updated_snap.model_copy(update={"version_id": version_id})
-        CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated_snap.snapshot_id, updated_snap)
-        CONTINUOUS_RESEARCH_EVENTS.put(
-            check_key,
-            {
-                **prev_meta,
-                "account_id": account_id,
-                "topic_id": tid,
-                "tracking_status": "tracked",
-                "latest_check_status": "check_failed" if error or prev_meta.get("latest_check_error") else "checked_changed",
-                "latest_check_error": error or prev_meta.get("latest_check_error"),
-                "last_successful_check_at": (prev_meta.get("last_successful_check_at") or parent.created_at) if error or prev_meta.get("latest_check_error") else as_of_iso,
-            },
-        )
-        inb_id = _emit_continuous_inbox_item(
-            account_id,
-            tid,
-            parent,
-            updated_snap,
-            canonical_event_key=ev_key,
-            confirmed_ledger=confirmed_ledger,
-            event_symbol=sym_match,
-            force_emit_reason=(
-                f"Price flip triggered: {breached_flips[0].description}" if breached_flips else None
-            ),
-        )
-        if inb_id:
-            created_inbox_ids.append(inb_id)
+        if result.inbox_item_id:
+            created_inbox_ids.append(result.inbox_item_id)
     return created_inbox_ids
 
 
@@ -15696,106 +15851,117 @@ def launch_continuous_research_endpoint(
     http_request: Request,
 ) -> ContinuousLaunchResponse:
     account = _authenticated_account(http_request.headers.get("Authorization"))
-    symbols = list(dict.fromkeys(s.strip().upper() for s in request.symbols if s.strip()))
-    if len(symbols) < 2 or len(symbols) > 6:
-        raise ApiProblem(422, "invalid_request", "Supply between 2 and 6 unique ticker symbols.")
-
-    now_dt = lifecycle_clock.now()
-    as_of_dt: datetime | None = None
-    if request.as_of:
-        try:
-            as_of_dt = datetime.fromisoformat(request.as_of.replace("Z", "+00:00"))
-        except ValueError as error:
-            raise ApiProblem(422, "invalid_request", "Invalid as_of ISO timestamp.") from error
-    as_of_iso = as_of_dt.isoformat() if as_of_dt is not None else now_dt.isoformat()
-    as_of_date = as_of_dt.date() if as_of_dt is not None else None
-
-    question = (request.question or f"Compare {' vs '.join(symbols)} over {request.horizon_months}m holding horizon").strip()
+    account_id = account.account_id
+    symbols = list(dict.fromkeys(s.strip().upper() for s in request.symbols))
+    if not symbols or any(not re.fullmatch(r"[A-Z][A-Z0-9]{0,5}(?:[.-][A-Z])?", s) for s in symbols):
+        raise ApiProblem(422, "invalid_request", "请选择 1 至 6 个有效的美股代码。")
+    if request.currency.upper() != "USD":
+        raise ApiProblem(422, "invalid_request", "当前持续研究只支持美元口径。")
+    now = lifecycle_clock.now()
+    topic = None
+    parent = None
     if request.topic_id:
         try:
-            topic = research_topics.get(account.account_id, request.topic_id)
+            topic = research_topics.get(account_id, request.topic_id)
         except TopicNotFound as error:
             raise ApiProblem(404, "not_found", "Research topic not found.") from error
-    else:
-        topic = research_topics.create(
-            account.account_id,
-            ResearchInput(question=question, source_ids=[], as_of=as_of_dt),
-        )
+        if _topic_continuous_snapshots(account_id, topic.topic_id):
+            parent = _resolve_parent_continuous_snapshot(account_id, topic.topic_id, None)
+            if parent.is_simulated:
+                raise ApiProblem(409, "lifecycle_conflict", "请先创建真实研究版本。")
+            if request.model_fields_set - {"topic_id", "symbols", "manual_prices", "cache_only"}:
+                raise ApiProblem(422, "invalid_request", "追加候选沿用原主题的研究问题、截止时间、来源和预算。")
+            existing = {c.symbol for c in parent.candidates}
+            symbols = [s for s in symbols if s not in existing]
+            if not symbols:
+                return ContinuousLaunchResponse(topic=_visible_topic(topic), snapshot=parent)
+            if len(existing) + len(symbols) > 6:
+                raise ApiProblem(422, "invalid_request", "同一主题最多跟踪六家公司，请选择要追加的候选。")
 
-    candidates = [
-        _fetch_continuous_candidate_inputs(
-            account.account_id,
-            sym,
-            as_of_date=as_of_date,
-            as_of_iso=as_of_iso,
-            manual_prices=request.manual_prices,
-            cache_only=request.cache_only,
-        )
-        for sym in symbols
-    ]
-    snap = build_initial_continuous_snapshot(
-        topic_id=topic.topic_id,
-        account_id=account.account_id,
-        question=question,
-        as_of=as_of_iso,
-        candidates=candidates,
-        horizon_months=request.horizon_months,
-        currency=request.currency,
-        tracking_status="tracked" if request.auto_track else "untracked",
-    )
-    if not _snapshot_sources_exportable(account.account_id, snap):
-        snap = snap.model_copy(update={"exportable": False})
-    version_id = _append_continuous_research_version(
-        account.account_id,
-        topic.topic_id,
-        snap,
-        note=f"Continuous launch T0 snapshot {snap.snapshot_id}",
-    )
-    snap = snap.model_copy(update={"version_id": version_id})
-    CONTINUOUS_RESEARCH_SNAPSHOTS.put(snap.snapshot_id, snap)
-    CONTINUOUS_RESEARCH_EVENTS.put(
-        _topic_check_key(account.account_id, topic.topic_id),
-        {
-            "account_id": account.account_id,
-            "topic_id": topic.topic_id,
-            "tracking_status": snap.tracking_status,
-            "latest_check_status": "checked_changed",
-            "latest_check_error": None,
-            "last_successful_check_at": snap.created_at,
-        },
-    )
-    if request.auto_track:
-        existing_subs = {s.cik: s for s in _account_subscriptions(account.account_id)}
+    if parent:
+        as_of_iso = parent.as_of
+        task = parent.task or ContinuousTask(question=parent.question, symbols=[c.symbol for c in parent.candidates],
+            goal=goal_for(parent.question), as_of=parent.as_of, horizon_months=parent.horizon_months, currency=parent.currency)
+        if task.stop_reason:
+            raise ApiProblem(409, "lifecycle_conflict", task.stop_reason)
+    else:
+        try:
+            cutoff = datetime.fromisoformat(request.as_of.replace("Z", "+00:00")) if request.as_of else now
+            if cutoff.tzinfo is None:
+                cutoff = cutoff.replace(tzinfo=timezone.utc)
+        except ValueError as error:
+            raise ApiProblem(422, "invalid_request", "Invalid as_of ISO timestamp.") from error
+        as_of_iso = cutoff.isoformat()
+        question = (request.question or (topic.request.question if topic else "")).strip() or (
+            f"研究 {'、'.join(symbols)} 未来 {request.horizon_months} 个月的投资价值")
+        controls = request.controls
+        source_ids = list(dict.fromkeys([*(topic.request.source_ids if topic else []), *request.source_ids]))
+        selected = controls.selected_source_ids
+        if selected is not None and (not set(selected).issubset(source_ids) or len(selected) != len(set(selected))):
+            raise ApiProblem(422, "invalid_request", "只能选择已添加且不重复的资料。")
+        allowed = source_ids if selected is None else selected
+        try:
+            sources = {sid: research_sources.get(account_id, sid) for sid in source_ids}
+        except SourceNotFound as error:
+            raise ApiProblem(404, "not_found", "Research source not found.") from error
+        goal = goal_for(question)
+        task = ContinuousTask(question=question, symbols=symbols, goal=goal, horizon_months=request.horizon_months,
+            scope=request.scope, as_of=as_of_iso, currency="USD", controls=controls, cache_only=request.cache_only,
+            tracking_requested=request.auto_track,
+            source_ids=allowed, attachments=[inspect_attachment(sources[sid], symbols, cutoff, goal) for sid in allowed],
+            evidence_required=evidence_for(goal), requested_symbols=[] if controls.restriction() else symbols,
+            stop_reason=controls.restriction())
+    as_of_date = date.fromisoformat(as_of_iso[:10])
+    needs_price = task.goal == "valuation"
+    inputs = []
+    observations = []
+    for symbol in symbols:
+        failed = False
+        if task.stop_reason:
+            bundle, price = _unavailable_continuous_bundle(symbol, as_of_iso), None
+        else:
+            try:
+                bundle, price = _fetch_continuous_candidate_inputs(
+                    account_id, symbol, as_of_date=as_of_date, as_of_iso=as_of_iso, manual_prices=request.manual_prices,
+                    cache_only=task.cache_only or request.cache_only, **({} if needs_price else {"needs_price": False}))
+            except Exception:
+                logging.getLogger(__name__).warning("continuous_candidate_fetch_failed symbol=%s", symbol)
+                failed = True
+                bundle, price = _unavailable_continuous_bundle(symbol, as_of_iso), None
+        inputs.append((bundle, price if needs_price else None))
+        observations.extend(_source_checks(symbol, now.isoformat(), _continuous_bundle_unavailable(bundle), price,
+            failed=failed, blocked=bool(task.stop_reason), needs_price=needs_price))
+    if topic is None:
+        topic = research_topics.create(account_id, ResearchInput(question=task.question, scope=task.scope,
+            source_ids=task.source_ids, as_of=cutoff if request.as_of else None))
+    if parent:
+        snap = _publish_continuous_update(account_id, topic.topic_id, parent_snapshot_id=parent.snapshot_id,
+            as_of=as_of_iso, trigger_kind="candidate_added", observations=observations,
+            updated_bundles={b.symbol: b for b, _ in inputs}, updated_prices={b.symbol: p for b, p in inputs if p}).snapshot
+    else:
+        snap = build_initial_continuous_snapshot(topic_id=topic.topic_id, account_id=account_id, question=task.question,
+            task=task, as_of=as_of_iso, candidates=inputs, horizon_months=task.horizon_months, currency=task.currency,
+            tracking_status="tracked" if request.auto_track and not task.stop_reason else "untracked")
+        snap = _publish_initial_continuous_snapshot(snap, note=f"Continuous launch T0 snapshot {snap.snapshot_id}",
+            observations=observations)
+
+    def sync_tracking() -> None:
+        # A concurrent stop always wins over the result of a slow fetch.
+        meta = CONTINUOUS_RESEARCH_EVENTS.get(_topic_check_key(account_id, topic.topic_id)) or {}
+        if meta.get("tracking_status") != "tracked" or not _continuous_fetch_allowed(snap):
+            return
+        subs = {s.cik: s for s in _account_subscriptions(account_id)}
         for cand in snap.candidates:
             if cand.cik == "0000000000":
                 continue
-            prev_sub = existing_subs.get(cand.cik)
-            if prev_sub is not None:
-                merged = list(
-                    dict.fromkeys([*(prev_sub.topic_ids or []), *([prev_sub.topic_id] if prev_sub.topic_id else []), topic.topic_id])
-                )
-                upd_sub = prev_sub.model_copy(
-                    update={
-                        "topic_id": prev_sub.topic_id or topic.topic_id,
-                        "topic_ids": merged,
-                        "enabled": True,
-                        "updated_at": datetime.now(timezone.utc),
-                    }
-                )
-            else:
-                upd_sub = FilingWatchSubscription(
-                    account_id=account.account_id,
-                    topic_id=topic.topic_id,
-                    topic_ids=[topic.topic_id],
-                    cik=cand.cik,
-                    symbol=cand.symbol,
-                    company_name=cand.company_name,
-                    enabled=True,
-                    watched_channels=["v1_events", "earnings_delta"],
-                )
-            WATCH_SUBSCRIPTIONS.put(upd_sub.subscription_id, upd_sub)
-    updated_topic = research_topics.get(account.account_id, topic.topic_id)
-    return ContinuousLaunchResponse(topic=updated_topic, snapshot=snap)
+            sub = subs.get(cand.cik) or FilingWatchSubscription(account_id=account_id, cik=cand.cik,
+                symbol=cand.symbol, company_name=cand.company_name, enabled=False, watched_channels=["v1_events", "earnings_delta"])
+            sub = update_tracking_reasons(sub, topic_id=topic.topic_id, topic_enabled=True)
+            WATCH_SUBSCRIPTIONS.put(sub.subscription_id, sub)
+
+    if parent or request.auto_track:
+        CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"tracking:{account_id}", sync_tracking)
+    return ContinuousLaunchResponse(topic=_visible_topic(research_topics.get(account_id, topic.topic_id)), snapshot=snap)
 
 
 @app.post(
@@ -15826,8 +15992,12 @@ def check_continuous_now_endpoint(
     as_of_iso = as_of_dt.isoformat() if as_of_dt is not None else now_dt.isoformat()
     as_of_date = as_of_dt.date() if as_of_dt is not None else None
 
+    if not _continuous_fetch_allowed(parent):
+        raise ApiProblem(409, "lifecycle_conflict", parent.task.stop_reason or "自动取数已关闭。")
+    needs_price = not parent.task or parent.task.goal == "valuation"
     updated_bundles: dict[str, CompanyFactBundleRef] = {}
     updated_prices: dict[str, ReferencePriceAnchor] = {}
+    observations = []
     any_bundle_changed = False
     failed_symbols: list[str] = []
     for cand in parent.candidates:
@@ -15838,9 +16008,10 @@ def check_continuous_now_endpoint(
                 as_of_date=as_of_date,
                 as_of_iso=as_of_iso,
                 manual_prices=request.manual_prices,
-                cache_only=request.cache_only,
-                refresh_disclosure=True,
+                cache_only=request.cache_only or bool(parent.task and parent.task.cache_only),
+                refresh_disclosure=True, **({} if needs_price else {"needs_price": False}),
             )
+            observations.extend(_source_checks(cand.symbol, now_dt.isoformat(), _continuous_bundle_unavailable(new_b), new_p, needs_price=needs_price))
             if _continuous_bundle_unavailable(new_b):
                 failed_symbols.append(cand.symbol)
             else:
@@ -15854,134 +16025,114 @@ def check_continuous_now_endpoint(
                 updated_prices[cand.symbol] = new_p
         except Exception:
             failed_symbols.append(cand.symbol)
+            observations.extend(_source_checks(cand.symbol, now_dt.isoformat(), True, None, failed=True, needs_price=needs_price))
 
-    check_key = _topic_check_key(account.account_id, topic_id)
-    prev_meta = CONTINUOUS_RESEARCH_EVENTS.get(check_key) or {}
-    if len(failed_symbols) == len(parent.candidates) and not updated_prices:
-        err_msg = f"Refresh failed for {', '.join(failed_symbols)}"
-        failed_snap, _ = apply_continuous_update(
-            parent,
-            as_of=as_of_iso,
-            trigger_kind="news_check",
-            check_error=err_msg,
-        )
-        CONTINUOUS_RESEARCH_EVENTS.put(
-            check_key,
-            {
-                **prev_meta,
-                "account_id": account.account_id,
-                "topic_id": topic_id,
-                "tracking_status": prev_meta.get("tracking_status") or parent.tracking_status,
-                "latest_check_status": "check_failed",
-                "latest_check_error": err_msg,
-                "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
-            },
-        )
-        return ContinuousUpdateResponse(
-            snapshot=failed_snap,
-            deduplicated=False,
-            check_status="check_failed",
-            inbox_item_id=None,
-        )
+    # If all quotes failed, keep the dated prior judgment. Partial coverage
+    # requires explicit missing anchors so the prior price cannot enter today's comparison.
+    if needs_price and (any(p.price_usd for p in updated_prices.values()) or any_bundle_changed):
+        for cand in parent.candidates:
+            if cand.symbol not in updated_prices:
+                updated_prices[cand.symbol] = ReferencePriceAnchor(
+                    symbol=cand.symbol, provider="market", status="missing_close",
+                    price_date=cand.reference_price.price_date if cand.reference_price else None)
+    else:
+        updated_prices.clear()
 
-    confirmed_ledger = _latest_confirmed_ledger(account.account_id, topic_id)
-    claims_arg = (
-        [
-            {
-                "claim_id": clm.claim_id,
-                "statement": clm.statement,
-                "symbol": confirmed_ledger.symbol or "",
-                "kind": "confirmed_thesis",
-            }
-            for clm in confirmed_ledger.claims
-            if clm.status != "superseded"
-        ]
-        if confirmed_ledger is not None
-        else None
-    )
-    updated_snap, dedup = apply_continuous_update(
-        parent,
-        as_of=as_of_iso,
-        trigger_kind="filing_update" if any_bundle_changed else "price_update",
-        updated_bundles=updated_bundles or None,
-        updated_prices=updated_prices or None,
-        confirmed_claims=claims_arg,
-    )
-    diff = updated_snap.update_diff
-    c_status: CheckStatus = diff.check_status if diff is not None else "checked_unchanged"
     error = f"Disclosure refresh failed for {', '.join(failed_symbols)}; prior disclosures retained." if failed_symbols else None
-    if error and c_status == "checked_unchanged":
-        failed_snap, _ = apply_continuous_update(parent, as_of=as_of_iso, trigger_kind="news_check", check_error=error)
-        CONTINUOUS_RESEARCH_EVENTS.put(check_key, {
-            **prev_meta, "account_id": account.account_id, "topic_id": topic_id,
-            "tracking_status": prev_meta.get("tracking_status") or parent.tracking_status,
-            "latest_check_status": "check_failed", "latest_check_error": error,
-            "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
-        })
-        return ContinuousUpdateResponse(snapshot=failed_snap, deduplicated=False, check_status="check_failed", inbox_item_id=None)
-    if error and diff:
-        diff = diff.model_copy(update={
-            "check_status": "check_failed", "check_error": error,
-            "last_successful_check_at": prev_meta.get("last_successful_check_at") or parent.created_at,
-            "explanation": f"{diff.explanation} {error}",
-        })
-        updated_snap = updated_snap.model_copy(update={"update_diff": diff})
-        c_status = "check_failed"
-    if c_status == "checked_unchanged" and not any_bundle_changed and not (diff and diff.affected_symbols):
-        CONTINUOUS_RESEARCH_EVENTS.put(
-            check_key,
-            {
-                **prev_meta,
-                "account_id": account.account_id,
-                "topic_id": topic_id,
-                "tracking_status": prev_meta.get("tracking_status") or parent.tracking_status,
-                "latest_check_status": "checked_unchanged",
-                "latest_check_error": None,
-                "last_successful_check_at": as_of_iso,
-            },
-        )
-        return ContinuousUpdateResponse(
-            snapshot=parent,
-            deduplicated=False,
-            check_status="checked_unchanged",
-            inbox_item_id=None,
-        )
+    return _publish_continuous_update(
+        account.account_id, topic_id, as_of=as_of_iso,
+        trigger_kind="filing_update" if any_bundle_changed else "price_update",
+        updated_bundles=updated_bundles or None, updated_prices=updated_prices or None,
+        check_error=error, observations=observations,
+    )
 
-    if not _snapshot_sources_exportable(account.account_id, updated_snap):
-        updated_snap = updated_snap.model_copy(update={"exportable": False})
-    version_id = _append_continuous_research_version(
-        account.account_id,
-        topic_id,
-        updated_snap,
-        note=f"Continuous check-now {updated_snap.snapshot_id} ({updated_snap.trigger_kind})",
-    )
-    updated_snap = updated_snap.model_copy(update={"version_id": version_id})
-    CONTINUOUS_RESEARCH_SNAPSHOTS.put(updated_snap.snapshot_id, updated_snap)
-    CONTINUOUS_RESEARCH_EVENTS.put(
-        check_key,
-        {
-            **prev_meta,
-            "account_id": account.account_id,
-            "topic_id": topic_id,
-            "tracking_status": prev_meta.get("tracking_status") or updated_snap.tracking_status,
-            "latest_check_status": c_status,
-            "latest_check_error": error,
-            "last_successful_check_at": (prev_meta.get("last_successful_check_at") or parent.created_at) if error else as_of_iso,
-        },
-    )
-    inb_id = _emit_continuous_inbox_item(
-        account.account_id,
-        topic_id,
-        parent,
-        updated_snap,
-        confirmed_ledger=confirmed_ledger,
-    )
-    return ContinuousUpdateResponse(
-        snapshot=updated_snap,
-        deduplicated=dedup,
-        check_status=c_status,
-        inbox_item_id=inb_id,
-    )
+
+class ContinuousNewsCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_id: str = Field(min_length=1, max_length=120)
+    symbol: str = Field(min_length=1, max_length=24)
+    original_source_id: str | None = Field(default=None, max_length=120)
+
+
+class ContinuousNewsCheckResponse(BaseModel):
+    status: Literal["lead_only", "verified", "duplicate", "corrected"]
+    reason: str
+    source_id: str
+    original_source_id: str | None = None
+    snapshot: ContinuousResearchSnapshot | None = None
+
+
+@app.post("/v2/research/topics/{topic_id}/continuous/news-check",
+    response_model=ContinuousNewsCheckResponse, response_model_exclude_none=True, responses=ERROR_RESPONSES)
+def check_continuous_news(topic_id: str, request: ContinuousNewsCheckRequest,
+                          http_request: Request) -> ContinuousNewsCheckResponse:
+    from .research_continuous_news import corroborate_news, match_news_evidence
+    account = _authenticated_account(http_request.headers.get("Authorization"))
+    def check() -> ContinuousNewsCheckResponse:
+        try:
+            topic = research_topics.get(account.account_id, topic_id)
+        except TopicNotFound as error:
+            raise ApiProblem(404, "not_found", "Research topic not found.") from error
+        parent = _resolve_parent_continuous_snapshot(account.account_id, topic_id, None)
+        task = getattr(parent, "task", None)
+        if task is None:
+            allowed = set(topic.versions[-1].source_ids if topic.versions else topic.request.source_ids)
+        else:
+            allowed = set(task.source_ids) | set(topic.versions[-1].source_ids)
+            selected = task.controls.selected_source_ids
+            if selected is not None:
+                allowed &= set(selected)
+        ids = [request.source_id, *([request.original_source_id] if request.original_source_id else [])]
+        if any(sid not in allowed for sid in ids):
+            raise ApiProblem(403, "invalid_request", "The source is not authorized for this research task.")
+        try:
+            lead = research_sources.get(account.account_id, request.source_id)
+            original = research_sources.get(account.account_id, request.original_source_id) if request.original_source_id else None
+        except SourceNotFound as error:
+            raise ApiProblem(404, "not_found", "Research source not found.") from error
+        symbol = request.symbol.strip().upper()
+        candidate = next((c for c in parent.candidates if c.symbol.upper() == symbol), None)
+        if candidate is None:
+            raise ApiProblem(422, "invalid_request", "The company is not in this topic.")
+        def response(status: Literal["lead_only", "verified", "duplicate", "corrected"], reason: str,
+                     snapshot: ContinuousResearchSnapshot | None = None) -> ContinuousNewsCheckResponse:
+            return ContinuousNewsCheckResponse(status=status, reason=reason, source_id=request.source_id,
+                original_source_id=request.original_source_id, snapshot=snapshot)
+        if any(not src.permissions.display or src.is_simulated for src in (lead, original) if src):
+            return response("lead_only", "来源无展示权限或属于模拟资料。")
+        now = lifecycle_clock.now()
+        if any(instant and instant > now for instant in (lead.obtained_at, lead.published_at, lead.revised_at)):
+            return response("lead_only", "新闻时点尚未到达。")
+        if original is not None and (original.published_at is None or original.published_at > now or original.obtained_at > now or (original.revised_at and original.revised_at > now)):
+            return response("lead_only", "Disclosure timing is unavailable or in the future.")
+        matches, reason = match_news_evidence(lead, original, candidate)
+        if not matches or original is None:
+            return response("lead_only", reason)
+        accession_raw = urlsplit(str(original.url)).path.split("/")[-2]
+        accession = f"{accession_raw[:10]}-{accession_raw[10:12]}-{accession_raw[12:]}"
+        # The same original disclosure may be reprinted under another headline or
+        # source ID. Search all real topic versions before considering a rewrite.
+        for snapshot in _topic_continuous_snapshots(account.account_id, topic_id):
+            if snapshot.is_simulated:
+                continue
+            if any(c.symbol.upper() == symbol and c.fact_bundle.accession == accession
+                   and c.fact_bundle.content_sha256 == original.content_sha256 for c in snapshot.candidates):
+                return response("duplicate", "This disclosure has already been incorporated.", parent)
+        bundle, reason = corroborate_news(lead, original, candidate)
+        if bundle is None:
+            return response("lead_only", reason)
+        corrected = candidate.fact_bundle.accession == bundle.accession and candidate.fact_bundle.content_sha256 != bundle.content_sha256
+        result = _publish_continuous_update(account.account_id, topic_id, as_of=now.isoformat(),
+            trigger_kind="news_check", canonical_event_key=f"sec:{bundle.accession}",
+            updated_bundles={symbol: bundle}, event_symbol=symbol)
+        if result.deduplicated:
+            return response("duplicate", "This disclosure has already been incorporated.",
+                _resolve_parent_continuous_snapshot(account.account_id, topic_id, None))
+        if result.snapshot.snapshot_id == parent.snapshot_id:
+            return response("lead_only", "The disclosure did not change the current verified facts.", result.snapshot)
+        return response("corrected" if corrected else "verified", reason, result.snapshot)
+
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"continuous:{account.account_id}:{topic_id}", check)
 
 
 def _resolve_symbol_identity_for_portfolio(
@@ -16138,47 +16289,42 @@ def put_portfolio_endpoint(
     http_request: Request,
 ) -> PortfolioSnapshotResponse:
     account = _authenticated_account(http_request.headers.get("Authorization"))
-    try:
-        saved = save_account_portfolio_snapshot(
-            PORTFOLIO_SNAPSHOTS,
-            account.account_id,
-            request,
-            now_dt=lifecycle_clock.now(),
-            resolve_symbol_fn=lambda sym: _resolve_symbol_identity_for_portfolio(sym, cache_only=request.cache_only),
-        )
-    except StorageConflictError as error:
-        raise ApiProblem(409, "lifecycle_conflict", str(error)) from error
-    except ValueError as error:
-        raise ApiProblem(422, "invalid_request", str(error)) from error
+    def mutate() -> PortfolioSnapshotResponse:
+        try:
+            saved = save_account_portfolio_snapshot(
+                PORTFOLIO_SNAPSHOTS,
+                account.account_id,
+                request,
+                now_dt=lifecycle_clock.now(),
+                resolve_symbol_fn=lambda sym: _resolve_symbol_identity_for_portfolio(sym, cache_only=request.cache_only),
+            )
+        except StorageConflictError as error:
+            raise ApiProblem(409, "lifecycle_conflict", str(error)) from error
+        except ValueError as error:
+            raise ApiProblem(422, "invalid_request", str(error)) from error
 
-    if request.mode == "real" and request.auto_watch:
-        existing_subs = {s.cik: s for s in _account_subscriptions(account.account_id)}
-        now_utc = datetime.now(timezone.utc)
-        for pos in saved.positions:
-            if not pos.issuer_id:
-                continue
-            prev_sub = existing_subs.get(pos.issuer_id)
-            if prev_sub is not None:
-                channels = list(dict.fromkeys([*prev_sub.watched_channels, "supply_chain_readthrough"]))
-                upd = prev_sub.model_copy(update={"enabled": True, "watched_channels": channels, "updated_at": now_utc})
-            else:
-                upd = FilingWatchSubscription(
-                    account_id=account.account_id,
-                    cik=pos.issuer_id,
-                    symbol=pos.symbol,
-                    company_name=pos.company_name or pos.symbol,
-                    enabled=True,
-                    watched_channels=[
-                        "v1_events",
-                        "earnings_delta",
-                        "governance_audit",
-                        "call_commitment_verify",
-                        "supply_chain_readthrough",
-                    ],
-                )
-            WATCH_SUBSCRIPTIONS.put(upd.subscription_id, upd)
-            existing_subs[pos.issuer_id] = upd
-    return saved
+        if request.mode == "real":
+            existing_subs = {s.cik: s for s in _account_subscriptions(account.account_id)}
+            held = {pos.issuer_id for pos in saved.positions if pos.issuer_id} if request.auto_watch else set()
+            for cik, sub in existing_subs.items():
+                if sub.portfolio_watch and cik not in held:
+                    WATCH_SUBSCRIPTIONS.put(sub.subscription_id, update_tracking_reasons(sub, portfolio_watch=False))
+            for pos in saved.positions if request.auto_watch else []:
+                if not pos.issuer_id:
+                    continue
+                sub = existing_subs.get(pos.issuer_id) or FilingWatchSubscription(
+                    account_id=account.account_id, cik=pos.issuer_id, symbol=pos.symbol,
+                    company_name=pos.company_name or pos.symbol, enabled=False,
+                    watched_channels=["v1_events", "earnings_delta", "governance_audit",
+                        "call_commitment_verify", "supply_chain_readthrough"])
+                sub = update_tracking_reasons(sub, portfolio_watch=True)
+                sub = sub.model_copy(update={"watched_channels": list(dict.fromkeys([*sub.watched_channels, "supply_chain_readthrough"]))})
+                WATCH_SUBSCRIPTIONS.put(sub.subscription_id, sub)
+                existing_subs[pos.issuer_id] = sub
+
+        return saved
+
+    return CONTINUOUS_RESEARCH_EVENTS.with_advisory_lock(f"tracking:{account.account_id}", mutate)
 
 
 @app.get(

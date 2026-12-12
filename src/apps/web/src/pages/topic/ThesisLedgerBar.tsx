@@ -138,7 +138,7 @@ export function ThesisLedgerBar({
           {activeClaims.map((claim, idx) => (
             <div key={claim.claim_id} className="ledger-claim-card">
               <div className="ledger-claim-meta">
-                <span className="inbox-pillar-chip">{claim.pillar}</span>
+                <span className="inbox-pillar-chip">{claim.symbol ? `${claim.symbol} · ` : ""}{claim.pillar}</span>
                 <span className="ledger-claim-status">{claim.stance} · {claim.status}</span>
               </div>
               <textarea

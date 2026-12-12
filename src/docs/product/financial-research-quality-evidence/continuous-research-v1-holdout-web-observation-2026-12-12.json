@@ -1,0 +1,248 @@
+{
+  "input": "/tmp/fn-holdout-excerpts.json",
+  "fixture": "synthetic offline; no live model or network",
+  "limitations": [
+    "Synthetic offline observations only; no participants, independent full recomputation, live data or investment outcome.",
+    "Full report is the recorded Markdown export from the same snapshot, rendered with the application MarkdownContent component.",
+    "The theme component is rendered with its real code; fixture sources are opened by a local evidence callback.",
+    "For scenarios without a pending proposal, decision buttons must be absent; actual proposal actions are covered by separate component and API tests."
+  ],
+  "results": [
+    {
+      "case": "H1",
+      "assertions": {
+        "1440_report_ranking": true,
+        "1440_topic_ranking": true,
+        "1440_report_visible": true,
+        "1440_topic_visible": true,
+        "1440_report_no_horizontal_overflow": true,
+        "1440_topic_no_horizontal_overflow": true,
+        "1440_no_horizontal_overflow": true,
+        "1440_report_source_ids": true,
+        "1440_report_source_excerpt": true,
+        "1440_topic_source_open": true,
+        "1440_action_保留原判断": true,
+        "1440_action_接受判断更新": true,
+        "1440_action_暂缓决定": true,
+        "390_report_ranking": true,
+        "390_topic_ranking": true,
+        "390_report_visible": true,
+        "390_topic_visible": true,
+        "390_report_no_horizontal_overflow": true,
+        "390_topic_no_horizontal_overflow": true,
+        "390_no_horizontal_overflow": true,
+        "390_report_source_ids": true,
+        "390_report_source_excerpt": true,
+        "390_topic_source_open": true,
+        "390_action_保留原判断": true,
+        "390_action_接受判断更新": true,
+        "390_action_暂缓决定": true
+      },
+      "gaps": [],
+      "browser_errors": [],
+      "report_links_1440": [
+        {
+          "source_id": "source_88debc95289542648ab1eb4e7d3de6fd",
+          "present": false
+        },
+        {
+          "source_id": "source_f41e8bc152e34126ae003bb8c30274c6",
+          "present": false
+        },
+        {
+          "source_id": "source_25d633e25e644f50ba11b4cfa815ba0e",
+          "present": false
+        }
+      ],
+      "report_links_390": [
+        {
+          "source_id": "source_88debc95289542648ab1eb4e7d3de6fd",
+          "present": false
+        },
+        {
+          "source_id": "source_f41e8bc152e34126ae003bb8c30274c6",
+          "present": false
+        },
+        {
+          "source_id": "source_25d633e25e644f50ba11b4cfa815ba0e",
+          "present": false
+        }
+      ]
+    },
+    {
+      "case": "H2",
+      "assertions": {
+        "1440_report_ranking": true,
+        "1440_topic_ranking": true,
+        "1440_report_visible": true,
+        "1440_topic_visible": true,
+        "1440_report_no_horizontal_overflow": true,
+        "1440_topic_no_horizontal_overflow": true,
+        "1440_no_horizontal_overflow": true,
+        "1440_report_source_ids": true,
+        "1440_report_source_excerpt": true,
+        "1440_topic_source_open": true,
+        "1440_action_保留原判断": true,
+        "1440_action_接受判断更新": true,
+        "1440_action_暂缓决定": true,
+        "390_report_ranking": true,
+        "390_topic_ranking": true,
+        "390_report_visible": true,
+        "390_topic_visible": true,
+        "390_report_no_horizontal_overflow": true,
+        "390_topic_no_horizontal_overflow": true,
+        "390_no_horizontal_overflow": true,
+        "390_report_source_ids": true,
+        "390_report_source_excerpt": true,
+        "390_topic_source_open": true,
+        "390_action_保留原判断": true,
+        "390_action_接受判断更新": true,
+        "390_action_暂缓决定": true
+      },
+      "gaps": [],
+      "browser_errors": [],
+      "report_links_1440": [
+        {
+          "source_id": "source_71cc4729047e4947802e2d7a7ad9b02c",
+          "present": false
+        },
+        {
+          "source_id": "source_aca347999f7d42bc81fcf775d5785813",
+          "present": false
+        }
+      ],
+      "report_links_390": [
+        {
+          "source_id": "source_71cc4729047e4947802e2d7a7ad9b02c",
+          "present": false
+        },
+        {
+          "source_id": "source_aca347999f7d42bc81fcf775d5785813",
+          "present": false
+        }
+      ]
+    },
+    {
+      "case": "H3",
+      "assertions": {
+        "1440_report_ranking": true,
+        "1440_topic_ranking": true,
+        "1440_report_visible": true,
+        "1440_topic_visible": true,
+        "1440_report_no_horizontal_overflow": true,
+        "1440_topic_no_horizontal_overflow": true,
+        "1440_no_horizontal_overflow": true,
+        "1440_report_source_ids": true,
+        "1440_report_source_excerpt": true,
+        "1440_topic_source_open": true,
+        "1440_action_保留原判断": true,
+        "1440_action_接受判断更新": true,
+        "1440_action_暂缓决定": true,
+        "390_report_ranking": true,
+        "390_topic_ranking": true,
+        "390_report_visible": true,
+        "390_topic_visible": true,
+        "390_report_no_horizontal_overflow": true,
+        "390_topic_no_horizontal_overflow": true,
+        "390_no_horizontal_overflow": true,
+        "390_report_source_ids": true,
+        "390_report_source_excerpt": true,
+        "390_topic_source_open": true,
+        "390_action_保留原判断": true,
+        "390_action_接受判断更新": true,
+        "390_action_暂缓决定": true
+      },
+      "gaps": [],
+      "browser_errors": [],
+      "report_links_1440": [
+        {
+          "source_id": "source_3cc322b7e39246548ba0f311088537e9",
+          "present": false
+        },
+        {
+          "source_id": "source_c626b00d0232465594f290ddbb74bc0b",
+          "present": false
+        },
+        {
+          "source_id": "source_7b4aa69e3bcd4121aa786db32e9f1114",
+          "present": false
+        }
+      ],
+      "report_links_390": [
+        {
+          "source_id": "source_3cc322b7e39246548ba0f311088537e9",
+          "present": false
+        },
+        {
+          "source_id": "source_c626b00d0232465594f290ddbb74bc0b",
+          "present": false
+        },
+        {
+          "source_id": "source_7b4aa69e3bcd4121aa786db32e9f1114",
+          "present": false
+        }
+      ]
+    },
+    {
+      "case": "H4",
+      "assertions": {
+        "1440_report_ranking": true,
+        "1440_topic_ranking": true,
+        "1440_report_visible": true,
+        "1440_topic_visible": true,
+        "1440_report_no_horizontal_overflow": true,
+        "1440_topic_no_horizontal_overflow": true,
+        "1440_no_horizontal_overflow": true,
+        "1440_report_source_ids": true,
+        "1440_report_source_excerpt": true,
+        "1440_topic_source_open": true,
+        "1440_action_保留原判断": true,
+        "1440_action_接受判断更新": true,
+        "1440_action_暂缓决定": true,
+        "390_report_ranking": true,
+        "390_topic_ranking": true,
+        "390_report_visible": true,
+        "390_topic_visible": true,
+        "390_report_no_horizontal_overflow": true,
+        "390_topic_no_horizontal_overflow": true,
+        "390_no_horizontal_overflow": true,
+        "390_report_source_ids": true,
+        "390_report_source_excerpt": true,
+        "390_topic_source_open": true,
+        "390_action_保留原判断": true,
+        "390_action_接受判断更新": true,
+        "390_action_暂缓决定": true
+      },
+      "gaps": [],
+      "browser_errors": [],
+      "report_links_1440": [
+        {
+          "source_id": "source_f8ef5af782524019958a23ebb81f619a",
+          "present": false
+        },
+        {
+          "source_id": "source_4a4a74f6d06e40429de503d8a4e41952",
+          "present": false
+        },
+        {
+          "source_id": "source_8ddb51833200420281d7b8d08c8385e3",
+          "present": false
+        }
+      ],
+      "report_links_390": [
+        {
+          "source_id": "source_f8ef5af782524019958a23ebb81f619a",
+          "present": false
+        },
+        {
+          "source_id": "source_4a4a74f6d06e40429de503d8a4e41952",
+          "present": false
+        },
+        {
+          "source_id": "source_8ddb51833200420281d7b8d08c8385e3",
+          "present": false
+        }
+      ]
+    }
+  ]
+}

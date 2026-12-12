@@ -70,6 +70,7 @@ class ThesisClaim(_FrozenLedgerModel):
 
     claim_id: str = Field(default_factory=lambda: _new_id("clm"), min_length=1, max_length=120)
     pillar: ThesisPillar
+    symbol: str | None = None
     statement: str = Field(min_length=1, max_length=2000)
     stance: ThesisStance = "neutral"
     watch_triggers: list[WatchTrigger] = Field(default_factory=list)
@@ -491,14 +492,14 @@ def build_thesis_draft_from_continuous_snapshot(
     flips = snap_m.get("flip_conditions") or []
     claims: list[ThesisClaim] = []
 
-    for idx, raw_cand in enumerate(cands[:3]):
+    for idx, raw_cand in enumerate(cands):
         cm = _to_mapping(raw_cand)
         sym = str(cm.get("symbol") or "").strip().upper()
         if not sym:
             continue
         fb = _to_mapping(cm.get("fact_bundle"))
         reasons = [str(r).strip() for r in (cm.get("decisive_reasons") or []) if isinstance(r, str) and r.strip()]
-        stmt = reasons[0] if reasons else f"{sym} ranked #{idx + 1} in {snap_m.get('horizon_months', 12)}m comparison."
+        stmt = f"{sym} · " + (" ".join(reasons[:2]) or "Evidence pending verification.")
         counter = str(cm.get("strongest_counterpoint") or "Valuation or operating trend deteriorates.").strip()
         tier = str(cm.get("recommendation_tier") or "conditional")
         stance: ThesisStance = "bull" if tier == "prefer" else ("cautious" if tier in ("conditional", "needs_verification") else "bear")
@@ -522,14 +523,26 @@ def build_thesis_draft_from_continuous_snapshot(
                         horizon="continuous",
                     )
                 )
+        # Bind disclosed premises to the candidate that supplied them. Do not
+        # invent a price or a disclosure threshold when only a change is watched.
+        goal = _to_mapping(snap_m.get("task") or {}).get("goal", "valuation")
+        observed = ("dividends_per_share_annual_usd", "fcf_per_share_ttm_usd", "cet1_buffer_bps") if goal == "dividend_safety" else (
+            "tbvps_reported_usd", "rotce_pct", "cet1_pct", "cet1_buffer_bps",
+            "fcf_per_share_ttm_usd", "eps_ttm_usd", "revenue_yoy_pct", "operating_margin_pct",
+            "roic_pct", "dividends_per_share_annual_usd")
+        for key in observed:
+            if fb.get(key) is not None:
+                sym_triggers.append(WatchTrigger(trigger_id=f"trg_{sym.lower()}_{key}", kind="disclosure_rule",
+                    metric_key=key, description=f"{sym} disclosed {key} changed", horizon="continuous"))
         sids = [str(s) for s in (fb.get("source_ids") or []) if isinstance(s, str) and s.strip()]
         claims.append(
             ThesisClaim(
                 claim_id=f"clm_cont_{sym.lower()}_{idx + 1}",
-                pillar="valuation" if idx == 0 else "growth",
+                symbol=sym,
+                pillar="valuation" if goal == "valuation" else "cash_quality",
                 statement=stmt[:1400],
                 stance=stance,
-                watch_triggers=sym_triggers[:4],
+                watch_triggers=sym_triggers,
                 invalidation_condition=counter[:1400],
                 status="active",
                 evidence_refs=sids[:6],
@@ -556,7 +569,7 @@ def build_thesis_draft_from_continuous_snapshot(
         review_status="draft",
         base_dossier_id=str(snap_m.get("snapshot_id") or "") or None,
         base_period_label=period0,
-        claims=claims[:5],
+        claims=claims,
         active_red_yellow_flags=warnings[:8],
         decision_summary="Deterministic thesis draft extracted from continuous comparison snapshot.",
     )
@@ -633,6 +646,22 @@ def build_thesis_draft_from_topic(
         active_red_yellow_flags=[],
         decision_summary="Deterministic thesis draft extracted from topic research claims.",
     )
+
+
+def continuous_claim_inputs(ledger: ThesisLedger | None) -> list[dict[str, object]]:
+    """Carry the confirmed version, company and observable premise into updates."""
+    if ledger is None:
+        return []
+    return [
+        {"claim_id": claim.claim_id, "statement": claim.statement,
+         "symbol": claim.symbol or ledger.symbol or "", "ledger_version": ledger.version,
+         "metric_keys": [t.metric_key for t in claim.watch_triggers if t.metric_key],
+         "price_conditions": [(t.operator, t.threshold_decimal) for t in claim.watch_triggers
+                              if t.metric_key in {"price", "price_usd", "reference_price", "reference_price_usd"}
+                              and t.operator and t.threshold_decimal is not None],
+         "evidence_refs": claim.evidence_refs}
+        for claim in ledger.claims if claim.status not in ("superseded", "invalidated")
+    ]
 
 
 def confirm_thesis_ledger_version(

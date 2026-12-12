@@ -261,9 +261,20 @@ describe("ContinuousComparisonView", () => {
       snapshots: [snapshot], latest_snapshot: snapshot,
     };
     wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
-    expect(screen.getByText(/排序待核实/)).toBeTruthy();
+    expect(screen.getByText(/情景排序 待核实/)).toBeTruthy();
     expect(screen.getByTestId("candidate-card-BAC").textContent).not.toContain("#1 BAC");
     expect(screen.getByTestId("candidate-card-JPM").textContent).not.toContain("#2 JPM");
+  });
+
+  it("labels tied ranks and the partial comparison scope", () => {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    const snapshot = makeSnapshot({ ranking_order: ["BAC", "JPM"], ranking_groups: [["BAC", "JPM"]], ranking_scope: "partial" });
+    const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "untracked", snapshots: [snapshot], latest_snapshot: snapshot };
+    wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
+    expect(screen.getAllByText(/局部可比；全组待核实 BAC = JPM/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("candidate-card-BAC").textContent).toContain("并列 #1 BAC");
+    expect(screen.getByTestId("candidate-card-JPM").textContent).toContain("并列 #1 JPM");
   });
 
   it("shows unavailable metrics without invented units or a blank ranking", () => {
@@ -308,9 +319,130 @@ describe("ContinuousComparisonView", () => {
     expect(diff.textContent).toContain("排序：已变化（BAC > JPM → JPM > BAC）");
     expect(diff.textContent).toContain("ROTCE：20 → 18 %；回报下降（来源 src_1）");
     expect(diff.textContent).toContain("盈利假设需复核");
-    fireEvent.click(screen.getByText("查看原判断与依据（前一快照）"));
+    fireEvent.click(screen.getByText("查看比较基准"));
     expect(onSelect).toHaveBeenCalledWith("prior");
     expect(screen.getByText("当前快照没有待确认的判断修改建议。")).toBeTruthy();
+  });
+
+  it("names the shared starting point next to the simulated ranking only for sibling branches", () => {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    const initial = makeSnapshot({ snapshot_id: "initial" });
+    const real = makeSnapshot({ snapshot_id: "actual", trigger_kind: "price_update", parent_snapshot_id: "initial" });
+    const simulated = makeSnapshot({
+      snapshot_id: "simulated", trigger_kind: "price_control_sim", is_simulated: true,
+      parent_snapshot_id: "initial", update_diff: {
+        trigger_kind: "price_control_sim", conclusion_changed: true, ranking_changed: true,
+        old_ranking: ["BAC", "JPM"], new_ranking: ["JPM", "BAC"], affected_symbols: ["JPM"],
+        reused_symbols: ["BAC", "JPM"], report_period_mismatch_notes: [], metric_changes: [],
+        assumption_impacts: [], dual_price_decompositions: [], explanation: "模拟调价", check_status: "checked_changed",
+      },
+    });
+    for (const [parent, expected] of [
+      [initial, "本次模拟和当前真实更新都以 2025-11-05 的初次研究为起点。模拟排序：已变化"],
+      [real, "本次模拟以 2025-11-05 的实际更新为起点。模拟排序：已变化"],
+    ] as const) {
+      const history: ContinuousTopicHistoryView = {
+        topic_id: "topic_1", tracking_status: "untracked", latest_snapshot_id: real.snapshot_id,
+        snapshots: [initial, real, { ...simulated, parent_snapshot_id: parent.snapshot_id }],
+      };
+      const view = wrap(<ContinuousComparisonView topicId="topic_1" history={history}
+        selectedSnapshotId="simulated" onSelectSnapshot={vi.fn()} />);
+      expect(screen.getByTestId("snapshot-diff-banner").textContent).toContain(expected);
+      view.unmount();
+    }
+  });
+
+  it("identifies same-day real updates and chained historical simulations by recorded parent", () => {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    const initial = makeSnapshot({ snapshot_id: "initial" });
+    const real1 = makeSnapshot({ snapshot_id: "real-1", trigger_kind: "price_update", parent_snapshot_id: initial.snapshot_id });
+    const real2 = makeSnapshot({ snapshot_id: "real-2", trigger_kind: "price_update", parent_snapshot_id: real1.snapshot_id, ranking_order: ["JPM", "BAC"] });
+    const sim1 = makeSnapshot({ snapshot_id: "sim-1", trigger_kind: "price_control_sim", is_simulated: true, parent_snapshot_id: real1.snapshot_id });
+    const sim2 = makeSnapshot({ snapshot_id: "sim-2", trigger_kind: "price_control_sim", is_simulated: true, parent_snapshot_id: sim1.snapshot_id });
+    const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "untracked", snapshots: [initial, real1, sim1, real2, sim2], latest_snapshot: real2 };
+    const onSelect = vi.fn();
+    const view = wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId="sim-2" onSelectSnapshot={onSelect} />);
+    const lineage = screen.getByTestId("snapshot-lineage");
+    expect(lineage.textContent).toContain("当前查看：模拟对照 · 2025-11-05 · sim-2");
+    expect(lineage.textContent).toContain("比较基准：模拟对照 · 2025-11-05 · sim-1");
+    expect(lineage.textContent).toContain("当前真实判断：实际更新 · 2025-11-05 · real-2 · 排序 JPM > BAC");
+    fireEvent.click(within(lineage).getByText("查看比较基准"));
+    fireEvent.click(within(lineage).getByText("查看当前真实判断"));
+    expect(onSelect).toHaveBeenNthCalledWith(1, "sim-1");
+    expect(onSelect).toHaveBeenNthCalledWith(2, null);
+    expect(screen.getByRole("option", { name: /real-1/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /real-2/ })).toBeTruthy();
+    view.rerender(<QueryClientProvider client={new QueryClient()}><ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId="real-2" onSelectSnapshot={onSelect} /></QueryClientProvider>);
+    expect(screen.getByTestId("snapshot-lineage").textContent).toContain("比较基准：实际更新 · 2025-11-05 · real-1");
+  });
+
+  it("reports unavailable or unspecified baselines without inferring an adjacent snapshot", () => {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    const initial = makeSnapshot({ snapshot_id: "initial" });
+    const missing = makeSnapshot({ snapshot_id: "missing-parent", trigger_kind: "price_update", parent_snapshot_id: "unavailable" });
+    const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "untracked", snapshots: [initial, missing], latest_snapshot: missing };
+    const view = wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
+    expect(screen.getByTestId("snapshot-lineage").textContent).toContain("比较基准：版本 unavailable 当前不可用");
+    expect(within(screen.getByTestId("snapshot-lineage")).queryByText("查看比较基准")).toBeNull();
+    view.unmount();
+    const onlySim = makeSnapshot({ snapshot_id: "sim", trigger_kind: "price_control_sim", is_simulated: true, parent_snapshot_id: null });
+    wrap(<ContinuousComparisonView topicId="topic_1" history={{ ...history, snapshots: [onlySim], latest_snapshot: onlySim }} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
+    expect(screen.getByTestId("snapshot-lineage").textContent).toContain("比较基准：未提供比较基准");
+    expect(screen.getByTestId("snapshot-lineage").textContent).toContain("当前真实判断：暂无可用的真实研究");
+  });
+
+  it("keeps pending when deferred and sends only the chosen decision when keeping a judgment", async () => {
+    storeSession();
+    const decisions: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+      if (String(url).includes("/decide")) decisions.push(JSON.parse(init.body));
+      return jsonResponse({});
+    }));
+    const snapshot = makeSnapshot({ pending_proposals: [{
+      proposal_id: "p1", target_claim_id: "claim", target_kind: "holding_reason", symbol: "JPM",
+      old_statement: "原判断", proposed_statement: "建议", evidence_refs: [], rationale: "依据", status: "pending",
+    }] });
+    const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "tracked", snapshots: [snapshot], latest_snapshot: snapshot };
+    wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "暂缓决定" }));
+    expect(decisions).toEqual([]);
+    expect(screen.getByText(/1 项判断修改建议待确认/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "保留原判断" }));
+    await waitFor(() => expect(decisions).toEqual([{ decision: "keep_dissent" }]));
+  });
+
+  it("separates dividend evidence from price controls, inspects news and appends to the same topic", async () => {
+    storeSession();
+    const snapshot = makeSnapshot({ task: { goal: "dividend_safety", scope: "核实年度分红", cache_only: false,
+      evidence_required: ["年度每股股息"], attachments: [], source_ids: ["news", "original"], model_calls: 0,
+      search_calls: 0, requested_symbols: ["BAC"] }, ranking_order: [],
+      candidates: [{ ...makeSnapshot().candidates[0]!, scenarios: [], reference_price: null, decisive_reasons: ["覆盖 4 倍"] }] });
+    const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "untracked", snapshots: [snapshot],
+      latest_snapshot: snapshot, source_checks: [{ symbol: "BAC", provider: "SEC", kind: "disclosure",
+        status: "ok", checked_at: snapshot.as_of, last_successful_at: snapshot.as_of }] };
+    const requests: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+      if (init?.body) requests.push(JSON.parse(init.body));
+      return jsonResponse(String(url).includes("news-check") ? { status: "lead_only", reason: "缺少原文" } :
+        { topic: { topic_id: "topic_1" }, snapshot });
+    }));
+    wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()}
+      sourceTitles={new Map([["news", "新闻"], ["original", "原始披露"]])} />);
+    expect(screen.getByText("分红安全性研究")).toBeTruthy();
+    expect(screen.getByText(/覆盖 4 倍/)).toBeTruthy();
+    expect(screen.queryByLabelText("BAC 手动参考价")).toBeNull();
+    expect(screen.queryByRole("button", { name: "模拟调价试算" })).toBeNull();
+    fireEvent.click(screen.getByText("用原始披露核查新闻"));
+    fireEvent.change(screen.getByLabelText("新闻线索"), { target: { value: "news" } });
+    fireEvent.click(screen.getByRole("button", { name: "核查依据" }));
+    expect(await screen.findByText(/仅作线索/)).toBeTruthy();
+    fireEvent.click(screen.getByText("在此主题追加公司"));
+    fireEvent.change(screen.getByLabelText("美股代码"), { target: { value: "jpm" } });
+    fireEvent.click(screen.getByRole("button", { name: "追加并重新研究" }));
+    await waitFor(() => expect(requests).toEqual([{ symbol: "BAC", source_id: "news" }, { topic_id: "topic_1", symbols: ["JPM"] }]));
   });
 
   it("invalidates inbox and ledger caches after a proposal decision", async () => {
@@ -447,6 +579,14 @@ describe("ContinuousComparisonView", () => {
       latest_snapshot_id: "csnp_t1",
       latest_check_status: "check_failed",
       latest_check_error: "SEC upstream 503",
+      tracking_reasons: { JPM: ["holding"] },
+      source_checks: [
+        { symbol: "JPM", kind: "price", status: "stale", provider: "test",
+          price_date: "2026-01-09", checked_at: "2026-01-13T16:30:00-05:00",
+          last_successful_at: "2026-01-09T16:30:00-05:00" },
+        { symbol: "JPM", kind: "disclosure", status: "failed", provider: "SEC",
+          checked_at: "2026-01-13T16:30:00-05:00" },
+      ],
       last_successful_check_at: "2026-01-13T16:30:00-05:00",
       snapshots: [t0, t1],
       latest_snapshot: t1,
@@ -463,6 +603,8 @@ describe("ContinuousComparisonView", () => {
     );
 
     expect(screen.getByTestId("pinned-snapshot-banner")).toBeTruthy();
+    expect(screen.queryByTestId("continuous-coverage")).toBeNull();
+    expect(screen.queryByText(/仍因持仓跟踪/)).toBeNull();
     expect(fetchSpy.mock.calls.some(([input]) => String(input).includes("/portfolio?mode=real"))).toBe(false);
     expect(screen.queryByText(/这周才确认的理由/)).toBeNull();
     expect(screen.getByTestId("check-failed-banner").textContent).toContain("SEC upstream 503");
@@ -473,7 +615,7 @@ describe("ContinuousComparisonView", () => {
     const filingLinks = screen.getAllByRole("link", { name: "SEC 披露目录" });
     expect(filingLinks[0]!.getAttribute("href")).toMatch(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//);
 
-    fireEvent.click(screen.getByRole("button", { name: "回到最新快照" }));
+    fireEvent.click(screen.getByRole("button", { name: "查看当前真实判断" }));
     expect(onSelectSnapshot).toHaveBeenCalledWith(null);
 
     fireEvent.change(screen.getByLabelText("切换快照版本"), { target: { value: "csnp_t0" } });
@@ -490,6 +632,13 @@ describe("ContinuousComparisonView", () => {
       />,
     );
     expect(screen.getByTestId("snapshot-diff-banner").textContent).toContain("Reporting period mismatch");
+    expect(screen.getByText("JPM · 仍因持仓跟踪")).toBeTruthy();
+    const coverage = screen.getByTestId("continuous-coverage");
+    expect(coverage.hasAttribute("open")).toBe(true);
+    expect(coverage.textContent).toContain("JPM 报价 · 报价过期");
+    expect(coverage.textContent).toContain("报价日 2026-01-09");
+    expect(coverage.textContent).toContain("JPM 披露 · 获取失败");
+    expect(coverage.textContent).toContain("最近成功 暂无成功记录");
     expect(await screen.findByText(/这周才确认的理由/)).toBeTruthy();
     expect(screen.getByText("已持仓（比例待补充）")).toBeTruthy();
     expect(screen.getByText(/Dividend data unavailable/)).toBeTruthy();

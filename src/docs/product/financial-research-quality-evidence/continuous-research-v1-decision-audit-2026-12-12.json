@@ -1,0 +1,175 @@
+{
+  "base_commit": "ba0728c5",
+  "working_tree": "includes local stage 4 changes",
+  "data": "synthetic only",
+  "script_sha256": "585184a985bdb94470782ddc4e181f9f695b2ed79bdfef1bda8b5eeecbf125db",
+  "decisions": {
+    "tie": [
+      [
+        "AAA",
+        "-17.50",
+        "-37.60",
+        "conditional"
+      ],
+      [
+        "BBB",
+        "-17.50",
+        "-37.60",
+        "low_appeal"
+      ]
+    ],
+    "negative": [
+      [
+        "AAA",
+        "-17.50",
+        "-37.60",
+        "conditional"
+      ],
+      [
+        "BBB",
+        "-20.80",
+        "-40.10",
+        "low_appeal"
+      ]
+    ],
+    "single": [
+      [
+        "AAA",
+        "10.00",
+        "-16.80",
+        "prefer"
+      ]
+    ],
+    "close_peer": [
+      [
+        "AAA",
+        "10.00",
+        "-16.80",
+        "conditional"
+      ],
+      [
+        "BBB",
+        "9.39",
+        "-17.26",
+        "conditional"
+      ]
+    ],
+    "missing": [
+      [
+        "AAA",
+        "10.00",
+        "-16.80",
+        "needs_verification"
+      ],
+      [
+        "BBB",
+        "9.39",
+        "-17.26",
+        "needs_verification"
+      ],
+      [
+        "CCC",
+        "needs_verification"
+      ]
+    ],
+    "only_question_changed_same_returns_and_tiers": true,
+    "threshold_symbols": [
+      "AAA",
+      "BBB"
+    ],
+    "third_breaches": 0,
+    "forced_recalculation": [
+      "CCC",
+      "AAA",
+      "BBB"
+    ],
+    "price_only_proposals": [
+      "cash",
+      "other"
+    ],
+    "second_decision_status": "rejected",
+    "background_third": {
+      "ranking": [
+        "AAA",
+        "BBB",
+        "CCC"
+      ],
+      "inbox": 0
+    },
+    "all_quotes_absent": [
+      "checked_unchanged",
+      [
+        "AAA",
+        "BBB",
+        "CCC"
+      ],
+      [
+        "current_close",
+        "current_close",
+        "current_close"
+      ]
+    ],
+    "same_event_deduplicated": [
+      false,
+      true,
+      false
+    ],
+    "versions_after_retries": 3,
+    "late_old_parent_became_current": [
+      "2025-11-05",
+      [
+        "AAA",
+        "BBB",
+        "CCC"
+      ]
+    ]
+  },
+  "lifecycle": {
+    "holding_watch_before_during_after_topic": [
+      [
+        true
+      ],
+      [
+        true
+      ],
+      [
+        false
+      ]
+    ],
+    "draft_before_simulation": "AAA",
+    "latest_real_after_simulation": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "draft_after_simulation": {
+      "symbol": "CCC",
+      "based_on_simulation": true
+    },
+    "proposals_by_claim": [
+      [
+        "clm_cont_aaa_1",
+        "AAA"
+      ],
+      [
+        "clm_cont_bbb_2",
+        "AAA"
+      ],
+      [
+        "clm_cont_ccc_3",
+        "AAA"
+      ]
+    ],
+    "ledger_versions": [
+      1,
+      2,
+      3,
+      3
+    ],
+    "responses": [
+      200,
+      200,
+      200
+    ]
+  }
+}

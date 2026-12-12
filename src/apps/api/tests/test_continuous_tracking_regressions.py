@@ -127,7 +127,8 @@ def test_radar_failure_preserves_disclosure_and_allows_later_recovery(state, mon
     assert len(snapshots) == 3
     assert snapshots[-1].candidates[0].fact_bundle.accession == 'acc-2'
     history = client.get(f'/v2/research/topics/{topic}/continuous/snapshots', headers=headers).json()
-    assert history['latest_check_status'] == 'check_failed'
+    assert history['latest_check_status'] == 'checked_changed'
+    assert history.get('latest_check_error') is None
 
 def test_inbox_binds_jpm_disclosure_not_alphabetical_bac_price(state):
     _client, _headers, topic, snapshot, bundle, price = state

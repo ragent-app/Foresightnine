@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ResearchV2 } from "@foresightnine/contracts";
 import { apiRequest } from "./http";
 import { queryKeys } from "./queries";
 
@@ -139,6 +140,8 @@ export interface DualPriceDecomposition {
   price_effect_pp?: string | null;
   ranking_at_old_price: string[];
   ranking_at_new_price: string[];
+  ranking_groups_at_old_price?: string[][];
+  ranking_groups_at_new_price?: string[][];
 }
 
 export interface MetricChangeEntry {
@@ -158,6 +161,8 @@ export interface SnapshotDiff {
   ranking_changed: boolean;
   old_ranking: string[];
   new_ranking: string[];
+  old_ranking_groups?: string[][];
+  new_ranking_groups?: string[][];
   affected_symbols: string[];
   reused_symbols: string[];
   report_period_mismatch_notes: string[];
@@ -184,7 +189,22 @@ export interface PendingJudgmentProposal {
   decision_note?: string | null;
 }
 
+export interface ContinuousTask {
+  controls?: { selected_source_ids?: string[] | null };
+  goal: "valuation" | "facts" | "dividend_safety";
+  source_ids: string[];
+  attachments: Array<{ source_id: string; status: string; symbols: string[]; character_start?: number; character_end?: number }>;
+  scope: string;
+  stop_reason?: string;
+  evidence_required: string[];
+  requested_symbols: string[];
+  model_calls: number;
+  search_calls: number;
+  cache_only: boolean;
+}
+
 export interface ContinuousResearchSnapshot {
+  task?: ContinuousTask;
   schema_version: "v1";
   snapshot_id: string;
   topic_id: string;
@@ -199,6 +219,8 @@ export interface ContinuousResearchSnapshot {
   currency: string;
   candidates: CandidateAssessment[];
   ranking_order: string[];
+  ranking_groups?: string[][];
+  ranking_scope?: "complete" | "partial" | "unavailable";
   flip_conditions: FlipCondition[];
   comparability_warnings: string[];
   update_diff?: SnapshotDiff | null;
@@ -211,6 +233,16 @@ export interface ContinuousResearchSnapshot {
 }
 
 export interface ContinuousTopicHistoryView {
+  tracking_reasons?: Record<string, Array<"holding" | "watchlist" | "explicit" | "this_topic" | "other_topic" | "disabled" | "unresolved">>;
+  source_checks?: Array<{
+    symbol: string;
+    kind: "price" | "disclosure";
+    provider: string;
+    status: "ok" | "stale" | "missing" | "failed" | "blocked" | "future";
+    checked_at: string;
+    last_successful_at?: string;
+    price_date?: string;
+  }>;
   topic_id: string;
   tracking_status: "untracked" | "tracked";
   latest_snapshot_id?: string | null;
@@ -228,6 +260,9 @@ export interface ContinuousTrackingResponse {
 }
 
 export interface ContinuousLaunchRequest {
+  source_ids?: string[];
+  scope?: string;
+  controls?: Omit<ResearchV2.ResearchRunRequest, "parent_version_id">;
   symbols: string[];
   question?: string | null;
   horizon_months?: number;
@@ -259,6 +294,12 @@ export function launchContinuousTopic(
   return apiRequest<ContinuousLaunchResponse>(
     "/v2/research/continuous/launch",
     { method: "POST", body },
+  );
+}
+
+export function verifyContinuousNews(topicId: string, body: { source_id: string; symbol: string; original_source_id?: string }) {
+  return apiRequest<{ status: "verified" | "duplicate" | "corrected" | "lead_only"; reason: string }>(
+    `/v2/research/topics/${enc(topicId)}/continuous/news-check`, { method: "POST", body },
   );
 }
 
@@ -359,7 +400,7 @@ export function useContinuousProposalDecision(topicId: string) {
       proposalId: string;
       decision: "accept" | "reject" | "keep_dissent";
       decision_note?: string | null;
-    }) => decideContinuousProposal(topicId, vars.snapshotId, vars.proposalId, vars),
+    }) => decideContinuousProposal(topicId, vars.snapshotId, vars.proposalId, { decision: vars.decision, ...(vars.decision_note ? { decision_note: vars.decision_note } : {}) }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: continuousQueryKey(topicId) });
       void qc.invalidateQueries({ queryKey: ["radar", "ledger", topicId] });
@@ -386,6 +427,7 @@ export function useLaunchContinuousTopic() {
     mutationFn: (body: ContinuousLaunchRequest) => launchContinuousTopic(body),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: queryKeys.topics });
+      void qc.invalidateQueries({ queryKey: queryKeys.topic(res.topic.topic_id) });
       void qc.invalidateQueries({ queryKey: continuousQueryKey(res.topic.topic_id) });
     },
   });

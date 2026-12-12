@@ -159,11 +159,11 @@ describe("TopicPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "重试读取快照" }));
     expect(await screen.findByRole("heading", { name: "找不到这个快照" })).toBeTruthy();
     expect(router.state.location.search).toBe("?snapshot=missing");
-    expect(screen.queryByText(/排序待核实/)).toBeNull();
+    expect(screen.queryByText(/情景排序 待核实/)).toBeNull();
     expect(screen.queryByLabelText("追问")).toBeNull();
     expect(fetchMock.mock.calls.some(([input, init]) => String(input).endsWith("/runs") && init?.method === "POST")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "进入最新版本" }));
-    expect(await screen.findByText(/排序待核实/)).toBeTruthy();
+    expect(await screen.findByText(/情景排序 待核实/)).toBeTruthy();
     expect(router.state.location.search).toBe("");
   });
 
@@ -190,7 +190,7 @@ describe("TopicPage", () => {
     expect(screen.queryByRole("button", { name: "查看当前补充研究" })).toBeNull();
     expect(screen.queryByText("假设台账 & SEC 变化雷达")).toBeNull();
     expect(posts()).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "回到最新快照" }));
+    fireEvent.click(screen.getByRole("button", { name: "查看当前真实判断" }));
     fireEvent.click(await screen.findByRole("button", { name: "查看当前补充研究" }));
     await waitFor(() => expect(posts()).toHaveLength(2));
     expect(screen.getByRole("button", { name: "收起当前补充研究" })).toBeTruthy();
@@ -204,7 +204,7 @@ describe("TopicPage", () => {
       return undefined;
     });
     renderTopic();
-    await screen.findByText(/排序待核实/);
+    await screen.findByText(/情景排序 待核实/);
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/earnings-squad/dossier"))).toBe(false);
   });
   it("shows the saved requirement and conditional review with a source link in the research record", async () => {

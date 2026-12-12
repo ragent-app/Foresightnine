@@ -92,6 +92,9 @@ class FilingWatchSubscription(_FrozenRadarModel):
     symbol: str | None = None
     company_name: str | None = None
     enabled: bool = True
+    explicit_watch: bool = False
+    portfolio_watch: bool = False
+    manually_disabled: bool = False
     watched_channels: list[WatchChannel] = Field(
         default_factory=lambda: ["v1_events", "earnings_delta", "governance_audit", "call_commitment_verify"]
     )
@@ -108,6 +111,25 @@ class FilingWatchSubscription(_FrozenRadarModel):
     last_error: str | None = None
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
+
+
+def update_tracking_reasons(
+    sub: FilingWatchSubscription, *, topic_id: str | None = None,
+    topic_enabled: bool | None = None, portfolio_watch: bool | None = None,
+    explicit_watch: bool | None = None, manually_disabled: bool | None = None,
+) -> FilingWatchSubscription:
+    """Recompute effective tracking from independent user-selected reasons."""
+    topics = list(dict.fromkeys([*sub.topic_ids, *([sub.topic_id] if sub.topic_id else [])]))
+    if topic_id is not None and topic_enabled is not None:
+        topics = [t for t in topics if t != topic_id]
+        if topic_enabled:
+            topics.append(topic_id)
+    portfolio = sub.portfolio_watch if portfolio_watch is None else portfolio_watch
+    explicit = sub.explicit_watch if explicit_watch is None else explicit_watch
+    disabled = sub.manually_disabled if manually_disabled is None else manually_disabled
+    return sub.model_copy(update={"topic_ids": topics, "topic_id": topics[0] if topics else None,
+        "portfolio_watch": portfolio, "explicit_watch": explicit, "manually_disabled": disabled,
+        "enabled": bool(topics or portfolio or explicit) and not disabled, "updated_at": _utcnow()})
 
 
 class ChangeInboxItem(_FrozenRadarModel):

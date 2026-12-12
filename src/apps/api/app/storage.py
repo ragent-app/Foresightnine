@@ -747,20 +747,25 @@ class PostgresDocumentRepository(MutableMapping[str, ValueT], Generic[ValueT]):
         advisory lock serializes billing while every document mutation reuses
         the operation transaction.
         """
+        operation_started = False
         try:
             ambient = self._ambient_cursor()
             if ambient is not None:
                 ambient.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,))
+                operation_started = True
                 return operation()
             with self._connection() as connection:
                 with connection.cursor() as cursor:
                     with postgres_unit_of_work(self._dsn, connection, cursor):
                         cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,))
+                        operation_started = True
                         return operation()
         except StorageRuntimeError:
             raise
         except Exception as error:
-            raise StorageRuntimeError("PostgreSQL billing lock operation failed.") from error
+            if operation_started:
+                raise
+            raise StorageRuntimeError("PostgreSQL advisory lock operation failed.") from error
 
     def version(self, key: str) -> int | None:
         _validate_key(key)

@@ -1,0 +1,1285 @@
+{
+  "mode": "synthetic memory API, no scheduler or external calls",
+  "initial": {
+    "as_of": "2026-10-05",
+    "candidates": [
+      {
+        "fact_bundle": {
+          "symbol": "FIR",
+          "entity_id": "fixture:FIR",
+          "company_name": "Synthetic FIR",
+          "cik": "0000000001",
+          "accession": "sequence-FIR-5",
+          "form_type": "fixture",
+          "period_end_date": "2026-06-30",
+          "period_label": "2026Q2",
+          "disclosed_at": "2026-10-05",
+          "obtained_at": "2026-10-05",
+          "valuation_model": "corp_fcf_total_return_v1",
+          "fcf_per_share_ttm_usd": "9",
+          "dividends_per_share_annual_usd": "0.75",
+          "operating_margin_pct": "18",
+          "revenue_yoy_pct": "7",
+          "content_sha256": "99af6f33402663d823f81ab98619086d22085be4ff30d5131ee0aa53cb68f4df"
+        },
+        "reference_price": {
+          "symbol": "FIR",
+          "price_date": "2026-10-05",
+          "price_usd": "120",
+          "provider": "synthetic_fixture",
+          "status": "current_close"
+        }
+      },
+      {
+        "fact_bundle": {
+          "symbol": "GRO",
+          "entity_id": "fixture:GRO",
+          "company_name": "Synthetic GRO",
+          "cik": "0000000002",
+          "accession": "sequence-GRO-5",
+          "form_type": "fixture",
+          "period_end_date": "2026-06-30",
+          "period_label": "2026Q2",
+          "disclosed_at": "2026-10-05",
+          "obtained_at": "2026-10-05",
+          "valuation_model": "corp_fcf_total_return_v1",
+          "fcf_per_share_ttm_usd": "9",
+          "dividends_per_share_annual_usd": "0.75",
+          "operating_margin_pct": "18",
+          "revenue_yoy_pct": "7",
+          "content_sha256": "dd2c1ce1193dfb5b695bcd180b20dd3e363c6e8a2bb5a6539bd61f0a67516e9e"
+        },
+        "reference_price": {
+          "symbol": "GRO",
+          "price_date": "2026-10-05",
+          "price_usd": "150",
+          "provider": "synthetic_fixture",
+          "status": "current_close"
+        }
+      },
+      {
+        "fact_bundle": {
+          "symbol": "IVY",
+          "entity_id": "fixture:IVY",
+          "company_name": "Synthetic IVY",
+          "cik": "0000000003",
+          "accession": "sequence-IVY-5",
+          "form_type": "fixture",
+          "period_end_date": "2026-06-30",
+          "period_label": "2026Q2",
+          "disclosed_at": "2026-10-05",
+          "obtained_at": "2026-10-05",
+          "valuation_model": "corp_fcf_total_return_v1",
+          "fcf_per_share_ttm_usd": "9",
+          "dividends_per_share_annual_usd": "0.75",
+          "operating_margin_pct": "18",
+          "revenue_yoy_pct": "7",
+          "content_sha256": "1729e7f828d04309098c80fb66fe3365b59aee144e4582401c056398f7167c52"
+        },
+        "reference_price": {
+          "symbol": "IVY",
+          "price_date": "2026-10-05",
+          "price_usd": "180",
+          "provider": "synthetic_fixture",
+          "status": "current_close"
+        }
+      }
+    ]
+  },
+  "script_sha256": "c2fa8a65869c9d11681ebcd931253c9926a1b106a48ddf3c629bbac45d926ccb",
+  "external_calls": 0,
+  "external_cost_usd": 0,
+  "steps": [
+    {
+      "step": "2026-10-06",
+      "event": {
+        "as_of": "2026-10-06",
+        "canonical_event_key": "sequence:GRO:6",
+        "trigger_kind": "price_update",
+        "updated_prices": {
+          "GRO": {
+            "symbol": "GRO",
+            "price_date": "2026-10-06",
+            "price_usd": "149",
+            "provider": "synthetic_fixture",
+            "status": "current_close"
+          }
+        }
+      },
+      "expected_order": "FGI",
+      "expected_inbox": 0,
+      "expected_versions": 2,
+      "order": [
+        "FIR",
+        "GRO",
+        "IVY"
+      ],
+      "current_id": "csnp_ea410f4a0d394a97",
+      "versions": 2,
+      "new_items": [],
+      "checks": {
+        "ranking": true,
+        "versions": true,
+        "deduplication": true,
+        "inbox": true,
+        "linkage": true,
+        "scope": true,
+        "headline": true
+      },
+      "post_to_read_ms": 14.365,
+      "deduplicated": false,
+      "returned_inbox_id": null
+    },
+    {
+      "step": "2026-10-07",
+      "event": {
+        "as_of": "2026-10-07",
+        "canonical_event_key": "sequence:IVY:7",
+        "trigger_kind": "price_update",
+        "updated_prices": {
+          "IVY": {
+            "symbol": "IVY",
+            "price_date": "2026-10-07",
+            "price_usd": "90",
+            "provider": "synthetic_fixture",
+            "status": "current_close"
+          }
+        }
+      },
+      "expected_order": "IFG",
+      "expected_inbox": 1,
+      "expected_versions": 3,
+      "order": [
+        "IVY",
+        "FIR",
+        "GRO"
+      ],
+      "current_id": "csnp_cd76dc04ffcd48e7",
+      "versions": 3,
+      "new_items": [
+        {
+          "inbox_item_id": "inb_7008b6a8f49b418e",
+          "account_id": "account_87f7808b55d043c8b9b2c572ebf6adb8",
+          "topic_id": "topic_b3bf1f58d7f74ca19c1eab698e1c4e49",
+          "cik": "0000000003",
+          "symbol": "IVY",
+          "company_name": "Synthetic IVY",
+          "source_channel": "peer_relative",
+          "event_thread_key": "sequence:IVY:7",
+          "headline": "[IVY] 情景排序变化 · IVY > FIR > GRO",
+          "summary": "Scenario ranking shifted from FIR > GRO > IVY to IVY > FIR > GRO (complete). Operating research reused identically; only valuation inputs updated.",
+          "impact_level": "high",
+          "direction": "mixed",
+          "affected_pillars": [
+            "valuation",
+            "profitability"
+          ],
+          "linked_claim_ids": [],
+          "scorecard_diff": {
+            "parent_snapshot_id": "csnp_ea410f4a0d394a97",
+            "trigger_kind": "price_update",
+            "conclusion_changed": true,
+            "ranking_changed": true,
+            "old_ranking": [
+              "FIR",
+              "GRO",
+              "IVY"
+            ],
+            "new_ranking": [
+              "IVY",
+              "FIR",
+              "GRO"
+            ],
+            "old_ranking_groups": [
+              [
+                "FIR"
+              ],
+              [
+                "GRO"
+              ],
+              [
+                "IVY"
+              ]
+            ],
+            "new_ranking_groups": [
+              [
+                "IVY"
+              ],
+              [
+                "FIR"
+              ],
+              [
+                "GRO"
+              ]
+            ],
+            "affected_symbols": [
+              "IVY"
+            ],
+            "reused_symbols": [
+              "FIR",
+              "GRO",
+              "IVY"
+            ],
+            "report_period_mismatch_notes": [],
+            "metric_changes": [],
+            "assumption_impacts": [
+              "IVY reference price move shifted 12m base total return by +87.09pp."
+            ],
+            "dual_price_decompositions": [
+              {
+                "symbol": "IVY",
+                "old_price_usd": "180",
+                "new_price_usd": "90",
+                "old_base_return_pct": "-12.91",
+                "new_facts_at_old_price_return_pct": "-12.91",
+                "new_facts_at_new_price_return_pct": "74.18",
+                "fundamental_effect_pp": "0.00",
+                "price_effect_pp": "87.09",
+                "ranking_at_old_price": [
+                  "FIR",
+                  "GRO",
+                  "IVY"
+                ],
+                "ranking_at_new_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ],
+                  [
+                    "IVY"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ]
+              },
+              {
+                "symbol": "FIR",
+                "old_price_usd": "120",
+                "new_price_usd": "120",
+                "old_base_return_pct": "30.63",
+                "new_facts_at_old_price_return_pct": "30.63",
+                "new_facts_at_new_price_return_pct": "30.63",
+                "fundamental_effect_pp": "0.00",
+                "price_effect_pp": "0.00",
+                "ranking_at_old_price": [
+                  "FIR",
+                  "GRO",
+                  "IVY"
+                ],
+                "ranking_at_new_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ],
+                  [
+                    "IVY"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ]
+              },
+              {
+                "symbol": "GRO",
+                "old_price_usd": "149",
+                "new_price_usd": "149",
+                "old_base_return_pct": "5.21",
+                "new_facts_at_old_price_return_pct": "5.21",
+                "new_facts_at_new_price_return_pct": "5.21",
+                "fundamental_effect_pp": "0.00",
+                "price_effect_pp": "0.00",
+                "ranking_at_old_price": [
+                  "FIR",
+                  "GRO",
+                  "IVY"
+                ],
+                "ranking_at_new_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ],
+                  [
+                    "IVY"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ]
+              }
+            ],
+            "explanation": "Scenario ranking shifted from FIR > GRO > IVY to IVY > FIR > GRO (complete). Operating research reused identically; only valuation inputs updated.",
+            "check_status": "checked_changed",
+            "check_error": null,
+            "last_successful_check_at": "2026-10-07"
+          },
+          "review_state": "unread",
+          "disclosed_at": "2026-10-07",
+          "has_confirmed_ledger": false,
+          "snapshot_id": "csnp_cd76dc04ffcd48e7",
+          "parent_snapshot_id": "csnp_ea410f4a0d394a97",
+          "created_at": "2026-12-12T12:56:20.752536Z",
+          "updated_at": "2026-12-12T12:56:20.752539Z",
+          "pending_proposal_count": 0
+        }
+      ],
+      "checks": {
+        "ranking": true,
+        "versions": true,
+        "deduplication": true,
+        "inbox": true,
+        "linkage": true,
+        "scope": true,
+        "headline": true
+      },
+      "post_to_read_ms": 14.496,
+      "deduplicated": false,
+      "returned_inbox_id": "inb_7008b6a8f49b418e"
+    },
+    {
+      "step": "2026-10-08",
+      "event": {
+        "as_of": "2026-10-08",
+        "canonical_event_key": "sequence:GRO:8",
+        "trigger_kind": "filing_update",
+        "updated_bundles": {
+          "GRO": {
+            "symbol": "GRO",
+            "entity_id": "fixture:GRO",
+            "company_name": "Synthetic GRO",
+            "cik": "0000000002",
+            "accession": "sequence-GRO-8",
+            "form_type": "fixture",
+            "period_end_date": "2026-09-30",
+            "period_label": "2026Q3",
+            "disclosed_at": "2026-10-08",
+            "obtained_at": "2026-10-08",
+            "valuation_model": "corp_fcf_total_return_v1",
+            "fcf_per_share_ttm_usd": "9",
+            "dividends_per_share_annual_usd": "0.75",
+            "operating_margin_pct": "19",
+            "revenue_yoy_pct": "7",
+            "content_sha256": "2479cd81eff036f92fc6633c6b0d39fecba4bf1839e0d59c4d752da213d2a0ec"
+          }
+        }
+      },
+      "expected_order": "IFG",
+      "expected_inbox": 0,
+      "expected_versions": 4,
+      "order": [
+        "IVY",
+        "FIR",
+        "GRO"
+      ],
+      "current_id": "csnp_74eca7bbe95d4d34",
+      "versions": 4,
+      "new_items": [],
+      "checks": {
+        "ranking": true,
+        "versions": true,
+        "deduplication": true,
+        "inbox": true,
+        "linkage": true,
+        "scope": true,
+        "headline": true
+      },
+      "post_to_read_ms": 13.897,
+      "deduplicated": false,
+      "returned_inbox_id": null
+    },
+    {
+      "step": "2026-10-09",
+      "event": {
+        "as_of": "2026-10-07",
+        "canonical_event_key": "sequence:IVY:7",
+        "trigger_kind": "price_update",
+        "updated_prices": {
+          "IVY": {
+            "symbol": "IVY",
+            "price_date": "2026-10-07",
+            "price_usd": "90",
+            "provider": "synthetic_fixture",
+            "status": "current_close"
+          }
+        },
+        "parent_snapshot_id": "csnp_4967c4434c3e4e8f"
+      },
+      "expected_order": "IFG",
+      "expected_inbox": 0,
+      "expected_versions": 4,
+      "order": [
+        "IVY",
+        "FIR",
+        "GRO"
+      ],
+      "current_id": "csnp_74eca7bbe95d4d34",
+      "versions": 4,
+      "new_items": [],
+      "checks": {
+        "ranking": true,
+        "versions": true,
+        "deduplication": true,
+        "inbox": true,
+        "linkage": true,
+        "scope": true,
+        "headline": true
+      },
+      "post_to_read_ms": 11.124,
+      "deduplicated": true,
+      "returned_inbox_id": "inb_7008b6a8f49b418e"
+    },
+    {
+      "step": "2026-10-12",
+      "event": {
+        "as_of": "2026-10-12",
+        "canonical_event_key": "sequence:FIR:12",
+        "trigger_kind": "filing_update",
+        "updated_bundles": {
+          "FIR": {
+            "symbol": "FIR",
+            "entity_id": "fixture:FIR",
+            "company_name": "Synthetic FIR",
+            "cik": "0000000001",
+            "accession": "sequence-FIR-12",
+            "form_type": "fixture",
+            "period_end_date": "2026-09-30",
+            "period_label": "2026Q3",
+            "disclosed_at": "2026-10-12",
+            "obtained_at": "2026-10-12",
+            "valuation_model": "corp_fcf_total_return_v1",
+            "fcf_per_share_ttm_usd": "9",
+            "dividends_per_share_annual_usd": null,
+            "operating_margin_pct": "18",
+            "revenue_yoy_pct": "7",
+            "content_sha256": "756fd23d39c8ecde7ed80c9f522177c679de511bb8b5f8c88e2a0241565dea60"
+          }
+        }
+      },
+      "expected_order": "IG",
+      "expected_inbox": 1,
+      "expected_versions": 5,
+      "order": [
+        "IVY",
+        "GRO"
+      ],
+      "current_id": "csnp_7d4b7d4fb8124fb9",
+      "versions": 5,
+      "new_items": [
+        {
+          "inbox_item_id": "inb_3429f3bb69b145a7",
+          "account_id": "account_87f7808b55d043c8b9b2c572ebf6adb8",
+          "topic_id": "topic_b3bf1f58d7f74ca19c1eab698e1c4e49",
+          "cik": "0000000001",
+          "symbol": "FIR",
+          "company_name": "Synthetic FIR",
+          "source_channel": "earnings_delta",
+          "event_thread_key": "sequence:FIR:12",
+          "accession": "sequence-FIR-12",
+          "headline": "[FIR] 仅部分可比，全组待核实 · IVY > GRO",
+          "summary": "Comparable scope changed: IVY > GRO (partial); full-group ranking requires verification. Updated FIR; reused prior bundle(s) for IVY, GRO. 1 key operating/capital metric change(s) recorded.",
+          "impact_level": "medium",
+          "direction": "neutral",
+          "affected_pillars": [
+            "valuation",
+            "profitability"
+          ],
+          "linked_claim_ids": [],
+          "scorecard_diff": {
+            "parent_snapshot_id": "csnp_74eca7bbe95d4d34",
+            "trigger_kind": "filing_update",
+            "conclusion_changed": true,
+            "ranking_changed": false,
+            "old_ranking": [
+              "IVY",
+              "FIR",
+              "GRO"
+            ],
+            "new_ranking": [
+              "IVY",
+              "GRO"
+            ],
+            "old_ranking_groups": [
+              [
+                "IVY"
+              ],
+              [
+                "FIR"
+              ],
+              [
+                "GRO"
+              ]
+            ],
+            "new_ranking_groups": [
+              [
+                "IVY"
+              ],
+              [
+                "GRO"
+              ]
+            ],
+            "affected_symbols": [
+              "FIR"
+            ],
+            "reused_symbols": [
+              "GRO",
+              "IVY"
+            ],
+            "report_period_mismatch_notes": [
+              "Reporting period mismatch across candidates: IVY=2026Q2 (2026-06-30), FIR=2026Q3 (2026-09-30), GRO=2026Q3 (2026-09-30)"
+            ],
+            "metric_changes": [
+              {
+                "symbol": "FIR",
+                "metric_name": "Annual DPS",
+                "old_value": "0.75",
+                "new_value": null,
+                "unit": "USD",
+                "source_id": null,
+                "impact_note": "Updated from 2026Q2 to 2026Q3."
+              }
+            ],
+            "assumption_impacts": [],
+            "dual_price_decompositions": [
+              {
+                "symbol": "IVY",
+                "old_price_usd": "90",
+                "new_price_usd": "90",
+                "old_base_return_pct": "74.18",
+                "new_facts_at_old_price_return_pct": "74.18",
+                "new_facts_at_new_price_return_pct": "74.18",
+                "fundamental_effect_pp": "0.00",
+                "price_effect_pp": "0.00",
+                "ranking_at_old_price": [
+                  "IVY",
+                  "GRO"
+                ],
+                "ranking_at_new_price": [
+                  "IVY",
+                  "GRO"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ]
+              },
+              {
+                "symbol": "GRO",
+                "old_price_usd": "149",
+                "new_price_usd": "149",
+                "old_base_return_pct": "5.21",
+                "new_facts_at_old_price_return_pct": "5.21",
+                "new_facts_at_new_price_return_pct": "5.21",
+                "fundamental_effect_pp": "0.00",
+                "price_effect_pp": "0.00",
+                "ranking_at_old_price": [
+                  "IVY",
+                  "GRO"
+                ],
+                "ranking_at_new_price": [
+                  "IVY",
+                  "GRO"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ]
+              },
+              {
+                "symbol": "FIR",
+                "old_price_usd": "120",
+                "new_price_usd": "120",
+                "old_base_return_pct": "30.63",
+                "new_facts_at_old_price_return_pct": null,
+                "new_facts_at_new_price_return_pct": null,
+                "fundamental_effect_pp": null,
+                "price_effect_pp": null,
+                "ranking_at_old_price": [
+                  "IVY",
+                  "GRO"
+                ],
+                "ranking_at_new_price": [
+                  "IVY",
+                  "GRO"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ]
+              }
+            ],
+            "explanation": "Comparable scope changed: IVY > GRO (partial); full-group ranking requires verification. Updated FIR; reused prior bundle(s) for IVY, GRO. 1 key operating/capital metric change(s) recorded.",
+            "check_status": "checked_changed",
+            "check_error": null,
+            "last_successful_check_at": "2026-10-12"
+          },
+          "review_state": "unread",
+          "disclosed_at": "2026-10-12",
+          "report_date": "2026-09-30",
+          "fiscal_period_key": "2026Q3",
+          "has_confirmed_ledger": false,
+          "snapshot_id": "csnp_7d4b7d4fb8124fb9",
+          "parent_snapshot_id": "csnp_74eca7bbe95d4d34",
+          "created_at": "2026-12-12T12:56:20.810445Z",
+          "updated_at": "2026-12-12T12:56:20.810447Z",
+          "pending_proposal_count": 0
+        }
+      ],
+      "checks": {
+        "ranking": true,
+        "versions": true,
+        "deduplication": true,
+        "inbox": true,
+        "linkage": true,
+        "scope": true,
+        "headline": true
+      },
+      "post_to_read_ms": 13.366,
+      "deduplicated": false,
+      "returned_inbox_id": "inb_3429f3bb69b145a7"
+    },
+    {
+      "step": "2026-10-13",
+      "event": {
+        "as_of": "2026-10-13",
+        "canonical_event_key": "sequence:FIR:13",
+        "trigger_kind": "filing_update",
+        "updated_bundles": {
+          "FIR": {
+            "symbol": "FIR",
+            "entity_id": "fixture:FIR",
+            "company_name": "Synthetic FIR",
+            "cik": "0000000001",
+            "accession": "sequence-FIR-13",
+            "form_type": "fixture",
+            "period_end_date": "2026-09-30",
+            "period_label": "2026Q3",
+            "disclosed_at": "2026-10-13",
+            "obtained_at": "2026-10-13",
+            "valuation_model": "corp_fcf_total_return_v1",
+            "fcf_per_share_ttm_usd": "9",
+            "dividends_per_share_annual_usd": "0.75",
+            "operating_margin_pct": "18",
+            "revenue_yoy_pct": "7",
+            "content_sha256": "bb618a960a1d9883a4af44b3ff68566bfc5baa8c71b02db1687a16e73f420387"
+          }
+        }
+      },
+      "expected_order": "IFG",
+      "expected_inbox": 1,
+      "expected_versions": 6,
+      "order": [
+        "IVY",
+        "FIR",
+        "GRO"
+      ],
+      "current_id": "csnp_8ca327ce23fc4735",
+      "versions": 6,
+      "new_items": [
+        {
+          "inbox_item_id": "inb_e669407544e54a74",
+          "account_id": "account_87f7808b55d043c8b9b2c572ebf6adb8",
+          "topic_id": "topic_b3bf1f58d7f74ca19c1eab698e1c4e49",
+          "cik": "0000000001",
+          "symbol": "FIR",
+          "company_name": "Synthetic FIR",
+          "source_channel": "earnings_delta",
+          "event_thread_key": "sequence:FIR:13",
+          "accession": "sequence-FIR-13",
+          "headline": "[FIR] 恢复可比 · IVY > FIR > GRO",
+          "summary": "Comparable scope changed: IVY > FIR > GRO (complete). Updated FIR; reused prior bundle(s) for IVY, GRO. 1 key operating/capital metric change(s) recorded.",
+          "impact_level": "medium",
+          "direction": "neutral",
+          "affected_pillars": [
+            "valuation",
+            "profitability"
+          ],
+          "linked_claim_ids": [],
+          "scorecard_diff": {
+            "parent_snapshot_id": "csnp_7d4b7d4fb8124fb9",
+            "trigger_kind": "filing_update",
+            "conclusion_changed": true,
+            "ranking_changed": false,
+            "old_ranking": [
+              "IVY",
+              "GRO"
+            ],
+            "new_ranking": [
+              "IVY",
+              "FIR",
+              "GRO"
+            ],
+            "old_ranking_groups": [
+              [
+                "IVY"
+              ],
+              [
+                "GRO"
+              ]
+            ],
+            "new_ranking_groups": [
+              [
+                "IVY"
+              ],
+              [
+                "FIR"
+              ],
+              [
+                "GRO"
+              ]
+            ],
+            "affected_symbols": [
+              "FIR"
+            ],
+            "reused_symbols": [
+              "GRO",
+              "IVY"
+            ],
+            "report_period_mismatch_notes": [
+              "Reporting period mismatch across candidates: IVY=2026Q2 (2026-06-30), GRO=2026Q3 (2026-09-30), FIR=2026Q3 (2026-09-30)"
+            ],
+            "metric_changes": [
+              {
+                "symbol": "FIR",
+                "metric_name": "Annual DPS",
+                "old_value": null,
+                "new_value": "0.75",
+                "unit": "USD",
+                "source_id": null,
+                "impact_note": "Updated from 2026Q3 to 2026Q3."
+              }
+            ],
+            "assumption_impacts": [],
+            "dual_price_decompositions": [
+              {
+                "symbol": "IVY",
+                "old_price_usd": "90",
+                "new_price_usd": "90",
+                "old_base_return_pct": "74.18",
+                "new_facts_at_old_price_return_pct": "74.18",
+                "new_facts_at_new_price_return_pct": "74.18",
+                "fundamental_effect_pp": "0.00",
+                "price_effect_pp": "0.00",
+                "ranking_at_old_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_at_new_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ]
+              },
+              {
+                "symbol": "FIR",
+                "old_price_usd": "120",
+                "new_price_usd": "120",
+                "old_base_return_pct": null,
+                "new_facts_at_old_price_return_pct": "30.63",
+                "new_facts_at_new_price_return_pct": "30.63",
+                "fundamental_effect_pp": null,
+                "price_effect_pp": "0.00",
+                "ranking_at_old_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_at_new_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ]
+              },
+              {
+                "symbol": "GRO",
+                "old_price_usd": "149",
+                "new_price_usd": "149",
+                "old_base_return_pct": "5.21",
+                "new_facts_at_old_price_return_pct": "5.21",
+                "new_facts_at_new_price_return_pct": "5.21",
+                "fundamental_effect_pp": "0.00",
+                "price_effect_pp": "0.00",
+                "ranking_at_old_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_at_new_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ]
+              }
+            ],
+            "explanation": "Comparable scope changed: IVY > FIR > GRO (complete). Updated FIR; reused prior bundle(s) for IVY, GRO. 1 key operating/capital metric change(s) recorded.",
+            "check_status": "checked_changed",
+            "check_error": null,
+            "last_successful_check_at": "2026-10-13"
+          },
+          "review_state": "unread",
+          "disclosed_at": "2026-10-13",
+          "report_date": "2026-09-30",
+          "fiscal_period_key": "2026Q3",
+          "has_confirmed_ledger": false,
+          "snapshot_id": "csnp_8ca327ce23fc4735",
+          "parent_snapshot_id": "csnp_7d4b7d4fb8124fb9",
+          "created_at": "2026-12-12T12:56:20.832598Z",
+          "updated_at": "2026-12-12T12:56:20.832600Z",
+          "pending_proposal_count": 0
+        }
+      ],
+      "checks": {
+        "ranking": true,
+        "versions": true,
+        "deduplication": true,
+        "inbox": true,
+        "linkage": true,
+        "scope": true,
+        "headline": true
+      },
+      "post_to_read_ms": 15.87,
+      "deduplicated": false,
+      "returned_inbox_id": "inb_e669407544e54a74"
+    },
+    {
+      "step": "2026-10-14",
+      "event": {
+        "as_of": "2026-10-14",
+        "canonical_event_key": "sequence:GRO:14",
+        "trigger_kind": "price_update",
+        "updated_prices": {
+          "GRO": {
+            "symbol": "GRO",
+            "price_date": "2026-10-14",
+            "price_usd": "148",
+            "provider": "synthetic_fixture",
+            "status": "current_close"
+          }
+        }
+      },
+      "expected_order": "IFG",
+      "expected_inbox": 0,
+      "expected_versions": 7,
+      "order": [
+        "IVY",
+        "FIR",
+        "GRO"
+      ],
+      "current_id": "csnp_86639d81eeb346b5",
+      "versions": 7,
+      "new_items": [],
+      "checks": {
+        "ranking": true,
+        "versions": true,
+        "deduplication": true,
+        "inbox": true,
+        "linkage": true,
+        "scope": true,
+        "headline": true
+      },
+      "post_to_read_ms": 14.781,
+      "deduplicated": false,
+      "returned_inbox_id": null
+    },
+    {
+      "step": "2026-10-15",
+      "event": {
+        "as_of": "2026-10-15",
+        "canonical_event_key": "sequence:GRO:15",
+        "trigger_kind": "price_update",
+        "updated_prices": {
+          "GRO": {
+            "symbol": "GRO",
+            "price_date": "2026-10-15",
+            "price_usd": "80",
+            "provider": "synthetic_fixture",
+            "status": "current_close"
+          }
+        }
+      },
+      "expected_order": "GIF",
+      "expected_inbox": 1,
+      "expected_versions": 8,
+      "order": [
+        "GRO",
+        "IVY",
+        "FIR"
+      ],
+      "current_id": "csnp_81096ad264554047",
+      "versions": 8,
+      "new_items": [
+        {
+          "inbox_item_id": "inb_eab5d209f5d94d08",
+          "account_id": "account_87f7808b55d043c8b9b2c572ebf6adb8",
+          "topic_id": "topic_b3bf1f58d7f74ca19c1eab698e1c4e49",
+          "cik": "0000000002",
+          "symbol": "GRO",
+          "company_name": "Synthetic GRO",
+          "source_channel": "peer_relative",
+          "event_thread_key": "sequence:GRO:15",
+          "headline": "[GRO] 情景排序变化 · GRO > IVY > FIR",
+          "summary": "Scenario ranking shifted from IVY > FIR > GRO to GRO > IVY > FIR (complete). Operating research reused identically; only valuation inputs updated.",
+          "impact_level": "high",
+          "direction": "mixed",
+          "affected_pillars": [
+            "valuation",
+            "profitability"
+          ],
+          "linked_claim_ids": [],
+          "scorecard_diff": {
+            "parent_snapshot_id": "csnp_86639d81eeb346b5",
+            "trigger_kind": "price_update",
+            "conclusion_changed": true,
+            "ranking_changed": true,
+            "old_ranking": [
+              "IVY",
+              "FIR",
+              "GRO"
+            ],
+            "new_ranking": [
+              "GRO",
+              "IVY",
+              "FIR"
+            ],
+            "old_ranking_groups": [
+              [
+                "IVY"
+              ],
+              [
+                "FIR"
+              ],
+              [
+                "GRO"
+              ]
+            ],
+            "new_ranking_groups": [
+              [
+                "GRO"
+              ],
+              [
+                "IVY"
+              ],
+              [
+                "FIR"
+              ]
+            ],
+            "affected_symbols": [
+              "GRO"
+            ],
+            "reused_symbols": [
+              "FIR",
+              "GRO",
+              "IVY"
+            ],
+            "report_period_mismatch_notes": [
+              "Reporting period mismatch across candidates: IVY=2026Q2 (2026-06-30), FIR=2026Q3 (2026-09-30), GRO=2026Q3 (2026-09-30)"
+            ],
+            "metric_changes": [],
+            "assumption_impacts": [
+              "GRO reference price move shifted 12m base total return by +90.03pp."
+            ],
+            "dual_price_decompositions": [
+              {
+                "symbol": "GRO",
+                "old_price_usd": "148",
+                "new_price_usd": "80",
+                "old_base_return_pct": "5.92",
+                "new_facts_at_old_price_return_pct": "5.92",
+                "new_facts_at_new_price_return_pct": "95.95",
+                "fundamental_effect_pp": "0.00",
+                "price_effect_pp": "90.03",
+                "ranking_at_old_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_at_new_price": [
+                  "GRO",
+                  "IVY",
+                  "FIR"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "GRO"
+                  ],
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ]
+                ]
+              },
+              {
+                "symbol": "IVY",
+                "old_price_usd": "90",
+                "new_price_usd": "90",
+                "old_base_return_pct": "74.18",
+                "new_facts_at_old_price_return_pct": "74.18",
+                "new_facts_at_new_price_return_pct": "74.18",
+                "fundamental_effect_pp": "0.00",
+                "price_effect_pp": "0.00",
+                "ranking_at_old_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_at_new_price": [
+                  "GRO",
+                  "IVY",
+                  "FIR"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "GRO"
+                  ],
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ]
+                ]
+              },
+              {
+                "symbol": "FIR",
+                "old_price_usd": "120",
+                "new_price_usd": "120",
+                "old_base_return_pct": "30.63",
+                "new_facts_at_old_price_return_pct": "30.63",
+                "new_facts_at_new_price_return_pct": "30.63",
+                "fundamental_effect_pp": "0.00",
+                "price_effect_pp": "0.00",
+                "ranking_at_old_price": [
+                  "IVY",
+                  "FIR",
+                  "GRO"
+                ],
+                "ranking_at_new_price": [
+                  "GRO",
+                  "IVY",
+                  "FIR"
+                ],
+                "ranking_groups_at_old_price": [
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ],
+                  [
+                    "GRO"
+                  ]
+                ],
+                "ranking_groups_at_new_price": [
+                  [
+                    "GRO"
+                  ],
+                  [
+                    "IVY"
+                  ],
+                  [
+                    "FIR"
+                  ]
+                ]
+              }
+            ],
+            "explanation": "Scenario ranking shifted from IVY > FIR > GRO to GRO > IVY > FIR (complete). Operating research reused identically; only valuation inputs updated.",
+            "check_status": "checked_changed",
+            "check_error": null,
+            "last_successful_check_at": "2026-10-15"
+          },
+          "review_state": "unread",
+          "disclosed_at": "2026-10-15",
+          "has_confirmed_ledger": false,
+          "snapshot_id": "csnp_81096ad264554047",
+          "parent_snapshot_id": "csnp_86639d81eeb346b5",
+          "created_at": "2026-12-12T12:56:20.878684Z",
+          "updated_at": "2026-12-12T12:56:20.878685Z",
+          "pending_proposal_count": 0
+        }
+      ],
+      "checks": {
+        "ranking": true,
+        "versions": true,
+        "deduplication": true,
+        "inbox": true,
+        "linkage": true,
+        "scope": true,
+        "headline": true
+      },
+      "post_to_read_ms": 15.325,
+      "deduplicated": false,
+      "returned_inbox_id": "inb_eab5d209f5d94d08"
+    }
+  ]
+}

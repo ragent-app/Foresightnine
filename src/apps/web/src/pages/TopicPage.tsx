@@ -1491,6 +1491,8 @@ export function TopicPage() {
                   <ContinuousComparisonView
                     topicId={topicId}
                     history={continuousQuery.data}
+                    sourceTitles={new Map([...sources].map(([id, source]) => [id, source.title]))}
+                    onOpenEvidence={handleInspectSource}
                     selectedSnapshotId={selectedSnapshotId}
                     onSelectSnapshot={handleSelectSnapshot}
                   />
