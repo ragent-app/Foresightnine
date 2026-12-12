@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { useLaunchContinuousTopic } from "../api/continuous";
 import { useCreateResearch } from "../api/queries";
 import { ChartNoAxesColumn, ChevronDown, ChevronRight, FileSearch } from "lucide-react";
-import { readDraft, saveDraft, freshDraft, type HomeDraft } from "./research/homeDraft";
+import { hasResearchDraft, readDraft, saveDraft, freshDraft, type HomeDraft } from "./research/homeDraft";
 import { researchRange, tickerCodes, validateRange } from "./research/range";
 import { RecentResearch } from "./research/RecentResearch";
 import { useSession } from "../auth/session";
@@ -29,10 +29,10 @@ export function HomePage() {
   const navigate = useNavigate();
   const create = useCreateResearch();
   const launchCompare = useLaunchContinuousTopic();
-  const { setPanelOpen } = useLayout();
+  const { setPanelOpen, homeAction, startFresh } = useLayout();
   const composerRef = useRef<ComposerHandle>(null);
   const session = useSession();
-  const [draft, setDraft] = useState(readDraft);
+  const [draft, setDraft] = useState(startFresh ? freshDraft : readDraft);
   const { question, topic, options, staged, entry, autoTrack, prices } = draft;
   const [entryError, setEntryError] = useState<string | null>(null);
   const [panel, setPanel] = useState<HomePanel>(null);
@@ -62,10 +62,25 @@ export function HomePage() {
 
   const [clearOpen, setClearOpen] = useState(false);
   const { standard, detected, comparison, horizonMonths, selected, explicitMonths } = researchRange(draft);
-  const hasDraft = Boolean(question || tokens.length || comparison || !standard || entry === "compare");
+  const hasDraft = hasResearchDraft(draft);
   const canSubmit = Boolean(question.trim() || staged.length || (comparison && selected.length));
   // Keep the form locked while the lazily loaded topic route opens after a successful request.
   const busy = create.isPending || launchCompare.isPending || create.isSuccess || launchCompare.isSuccess;
+  const requestNew = () => {
+    if (busy) return;
+    if (hasDraft) setClearOpen(true);
+    else composerRef.current?.focus();
+  };
+  useEffect(() => {
+    if (!homeAction) return;
+    homeAction.current = requestNew;
+    return () => { homeAction.current = null; };
+  });
+  useEffect(() => {
+    if (!startFresh) return;
+    navigate("/research", { replace: true });
+    composerRef.current?.focus();
+  }, [startFresh, navigate]);
   const finish = (result: { topic: { topic_id: string } }) => {
     saveDraft(null);
     navigate('/research/' + encodeURIComponent(result.topic.topic_id));
@@ -102,9 +117,7 @@ export function HomePage() {
 
   return (
     <>
-      <Toolbar scrolled={false} showNew={hasDraft} onNew={() => {
-        if (!busy) setClearOpen(true);
-      }} />
+      <Toolbar scrolled={false} showNew={hasDraft} onNew={requestNew} />
       <NetworkBanner />
       <div className="scroll" data-page="HomePage">
         <div className={hasDraft ? "home writing" : "home"}>
@@ -167,7 +180,8 @@ export function HomePage() {
       </div>
       {clearOpen ? <ConfirmDialog title="清空草稿？" description="问题、已选资料和本次研究设置都会清空。"
         onCancel={() => setClearOpen(false)} actions={[{ key: "clear", label: "清空草稿", tone: "danger", onSelect: () => {
-          patch(freshDraft()); setClearOpen(false);
+          patch(freshDraft()); setClearOpen(false); setPanel(null);
+          requestAnimationFrame(() => composerRef.current?.focus());
         } }]} /> : null}
       {panel?.kind === "range" ? <RangeEditor draft={draft} onClose={() => setPanel(null)}
         onApply={changes => { patch(changes); setPanel(null); }} /> : null}

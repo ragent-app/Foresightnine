@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MEDIA } from "../../ui/media";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTION_KIND_META, OrgGraphPanel, STAGE_LABELS } from "./OrgGraphPanel";
@@ -24,7 +25,7 @@ function mockViewport({
       matches:
         query === "(min-width: 600px)"
           ? tablet
-          : query === "(min-width: 1280px)"
+          : query === MEDIA.inspector
             ? inspector
             : query === "(prefers-reduced-motion: reduce)"
               ? reducedMotion

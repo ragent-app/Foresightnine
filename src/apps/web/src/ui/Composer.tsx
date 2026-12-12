@@ -53,6 +53,10 @@ function resizeInput(element: HTMLTextAreaElement) {
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(props, ref) {
   const { variant, value, onChange, onSubmit, onOpenSettings, label, placeholder, submitLabel, disabled, busy, canSubmit, tokens = [], error, onAddSources, addDisabled, onDropFiles, onStop, stopping = false } = props;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const contextRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (error && contextRef.current) contextRef.current.scrollTop = 0;
+  }, [error]);
   const [dragging, setDragging] = useState(false);
   const touchKeyboard = useMedia("(pointer: coarse) and (hover: none)");
   const acceptsDrop = Boolean(onDropFiles) && !addDisabled;
@@ -141,7 +145,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       {...dropHandlers}
     >
       {tokens.length || props.children || error ? (
-        <div className="composer-context">
+        <div className="composer-context" ref={contextRef}>
           {error ? <div className="error" role="alert">{error}</div> : null}
           {tokens.length > 0 ? (
             <div className="tokens">

@@ -1,5 +1,6 @@
 import { extent, MetricBar, plottingValue } from "../ui/MetricBar";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useMedia } from "../ui/media";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLaunchContinuousTopic } from "../api/continuous";
 import {
@@ -159,13 +160,7 @@ export function ComparePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const groupedRows = useMemo(() => {
-    const groups: Array<{ group: MetricRowSpec["group"]; rows: MetricRowSpec[] }> = [];
-    for (const g of ["scale", "growth", "profit", "cash", "valuation"] as const) {
-      groups.push({ group: g, rows: METRIC_ROWS.filter((r) => r.group === g) });
-    }
-    return groups;
-  }, []);
+
 
   function runCompare(nextPrimary = primary, nextSymbols = symbols, nextExclude = excludeNonComparable) {
     const clean = Array.from(new Set([nextPrimary, ...nextSymbols].map((s) => s.trim().toUpperCase()).filter(Boolean)));
@@ -448,76 +443,7 @@ export function ComparePage() {
           ) : null}
 
           <PeerChart matrix={matrix} />
-          <section className="peer-table-wrap" tabIndex={0} aria-label="同业指标比较，可横向滚动">
-            <table className="peer-table">
-              <thead>
-                <tr>
-                  <th scope="col" className="peer-col-metric">指标 / 口径</th>
-                  {matrix.companies.map((c) => (
-                    <th key={c.symbol} className={c.symbol === matrix.primary_symbol ? "peer-col-primary" : ""}>
-                      <div className="peer-th-sym">
-                        <span>{c.symbol}</span>
-                        <span className={QUALITY_BADGE[c.quality_light].cls}>
-                          {QUALITY_BADGE[c.quality_light].label}
-                        </span>
-                      </div>
-                      <div className="peer-th-sub">
-                        {c.fiscal_period_label || c.period_basis} · {c.accounting_standard}/{c.currency}
-                      </div>
-                      <div className="peer-th-sub">
-                        {c.price_usd ? `$${c.price_usd} (${c.price_as_of_date ?? ""})` : "无行情"}
-                      </div>
-                    </th>
-                  ))}
-                  <th className="peer-col-median">同业中位数</th>
-                </tr>
-              </thead>
-              <tbody>
-                {groupedRows.map(({ group, rows }) => (
-                  <Fragment key={group}>
-                    <tr className="peer-group-row">
-                      <td colSpan={matrix.companies.length + 2}><span>{GROUP_TITLES[group]}</span></td>
-                    </tr>
-                    {rows.map((spec) => {
-                      const kStr = String(spec.key);
-                      const medVal = matrix.peer_medians[kStr];
-                      return (
-                        <tr key={kStr}>
-                          <td className="peer-col-metric">{spec.label}</td>
-                          {matrix.companies.map((c) => {
-                            const rawVal = c[spec.key];
-                            const rk = c.ranks[kStr];
-                            const vsMed = c.vs_median[kStr];
-                            return (
-                              <td
-                                key={`${c.symbol}-${kStr}`}
-                                className={c.symbol === matrix.primary_symbol ? "peer-col-primary" : ""}
-                              >
-                                <div className="peer-cell-val">{formatMetricCell(rawVal, spec.unit)}</div>
-                                {rk !== undefined ? (
-                                  <div className="peer-cell-meta">
-                                    #{rk} {vsMed ? `(${vsMed})` : ""}
-                                  </div>
-                                ) : null}
-                              </td>
-                            );
-                          })}
-                          <td className="peer-col-median">
-                            {formatMetricCell(medVal, spec.unit)}
-                            {matrix.peer_metric_sample_counts?.[kStr] !== undefined ? (
-                              <div className="peer-cell-meta">
-                                {matrix.peer_metric_sample_counts[kStr]} 个有效样本
-                              </div>
-                            ) : null}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </section>
+          <ComparisonTable key={matrix.comparison_id} matrix={matrix} />
           {matrix.reverse_dcf_assumptions ? <p className="peer-footnote">{matrix.reverse_dcf_assumptions}</p> : null}
           <details className="peer-follow"><summary>持续研究、监控与 AI 简评</summary>
             <p className="meta">持续研究和 AI 简评可能产生额外用量。开启追踪后会监控披露与价格变化。</p>
@@ -589,4 +515,138 @@ export function ComparePage() {
       ) : compareMutation.isError ? <p className="inline-error" role="alert">对比失败，请检查公司代码后重试。</p> : null}
     </div>
   );
+}
+
+const groupedRows = (Object.keys(GROUP_TITLES) as MetricRowSpec["group"][]).map(group => ({
+  group, rows: METRIC_ROWS.filter(row => row.group === group),
+}));
+
+function CompanyHeading({ c }: { c: PeerCompanyMetrics }) {
+  return <>
+    <div className="peer-th-sym">
+      <span>{c.symbol}</span>
+      <span className={QUALITY_BADGE[c.quality_light].cls}>
+        {QUALITY_BADGE[c.quality_light].label}
+      </span>
+    </div>
+    <div className="peer-th-sub">
+      {c.fiscal_period_label || c.period_basis} · {c.accounting_standard}/{c.currency}
+    </div>
+    <div className="peer-th-sub">
+      {c.price_usd ? `$${c.price_usd} (${c.price_as_of_date ?? ""})` : "无行情"}
+    </div>
+  </>;
+}
+
+function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
+  const narrow = useMedia("(max-width: 759px)");
+  const [full, setFull] = useState(false);
+  const primary = matrix.companies.find(c => c.symbol === matrix.primary_symbol);
+  const others = matrix.companies.filter(c => c !== primary);
+  const [symbol, setSymbol] = useState(others[0]?.symbol ?? "");
+  const peer = others.find(c => c.symbol === symbol);
+  const wrap = useRef<HTMLElement>(null);
+  const [position, setPosition] = useState(0);
+  const updatePosition = () => {
+    const node = wrap.current;
+    const col = node?.querySelector("th:nth-child(2)");
+    if (node && col) setPosition(Math.round(node.scrollLeft / col.getBoundingClientRect().width));
+  };
+  return <>
+    {narrow && primary ? <div className="peer-view" role="group" aria-label="比较视图">
+      <button type="button" aria-pressed={!full} onClick={() => setFull(false)}>双列对比</button>
+      <button type="button" aria-pressed={full} onClick={() => { setPosition(0); setFull(true); }}>完整矩阵</button>
+    </div> : null}
+    <p className="peer-footnote">— 表示缺少数据或不适用。{matrix.companies.map(c =>
+      c.quality_notes?.length ? <span key={c.symbol}> {c.symbol} · {c.quality_notes.join("、")}</span> : null)}</p>
+    {narrow && primary && !full ? <section className="peer-pair" aria-label="双列对比">
+      <div className="pair-head">
+        <div><strong>主公司</strong><CompanyHeading c={primary} /></div>
+        <div>
+          <select aria-label="选择对照" value={symbol} onChange={event => setSymbol(event.target.value)}>
+            {others.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol} · {c.fiscal_period_label || c.period_basis}</option>)}
+            <option value="">同业中位数</option>
+          </select>
+          {peer ? <CompanyHeading c={peer} /> : <small>按各指标有效样本计算</small>}
+        </div>
+      </div>
+      {groupedRows.map(({group, rows}) => <section key={group}>
+        <h3>{GROUP_TITLES[group]}</h3>
+        <dl>{rows.map(({key, unit, label}) => <div key={key}>
+          <dt>{label}</dt>
+          {[primary, peer].map(company => {
+            const rank = company?.ranks[key];
+            const delta = company?.vs_median[key];
+            const count = matrix.peer_metric_sample_counts?.[key];
+            return <dd key={company?.symbol ?? "median"}>
+              <span className="sr-only">{company?.symbol ?? "同业中位数"}</span>
+              {formatMetricCell(company ? company[key] : matrix.peer_medians[key], unit)}
+              {rank !== undefined ? <small>#{rank} {delta}</small> : !company && count !== undefined ? <small>{count} 个有效样本</small> : null}
+            </dd>;
+          })}
+        </div>)}</dl>
+      </section>)}
+    </section> : <>
+      {narrow && <div className="matrix-location">左右滑动 · {matrix.companies[position]?.symbol ?? "同业中位数"}　{position + 1} / {matrix.companies.length + 1}</div>}
+      <section ref={wrap} onScroll={updatePosition} className="peer-table-wrap" tabIndex={0} aria-label="同业指标比较，可横向滚动">
+        <table className="peer-table">
+          <thead>
+            <tr>
+              <th scope="col" className="peer-col-metric">指标 / 口径</th>
+              {matrix.companies.map((c) => (
+                <th scope="col" key={c.symbol} className={c.symbol === matrix.primary_symbol ? "peer-col-primary" : ""}>
+                  <CompanyHeading c={c} />
+                </th>
+              ))}
+              <th className="peer-col-median">同业中位数</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groupedRows.map(({ group, rows }) => (
+              <Fragment key={group}>
+                <tr className="peer-group-row">
+                  <td colSpan={matrix.companies.length + 2}><span>{GROUP_TITLES[group]}</span></td>
+                </tr>
+                {rows.map((spec) => {
+                  const kStr = String(spec.key);
+                  const medVal = matrix.peer_medians[kStr];
+                  return (
+                    <tr key={kStr}>
+                      <td className="peer-col-metric">{spec.label}</td>
+                      {matrix.companies.map((c) => {
+                        const rawVal = c[spec.key];
+                        const rk = c.ranks[kStr];
+                        const vsMed = c.vs_median[kStr];
+                        return (
+                          <td
+                            key={`${c.symbol}-${kStr}`}
+                            className={c.symbol === matrix.primary_symbol ? "peer-col-primary" : ""}
+                          >
+                            <div className="peer-cell-val">{formatMetricCell(rawVal, spec.unit)}</div>
+                            {rk !== undefined ? (
+                              <div className="peer-cell-meta">
+                                #{rk} {vsMed ? `(${vsMed})` : ""}
+                              </div>
+                            ) : null}
+                          </td>
+                        );
+                      })}
+                      <td className="peer-col-median">
+                        {formatMetricCell(medVal, spec.unit)}
+                        {matrix.peer_metric_sample_counts?.[kStr] !== undefined ? (
+                          <div className="peer-cell-meta">
+                            {matrix.peer_metric_sample_counts[kStr]} 个有效样本
+                          </div>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </>}
+  </>;
 }

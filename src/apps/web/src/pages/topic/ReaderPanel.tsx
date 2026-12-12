@@ -31,11 +31,13 @@ export function ReaderPanel({
   sourceId,
   range,
   locBadge,
+  onBack,
   onClose,
 }: {
   sourceId: string;
   range: Range | null;
   locBadge?: string | null;
+  onBack?: (() => void) | undefined;
   onClose: () => void;
 }) {
   const view = useTopicView();
@@ -154,7 +156,8 @@ export function ReaderPanel({
     <Panel
       title={resolvedTitle}
       onClose={onClose}
-      detents
+      bodyClassName="source-reader"
+      tabs={onBack ? <button type="button" className="back-link reader-back" onClick={onBack}>返回计算</button> : undefined}
       footerClassName="split"
       footer={
         <div className="actions-row">

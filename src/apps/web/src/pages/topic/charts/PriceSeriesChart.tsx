@@ -82,10 +82,11 @@ const PriceSeriesChart = forwardRef<ChartCanvasHandle, PriceSeriesChartProps>(fu
   themeRef.current = theme;
   const onSelectRef = useRef(onSelectProvenance);
   onSelectRef.current = onSelectProvenance;
+  const [touchPoint, setTouchPoint] = useState<ResearchV2.ChartProvenance | null>(null);
   const [readout, setReadout] = useState<HoverReadout | null>(null);
 
-  const seriesList = chart.series ?? [];
-  const axesList = chart.axes ?? [];
+  const seriesList = useMemo(() => chart.series ?? [], [chart.series]);
+  const axesList = useMemo(() => chart.axes ?? [], [chart.axes]);
 
   const prepared = useMemo(() => {
     const allDates = seriesList.every((s) => s.points.every((p) => parseIsoDay(p.x) !== null));
@@ -258,12 +259,16 @@ const PriceSeriesChart = forwardRef<ChartCanvasHandle, PriceSeriesChartProps>(fu
 
     api.timeScale().fitContent();
 
+    const touch = window.matchMedia?.("(pointer: coarse)")?.matches;
+    setTouchPoint(null);
+    setReadout(null);
     const handleCrosshair = (param: { time?: Time }) => {
       const key = timeKey(param.time);
       if (!key) {
-        setReadout(null);
+        if (!touch) setReadout(null);
         return;
       }
+      if (touch) setTouchPoint(null);
       const items: HoverReadoutItem[] = [];
       let labelX = prepared.labelByTime.get(key) ?? key;
       for (const entry of seriesEntries) {
@@ -280,6 +285,12 @@ const PriceSeriesChart = forwardRef<ChartCanvasHandle, PriceSeriesChartProps>(fu
       setReadout(items.length > 0 ? { x: labelX, items } : null);
     };
 
+    function inspect(hit: {time: Time; point: ResearchV2.ChartPoint}) {
+      if (!touch) return onSelectRef.current(hit.point.provenance);
+      handleCrosshair({time: hit.time});
+      setTouchPoint(hit.point.provenance);
+    }
+
     const handleClick = (param: { time?: Time; logical?: number; hoveredInfo?: { series?: ISeriesApi<SeriesType, Time> } }) => {
       const key = timeKey(param.time);
       const hoveredSeries = param.hoveredInfo?.series;
@@ -292,7 +303,7 @@ const PriceSeriesChart = forwardRef<ChartCanvasHandle, PriceSeriesChartProps>(fu
               ? entry.ordered[Math.max(0, Math.min(entry.ordered.length - 1, Math.round(param.logical)))]
               : undefined;
           if (hit) {
-            onSelectRef.current(hit.point.provenance);
+            inspect(hit);
             return;
           }
         }
@@ -300,7 +311,7 @@ const PriceSeriesChart = forwardRef<ChartCanvasHandle, PriceSeriesChartProps>(fu
       for (const entry of seriesEntries) {
         const hit = key ? entry.byTime.get(key) : undefined;
         if (hit) {
-          onSelectRef.current(hit.point.provenance);
+          inspect(hit);
           return;
         }
       }
@@ -376,6 +387,7 @@ const PriceSeriesChart = forwardRef<ChartCanvasHandle, PriceSeriesChartProps>(fu
         className={`chart-canvas chart-price-canvas${size === "modal" ? " is-modal" : ""}`}
         data-chart-engine="lightweight-charts"
       />
+      {touchPoint ? <button type="button" className="link chart-src-btn touch-source" onClick={() => onSelectProvenance(touchPoint)}>查看该点原文</button> : null}
       <div className="chart-tv-attr">
         <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" className="meta">
           Charts by TradingView

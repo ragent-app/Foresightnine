@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Icon } from "./icons";
 
 export interface SegmentOption<T extends string> {
@@ -43,10 +43,18 @@ export function Disclosure({ summary, children, defaultOpen }: { summary: string
 }
 
 export function Token({ label, onRemove, removeLabel }: { label: string; onRemove: () => void; removeLabel: string }) {
+  const [expanded, setExpanded] = useState(false);
   return (
     <span className="token">
-      <span title={label}>{label}</span>
-      <button type="button" onClick={onRemove} aria-label={removeLabel}>
+      {label.length > 14 ? <button type="button" className="token-title" aria-expanded={expanded} title={label}
+        onClick={() => setExpanded(!expanded)}>{label}</button> : <span title={label}>{label}</span>}
+      <button type="button" onClick={event => {
+        const token = event.currentTarget.parentElement;
+        const sibling = token?.nextElementSibling ?? token?.previousElementSibling;
+        const target = sibling?.querySelector<HTMLButtonElement>("button:last-child") ?? token?.closest(".composer")?.querySelector("textarea");
+        onRemove();
+        target?.focus();
+      }} aria-label={removeLabel}>
         <Icon name="close" size={12} />
       </button>
     </span>

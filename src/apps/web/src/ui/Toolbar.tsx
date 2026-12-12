@@ -9,7 +9,7 @@ import { useLayout } from "./AppLayout";
  * The expand-sidebar and new-research buttons only show while the sidebar is collapsed or a drawer.
  */
 export function Toolbar({ title, scrolled, children, onNew, showNew = true, detail }: { onNew?: () => void; showNew?: boolean; detail?: boolean; title?: string; scrolled: boolean; children?: ReactNode }) {
-  const { toggleSide } = useLayout();
+  const { toggleSide, requestNew, temporaryCollapse } = useLayout();
   const navigate = useNavigate();
   const location = useLocation();
   return (
@@ -20,11 +20,11 @@ export function Toolbar({ title, scrolled, children, onNew, showNew = true, deta
           else navigate("/research");
         }}><ArrowLeft size={22} /></button>
       ) : null}
-      <button type="button" className={detail ? "icon-btn when-collapsed detail-side" : "icon-btn when-collapsed"} onClick={toggleSide} aria-label="展开侧栏" title="研究历史">
+      {!temporaryCollapse && <button type="button" className={detail ? "icon-btn when-collapsed detail-side" : "icon-btn when-collapsed"} onClick={toggleSide} aria-label="展开侧栏" title="研究历史">
         <Menu size={21} />
-      </button>
+      </button>}
       <div className="tb-title" aria-hidden={!scrolled}>{title ?? ""}</div>
-      {!detail && showNew ? <button type="button" className="icon-btn when-collapsed" onClick={onNew ?? (() => navigate("/research"))} aria-label="新研究" title="新研究">
+      {!detail && showNew ? <button type="button" className="icon-btn when-collapsed" onClick={onNew ?? requestNew} aria-label="新研究" title="新研究">
         <SquarePen size={20} />
       </button> : null}
       {children}

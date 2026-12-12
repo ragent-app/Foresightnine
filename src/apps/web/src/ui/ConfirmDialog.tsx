@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 export interface ConfirmAction {
   key: string;
@@ -21,11 +21,23 @@ export function ConfirmDialog({ title, description, actions, onCancel, error }: 
   onCancel: () => void;
   error?: ReactNode;
 }) {
+  const previous = useRef<HTMLElement | null>(null);
+  const canceled = useRef(false);
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onCancel(); }}>
+    <Dialog.Root open onOpenChange={(open) => {
+      if (!open) { canceled.current = true; onCancel(); }
+    }}>
       <Dialog.Portal>
         <div className="scrim" aria-hidden="true" />
-        <Dialog.Content className="confirm glass" role="alertdialog" {...(description ? {} : { "aria-describedby": undefined })}>
+        <Dialog.Content className="confirm glass" role="alertdialog"
+          onOpenAutoFocus={() => {
+            if (document.activeElement instanceof HTMLElement) previous.current = document.activeElement;
+          }}
+          onCloseAutoFocus={event => {
+            if (!canceled.current || !previous.current?.isConnected) return;
+            event.preventDefault();
+            previous.current.focus({preventScroll:true});
+          }} {...(description ? {} : { "aria-describedby": undefined })}>
           <Dialog.Title asChild><h2>{title}</h2></Dialog.Title>
           {description ? <Dialog.Description asChild><p>{description}</p></Dialog.Description> : null}
           {error ? <p className="inline-error" role="alert">{error}</p> : null}

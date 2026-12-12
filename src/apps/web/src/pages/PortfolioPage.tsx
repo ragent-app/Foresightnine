@@ -1,6 +1,8 @@
 import { MetricBar } from "../ui/MetricBar";
 import { localInputToIso } from "./research/options";
 import { formatDateTimeWithOffset } from "../lib/format";
+import { useBlocker } from "react-router-dom";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useState } from "react";
 import {
   usePortfolio,
@@ -55,7 +57,15 @@ function newDraftRow(partial: Partial<DraftRow> = {}): DraftRow {
   };
 }
 
-export function PortfolioPage() {
+function LeaveEditor({ saving }: { saving: boolean }) {
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname);
+  if (blocker.state !== "blocked") return null;
+  return <ConfirmDialog title={saving ? "组合正在保存" : "放弃未保存的修改？"}
+    description={saving ? "请等待保存完成，再离开我的资产。" : "离开后会丢失本次名单和仓位修改。"}
+    onCancel={blocker.reset} actions={saving ? [] : [{key: "leave", label: "放弃修改", tone: "danger", onSelect: blocker.proceed}]} />;
+}
+
+export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: boolean }) {
   const [mode, setMode] = useState<PortfolioMode>("real");
   const [asOfInput, setAsOfInput] = useState("");
   const [appliedAsOf, setAppliedAsOf] = useState<string | null>(null);
@@ -72,7 +82,9 @@ export function PortfolioPage() {
 
   const [editing, setEditing] = useState(false);
   const [editVersion, setEditVersion] = useState<number | null>(null);
+  const [removed, setRemoved] = useState<{row: DraftRow; index: number}[]>([]);
   const beginEdit = () => {
+    setRemoved([]);
     setEditing(true);
     setEditVersion(portfolioQuery.data?.version ?? null);
     const snap = portfolioQuery.data;
@@ -103,7 +115,7 @@ export function PortfolioPage() {
     const cleaned = drafts
       .filter((r) => r.symbol.trim() || r.security_id.trim())
       .map((r): PortfolioPositionInput => {
-        const w = r.weight_pct.trim();
+        const w = r.is_watchlist ? "" : r.weight_pct.trim();
         return {
           symbol: r.symbol.trim().toUpperCase() || null,
           security_id: r.security_id.trim() || null,
@@ -243,26 +255,27 @@ export function PortfolioPage() {
           <button
             type="button"
             className="btn"
+            disabled={saveMutation.isPending}
             onClick={() => setDrafts((prev) => [...prev, newDraftRow()])}
           >
             + 添加标的
           </button>
         </div>
 
-        <p className="asset-guide">{!hasPortfolio ? "输入股票代码，从关注一家公司开始。选择「已持有」可记录仓位和理由。" : ""}持仓权重可留空，填 0 表示零仓位。</p>
+        <p className="asset-guide">{!hasPortfolio ? "输入股票代码，从关注一家公司开始。选择「已持有」可记录仓位和理由。" : ""}权重留空表示未知，填 0 表示零仓位。</p>
         {editVersion !== (portfolioQuery.data?.version ?? null) ? <p className="inline-error" role="alert">当前记录已更新。请保留需要的修改，取消后重新编辑。</p> : null}
+        {guardNavigation ? <LeaveEditor saving={saveMutation.isPending} /> : null}
         <form onSubmit={handleSave}>
-          {drafts.length > 0 ? <div className="holding-legend" aria-hidden="true">
-            <span>股票代码</span><span>持有状态</span><span>{drafts.some(row => !row.is_watchlist) ? "权重 (%)" : ""}</span><span>持有理由或关键前提</span>
-          </div> : null}
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <fieldset className="holding-editor" disabled={saveMutation.isPending}>
             {drafts.map((row, idx) => (
               <div
                 key={row.key}
                 data-testid={`holding-row-${idx}`}
                 className={row.is_watchlist ? "holding-row watch" : "holding-row"}
               >
+                <label>股票代码
                 <input
+                  required={Boolean(row.weight_pct || row.holding_thesis) && !row.security_id}
                   type="text"
                   aria-label={`第 ${idx + 1} 行标的`}
                   placeholder="代码 如 NVDA"
@@ -273,31 +286,38 @@ export function PortfolioPage() {
                     )
                   }
                 />
+                </label>
+                <label>持有状态
                 <select
                   aria-label={`第 ${idx + 1} 行持有状态`}
                   value={row.is_watchlist ? "watchlist" : "held"}
                   onChange={(e) => setDrafts((prev) => prev.map((r) => r.key === row.key
-                    ? { ...r, is_watchlist: e.target.value === "watchlist", weight_pct: e.target.value === "watchlist" ? "" : r.weight_pct }
+                    ? { ...r, is_watchlist: e.target.value === "watchlist" }
                     : r))}
                 >
                   <option value="watchlist">自选观察</option>
                   <option value="held">已持有</option>
                 </select>
-                {!row.is_watchlist ? <input
+                </label>
+                {!row.is_watchlist ? <label>权重<span className="weight-field"><input
+                  inputMode="decimal"
+                  pattern="0*([0-9]{1,2}([.][0-9]+)?|100([.]0+)?|[.][0-9]+)"
+                  title="请输入 0 到 100 之间的百分比"
                   type="text"
                   aria-label={`第 ${idx + 1} 行权重`}
-                  placeholder="权重 %"
+                  placeholder="未知"
                   value={row.weight_pct}
                   onChange={(e) =>
                     setDrafts((prev) =>
                       prev.map((r) => (r.key === row.key ? { ...r, weight_pct: e.target.value } : r)),
                     )
                   }
-                /> : null}
+                /><span aria-hidden="true">%</span></span></label> : <span className="no-weight">不适用</span>}
+                <label className="holding-thesis">{row.is_watchlist ? "观察理由" : "持有理由或关键前提"}
                 <input
                   type="text"
                   aria-label={`第 ${idx + 1} 行持有理由`}
-                  placeholder={row.is_watchlist ? "观察理由（可选）" : "持有理由或关键前提（可选）"}
+                  placeholder="可选"
                   value={row.holding_thesis}
                   onChange={(e) =>
                     setDrafts((prev) =>
@@ -305,20 +325,21 @@ export function PortfolioPage() {
                     )
                   }
                 />
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setDrafts((prev) => (prev.length > 1 ? prev.filter((r) => r.key !== row.key) : [newDraftRow()]))}
-                >
-                  移除
-                </button>
+                </label>
+                <button type="button" className="btn plain" onClick={() => {
+                  setRemoved(prev => [...prev, {row, index: idx}]);
+                  setDrafts(prev => prev.filter(r => r.key !== row.key));
+                }}>移除</button>
+                {row.is_watchlist && row.weight_pct.trim() ? <small role="status">保存后将移除 {row.weight_pct}% 权重，切回已持有可恢复。</small> : null}
               </div>
             ))}
-          </div>
-
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", marginTop: 12 }}>
+            {removed.length ? <button className="link undo-row" type="button" onClick={() => {
+              const {row, index} = removed[removed.length - 1]!;
+              setDrafts(prev => [...prev.slice(0, index), row, ...prev.slice(index)]);
+              setRemoved(prev => prev.slice(0, -1));
+            }}>撤销移除 {removed[removed.length - 1]?.row.symbol}</button> : null}
             {mode === "real" ? (
-              <label style={{ fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
+              <label className="watch-consent">
                 <input
                   type="checkbox"
                   checked={autoWatch}
@@ -327,11 +348,13 @@ export function PortfolioPage() {
                 <span>保存后开启公司披露雷达和供应链监控</span>
               </label>
             ) : null}
+            <div className="holding-actions">
             <button type="button" className="btn" disabled={saveMutation.isPending} onClick={() => setEditing(false)}>取消</button>
             <button type="submit" className="btn primary" disabled={unavailable || saveMutation.isPending || editVersion !== (portfolioQuery.data?.version ?? null)}>
               {saveMutation.isPending ? "保存中…" : "保存组合版本"}
             </button>
-          </div>
+            </div>
+          </fieldset>
         </form>
       </section> : null}
 
@@ -360,7 +383,7 @@ export function PortfolioPage() {
         aria-label="时点回放控制"
         style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 16 }}
       >
-        <label style={{ fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
+        <label className="watch-consent">
           <span>历史时点（本地时间）</span>
           <input
             type="datetime-local"

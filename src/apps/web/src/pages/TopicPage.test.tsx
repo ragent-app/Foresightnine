@@ -1,6 +1,7 @@
 // Load the route module during collection, outside the DOM interaction timeouts.
 import "./TopicPage";
 import type { ResearchV2 } from "@foresightnine/contracts";
+import { MEDIA } from "../ui/media";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
@@ -2836,7 +2837,7 @@ describe("research turn instructions", () => {
         matches:
           query === "(min-width: 600px)" ||
           query === "(min-width: 900px)" ||
-          query === "(min-width: 1280px)",
+          query === MEDIA.inspector,
         media: query,
         onchange: null,
         addEventListener: vi.fn(),

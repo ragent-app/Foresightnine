@@ -81,11 +81,15 @@ function InboxCard({
 
   return (
     <article className={`inbox-card${item.review_state === "unread" ? " unread" : ""}`}>
-      <div className="inbox-card-head">
+      <div className="event-title">
         {item.symbol ? <strong className="inbox-symbol">{item.symbol}</strong> : null}
+        <h3 className="inbox-headline">{item.headline}</h3>
         <span className={`inbox-impact impact-${item.impact_level}`}>
           {IMPACT_LABELS[item.impact_level] ?? item.impact_level}
         </span>
+      </div>
+      <p className="inbox-summary">{item.summary}</p>
+      <div className="inbox-card-head">
         <span className="inbox-channel">
           {item.source_channel === "v1_events"
             ? "SEC 重大事件"
@@ -108,8 +112,6 @@ function InboxCard({
         </span>
       </div>
 
-      <h3 className="inbox-headline">{item.headline}</h3>
-      <p className="inbox-summary">{item.summary}</p>
       {item.snapshot_id && item.pending_proposal_count ? <p className="flag">{item.pending_proposal_count} 项判断修改待决定</p> : null}
       <details className="event-detail" open={expanded.has(item.inbox_item_id)} onToggle={event => {
         if (event.currentTarget.open) expanded.add(item.inbox_item_id);
@@ -474,7 +476,7 @@ export function InboxPage() {
       </header>
       <section className={`radar-health-bar${hasErrors ? " has-warning" : ""}`} aria-label="监控健康状态">
         {health.isError ? (
-          <div className="inline-error" role="alert">暂时无法读取监控状态，待复核数量未知。
+          <div className="inline-error" role="alert">暂时无法读取监控状态，待复核数量未知。暂时无法确认是否有更新。
             <button className="btn" onClick={() => void health.refetch()}>重试</button>
           </div>
         ) : !health.data ? <span role="status">正在检查监控状态…</span> : (
@@ -589,7 +591,7 @@ export function InboxPage() {
 
       <section className="inbox-list" aria-label="变化条目">
         {inbox.isLoading ? <div className="inbox-empty">正在加载变化收件箱…</div> : null}
-        {inbox.isError ? <div className="inbox-empty">收件箱加载失败。<button className="btn" onClick={() => void inbox.refetch()}>重新加载</button></div> : null}
+        {inbox.isError ? <div className="inbox-empty" role="alert">收件箱加载失败。<button className="btn" onClick={() => void inbox.refetch()}>重新加载</button></div> : null}
         {!inbox.isError && inbox.data && inbox.data.items.length === 0 ? (
           <div className="inbox-empty">
             {health.isError || subs.isError || hasErrors ? "当前列表为空，部分监控状态尚未核实。"

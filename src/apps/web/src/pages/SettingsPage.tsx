@@ -1,5 +1,6 @@
 import { ArrowLeft, ChevronRight, Database, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useMedia } from "../ui/media";
 import { Appearance } from "../ui/Appearance";
 import { NetworkBanner, Toolbar } from "../ui/Toolbar";
 import { AccountSection } from "./settings/AccountSection";
@@ -15,22 +16,28 @@ const sections = [
 
 export function SettingsPage() {
   const [params] = useSearchParams();
-  const section = sections.find(item => item.value === params.get("tab"));
+  const split = useMedia("(min-width: 1060px)");
+  const section = sections.find(item => item.value === params.get("tab")) ?? (split ? sections[0] : undefined);
   return <>
     <Toolbar scrolled={false} />
     <NetworkBanner />
     <div className="scroll" key={section?.value ?? "index"} data-page="SettingsPage">
-      {section ? <div className="prefs">
-        <Link className="back-link" to="/settings"><ArrowLeft size={17} />设置</Link>
-        <h1>{section.label}</h1>
-        <section.component />
-      </div> : <div className="prefs tools-index">
-        <h1>设置</h1>
-        {sections.map(({ value, label, icon: Glyph }) =>
-          <Link key={value} className="tool-row" to={"?tab=" + value}>
-            <Glyph size={20} aria-hidden="true" /><span className="grow">{label}</span><ChevronRight size={18} aria-hidden="true" />
-          </Link>)}
-      </div>}
+      <div className={split ? "settings-split" : undefined}>
+        {split || !section ? <nav className="prefs tools-index" aria-label="设置目录">
+          <h1>设置</h1>
+          {sections.map(({ value, label, icon: Glyph }) =>
+            <Link key={value} className="tool-row" aria-current={section?.value === value ? "page" : undefined} to={"?tab=" + value}>
+              <Glyph size={20} aria-hidden="true" /><span className="grow">{label}</span><ChevronRight size={18} aria-hidden="true" />
+            </Link>)}
+        </nav> : null}
+        {section ? <div className="prefs">
+          {split ? <h2>{section.label}</h2> : <>
+            <Link className="back-link" to="/settings"><ArrowLeft size={17} />设置</Link>
+            <h1>{section.label}</h1>
+          </>}
+          <section.component />
+        </div> : null}
+      </div>
     </div>
   </>;
 }

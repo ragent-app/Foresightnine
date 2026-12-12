@@ -12,6 +12,8 @@
 }
 
 :root {
+  --visible-height:100dvh;
+  --visible-top:0px;
   --amber: #ffb21a; --on-primary: #211c14; --primary: #934900; --accent-fill: #fff0cb;
   --canvas: #ffffff; --sidebar: #f6f6f8; --surface-elevated: #fff;
   --surface: #ffffff; --s-low: #f5f5f7; --s-mid: #eeeef0;
@@ -155,7 +157,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .side .foot a, .side .foot button { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--on-variant); text-decoration: none; font-size: 14px; border: 0; background: none; cursor: pointer; text-align: left; min-height: 36px; }
 .side .foot a:hover, .side .foot button:hover { background: var(--hover); color: var(--on-surface); }
 .side .foot a[aria-current="page"] { background: var(--fill-2); color: var(--on-surface); }
-.main { min-width: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; transition: padding-right 180ms var(--ease); }
+.main { min-width: 0; position: relative; overflow: clip; display: flex; flex-direction: column; transition: padding-right 180ms var(--ease); }
 .app.with-panel .main { padding-right: calc(var(--panel-w) + 12px); }
 .toolbar { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; align-items: center; gap: 2px; padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); min-height: calc(52px + env(safe-area-inset-top, 0px));
   transition: background 180ms var(--ease), box-shadow 180ms var(--ease), right 180ms var(--ease); }
@@ -434,9 +436,6 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .center-page { min-height: 100%; display: grid; place-items: center; text-align: center; padding: 24px; }
 .center-page h1 { font-size: 24px; margin: 0 0 8px; }
 
-@media (max-width: 1279px) {
-  .app.with-panel .main { padding-right: 0; } .app.with-panel .toolbar { right: 0; } .app.with-panel .net-banner { left: 50%; max-width: calc(100% - 32px); }
-}
 @media (max-width: 899px) {
   .app, .app.side-collapsed { grid-template-columns: minmax(0, 1fr); }
   .side { display: none; }
@@ -459,9 +458,13 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .grabber { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 72px; height: 22px; border: 0; background: none; cursor: pointer; padding: 0; }
 .grabber::before { content: ""; position: absolute; top: 7px; left: 18px; width: 36px; height: 5px; border-radius: 3px; background: var(--fill); }
 .action-sheet { position: fixed; z-index: 41; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(var(--visible-height) - 16px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
   display: flex; flex-direction: column; gap: 8px; animation: sheet-up 180ms var(--ease); outline: none; }
 .action-sheet .group { border-radius: 14px; overflow: hidden; background: var(--glass-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 0 0 0.5px var(--hairline); display: flex; flex-direction: column; }
-.action-sheet button { display: block; width: 100%; min-height: 56px; border: 0; background: none; font-size: 16px; color: var(--on-surface); cursor: pointer; position: relative; }
+.action-sheet .group[role=menu] { min-height:0; overflow:auto; overscroll-behavior:contain; }
+.action-sheet .group:last-child { flex:none; }
+.action-sheet button.cancel { min-height:48px; }
+.action-sheet button { flex:none; display: block; width: 100%; min-height: clamp(44px, 13dvh, 52px); border: 0; background: none; font-size: 16px; color: var(--on-surface); cursor: pointer; position: relative; }
 .action-sheet button[disabled] { opacity: .4; cursor: not-allowed; }
 .action-sheet button + button::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 0.5px; background: var(--separator); }
 .action-sheet .cancel { font-weight: 600; }

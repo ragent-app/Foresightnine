@@ -45,3 +45,12 @@ export function saveDraft(draft: HomeDraft | null) {
     // Private browsing can disable storage. The live form still works.
   }
 }
+
+export function hasResearchDraft(draft: HomeDraft): boolean {
+  const { options } = draft;
+  return Boolean(draft.question || draft.topic.scope || draft.topic.asOf || draft.staged.length ||
+    draft.entry !== "auto" || draft.symbols !== null || draft.months !== null || draft.autoTrack || draft.prices ||
+    options.discover !== DEFAULT_OPTIONS.discover || options.autoFetch !== DEFAULT_OPTIONS.autoFetch ||
+    options.depthTier !== DEFAULT_OPTIONS.depthTier || options.selectedSourceIds !== null ||
+    Object.values(options.budget).some(value => value !== ""));
+}

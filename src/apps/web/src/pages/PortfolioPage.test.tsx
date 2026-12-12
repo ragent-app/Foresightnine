@@ -144,6 +144,16 @@ describe("PortfolioPage", () => {
     expect(screen.queryByLabelText("第 3 行权重")).toBeNull();
     fireEvent.change(screen.getByLabelText("第 3 行持有状态"), { target: { value: "held" } });
     expect(screen.getByLabelText("第 3 行权重")).toBeTruthy();
+    const status = screen.getByLabelText("第 1 行持有状态");
+    fireEvent.change(screen.getByLabelText("第 1 行权重"), { target: { value: "0" } });
+    fireEvent.change(status, {target: {value:"watchlist"}});
+    expect(screen.getByText(/保存后将移除 0%/)).toBeTruthy();
+    fireEvent.change(status, {target: {value:"held"}});
+    expect((screen.getByLabelText("第 1 行权重") as HTMLInputElement).value).toBe("0");
+    fireEvent.click(screen.getAllByRole("button", {name:"移除"})[0]!);
+    fireEvent.click(screen.getByRole("button", {name:/撤销移除/}));
+    expect((screen.getByLabelText("第 1 行权重") as HTMLInputElement).value).toBe("0");
+    fireEvent.change(screen.getByLabelText("第 2 行持有状态"), {target: {value:"watchlist"}});
     // Save real portfolio with optimistic expected_version
     fireEvent.click(screen.getByRole("button", { name: "保存组合版本" }));
     await waitFor(() =>
@@ -152,6 +162,11 @@ describe("PortfolioPage", () => {
         expect.objectContaining({ method: "PUT" }),
       ),
     );
+
+    const put = fetchSpy.mock.calls.find(([, options]) => options?.method === "PUT")!;
+    expect(JSON.parse(String(put[1]?.body)).positions).toMatchObject([
+      {weight_pct: "0", is_watchlist: false}, {weight_pct: null, is_watchlist: true},
+    ]);
 
     // Switch to simulation mode and verify isolation banner
     fireEvent.click(screen.getByRole("button", { name: "模拟演练（已隔离）" }));

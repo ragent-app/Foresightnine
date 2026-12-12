@@ -1,5 +1,5 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
-import { useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
+import { useRef, useLayoutEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import {
   CAUSAL_CATEGORY_LABEL,
   CAUSAL_DIRECTION_LABEL,
@@ -8,7 +8,7 @@ import {
 import { Icon } from "../../../ui/icons";
 import { computeCausalGraphLayout, type LayoutEdge, type LayoutNode } from "./causalGraphLayout";
 
-type Selection =
+export type GraphSelection =
   | { kind: "node"; id: string }
   | { kind: "edge"; index: number }
   | null;
@@ -20,6 +20,8 @@ interface CausalGraphViewProps {
   claimText?: ((claimId: string) => string | undefined) | undefined;
   svgRef?: RefObject<SVGSVGElement>;
   modal?: boolean;
+  selection?: GraphSelection;
+  onSelect?: (selection: GraphSelection) => void;
 }
 
 function handleEnterOrSpace(event: KeyboardEvent, action: () => void): void {
@@ -36,10 +38,22 @@ export function CausalGraphView({
   claimText,
   svgRef,
   modal = false,
+  selection, onSelect,
 }: CausalGraphViewProps) {
   const uid = useId().replace(/:/g, "");
   const layout = useMemo(() => computeCausalGraphLayout(graph), [graph]);
-  const [selected, setSelected] = useState<Selection>(null);
+  const [local, setLocal] = useState<GraphSelection>(null);
+  const selected = selection === undefined ? local : selection;
+  const setSelected = onSelect ?? setLocal;
+  const [zoom, setZoom] = useState(0);
+  const viewport = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = viewport.current;
+    if (!box || !modal) return;
+    const active = box.querySelector(".is-selected");
+    if (zoom && active) active.scrollIntoView?.({block:"nearest", inline:"center"});
+    else if (!zoom) box.scrollLeft = box.scrollTop = 0;
+  }, [zoom, modal, selected]);
 
   const selectedNode: LayoutNode | null =
     selected?.kind === "node" ? layout.nodeById.get(selected.id) ?? null : null;
@@ -71,7 +85,7 @@ export function CausalGraphView({
   const activateEdge = (item: LayoutEdge) => {
     setSelected({ kind: "edge", index: item.index });
     const claims = item.edge.claim_ids ?? [];
-    if (claims.length === 1 && !item.edge.unverified_assumption) {
+    if (!modal && claims.length === 1 && !item.edge.unverified_assumption) {
       onSelectClaim?.(claims[0]!);
     }
   };
@@ -125,7 +139,17 @@ export function CausalGraphView({
         </span>
       </div>
 
-      <div className="cg-scroll">
+      {modal && <div className="graph-controls" role="group" aria-label="关系图缩放">
+        <select aria-label="定位节点" value={selected?.kind === "node" ? selected.id : ""}
+          onChange={e => activateNode(e.target.value)}>
+          <option value="" disabled>定位节点</option>
+          {graph.nodes.map(node => <option key={node.id} value={node.id}>{node.label}</option>)}
+        </select>
+        <button type="button" disabled={!zoom} onClick={() => setZoom(0)}>适配</button>
+        <button type="button" aria-label="缩小关系图" disabled={!zoom} onClick={() => setZoom(zoom - 1)}>−</button>
+        <button type="button" aria-label="放大关系图" disabled={zoom === 3} onClick={() => setZoom(zoom + 1)}>＋</button>
+      </div>}
+      <div ref={viewport} className="cg-scroll" data-zoom={modal ? zoom : undefined}>
         <svg
           ref={svgRef}
           className="cg-svg"
@@ -304,6 +328,10 @@ export function CausalGraphView({
               </span>
             </div>
             {selectedNode.node.detail ? <p className="cg-detail-note">{selectedNode.node.detail}</p> : null}
+            {layout.edges.filter(item => [item.edge.from_id, item.edge.to_id].includes(selectedNode.node.id)).map(item =>
+              <button className="graph-path" type="button" key={item.index} onClick={() => setSelected({kind:"edge", index:item.index})}>
+                {item.from.node.label} → {item.to.node.label} · {CAUSAL_DIRECTION_LABEL[item.edge.direction ?? "uncertain"]}
+              </button>)}
             {renderClaimJumpButtons(relatedNodeClaimIds)}
           </div>
         ) : selectedEdge ? (

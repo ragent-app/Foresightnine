@@ -1,10 +1,13 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
+import type { GraphSelection } from "./CausalGraphView";
 import { CAUSAL_DIRECTION_LABEL } from "../../../lib/copy";
 import { Sparkline } from "../../../ui/charts/MicroGraphics";
 import { Icon } from "../../../ui/icons";
 import { toChartNumber } from "./chartTheme";
 
 interface ChartDataTableProps {
+  selection?: GraphSelection;
+  onSelectEdge?: (index: number) => void;
   chart: ResearchV2.ResearchChart;
   sourceTitle: (sourceId: string) => string;
   onSelectProvenance: (provenance: ResearchV2.ChartProvenance) => void;
@@ -53,13 +56,13 @@ export function ChartDataTable({
   sourceTitle,
   onSelectProvenance,
   onSelectClaim,
-  claimText,
+  claimText, selection, onSelectEdge,
 }: ChartDataTableProps) {
   if (chart.chart_type === "causal_graph" && chart.causal_graph) {
     const nodesById = new Map((chart.causal_graph.nodes ?? []).map((n) => [n.id, n]));
     const edges = chart.causal_graph.edges ?? [];
     return (
-      <div className="chart-table-wrap">
+      <div className="chart-table-wrap graph-list">
         <table className="chart-table" aria-label={`${chart.title} 数据表`}>
           <thead>
             <tr>
@@ -78,9 +81,12 @@ export function ChartDataTable({
               const dirLabel = CAUSAL_DIRECTION_LABEL[dir] ?? dir;
               const claimIds = edge.claim_ids ?? [];
               const unverified = Boolean(edge.unverified_assumption || claimIds.length === 0);
+              const active = selection?.kind === "edge" ? selection.index === idx :
+                selection?.kind === "node" && [edge.from_id, edge.to_id].includes(selection.id);
               return (
-                <tr key={`${edge.from_id}-${edge.to_id}-${idx}`}>
-                  <td>{fromLabel}</td>
+                <tr key={`${edge.from_id}-${edge.to_id}-${idx}`} data-active={active}>
+                  <td>{onSelectEdge ? <button type="button" className="link graph-pick" aria-pressed={active}
+                    aria-label={`选择路径 ${fromLabel} 到 ${toLabel}`} onClick={() => onSelectEdge(idx)}>{fromLabel}</button> : fromLabel}</td>
                   <td>{dirLabel}</td>
                   <td>{toLabel}</td>
                   <td>{edge.relation}</td>

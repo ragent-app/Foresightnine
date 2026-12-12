@@ -14,7 +14,7 @@ import {
 import { saveBlob } from "../../../lib/download";
 import { Icon } from "../../../ui/icons";
 import { TopicContext } from "../context";
-import { CausalGraphView } from "./CausalGraphView";
+import { CausalGraphView, type GraphSelection } from "./CausalGraphView";
 import { ChartDataTable } from "./ChartDataTable";
 import {
   exportPngFromDataUrl,
@@ -118,6 +118,7 @@ export function ChartCard({
   const view = useContext(TopicContext);
   const theme = useChartTheme();
   const [mode, setMode] = useState<ViewMode>("chart");
+  const [selection, setSelection] = useState<GraphSelection>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const cardCanvasRef = useRef<ChartCanvasHandle>(null);
   const modalCanvasRef = useRef<ChartCanvasHandle>(null);
@@ -209,6 +210,8 @@ export function ChartCard({
     if (isCausalGraph) {
       return (
         <CausalGraphView
+          selection={selection}
+          onSelect={setSelection}
           graph={chart.causal_graph!}
           title={chart.title}
           svgRef={size === "modal" ? modalSvgRef : cardSvgRef}
@@ -273,7 +276,11 @@ export function ChartCard({
               className="chart-tool-btn"
               aria-label="放大查看"
               title="放大查看"
-              onClick={() => setZoomOpen(true)}
+              onClick={() => {
+                const first = chart.causal_graph?.nodes[0];
+                if (first && !selection) setSelection({ kind: "node", id: first.id });
+                setZoomOpen(true);
+              }}
             >
               <Icon name="maximize" size={13} />
               <span className="chart-tool-label">放大</span>
@@ -323,6 +330,8 @@ export function ChartCard({
             renderGraphic("card")
           ) : (
             <ChartDataTable
+              selection={selection}
+              onSelectEdge={index => setSelection({kind: "edge", index})}
               chart={chart}
               sourceTitle={resolveSourceTitle}
               onSelectProvenance={handleSelectProvenance}

@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 // Breakpoints, spec §3.4.
 export const MEDIA = {
   wide: "(min-width: 900px)",
-  inspector: "(min-width: 1280px)",
+  // 600px reading column + 12px gap + clamp(340px,29vw,440px), plus 248px for history.
+  inspector: "(min-width: 952px)",
+  fitsHistory: "(min-width: 1212px)",
   tablet: "(min-width: 600px)",
   reducedMotion: "(prefers-reduced-motion: reduce)",
 } as const;

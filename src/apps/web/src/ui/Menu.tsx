@@ -80,7 +80,14 @@ function ActionSheetVariant(props: MenuProps) {
         <div className="action-sheet-scrim" aria-hidden="true" />
         <Dialog.Content className="action-sheet" aria-describedby={undefined}>
           <Dialog.Title className="sr-only">{label}</Dialog.Title>
-          <div className="group" role="menu">
+          <div className="group" role="menu" onKeyDown={event => {
+            const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
+            const index = items.indexOf(document.activeElement as HTMLButtonElement);
+            const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key];
+            if (next === undefined || !items.length) return;
+            event.preventDefault();
+            items[(next + items.length) % items.length]?.focus();
+          }}>
             {entries.map((item) => (
               <button
                 key={item.key}

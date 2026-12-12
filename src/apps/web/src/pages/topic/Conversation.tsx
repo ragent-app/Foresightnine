@@ -431,7 +431,10 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
         {!inlineTableIds.size && !trailingTables.length && !/^\s*\|.+\|/m.test(reportText) ?
           <StatLine calculations={keyCalculations(items.calculations, reportText || null)} turnId={turn.turn_id} /> : null}
         {items.calculations.length ? <div className="check-numbers">
-          <button type="button" className="back-link" onClick={() => view.openPanel({ kind: "calculation", turnId: turn.turn_id })}>
+          <button type="button" className="back-link" onClick={event => {
+            event.currentTarget.focus({ preventScroll: true });
+            view.openPanel({ kind: "calculation", turnId: turn.turn_id });
+          }}>
             查看计算与原文 <Icon name="chev" size={15} />
           </button>
           {items.calculations.some(calc => calc.legacy_unit_warning || calc.result_status === "mismatch") ?
@@ -609,7 +612,7 @@ export function TurnView({ turn, actions, first = false, tools, askTools, editin
   }
   // The question is shown as asked; the page title only summarises it. The first turn needs no stamp.
   return (
-    <section id={`turn-${turn.turn_id}`} className={first ? "turn turn-first" : "turn"} aria-label={`第 ${number} 轮`}>
+    <section tabIndex={-1} id={`turn-${turn.turn_id}`} className={first ? "turn turn-first" : "turn"} aria-label={`第 ${number} 轮`}>
       {!first ? <TurnStamp number={number} iso={turn.started_at} /> : null}
       {editing && onEditDone ? (
         <AskEditor initial={turn.question} onDone={onEditDone} />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clearSession, HOME_DRAFT_KEY } from "../../auth/session";
 import { makeSession, storeSession } from "../../test/fixtures";
-import { freshDraft, readDraft, saveDraft } from "./homeDraft";
+import { freshDraft, hasResearchDraft, readDraft, saveDraft } from "./homeDraft";
 
 describe("research drafts", () => {
   it("restores the exact task including zero budgets and an empty source selection only for this session", () => {
@@ -29,5 +29,23 @@ describe("research drafts", () => {
     saveDraft({ ...freshDraft(), question: "test" });
     saveDraft(null);
     expect(sessionStorage.getItem(HOME_DRAFT_KEY)).toBeNull();
+  });
+});
+
+describe("new research", () => {
+  it("recognizes a blank draft after a session round trip", () => {
+    expect(hasResearchDraft(JSON.parse(JSON.stringify(freshDraft())))).toBe(false);
+  });
+
+  it("requires confirmation for non-text changes, even explicit zero and empty selections", () => {
+    const draft = freshDraft();
+    const {options} = draft;
+    for (const fields of [
+      { staged: [{source_id:"id", title:"10-K"}] }, { topic: {scope:"", asOf:"2026-01-01"} },
+      { prices:"AAPL 180" }, { months:"6" }, { symbols:"MSFT" }, { autoTrack:true },
+      { options: {...options, selectedSourceIds: []} },
+      { options: {...options, budget: {...options.budget, searchCalls:"0"}} },
+      { options: {...options, discover:"off" as const} },
+    ]) expect(hasResearchDraft({...draft, ...fields})).toBe(true);
   });
 });

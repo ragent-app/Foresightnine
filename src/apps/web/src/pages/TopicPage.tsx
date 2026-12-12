@@ -288,7 +288,7 @@ export function TopicPage() {
   const runs = useActiveRun(topicId);
   const turnStatuses = useTurnStatuses();
   const inspector = useMedia(MEDIA.inspector);
-  const { setPanelOpen } = useLayout();
+  const { setPanelOpen, requestNew, collapsed } = useLayout();
   const scrollRef = useRef<HTMLDivElement>(null);
   const liveTurnRef = useRef<HTMLElement>(null);
   const nearBottomRef = useRef(true);
@@ -898,7 +898,8 @@ export function TopicPage() {
         const prefetched = squadDossier?.snapshot.prefetched_sources?.find((item) => item.source_id === sourceId);
         return prefetched?.title ?? "资料";
       },
-      openPanel: setPanel,
+      openPanel: next => setPanel(previous => next?.kind === "reader" && previous?.kind === "calculation"
+        ? { ...next, back: previous } : next),
       deepDive: (next) => {
         setFocus(next);
         setPanel(null);
@@ -1391,7 +1392,7 @@ export function TopicPage() {
         <Toolbar scrolled={false} />
         <div className="scroll" data-page="TopicPage">
           <div className="center-page">
-            <div><h1>找不到这个研究</h1><p className="meta">它可能已被删除，或者不属于当前账户。</p><Link className="btn" to="/research">新研究</Link></div>
+            <div><h1>找不到这个研究</h1><p className="meta">它可能已被删除，或者不属于当前账户。</p><Link className="btn" to="/research">返回研究</Link></div>
           </div>
         </div>
       </>
@@ -1440,6 +1441,7 @@ export function TopicPage() {
           trigger={<Icon name="more" />}
           triggerClassName="icon-btn"
           items={[
+            ...(collapsed && requestNew ? [{ key: "new", label: "新研究", onSelect: requestNew }] : []),
             { key: "rename", label: "重命名", icon: "pen", onSelect: () => setRenaming(true), disabled: !view },
             { key: "review", label: "复核与版本", icon: "check", onSelect: () => setPanel({ kind: "review" }) },
             { key: "settings", label: "研究设置", icon: "tune", onSelect: () => setPanel({ kind: "settings" }) },
@@ -1478,7 +1480,7 @@ export function TopicPage() {
                     }}
                   />
                 ) : (
-                  <h1 onDoubleClick={() => setRenaming(true)}>{title}</h1>
+                  <h1 tabIndex={-1} onDoubleClick={() => setRenaming(true)}>{title}</h1>
                 )}
                 {/* Version and turn count live in 复核与版本; the header only names what needs attention. */}
                 {topic!.request.as_of || dirty || topic!.forked_from ? (
@@ -1794,7 +1796,7 @@ export function TopicPage() {
               onClose={() => setPanel(null)}
             />
           ) : null}
-          {panel?.kind === "reader" ? <ReaderPanel key={`${panel.sourceId}:${panel.range?.join(":") ?? ""}`} sourceId={panel.sourceId} range={panel.range} locBadge={panel.locBadge ?? null} onClose={() => setPanel(null)} /> : null}
+          {panel?.kind === "reader" ? <ReaderPanel key={`${panel.sourceId}:${panel.range?.join(":") ?? ""}`} sourceId={panel.sourceId} range={panel.range} locBadge={panel.locBadge ?? null} onBack={panel.back ? () => setPanel(panel.back ?? null) : undefined} onClose={() => setPanel(null)} /> : null}
           {panel?.kind === "cite" ? <CitationSheet n={panel.n} claimId={panel.claimId} citationIndex={panel.citationIndex} onClose={() => setPanel(null)} /> : null}
           {panel?.kind === "settings" ? (
             <ResearchSettingsPanel mode="topic" options={options} asOfIso={topic!.request.as_of ?? null} scope={topic!.request.scope ?? ""} sources={[...sources.values()]} onApply={setOptions} onClose={() => setPanel(null)} />

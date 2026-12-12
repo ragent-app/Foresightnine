@@ -316,6 +316,74 @@ export function ContinuousComparisonView({
             <p>回报按持有期情景估算，可能与实际表现不同。{active.comparability_warnings.length ? "公司间存在口径差异，请核对下方说明。" : ""}</p>
           </div>
         ) : null}
+        {active.update_diff ? (
+          <div
+            data-testid="snapshot-diff-banner"
+            className="snapshot-diff"
+          >
+            <div style={{ fontWeight: 600, marginBottom: 4 }}>
+              更新摘要
+            </div>
+            <div style={{ fontSize: 13, marginTop: 6 }}>
+              {parent ? (
+                <strong>
+                  {sharesBaseline ? "本次模拟和当前真实更新都" : active.is_simulated ? "本次模拟" : "本次更新"}
+                  以 {snapshotLabel(parent, `${parent.as_of.slice(0, 10)} 的${snapshotKind(parent)}`)}为起点。
+                </strong>
+              ) : null}
+              {valuation ? <>{active.is_simulated ? "模拟" : ""}排序：{showScopeChange ? "可比范围变化" : (isHistoricalPinned ? active.update_diff.check_status : history.latest_check_status) === "check_failed" ? "核查未完成，详见各来源状态" : !active.update_diff.old_ranking.length || !active.update_diff.new_ranking.length ? "待核实" : active.update_diff.ranking_changed ? "已变化" : "维持"}
+              {active.update_diff.old_ranking.length && active.update_diff.new_ranking.length ? `（${rankingText(active.update_diff.old_ranking_groups, active.update_diff.old_ranking)} → ${rankingText(active.update_diff.new_ranking_groups, active.update_diff.new_ranking)}）` : ""}</> : null}
+            </div>
+            <details className="change-details">
+              <summary>查看变化依据与假设</summary>
+              <p>{active.update_diff.explanation}</p>
+            {active.update_diff.metric_changes.length > 0 ? (
+              <div style={{ fontSize: 12, marginTop: 6 }}>
+                <strong>事实变化</strong>
+                <ul style={{ margin: "4px 0", paddingLeft: 18 }}>
+                  {active.update_diff.metric_changes.map((change, idx) => (
+                    <li key={`${change.symbol}-${change.metric_name}-${idx}`}>
+                      {change.symbol} · {change.metric_name}：{metric(change.old_value)} → {metric(change.new_value)} {change.unit}
+                      {change.impact_note ? `；${change.impact_note}` : ""}{change.source_id ? `（来源 ${change.source_id}）` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : <div style={{ fontSize: 12, marginTop: 6 }}>本次未提供逐项事实变化。</div>}
+            {active.update_diff.assumption_impacts.length > 0 ? (
+              <div style={{ fontSize: 12, marginTop: 6 }}><strong>假设影响：</strong>{active.update_diff.assumption_impacts.join("；")}</div>
+            ) : null}
+            {active.update_diff.reused_symbols.length > 0 ? (
+              <div style={{ fontSize: 12, opacity: 0.85 }}>
+                沿用上期经营资料的公司：{active.update_diff.reused_symbols.join("、")}
+              </div>
+            ) : null}
+            {active.update_diff.dual_price_decompositions.length > 0 ? (
+              <div style={{ fontSize: 12, marginTop: 6 }}>
+                经营资料和股价变化对基准情景回报的影响（pp 为百分点）：
+                {active.update_diff.dual_price_decompositions.map((d) => (
+                  <span key={d.symbol} style={{ marginRight: 12 }}>
+                    <strong>{d.symbol}</strong> 基本面贡献{" "}
+                    {metric(d.fundamental_effect_pp, "", "pp")} / 股价变动 {metric(d.price_effect_pp, "", "pp")}
+                    （旧价下排行 {d.ranking_at_old_price.length ? rankingText(d.ranking_groups_at_old_price, d.ranking_at_old_price) : "待核实"}）
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            </details>
+            {active.update_diff.report_period_mismatch_notes.map((note, idx) => (
+              <div key={idx} style={{ fontSize: 12, color: "var(--warning)", marginTop: 4 }}>
+                ⚠ {note}
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {active.candidates.some(c => c.strongest_counterpoint) ? <details className="decision-risks">
+          <summary>关键反证</summary>
+          {active.candidates.map(c => c.strongest_counterpoint ?
+            <p key={c.symbol}><strong>{c.symbol}</strong>　{c.strongest_counterpoint}</p> : null)}
+        </details> : null}
         <div className="snapshot-actions">
           <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, maxWidth: "100%" }}>
             <span>快照版本</span>
@@ -472,74 +540,6 @@ export function ContinuousComparisonView({
             : "暂无可用的真实研究"}
         </div>
       </details>
-
-      {active.update_diff ? (
-        <div
-          data-testid="snapshot-diff-banner"
-          style={{
-            marginBottom: 12,
-            padding: 12,
-            borderRadius: 8,
-            background: "var(--s-low)",
-          }}
-        >
-          <div style={{ fontWeight: 600, marginBottom: 4 }}>
-            更新摘要
-          </div>
-          <div style={{ fontSize: 13, marginTop: 6 }}>
-            {parent ? (
-              <strong>
-                {sharesBaseline ? "本次模拟和当前真实更新都" : active.is_simulated ? "本次模拟" : "本次更新"}
-                以 {snapshotLabel(parent, `${parent.as_of.slice(0, 10)} 的${snapshotKind(parent)}`)}为起点。
-              </strong>
-            ) : null}
-            {valuation ? <>{active.is_simulated ? "模拟" : ""}排序：{showScopeChange ? "可比范围变化" : (isHistoricalPinned ? active.update_diff.check_status : history.latest_check_status) === "check_failed" ? "核查未完成，详见各来源状态" : !active.update_diff.old_ranking.length || !active.update_diff.new_ranking.length ? "待核实" : active.update_diff.ranking_changed ? "已变化" : "维持"}
-            {active.update_diff.old_ranking.length && active.update_diff.new_ranking.length ? `（${rankingText(active.update_diff.old_ranking_groups, active.update_diff.old_ranking)} → ${rankingText(active.update_diff.new_ranking_groups, active.update_diff.new_ranking)}）` : ""}</> : null}
-          </div>
-          <details className="change-details">
-            <summary>查看变化依据与假设</summary>
-            <p>{active.update_diff.explanation}</p>
-          {active.update_diff.metric_changes.length > 0 ? (
-            <div style={{ fontSize: 12, marginTop: 6 }}>
-              <strong>事实变化</strong>
-              <ul style={{ margin: "4px 0", paddingLeft: 18 }}>
-                {active.update_diff.metric_changes.map((change, idx) => (
-                  <li key={`${change.symbol}-${change.metric_name}-${idx}`}>
-                    {change.symbol} · {change.metric_name}：{metric(change.old_value)} → {metric(change.new_value)} {change.unit}
-                    {change.impact_note ? `；${change.impact_note}` : ""}{change.source_id ? `（来源 ${change.source_id}）` : ""}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : <div style={{ fontSize: 12, marginTop: 6 }}>本次未提供逐项事实变化。</div>}
-          {active.update_diff.assumption_impacts.length > 0 ? (
-            <div style={{ fontSize: 12, marginTop: 6 }}><strong>假设影响：</strong>{active.update_diff.assumption_impacts.join("；")}</div>
-          ) : null}
-          {active.update_diff.reused_symbols.length > 0 ? (
-            <div style={{ fontSize: 12, opacity: 0.85 }}>
-              沿用上期经营资料的公司：{active.update_diff.reused_symbols.join("、")}
-            </div>
-          ) : null}
-          {active.update_diff.dual_price_decompositions.length > 0 ? (
-            <div style={{ fontSize: 12, marginTop: 6 }}>
-              经营资料和股价变化对基准情景回报的影响（pp 为百分点）：
-              {active.update_diff.dual_price_decompositions.map((d) => (
-                <span key={d.symbol} style={{ marginRight: 12 }}>
-                  <strong>{d.symbol}</strong> 基本面贡献{" "}
-                  {metric(d.fundamental_effect_pp, "", "pp")} / 股价变动 {metric(d.price_effect_pp, "", "pp")}
-                  （旧价下排行 {d.ranking_at_old_price.length ? rankingText(d.ranking_groups_at_old_price, d.ranking_at_old_price) : "待核实"}）
-                </span>
-              ))}
-            </div>
-          ) : null}
-          </details>
-          {active.update_diff.report_period_mismatch_notes.map((note, idx) => (
-            <div key={idx} style={{ fontSize: 12, color: "var(--warning)", marginTop: 4 }}>
-              ⚠ {note}
-            </div>
-          ))}
-        </div>
-      ) : null}
 
       {active.comparability_warnings.length > 0 ? (
         <div style={{ fontSize: 12, color: "var(--warning)", marginBottom: 10 }}>

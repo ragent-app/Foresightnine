@@ -31,7 +31,7 @@ export const routes: RouteObject[] = [
       { path: "/more", element: <ToolPage><MorePage /></ToolPage> },
       { path: "/inbox", element: <ToolPage><InboxPage /></ToolPage> },
       { path: "/compare", element: <ToolPage><ComparePage /></ToolPage> },
-      { path: "/portfolio", element: <ToolPage><PortfolioPage /></ToolPage> },
+      { path: "/portfolio", element: <ToolPage><PortfolioPage guardNavigation /></ToolPage> },
       { path: "/research/new", element: <Navigate to="/research" replace /> },
       { path: "/research/:topicId", element: <TopicPage /> },
       { path: "/settings", element: <SettingsPage /> },

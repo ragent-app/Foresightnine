@@ -272,9 +272,9 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
         {tab === "file" ? (
           <>
             {file ? (
-              <div className="file-row">
+              <div className="file-row" aria-busy={busy}>
                 <Icon name="file" />
-                <span className="grow"><span className="title">{file.name}</span><span className="meta">{UPLOAD_KIND_LABEL[kind ?? "html"]} · {formatBytes(file.size)}</span></span>
+                <span className="grow"><span className="title">{file.name}</span><span className="meta">{UPLOAD_KIND_LABEL[kind ?? "html"]} · {formatBytes(file.size)}{busy ? " · 正在添加…" : created ? " · 已上传" : ""}</span></span>
                 <button type="button" className="icon-btn close" aria-label="移除文件" disabled={disabled} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = ""; }}>
                   <Icon name="close" size={14} />
                 </button>

@@ -45,7 +45,10 @@ export function ResearchSettingsPanel(props: Props) {
       onClose={props.onClose}
       footer={<><button type="button" className="btn plain" onClick={props.onClose}>取消</button><button type="button" className="btn primary" onClick={apply} disabled={!valid}>应用</button></>}
     >
-      <p className="note inset">默认设置适合大多数问题。这里的修改只对下一轮生效。</p>
+      <p className="run-summary" aria-live="polite">
+        {options.depthTier === "standard" ? "标准研究" : "深度研究"} · {options.discover === "on" ? "联网搜索" : "关闭搜索"} · {options.autoFetch === "off" ? "关闭自动获取" : "自动获取官方资料"}
+        {options.selectedSourceIds !== null ? ` · 已选 ${options.selectedSourceIds.length} 份资料` : ""}
+      </p>
       <div className="field">
         <label htmlFor={`${ids}-asof`}>截止时间</label>
         {props.mode === "new" ? (
