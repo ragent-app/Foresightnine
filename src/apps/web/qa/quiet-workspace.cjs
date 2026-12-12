@@ -61,11 +61,52 @@ async function check(browser, root, session, width, height) {
   if (mobile) await page.locator(".resume").waitFor();
   await page.evaluate(() => document.fonts.ready);
   const home = await metrics(page);
-  assert.ok(home.height >= 52 && home.height <= 64);
+  assert.ok(home.height >= 88 && home.height <= 108);
+  const writingWidth = await question.evaluate(node => node.clientWidth - parseFloat(getComputedStyle(node).paddingLeft) * 2);
+  assert.ok(writingWidth >= (await page.locator(".composer").boundingBox()).width - 44);
+  const toolbar = await button("添加资料").boundingBox();
+  const field = await question.boundingBox();
+  assert.ok(field.y + field.height <= toolbar.y);
   if (width === 390) assert.ok(home.count <= 10);
   await snap("home");
 
-  await question.click();
+  const layout = () => page.evaluate(() => {
+    const nodes = document.querySelectorAll(".home h1, .prompts, .composer, .composer textarea, .bar > *, .bottom-nav");
+    return [...nodes].map(node => node.getBoundingClientRect().toJSON());
+  });
+  const initial = await layout();
+  if (mobile) await question.tap();
+  else await question.click();
+  await snap("focused");
+  assert.deepEqual(await layout(), initial, "focusing the question should not move the page or controls");
+  assert.ok(await page.locator("button, button svg, a[href], textarea").evaluateAll(nodes =>
+    nodes.every(node => getComputedStyle(node).webkitTapHighlightColor === "rgba(0, 0, 0, 0)")));
+  await question.fill("营收");
+  assert.deepEqual(await layout(), initial, "a short draft should stay in place");
+  await question.press(mobile ? "Enter" : "Shift+Enter");
+  await page.keyboard.insertText("利润");
+  assert.equal(await question.inputValue(), "营收\n利润");
+  assert.ok(await question.evaluate(node => node.scrollHeight === node.clientHeight));
+  assert.equal((await metrics(page)).height, home.height + 24);
+  if (mobile) {
+    assert.equal((await button("添加资料").boundingBox()).y, toolbar.y);
+    await page.setViewportSize({ width, height: height - 300 });
+    await snap("compact");
+    await question.fill("MSFT 和 AAPL 未来 2 年哪家更值得投资？" + "请详细比较两家公司的收入。".repeat(10));
+    await snap("multiline");
+    const send = await button("开始研究").boundingBox();
+    const nav = await page.locator(".bottom-nav").boundingBox();
+    assert.ok(send && nav && send.y + send.height <= nav.y);
+    assert.ok(await question.evaluate(node => node.scrollHeight > node.clientHeight));
+    await page.setViewportSize({ width, height });
+  }
+  await question.fill("");
+  await page.keyboard.press("Tab");
+  assert.ok(await button("添加资料").evaluate(node => node.matches(":focus-visible")));
+  await page.keyboard.press("Tab");
+  assert.ok(await button("研究方式").evaluate(node =>
+    node.matches(":focus-visible") && getComputedStyle(node).outlineStyle === "solid"));
+  assert.deepEqual(await layout(), initial, "leaving the question should preserve the page");
   await button("研究方式").click();
   if (!mobile) {
     const anchor = await button("研究方式").boundingBox();
@@ -91,8 +132,40 @@ async function check(browser, root, session, width, height) {
   await button("应用").click();
   assert.equal(launches.length, 1);
 
+  if (width === 390) {
+    // Restore a draft with several attachments without uploading anything.
+    await page.evaluate(() => {
+      const key = "foresightnine.web.research-draft.v1";
+      const saved = JSON.parse(sessionStorage.getItem(key));
+      saved.draft.staged = ["微软年度报告.pdf", "苹果年度报告.pdf", "收入对比表.csv"].map((title, i) => ({
+        title, source_id: "mock-" + i,
+      }));
+      sessionStorage.setItem(key, JSON.stringify(saved));
+    });
+    await page.reload();
+    const tokens = page.locator(".composer .tokens");
+    await tokens.waitFor();
+    await snap("attachments");
+    assert.ok(await tokens.evaluate(node => node.scrollWidth > node.clientWidth));
+    assert.equal((await question.boundingBox()).width, field.width);
+    await button("移除资料 收入对比表.csv").click();
+    assert.equal(await page.locator(".composer .token").count(), 2);
+  }
+
   await page.goto(root + "/research/topic_northwind_growth");
   const proof = button("查看计算与原文").last();
+  await proof.waitFor();
+  const followUp = page.getByLabel("追问", { exact: true });
+  const dock = await followUp.boundingBox();
+  if (mobile) await followUp.tap();
+  else await followUp.click();
+  assert.deepEqual(await followUp.boundingBox(), dock, "follow-up should keep its position");
+  await followUp.fill("请对比过去五年的扣非净利润，说明主要风险。".repeat(12));
+  await snap("followup");
+  const report = await page.locator("[data-page=TopicPage]").boundingBox();
+  const followUpBox = await followUp.boundingBox();
+  assert.ok(report.y + report.height <= followUpBox.y);
+  await followUp.fill("");
   await proof.click();
   await page.locator(".calc-input mark").first().waitFor();
   await snap("proof");

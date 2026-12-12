@@ -87,7 +87,11 @@
   --chart-pos: #8fd19a; --chart-neg: #ffb4ab; --chart-total: #7ca7f2; --chart-grid: rgba(255, 255, 255, 0.09);
   color-scheme: dark; }
 
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:where(button, a[href], summary, [role="button"], [role="menuitem"], [role="tab"], [tabindex]):focus:not(:focus-visible) { outline: none; }
+@media (any-pointer: coarse) {
+  :is(button:enabled, a[href], summary, [role="button"], [role="menuitem"]):not([aria-disabled="true"]):active { opacity: .68; }
+}
 html, body, #root { height: 100%; }
 @supports (height: 100dvh) { html, body, #root { height: 100dvh; } }
 body { margin: 0; background: var(--surface); color: var(--on-surface); font-family: var(--font); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased; overflow: hidden; }
@@ -155,7 +159,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .app.with-panel .main { padding-right: calc(var(--panel-w) + 12px); }
 .toolbar { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; align-items: center; gap: 2px; padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); min-height: calc(52px + env(safe-area-inset-top, 0px));
   transition: background 180ms var(--ease), box-shadow 180ms var(--ease), right 180ms var(--ease); }
-.app.with-panel .toolbar, .app.with-panel .dock { right: calc(var(--panel-w) + 12px); }
+.app.with-panel .toolbar { right: calc(var(--panel-w) + 12px); }
 /* .main is padded for the inspector, but absolute children center on its padding box. */
 .app.with-panel .net-banner { left: calc((100% - var(--panel-w) - 12px) / 2); max-width: calc(100% - var(--panel-w) - 44px); }
 .toolbar.scrolled { background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: none; }
@@ -165,7 +169,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .toolbar .when-collapsed { display: none; }
 .app.side-collapsed .toolbar .when-collapsed { display: inline-flex; }
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; }
-.col { max-width: 720px; margin: 0 auto; padding: calc(64px + env(safe-area-inset-top, 0px)) 28px 200px; }
+.col { max-width: 720px; margin: 0 auto; padding: calc(64px + env(safe-area-inset-top, 0px)) 28px 16px; }
 .net-banner { position: absolute; z-index: 6; top: calc(56px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px);
   border-radius: 10px; padding: 6px 12px; font-size: 14px; background: var(--warning-t); color: var(--warning); }
 
@@ -210,8 +214,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .inline-error { font-size: 14px; color: var(--error); }
 
 /* composer */
-.dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 56px 24px calc(16px + env(safe-area-inset-bottom, 0px)); pointer-events: none; transition: right 180ms var(--ease);
-  background: linear-gradient(to bottom, transparent, var(--surface) 32px); }
+/* Keep the last answer scrollable above a growing draft. */
+.dock { flex: none; padding: 8px 24px calc(16px + env(safe-area-inset-bottom, 0px)); }
 .dock-inner { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
 .suggest { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 14px; min-height: 22px; }
 .suggest .link { font-size: 14px; }
@@ -431,17 +435,17 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .center-page h1 { font-size: 24px; margin: 0 0 8px; }
 
 @media (max-width: 1279px) {
-  .app.with-panel .main { padding-right: 0; } .app.with-panel .toolbar, .app.with-panel .dock { right: 0; } .app.with-panel .net-banner { left: 50%; max-width: calc(100% - 32px); }
+  .app.with-panel .main { padding-right: 0; } .app.with-panel .toolbar { right: 0; } .app.with-panel .net-banner { left: 50%; max-width: calc(100% - 32px); }
 }
 @media (max-width: 899px) {
   .app, .app.side-collapsed { grid-template-columns: minmax(0, 1fr); }
   .side { display: none; }
   .side.open { display: flex; visibility: visible; position: fixed; inset: 0 auto 0 0; width: min(320px, 86vw); z-index: 35; box-shadow: var(--float); animation: drawer-in 180ms var(--ease); }
   .toolbar .when-collapsed, .app.side-collapsed .toolbar .when-collapsed { display: inline-flex; }
-  .col, .prefs { padding: calc(56px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 200px max(16px, env(safe-area-inset-left, 0px)); }
+  .col, .prefs { padding: calc(56px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
   .prefs { padding-bottom: 64px; }
   .large-title h1 { font-size: 24px; }
-  .dock { padding: 40px max(10px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: linear-gradient(to bottom, transparent, var(--surface) 30px); }
+  .dock { padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
   .panel { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 88%; border-radius: 22px 22px 0 0; animation-name: sheet-up; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .panel header { padding-top: 20px; position: relative; }
   .panel.medium { height: 58%; } .panel.large { height: 92%; max-height: 92%; }
@@ -505,7 +509,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 /* landscape phones: short viewport */
 @media (max-height: 500px) and (orientation: landscape) {
   .col { padding-top: calc(52px + env(safe-area-inset-top, 0px)); } .large-title h1 { font-size: 20px; }
-  .dock { padding-top: 28px; } .suggest { display: none; }
+  .suggest { display: none; }
   .panel, .panel.medium, .panel.large { max-height: 94%; height: auto; }
   .live-turn { gap: 8px; }
   .pt-row { padding: 4px 0; }

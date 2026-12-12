@@ -1,6 +1,7 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Token } from "./controls";
 import { Icon } from "./icons";
+import { useMedia } from "./media";
 
 export interface ComposerToken {
   key: string;
@@ -15,7 +16,6 @@ export interface ComposerHandle {
 
 interface ComposerProps {
   controls?: ReactNode;
-  controlsOpen?: boolean;
   children?: ReactNode;
   variant: "home" | "dock";
   value: string;
@@ -40,10 +40,13 @@ interface ComposerProps {
   stopping?: boolean;
 }
 
-const MAX_HEIGHT = 144;
+function resizeInput(element: HTMLTextAreaElement) {
+  element.style.height = "auto";
+  element.style.height = `${element.scrollHeight}px`;
+}
 
 /**
- * The composer grows with input; Enter sends and Shift+Enter inserts a newline.
+ * Enter sends on desktop. On touch keyboards it adds a line, like Shift+Enter.
  * The send button turns solid only once there is something to send.
  * “+” and dropped files open the add-sources panel (M3).
  */
@@ -51,6 +54,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const { variant, value, onChange, onSubmit, onOpenSettings, label, placeholder, submitLabel, disabled, busy, canSubmit, tokens = [], error, onAddSources, addDisabled, onDropFiles, onStop, stopping = false } = props;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [dragging, setDragging] = useState(false);
+  const touchKeyboard = useMedia("(pointer: coarse) and (hover: none)");
   const acceptsDrop = Boolean(onDropFiles) && !addDisabled;
   const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).includes("Files");
   const dropHandlers = acceptsDrop ? {
@@ -67,14 +71,23 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   // Auto-grow through the CSSOM (allowed by the CSP, unlike style attributes in markup).
   useLayoutEffect(() => {
-    const element = textareaRef.current;
-    if (!element) return;
-    element.style.height = "auto";
-    element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`;
+    if (textareaRef.current) resizeInput(textareaRef.current);
   }, [value]);
 
-  const [focused, setFocused] = useState(false);
-  const expanded = focused || props.controlsOpen || Boolean(value || tokens.length || error || props.children);
+  // Rewrap a draft when the available width changes, without reacting to our own height writes.
+  useLayoutEffect(() => {
+    const element = textareaRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    let width = element.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      resizeInput(element);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   const ready = canSubmit && !disabled && !busy;
   const submit = () => {
     if (ready) onSubmit();
@@ -96,52 +109,55 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     </button>
   ) : null;
   const sendButton = (
-    <button type="button" className={`icon-btn send${ready ? " ready" : ""}`} onClick={submit} disabled={!ready} aria-label={submitLabel} title={`${submitLabel}（Enter）`}>
+    <button type="button" className={`icon-btn send${ready ? " ready" : ""}`} onClick={submit} disabled={!ready} aria-label={submitLabel} title={touchKeyboard ? submitLabel : `${submitLabel}（Enter）`}>
       <Icon name="send" size={16} />
     </button>
   );
   const textarea = (
     <textarea
       ref={textareaRef}
-      onFocus={() => setFocused(true)}
       rows={1}
+      enterKeyHint={touchKeyboard ? "enter" : "send"}
       value={value}
       disabled={disabled}
       aria-label={label}
       placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
-        if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          submit();
-        }
+        if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+        if (touchKeyboard && !event.ctrlKey && !event.metaKey) return;
+        event.preventDefault();
+        if (!event.repeat) submit();
       }}
     />
   );
 
   return (
     <div
-      onBlur={event => {
-        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      className={`composer composer-${variant}${dragging ? " dragover" : ""}`}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) textareaRef.current?.focus();
       }}
-      className={`composer composer-${variant}${expanded ? " expanded" : ""}${focused ? " typing" : ""}${dragging ? " dragover" : ""}`}
       {...dropHandlers}
     >
-      {tokens.length > 0 ? (
-        <div className="tokens">
-          {tokens.map((token) => <Token key={token.key} label={token.label} removeLabel={token.removeLabel} onRemove={token.onRemove} />)}
+      {tokens.length || props.children || error ? (
+        <div className="composer-context">
+          {error ? <div className="error" role="alert">{error}</div> : null}
+          {tokens.length > 0 ? (
+            <div className="tokens">
+              {tokens.map((token) => <Token key={token.key} label={token.label} removeLabel={token.removeLabel} onRemove={token.onRemove} />)}
+            </div>
+          ) : null}
+          {props.children}
         </div>
       ) : null}
       {textarea}
-      {props.children}
       <div className="bar">
         {addButton}
-        <div className="mode-control">{props.controls ?? settingsButton}</div>
-        <span className="grow" />
+        {props.controls ?? settingsButton}
         {stopButton}
         {sendButton}
       </div>
-      {error ? <div className="error" role="alert">{error}</div> : null}
     </div>
   );
 });

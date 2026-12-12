@@ -99,6 +99,20 @@ describe("HomePage continuous entry", () => {
 });
 
 describe("single research composer", () => {
+  it("ignores IME confirmation, Shift+Enter and held Enter keys", () => {
+    calls.create.mockClear();
+    render(<MemoryRouter><HomePage /></MemoryRouter>);
+    const question = screen.getByLabelText("研究问题");
+    fireEvent.change(question, { target: { value: "分析上季度的利润" } });
+    fireEvent.keyDown(question, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(question, { key: "Enter", keyCode: 229 });
+    fireEvent.keyDown(question, { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(question, { key: "Enter", repeat: true });
+    expect(calls.create).not.toHaveBeenCalled();
+    fireEvent.keyDown(question, { key: "Enter" });
+    expect(calls.create).toHaveBeenCalledTimes(1);
+  });
+
   it("routes Enter and the only submit button through the same validated fields", () => {
     calls.launch.mockClear();
     render(<MemoryRouter><HomePage /></MemoryRouter>);

@@ -8,7 +8,7 @@ import { useLayout } from "./AppLayout";
  * Spec §3.1: transparent until the large title scrolls away, then glass with a small title.
  * The expand-sidebar and new-research buttons only show while the sidebar is collapsed or a drawer.
  */
-export function Toolbar({ title, scrolled, children, onNew, detail }: { onNew?: () => void; detail?: boolean; title?: string; scrolled: boolean; children?: ReactNode }) {
+export function Toolbar({ title, scrolled, children, onNew, showNew = true, detail }: { onNew?: () => void; showNew?: boolean; detail?: boolean; title?: string; scrolled: boolean; children?: ReactNode }) {
   const { toggleSide } = useLayout();
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,7 +24,7 @@ export function Toolbar({ title, scrolled, children, onNew, detail }: { onNew?: 
         <Menu size={21} />
       </button>
       <div className="tb-title" aria-hidden={!scrolled}>{title ?? ""}</div>
-      {!detail ? <button type="button" className="icon-btn when-collapsed" onClick={onNew ?? (() => navigate("/research"))} aria-label="新研究" title="新研究">
+      {!detail && showNew ? <button type="button" className="icon-btn when-collapsed" onClick={onNew ?? (() => navigate("/research"))} aria-label="新研究" title="新研究">
         <SquarePen size={20} />
       </button> : null}
       {children}

@@ -60,7 +60,6 @@ export function HomePage() {
   if (topic.scope.trim()) tokens.push({ key: "scope", label: `范围：${topic.scope.trim()}`, removeLabel: "移除研究范围", onRemove: () => patch({ topic: { ...topic, scope: "" } }) });
   tokens.push(...optionTokens(options, setOptions));
 
-  const [modeOpen, setModeOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const { standard, detected, comparison, horizonMonths, selected, explicitMonths } = researchRange(draft);
   const hasDraft = Boolean(question || tokens.length || comparison || !standard || entry === "compare");
@@ -103,10 +102,8 @@ export function HomePage() {
 
   return (
     <>
-      <Toolbar scrolled={false} onNew={() => {
-        if (busy) return;
-        if (hasDraft) setClearOpen(true);
-        else composerRef.current?.focus();
+      <Toolbar scrolled={false} showNew={hasDraft} onNew={() => {
+        if (!busy) setClearOpen(true);
       }} />
       <NetworkBanner />
       <div className="scroll" data-page="HomePage">
@@ -143,13 +140,11 @@ export function HomePage() {
             disabled={busy}
             canSubmit={canSubmit}
             tokens={tokens}
-            controlsOpen={modeOpen}
             controls={<Menu
-              onOpenChange={setModeOpen}
               label="研究方式"
-              trigger={<>{standard ? "标准研究" : "深度研究"}<ChevronDown size={15} /></>}
-              triggerClassName="mode-picker"
+              trigger={<>{standard ? "标准研究" : "深度研究"}<ChevronDown size={15} aria-hidden="true" /></>}
               align="start"
+              triggerClassName="mode-picker"
               items={[
                 { key: "standard", label: "标准研究", onSelect: () => setOptions({ ...options, depthTier: "standard" }) },
                 { key: "deep", label: "深度研究", onSelect: () => setOptions({ ...options, depthTier: "deep_squad" }) },
@@ -165,7 +160,7 @@ export function HomePage() {
                 <span>{selected.join(" · ") || "选择公司"} · {explicitMonths === null && draft.months === null ? "默认 " : ""}{horizonMonths} 个月{autoTrack ? " · 持续追踪" : ""}{prices ? " · 手动价格" : ""}</span>
                 <ChevronRight size={16} />
               </button>
-            ) : !standard ? <p className="mode-note">适用于单家美股财报，可能消耗更多额度。{entry === "compare" ? "多股设置已保留，本轮不使用。" : ""}</p>
+            ) : !standard ? <p className="mode-note">深度研究适用于单家美股财报，可能消耗更多额度。{entry === "compare" ? "多股设置已保留，本轮不使用。" : ""}</p>
               : detected && entry === "question" ? <button type="button" className="range-summary" onClick={() => patch({ entry: "auto" })}>已仅研究原问题 · 恢复识别</button> : null}
           </Composer>
         </div>
