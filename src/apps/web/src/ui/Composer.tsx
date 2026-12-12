@@ -59,6 +59,38 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   }, [error]);
   const [dragging, setDragging] = useState(false);
   const touchKeyboard = useMedia("(pointer: coarse) and (hover: none)");
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useLayoutEffect(() => {
+    const input = textareaRef.current;
+    if (!input || variant !== "home" || !navigator.maxTouchPoints) return;
+    const viewport = window.visualViewport;
+    let width = window.innerWidth;
+    let restingHeight = window.innerHeight;
+    let open = false;
+    const sync = () => {
+      if (viewport && viewport.scale !== 1) return;
+      const focused = document.activeElement === input;
+      // Android resizes the layout viewport too. Compare against the height
+      // before typing, not just the gap between the two current viewports.
+      if (width !== window.innerWidth || (!focused && !open)) {
+        width = window.innerWidth;
+        restingHeight = window.innerHeight;
+      }
+      const visibleHeight = Math.min(window.innerHeight, viewport?.height ?? window.innerHeight);
+      // Ignore address-bar movement. Keep the controls still between pointer
+      // down (textarea loses focus) and click on an action in the composer.
+      open = (focused || open) && restingHeight - visibleHeight >= 120;
+      setKeyboardOpen(open);
+    };
+    input.addEventListener("focus", sync);
+    window.addEventListener("resize", sync);
+    viewport?.addEventListener("resize", sync);
+    return () => {
+      input.removeEventListener("focus", sync);
+      window.removeEventListener("resize", sync);
+      viewport?.removeEventListener("resize", sync);
+    };
+  }, [variant]);
   const acceptsDrop = Boolean(onDropFiles) && !addDisabled;
   const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).includes("Files");
   const dropHandlers = acceptsDrop ? {
@@ -138,6 +170,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   return (
     <div
+      data-soft-keyboard={keyboardOpen || undefined}
       className={`composer composer-${variant}${dragging ? " dragover" : ""}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) textareaRef.current?.focus();

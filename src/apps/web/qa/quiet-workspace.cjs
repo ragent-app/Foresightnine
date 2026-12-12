@@ -95,6 +95,15 @@ async function check(browser, root, session, width, height) {
     const nodes = document.querySelectorAll(".home h1, .prompts, .composer, .composer textarea, .bar > *, .bottom-nav");
     return [...nodes].map(node => node.getBoundingClientRect().toJSON());
   });
+  const nav = page.locator(".bottom-nav");
+  const checkKeyboard = async visibleHeight => {
+    await nav.waitFor({state:"hidden"});
+    const editor = await page.locator(".composer-home").boundingBox();
+    const gap = visibleHeight - editor.y - editor.height;
+    assert.ok(gap >= 6 && gap <= 14, "composer should sit just above the keyboard");
+    const send = await button("开始研究").boundingBox();
+    assert.ok(send.y >= 0 && send.y + send.height <= visibleHeight);
+  };
   const initial = await layout();
   if (mobile) await question.tap();
   else await question.click();
@@ -102,6 +111,27 @@ async function check(browser, root, session, width, height) {
   assert.deepEqual(await layout(), initial, "focusing the question should not move the page or controls");
   assert.ok(await page.locator("button, button svg, a[href], textarea").evaluateAll(nodes =>
     nodes.every(node => getComputedStyle(node).webkitTapHighlightColor === "rgba(0, 0, 0, 0)")));
+  if (width === 390) {
+    // Android interactive-widget=resizes-content shrinks both viewports.
+    await page.setViewportSize({width, height:448});
+    await checkKeyboard(448);
+    await snap("keyboard");
+    await page.setViewportSize({width,height});
+    await nav.waitFor();
+    assert.equal(await question.evaluate(n => document.activeElement === n), true);
+    // Other browsers shrink only the visual viewport.
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", {configurable:true, value:448});
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await checkKeyboard(448);
+    await page.evaluate(() => {
+      delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await nav.waitFor();
+    assert.deepEqual(await layout(), initial);
+  }
   await question.fill("营收");
   await question.dispatchEvent("keydown", {key:"Enter", isComposing:true});
   await question.dispatchEvent("keydown", {key:"Enter", repeat:true});
@@ -117,11 +147,10 @@ async function check(browser, root, session, width, height) {
     await snap("compact");
     await question.fill("MSFT 和 AAPL 未来 2 年哪家更值得投资？" + "请详细比较两家公司的收入。".repeat(10));
     await snap("multiline");
-    const send = await button("开始研究").boundingBox();
-    const nav = await page.locator(".bottom-nav").boundingBox();
-    assert.ok(send && nav && send.y + send.height <= nav.y);
+    await checkKeyboard(height - 300);
     assert.ok(await question.evaluate(node => node.scrollHeight > node.clientHeight));
     await page.setViewportSize({ width, height });
+    await nav.waitFor();
   }
   await question.fill("");
   await page.keyboard.press("Tab");
@@ -184,9 +213,12 @@ async function check(browser, root, session, width, height) {
     await question.fill("MSFT 和 AAPL 未来 2 年哪家更值得投资？" + "请比较收入。".repeat(60));
     for (const h of [263, 290, 320, 340, 375, 400, 544]) {
       await page.setViewportSize({ width, height: h });
-      const send = await button("开始研究").boundingBox();
-      const nav = await page.locator(".bottom-nav").boundingBox();
-      assert.ok(send.y >= 0 && send.y + send.height <= nav.y, "send visible at " + h);
+      if (h <= 400) await checkKeyboard(h);
+      else {
+        await nav.waitFor();
+        const send = await button("开始研究").boundingBox();
+        assert.ok(send.y >= 0 && send.y + send.height <= (await nav.boundingBox()).y);
+      }
       await button("研究方式").click();
       await page.waitForTimeout(220);
       const items = page.getByRole("menuitem");
@@ -196,7 +228,18 @@ async function check(browser, root, session, width, height) {
       assert.ok(last.y + last.height <= (await button("取消").boundingBox()).y + 1);
       await page.keyboard.press("Escape");
     }
+    // A short landscape window alone keeps its centered navigation.
+    await page.setViewportSize({width:568,height:320});
+    await nav.waitFor();
+    assert.ok(await nav.locator("a").evaluateAll(links => links.every(link => {
+      const box = link.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      const content = range.getBoundingClientRect();
+      return Math.abs(content.x + content.width/2 - box.x - box.width/2) < 2;
+    })));
     await page.setViewportSize({width,height});
+    await nav.waitFor();
   }
   const value = await question.inputValue();
   await page.getByRole("link", {name:/更新 8 条待复核/}).click();

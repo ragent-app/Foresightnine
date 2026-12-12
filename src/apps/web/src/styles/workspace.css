@@ -190,7 +190,7 @@ summary { cursor:pointer; }
     padding:5px; border-radius:36px; background:var(--glass-strong); box-shadow:var(--control-shadow);
     -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
   }
-  .bottom-nav a { flex-direction:column; gap:1px; padding:5px 0 4px; position:relative; border-radius:28px; color:var(--on-variant); font-size:12px; line-height:1.4; }
+  .bottom-nav a { justify-content:center; flex-direction:column; gap:1px; padding:5px 0 4px; position:relative; border-radius:28px; color:var(--on-variant); font-size:12px; line-height:1.4; }
   .bottom-nav a[aria-current] { background:var(--fill-2); color:var(--on-surface); font-weight:600; }
   .bottom-nav .side-inbox-badge { position:absolute; left:calc(50% + 6px); top:1px; font-size:11px; }
   .tool-scroll { margin-top:calc(50px + env(safe-area-inset-top)); scrollbar-gutter:auto; }
@@ -685,7 +685,6 @@ body { font-kerning:normal; }
 :root[data-keyboard] .app { position:fixed; inset:var(--visible-top) 0 auto; height:var(--visible-height); }
 :root[data-keyboard] .action-sheet { bottom:calc(100dvh - var(--visible-height) - var(--visible-top) + 8px); }
 :root[data-keyboard] .panel[data-panel=sheet] { max-height:calc(var(--visible-height) - 8px); bottom:calc(100dvh - var(--visible-height) - var(--visible-top)); }
-:root[data-keyboard] .home { gap:4px; padding-block:4px; }
 :root[data-keyboard] .home .prompts,:root[data-keyboard] .home h1::before,:root[data-keyboard=short] .home h1 { display:none; }
 :root[data-keyboard=short] .composer textarea { max-height:24px; }
 :root[data-keyboard=short] .composer-context { max-height:44px; }
@@ -705,6 +704,17 @@ body { font-kerning:normal; }
   .panel .body { gap:10px; }
   .panel .run-summary { margin:0; }
   .panel:has(.source-reader) .reader-back { min-height:36px; }
+}
+
+/* Keep the editor directly above the software keyboard. A short window
+   or a focused field alone should still show the normal navigation. */
+@media(max-width:899px) {
+  .app:has(.composer-home[data-soft-keyboard]) .bottom-nav { display:none; }
+  :root[data-keyboard] .home, .home:has([data-soft-keyboard]) { padding-block:4px 10px; gap:0; }
+  .home:has([data-soft-keyboard]) .prompts { display:none; }
+  .home:has([data-soft-keyboard]) h1::before { display:none; }
+  .home:has([data-soft-keyboard]) h1 { font-size:1.5rem; }
+  .composer-home[data-soft-keyboard] { background:var(--surface-elevated); box-shadow:var(--control-shadow); }
 }
 
 /* Reflow a report once when its inspector opens. Interpolating both widths can
