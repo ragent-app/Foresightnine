@@ -1,0 +1,184 @@
+{
+  "window": {
+    "baseline_at": "2026-12-13T03:59:27.065953+00:00",
+    "observed_until": "2026-12-13T05:02:09.957157+00:00",
+    "event_cutoff_at": "2026-12-13T05:02:09.957157+00:00",
+    "grace_seconds": 10800,
+    "completeness": {
+      "sec": true,
+      "checks": true,
+      "deliveries": true,
+      "reviews": true
+    }
+  },
+  "checks": {
+    "scheduled": 6,
+    "eligible": 6,
+    "on_time": 6,
+    "pending": 0,
+    "on_time_rate": 1.0
+  },
+  "check_receipts": {
+    "ORCL": [
+      {
+        "company_id": "0001341439",
+        "scheduled_at": "2026-12-13T03:59:27.316073Z",
+        "started_at": "2026-12-13T03:59:51.175441Z",
+        "completed_at": "2026-12-13T03:59:59.209256+00:00",
+        "succeeded": true,
+        "completion_source": "lease_completed"
+      },
+      {
+        "company_id": "0001341439",
+        "scheduled_at": "2026-12-13T04:59:51.175441Z",
+        "started_at": "2026-12-13T05:00:08.278893Z",
+        "completed_at": "2026-12-13T05:02:04.127777+00:00",
+        "succeeded": true,
+        "completion_source": "first_successful_read_upper_bound"
+      }
+    ],
+    "COST": [
+      {
+        "company_id": "0000909832",
+        "scheduled_at": "2026-12-13T03:59:27.873534Z",
+        "started_at": "2026-12-13T03:59:51.237362Z",
+        "completed_at": "2026-12-13T04:00:02.240789+00:00",
+        "succeeded": true,
+        "completion_source": "lease_completed"
+      },
+      {
+        "company_id": "0000909832",
+        "scheduled_at": "2026-12-13T04:59:51.237362Z",
+        "started_at": "2026-12-13T05:00:08.549316Z",
+        "completed_at": "2026-12-13T05:02:06.431369+00:00",
+        "succeeded": true,
+        "completion_source": "first_successful_read_upper_bound"
+      }
+    ],
+    "GIS": [
+      {
+        "company_id": "0000040704",
+        "scheduled_at": "2026-12-13T03:59:28.335932Z",
+        "started_at": "2026-12-13T03:59:51.103361Z",
+        "completed_at": "2026-12-13T03:59:56.311608+00:00",
+        "succeeded": true,
+        "completion_source": "lease_completed"
+      },
+      {
+        "company_id": "0000040704",
+        "scheduled_at": "2026-12-13T04:59:51.103361Z",
+        "started_at": "2026-12-13T05:00:08.026396Z",
+        "completed_at": "2026-12-13T05:02:08.908677+00:00",
+        "succeeded": true,
+        "completion_source": "first_successful_read_upper_bound"
+      }
+    ]
+  },
+  "periodic": {
+    "eligible": 0,
+    "detected": 0,
+    "linked": 0,
+    "full_review_chains": 0
+  },
+  "last_inbox_read": "2026-12-13T05:02:09.952983+00:00",
+  "last_reference_at": {
+    "ORCL": "2026-12-13T04:02:49.764733+00:00",
+    "COST": "2026-12-13T04:02:50.382424+00:00",
+    "GIS": "2026-12-13T04:02:51.005246+00:00"
+  },
+  "companies": {
+    "ORCL": {
+      "accession": "0001193125-26-389274",
+      "as_of": "2026-08-31",
+      "yoy_pct": "21.62",
+      "independent_yoy_pct": "21.62",
+      "checks": 2,
+      "next_due": "2026-12-13T06:00:08.278893Z",
+      "coverage": [
+        "partial"
+      ],
+      "latest_check_status": "checked_unchanged",
+      "tracking": "tracked",
+      "ledger_unchanged": true,
+      "holding_monitoring": true
+    },
+    "COST": {
+      "accession": "0000909832-26-000093",
+      "as_of": "2026-08-30",
+      "yoy_pct": "10.14",
+      "independent_yoy_pct": "10.14",
+      "checks": 2,
+      "next_due": "2026-12-13T06:00:08.549316Z",
+      "coverage": [
+        "partial"
+      ],
+      "latest_check_status": "checked_unchanged",
+      "tracking": "tracked",
+      "ledger_unchanged": true,
+      "holding_monitoring": true
+    },
+    "GIS": {
+      "accession": "0001628280-26-063201",
+      "as_of": "2026-08-30",
+      "yoy_pct": "-4.49",
+      "independent_yoy_pct": "-4.49",
+      "checks": 2,
+      "next_due": "2026-12-13T06:00:08.026396Z",
+      "coverage": [
+        "partial"
+      ],
+      "latest_check_status": "checked_unchanged",
+      "tracking": "tracked",
+      "ledger_unchanged": true,
+      "holding_monitoring": true
+    }
+  },
+  "delivery": {
+    "total": 0,
+    "matched": 0,
+    "duplicates": 0,
+    "wrong_association": 0,
+    "unknown_accession": 0,
+    "historical": 0,
+    "after_cutoff": 0,
+    "latency_seconds": [],
+    "latencies": []
+  },
+  "high_impact": {
+    "delivered": 0,
+    "true": 0,
+    "false": 0,
+    "unknown": 0,
+    "duplicates": 0,
+    "precision": null,
+    "expected": 0,
+    "unknown_labels": 0,
+    "missed_mature": 0,
+    "pending_grace": 0,
+    "mature_recall": null
+  },
+  "review": {
+    "expected": 0,
+    "triggered_events": 0,
+    "invalid_triggers": 0,
+    "true": 0,
+    "false": 0,
+    "unknown": 0,
+    "unnecessary": 0,
+    "duplicates": 0,
+    "after_cutoff": 0,
+    "precision": null,
+    "unknown_labels": 0,
+    "missed_mature": 0,
+    "pending_grace": 0,
+    "mature_recall": null
+  },
+  "api_images": [
+    {
+      "tag": "c2b26e04",
+      "observed_at": "2026-12-13T03:59:27.065953+00:00"
+    }
+  ],
+  "planned_cutoff": "2026-12-19T03:00:00+00:00",
+  "planned_stop": "2026-12-19T06:00:00+00:00"
+}

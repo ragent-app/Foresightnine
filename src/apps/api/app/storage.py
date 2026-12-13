@@ -301,7 +301,7 @@ class InMemoryDocumentRepository(MutableMapping[str, ValueT], Generic[ValueT]):
         with self._advisory_locks_guard:
             lock = self._advisory_locks.setdefault(key, RLock())
         with lock:
-            if not key.startswith("continuous:") or _MEMORY_JOURNAL.get() is not None:
+            if not key.startswith(("continuous:", "account_lifecycle:")) or _MEMORY_JOURNAL.get() is not None:
                 return operation()
             with _MEMORY_TRANSACTION_LOCK:
                 journal: list[tuple[Any, str, bool, Any, int | None]] = []
@@ -810,6 +810,10 @@ class PostgresDocumentRepository(MutableMapping[str, ValueT], Generic[ValueT]):
     def delete(self, key: str) -> bool:
         _validate_key(key)
         try:
+            cursor = self._ambient_cursor()
+            if cursor is not None:
+                cursor.execute(_DELETE_SQL, (self.collection, key))
+                return cursor.fetchone() is not None
             with self._connection() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute(_DELETE_SQL, (self.collection, key))

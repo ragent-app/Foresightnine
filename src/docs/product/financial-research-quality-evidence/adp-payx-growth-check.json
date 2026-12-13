@@ -1,0 +1,267 @@
+{
+  "protocol_sha256": "1fcc663396794a7cbe95801c985568a9e790e03bc75e4e5b05bdef163ce44780",
+  "companies": {
+    "ADP": {
+      "companyfacts_sha256": "07750ac1435f5c4569011de779d0c4e42bd293b9355eba6b28d62fac77c68a6d",
+      "history": {
+        "2023": {
+          "period_end": "2023-09-30",
+          "filed_before": "2023-12-11",
+          "fcf_per_share_usd": "8.72",
+          "revenue_yoy_pct": "8.46",
+          "fcf_tags": [
+            "NetCashProvidedByUsedInOperatingActivities",
+            "PaymentsToAcquireOtherPropertyPlantAndEquipment",
+            "WeightedAverageNumberOfDilutedSharesOutstanding"
+          ],
+          "fcf_accessions": [
+            "0000008670-23-000030",
+            "0000008670-23-000040"
+          ],
+          "revenue_accessions": [
+            "0000008670-22-000046",
+            "0000008670-23-000030",
+            "0000008670-23-000040"
+          ]
+        },
+        "2024": {
+          "period_end": "2024-09-30",
+          "filed_before": "2024-12-11",
+          "fcf_per_share_usd": "10.77",
+          "revenue_yoy_pct": "6.63",
+          "fcf_tags": [
+            "NetCashProvidedByUsedInOperatingActivities",
+            "PaymentsToAcquireOtherPropertyPlantAndEquipment",
+            "WeightedAverageNumberOfDilutedSharesOutstanding"
+          ],
+          "fcf_accessions": [
+            "0000008670-24-000024",
+            "0000008670-24-000030"
+          ],
+          "revenue_accessions": [
+            "0000008670-23-000040",
+            "0000008670-24-000024",
+            "0000008670-24-000030"
+          ]
+        },
+        "2025": {
+          "period_end": "2025-09-30",
+          "filed_before": "2025-12-11",
+          "fcf_per_share_usd": "11.28",
+          "revenue_yoy_pct": "7.07",
+          "fcf_tags": [
+            "NetCashProvidedByUsedInOperatingActivities",
+            "PaymentsToAcquireOtherPropertyPlantAndEquipment",
+            "WeightedAverageNumberOfDilutedSharesOutstanding"
+          ],
+          "fcf_accessions": [
+            "0000008670-25-000037",
+            "0000008670-25-000047"
+          ],
+          "revenue_accessions": [
+            "0000008670-24-000030",
+            "0000008670-25-000037",
+            "0000008670-25-000047"
+          ]
+        },
+        "2026": {
+          "period_end": "2026-09-30",
+          "filed_before": "2026-12-11",
+          "fcf_per_share_usd": "13.08",
+          "revenue_yoy_pct": "6.50",
+          "fcf_tags": [
+            "NetCashProvidedByUsedInOperatingActivities",
+            "PaymentsToAcquireOtherPropertyPlantAndEquipment",
+            "WeightedAverageNumberOfDilutedSharesOutstanding"
+          ],
+          "fcf_accessions": [
+            "0000008670-26-000030",
+            "0000008670-26-000044"
+          ],
+          "revenue_accessions": [
+            "0000008670-25-000047",
+            "0000008670-26-000030",
+            "0000008670-26-000044"
+          ]
+        }
+      },
+      "checks_by_start_year": {
+        "2023": {
+          "base": "9.46",
+          "downside": "8.93",
+          "upside": "9.81",
+          "actual": "10.77",
+          "absolute_error": "1.31",
+          "flat_absolute_error": "2.05",
+          "vs_flat": "smaller",
+          "outcome": "above"
+        },
+        "2024": {
+          "base": "11.48",
+          "downside": "10.84",
+          "upside": "11.91",
+          "actual": "11.28",
+          "absolute_error": "0.20",
+          "flat_absolute_error": "0.51",
+          "vs_flat": "smaller",
+          "outcome": "within"
+        },
+        "2025": {
+          "base": "12.08",
+          "downside": "11.40",
+          "upside": "12.53",
+          "actual": "13.08",
+          "absolute_error": "1.00",
+          "flat_absolute_error": "1.80",
+          "vs_flat": "smaller",
+          "outcome": "above"
+        }
+      },
+      "summary": {
+        "eligible": 3,
+        "missing": 0,
+        "vs_flat": {
+          "smaller": 3
+        },
+        "outcomes": {
+          "above": 2,
+          "within": 1
+        },
+        "mae_usd_per_share": "0.84",
+        "flat_mae_usd_per_share": "1.45"
+      }
+    },
+    "PAYX": {
+      "companyfacts_sha256": "c14cf3666260c537a546e8e471039bf0b28c1cf9200eb2a1365668647b8c8328",
+      "history": {
+        "2023": {
+          "period_end": "2023-08-31",
+          "filed_before": "2023-12-11",
+          "fcf_per_share_usd": "5.08",
+          "revenue_yoy_pct": "7.43",
+          "fcf_tags": [
+            "NetCashProvidedByUsedInOperatingActivities",
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "WeightedAverageNumberOfDilutedSharesOutstanding"
+          ],
+          "fcf_accessions": [
+            "0000950170-23-032988",
+            "0000950170-23-050438"
+          ],
+          "revenue_accessions": [
+            "0000950170-22-019048",
+            "0000950170-23-032988",
+            "0000950170-23-050438"
+          ]
+        },
+        "2024": {
+          "period_end": "2024-08-31",
+          "filed_before": "2024-12-11",
+          "fcf_per_share_usd": "4.40",
+          "revenue_yoy_pct": "4.40",
+          "fcf_tags": [
+            "NetCashProvidedByUsedInOperatingActivities",
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "WeightedAverageNumberOfDilutedSharesOutstanding"
+          ],
+          "fcf_accessions": [
+            "0000950170-24-082958",
+            "0000950170-24-110834"
+          ],
+          "revenue_accessions": [
+            "0000950170-23-050438",
+            "0000950170-24-082958",
+            "0000950170-24-110834"
+          ]
+        },
+        "2025": {
+          "period_end": "2025-08-31",
+          "filed_before": "2025-12-11",
+          "fcf_per_share_usd": "5.14",
+          "revenue_yoy_pct": "9.08",
+          "fcf_tags": [
+            "NetCashProvidedByUsedInOperatingActivities",
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "WeightedAverageNumberOfDilutedSharesOutstanding"
+          ],
+          "fcf_accessions": [
+            "0000950170-25-095300",
+            "0001193125-25-224997"
+          ],
+          "revenue_accessions": [
+            "0000950170-24-110834",
+            "0000950170-25-095300",
+            "0001193125-25-224997"
+          ]
+        },
+        "2026": {
+          "period_end": "2026-08-31",
+          "filed_before": "2026-12-11",
+          "fcf_per_share_usd": "5.62",
+          "revenue_yoy_pct": "13.97",
+          "fcf_tags": [
+            "NetCashProvidedByUsedInOperatingActivities",
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "WeightedAverageNumberOfDilutedSharesOutstanding"
+          ],
+          "fcf_accessions": [
+            "0000723531-26-000006",
+            "0001193125-26-307785"
+          ],
+          "revenue_accessions": [
+            "0000723531-26-000006",
+            "0001193125-25-224997",
+            "0001193125-26-307785"
+          ]
+        }
+      },
+      "checks_by_start_year": {
+        "2023": {
+          "base": "5.46",
+          "downside": "5.15",
+          "upside": "5.66",
+          "actual": "4.40",
+          "absolute_error": "1.06",
+          "flat_absolute_error": "0.68",
+          "vs_flat": "larger",
+          "outcome": "below"
+        },
+        "2024": {
+          "base": "4.59",
+          "downside": "4.33",
+          "upside": "4.77",
+          "actual": "5.14",
+          "absolute_error": "0.55",
+          "flat_absolute_error": "0.74",
+          "vs_flat": "smaller",
+          "outcome": "above"
+        },
+        "2025": {
+          "base": "5.61",
+          "downside": "5.30",
+          "upside": "5.81",
+          "actual": "5.62",
+          "absolute_error": "0.01",
+          "flat_absolute_error": "0.48",
+          "vs_flat": "smaller",
+          "outcome": "within"
+        }
+      },
+      "summary": {
+        "eligible": 3,
+        "missing": 0,
+        "vs_flat": {
+          "larger": 1,
+          "smaller": 2
+        },
+        "outcomes": {
+          "below": 1,
+          "above": 1,
+          "within": 1
+        },
+        "mae_usd_per_share": "0.54",
+        "flat_mae_usd_per_share": "0.63"
+      }
+    }
+  }
+}

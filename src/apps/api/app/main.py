@@ -324,6 +324,8 @@ from .research_continuous import (
 )
 from .fin_data.adapters.sec_deep import split_filing_sections
 from .research_supply_chain_projection import IssuerAlias, extract_named_suppliers
+from .research_capital_api import register_capital_routes
+from .research_capital_store import ResearchCapitalStore
 from .research_portfolio_service import (
     CompanyReadthroughResponse,
     PortfolioExposureResponse,
@@ -821,6 +823,8 @@ CONTINUOUS_RESEARCH_SNAPSHOTS = build_repository(
     value_loader=ContinuousResearchSnapshot.model_validate,
 )
 CONTINUOUS_RESEARCH_EVENTS = build_repository(storage_config, "continuous_research_events")
+CAPITAL_STORE = ResearchCapitalStore(build_repository(storage_config, "research_capital"))
+CAPITAL_PREVIEWS = build_repository(storage_config, "research_capital_previews")
 PORTFOLIO_SNAPSHOTS = build_repository(storage_config, "portfolio_snapshots")
 PORTFOLIO_DIAGNOSTICS = build_repository(storage_config, "portfolio_diagnostics")
 SUPPLY_CHAIN_RELATIONS = build_repository(storage_config, "supply_chain_relations")
@@ -1100,6 +1104,8 @@ def reset_state() -> None:
     RUNTIME_MAINTENANCE_LEASES.clear()
     CONTINUOUS_RESEARCH_SNAPSHOTS.clear()
     CONTINUOUS_RESEARCH_EVENTS.clear()
+    CAPITAL_STORE.repository.clear()
+    CAPITAL_PREVIEWS.clear()
     PORTFOLIO_SNAPSHOTS.clear()
     PORTFOLIO_DIAGNOSTICS.clear()
     SUPPLY_CHAIN_RELATIONS.clear()
@@ -2120,31 +2126,27 @@ def logout_authenticated_session(authorization: str | None = Header(default=None
 @app.delete("/v1/auth/local/account", include_in_schema=False)
 def local_delete_account(authorization: str | None = Header(default=None, alias="Authorization")) -> JSONResponse:
     _local_auth_unavailable()
-    try:
-        account, _session = authenticate_local(ACCOUNTS, AUTH_SESSIONS, authorization, now=lifecycle_clock.now())
-        research_topics.delete_owner(account.account_id)
-        research_sources.delete_owner(account.account_id)
-        _delete_research_run_inputs(account.account_id)
-        delete_local_account(ACCOUNTS, AUTH_SESSIONS, account, now=lifecycle_clock.now(), identities=OAUTH_IDENTITIES)
-        market_data_settings.delete(account.account_id)
-        model_settings.delete(account.account_id)
-    except LocalAuthError as error:
-        raise _local_auth_problem(error) from error
-    return JSONResponse({"deleted": True}, headers={"Cache-Control": "no-store"})
+    return delete_authenticated_account(authorization)
 
 
 @app.delete("/v1/auth/account", include_in_schema=False)
 def delete_authenticated_account(authorization: str | None = Header(default=None, alias="Authorization")) -> JSONResponse:
     """Delete a local or OAuth account and revoke every related session."""
 
-    try:
-        account, _session = authenticate_local(ACCOUNTS, AUTH_SESSIONS, authorization, now=lifecycle_clock.now())
-        research_topics.delete_owner(account.account_id)
-        research_sources.delete_owner(account.account_id)
-        _delete_research_run_inputs(account.account_id)
+    account = _authenticated_account(authorization)
+    research_topics.delete_owner(account.account_id)
+    research_sources.delete_owner(account.account_id)
+    _delete_research_run_inputs(account.account_id)
+
+    def remove_account():
+        CAPITAL_STORE.delete_account(account.account_id)
+        CAPITAL_PREVIEWS.delete(account.account_id)
         delete_local_account(ACCOUNTS, AUTH_SESSIONS, account, now=lifecycle_clock.now(), identities=OAUTH_IDENTITIES)
         market_data_settings.delete(account.account_id)
         model_settings.delete(account.account_id)
+
+    try:
+        CAPITAL_STORE.repository.with_advisory_lock("account_lifecycle:" + account.account_id, remove_account)
     except LocalAuthError as error:
         raise _local_auth_problem(error) from error
     return JSONResponse({"deleted": True}, headers={"Cache-Control": "no-store"})
@@ -2471,6 +2473,11 @@ def _authenticated_account_session(authorization: str | None) -> tuple[LocalAcco
 def _authenticated_account(authorization: str | None) -> LocalAccount:
     account, _session = _authenticated_account_session(authorization)
     return account
+
+
+register_capital_routes(
+    app, authenticate=_authenticated_account, store=CAPITAL_STORE, previews=CAPITAL_PREVIEWS, errors=ERROR_RESPONSES,
+)
 
 
 app.include_router(

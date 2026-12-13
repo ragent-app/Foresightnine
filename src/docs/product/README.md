@@ -4,6 +4,10 @@ ForesightNine 帮助自主投资者持续判断公司发生了什么变化、以
 
 ## 当前首版从哪里继续
 
+2026 年 12 月 13 日的[三线阶段验收](financial-research-quality-evidence/parallel-stage-2026-12-13.md)记录了三条真实订阅的第二轮检查、ADP 与 PAYX 的独立复算和历史情景偏差。阶段 D 已启动[投资画像、账户与资金目标](personal-capital-data-architecture-2026-12-13.md)的数据接口，本批尚未接入网页或开放个人调仓。
+
+[真实订阅观察](financial-research-quality-evidence/live-sec-observation.md)已在独立测试账户开启。ORCL、COST、GIS 的真实财务基线与首轮后台检查已核对，新增申报送达和判断复核仍待自然事件。
+
 [本轮方案](continuous-research-v1-improvement-proposal.md)与[工程验收](financial-research-quality-evidence/continuous-improvement-acceptance.md)是当前入口。新版已接通多目标研究、独立决定、更正复核、条件跟踪与分项调度。真实事件效果、独立推荐度验证和用户理解仍待积累证据。以下为前一轮方案与样本沿革。
 
 2026 年 12 月 12 日确认[首版升级顺序与验收](continuous-research-v1-implementation-spec-2026-11-28.md#6-首版升级顺序与验收)。**四批的本地实施与隔离验收见[升级验收记录](financial-research-quality-evidence/continuous-research-v1-upgrade-acceptance-2026-12-12.md)。** 原①至④是[样本验收记录](continuous-research-v1-implementation-spec-2026-11-28.md#5-分步交付与验收)。[升级评估](continuous-research-v1-upgrade-review-2026-12-12.md)记录了样本之外的反例，包括第三名反超时漏报、模拟结果进入默认草稿和重复确认增版。

@@ -2963,6 +2963,270 @@
         "title": "CandidateAssessment",
         "type": "object"
       },
+      "CapitalAccount-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Account Id",
+            "type": "string"
+          },
+          "as_of_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Date"
+          },
+          "cash": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalCash-Input"
+            },
+            "maxItems": 1000,
+            "title": "Cash",
+            "type": "array"
+          },
+          "coverage_complete": {
+            "default": false,
+            "title": "Coverage Complete",
+            "type": "boolean"
+          },
+          "holdings": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalHolding-Input"
+            },
+            "maxItems": 1000,
+            "title": "Holdings",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "name"
+        ],
+        "title": "CapitalAccount",
+        "type": "object"
+      },
+      "CapitalAccount-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Account Id",
+            "type": "string"
+          },
+          "as_of_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Date"
+          },
+          "cash": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalCash-Output"
+            },
+            "maxItems": 1000,
+            "title": "Cash",
+            "type": "array"
+          },
+          "coverage_complete": {
+            "default": false,
+            "title": "Coverage Complete",
+            "type": "boolean"
+          },
+          "holdings": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalHolding-Output"
+            },
+            "maxItems": 1000,
+            "title": "Holdings",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "name"
+        ],
+        "title": "CapitalAccount",
+        "type": "object"
+      },
+      "CapitalAllocation-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Account Id",
+            "type": "string"
+          },
+          "allocation_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Allocation Id",
+            "type": "string"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "decimal_places": 8,
+            "gt": 0,
+            "max_digits": 20,
+            "title": "Amount"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "goal_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Goal Id",
+            "type": "string"
+          },
+          "holding_id": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holding Id"
+          },
+          "kind": {
+            "enum": [
+              "holding",
+              "cash"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "allocation_id",
+          "goal_id",
+          "account_id",
+          "kind",
+          "amount"
+        ],
+        "title": "CapitalAllocation",
+        "type": "object"
+      },
+      "CapitalAllocation-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Account Id",
+            "type": "string"
+          },
+          "allocation_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Allocation Id",
+            "type": "string"
+          },
+          "amount": {
+            "decimal_places": 8,
+            "gt": 0,
+            "max_digits": 20,
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "goal_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Goal Id",
+            "type": "string"
+          },
+          "holding_id": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holding Id"
+          },
+          "kind": {
+            "enum": [
+              "holding",
+              "cash"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "allocation_id",
+          "goal_id",
+          "account_id",
+          "kind",
+          "amount"
+        ],
+        "title": "CapitalAllocation",
+        "type": "object"
+      },
       "CapitalAllocationAudit": {
         "additionalProperties": false,
         "properties": {
@@ -3211,6 +3475,924 @@
           "diluted_shares_yoy_pct"
         ],
         "title": "CapitalAllocationGroup",
+        "type": "object"
+      },
+      "CapitalCash-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "decimal_places": 8,
+            "ge": 0,
+            "max_digits": 20,
+            "title": "Amount"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "title": "CapitalCash",
+        "type": "object"
+      },
+      "CapitalCash-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "decimal_places": 8,
+            "ge": 0,
+            "max_digits": 20,
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "title": "CapitalCash",
+        "type": "object"
+      },
+      "CapitalChange": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "request_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Request Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CapitalState-Input"
+          }
+        },
+        "required": [
+          "expected_version",
+          "request_id",
+          "state"
+        ],
+        "title": "CapitalChange",
+        "type": "object"
+      },
+      "CapitalConfirm": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_reallocation": {
+            "default": false,
+            "title": "Confirm Reallocation",
+            "type": "boolean"
+          },
+          "decision": {
+            "const": "confirm",
+            "title": "Decision",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "preview_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "request_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Request Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CapitalState-Input"
+          }
+        },
+        "required": [
+          "expected_version",
+          "request_id",
+          "state",
+          "preview_id",
+          "decision"
+        ],
+        "title": "CapitalConfirm",
+        "type": "object"
+      },
+      "CapitalGoal-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "cash_needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Needs"
+          },
+          "goal_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Goal Id",
+            "type": "string"
+          },
+          "horizon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon"
+          },
+          "loss_capacity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity"
+          },
+          "loss_capacity_amount": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "decimal_places": 8,
+                "ge": 0,
+                "max_digits": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity Amount"
+          },
+          "loss_capacity_currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity Currency"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "risk_tolerance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Tolerance"
+          },
+          "target_amount": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "decimal_places": 8,
+                "ge": 0,
+                "max_digits": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Amount"
+          },
+          "target_currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Currency"
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Date"
+          }
+        },
+        "required": [
+          "goal_id",
+          "name"
+        ],
+        "title": "CapitalGoal",
+        "type": "object"
+      },
+      "CapitalGoal-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "cash_needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Needs"
+          },
+          "goal_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Goal Id",
+            "type": "string"
+          },
+          "horizon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon"
+          },
+          "loss_capacity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity"
+          },
+          "loss_capacity_amount": {
+            "anyOf": [
+              {
+                "decimal_places": 8,
+                "ge": 0,
+                "max_digits": 20,
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity Amount"
+          },
+          "loss_capacity_currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity Currency"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "risk_tolerance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Tolerance"
+          },
+          "target_amount": {
+            "anyOf": [
+              {
+                "decimal_places": 8,
+                "ge": 0,
+                "max_digits": 20,
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Amount"
+          },
+          "target_currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Currency"
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Date"
+          }
+        },
+        "required": [
+          "goal_id",
+          "name"
+        ],
+        "title": "CapitalGoal",
+        "type": "object"
+      },
+      "CapitalHolding-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "holding_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Holding Id",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "decimal_places": 8,
+                "ge": 0,
+                "max_digits": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "security_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Security Id",
+            "type": "string"
+          },
+          "unit": {
+            "default": "share",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Unit",
+            "type": "string"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "decimal_places": 8,
+                "ge": 0,
+                "le": 100,
+                "max_digits": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          }
+        },
+        "required": [
+          "holding_id",
+          "security_id"
+        ],
+        "title": "CapitalHolding",
+        "type": "object"
+      },
+      "CapitalHolding-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "holding_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Holding Id",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "decimal_places": 8,
+                "ge": 0,
+                "max_digits": 20,
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "security_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Security Id",
+            "type": "string"
+          },
+          "unit": {
+            "default": "share",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Unit",
+            "type": "string"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "decimal_places": 8,
+                "ge": 0,
+                "le": 100,
+                "max_digits": 20,
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          }
+        },
+        "required": [
+          "holding_id",
+          "security_id"
+        ],
+        "title": "CapitalHolding",
+        "type": "object"
+      },
+      "CapitalPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "affected_allocations": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalAllocation-Output"
+            },
+            "title": "Affected Allocations",
+            "type": "array"
+          },
+          "changed_sections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Sections",
+            "type": "array"
+          },
+          "expected_version": {
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "previous_state": {
+            "$ref": "#/components/schemas/CapitalState-Output"
+          },
+          "projection": {
+            "$ref": "#/components/schemas/CapitalProjection"
+          },
+          "request_id": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Request Id",
+            "type": "string"
+          },
+          "requires_reallocation_confirmation": {
+            "title": "Requires Reallocation Confirmation",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CapitalState-Output"
+          }
+        },
+        "required": [
+          "expected_version",
+          "request_id",
+          "state",
+          "preview_id",
+          "expires_at",
+          "previous_state",
+          "changed_sections",
+          "affected_allocations",
+          "requires_reallocation_confirmation",
+          "projection"
+        ],
+        "title": "CapitalPreview",
+        "type": "object"
+      },
+      "CapitalProjection": {
+        "additionalProperties": false,
+        "properties": {
+          "cash_totals": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyTotal"
+            },
+            "title": "Cash Totals",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "goal_allocations": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/CapitalAllocation-Output"
+              },
+              "type": "array"
+            },
+            "title": "Goal Allocations",
+            "type": "object"
+          },
+          "remainders": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalRemainder"
+            },
+            "title": "Remainders",
+            "type": "array"
+          },
+          "securities": {
+            "items": {
+              "$ref": "#/components/schemas/SecurityTotal"
+            },
+            "title": "Securities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "goal_allocations",
+          "remainders",
+          "securities",
+          "cash_totals",
+          "gaps"
+        ],
+        "title": "CapitalProjection",
+        "type": "object"
+      },
+      "CapitalRemainder": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "allocated": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Allocated",
+            "type": "string"
+          },
+          "available": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "holding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holding Id"
+          },
+          "kind": {
+            "enum": [
+              "holding",
+              "cash"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "security_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security Id"
+          },
+          "unallocated": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unallocated"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "account_id",
+          "kind",
+          "available",
+          "allocated",
+          "unallocated"
+        ],
+        "title": "CapitalRemainder",
+        "type": "object"
+      },
+      "CapitalState-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalAccount-Input"
+            },
+            "maxItems": 1000,
+            "title": "Accounts",
+            "type": "array"
+          },
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalAllocation-Input"
+            },
+            "maxItems": 1000,
+            "title": "Allocations",
+            "type": "array"
+          },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalGoal-Input"
+            },
+            "maxItems": 1000,
+            "title": "Goals",
+            "type": "array"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvestmentProfile-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "CapitalState",
+        "type": "object"
+      },
+      "CapitalState-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalAccount-Output"
+            },
+            "maxItems": 1000,
+            "title": "Accounts",
+            "type": "array"
+          },
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalAllocation-Output"
+            },
+            "maxItems": 1000,
+            "title": "Allocations",
+            "type": "array"
+          },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/CapitalGoal-Output"
+            },
+            "maxItems": 1000,
+            "title": "Goals",
+            "type": "array"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvestmentProfile-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "CapitalState",
+        "type": "object"
+      },
+      "CapitalView": {
+        "additionalProperties": false,
+        "properties": {
+          "projection": {
+            "$ref": "#/components/schemas/CapitalProjection"
+          },
+          "reallocation_confirmed": {
+            "title": "Reallocation Confirmed",
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "source": {
+            "enum": [
+              "empty",
+              "user_confirmed"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CapitalState-Output"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "source",
+          "recorded_at",
+          "request_id",
+          "reallocation_confirmed",
+          "state",
+          "projection"
+        ],
+        "title": "CapitalView",
         "type": "object"
       },
       "CausalGraphEdge": {
@@ -6565,6 +7747,38 @@
           "name"
         ],
         "title": "CuratedPeerGroup",
+        "type": "object"
+      },
+      "CurrencyTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "allocated": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Allocated",
+            "type": "string"
+          },
+          "available": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Available",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "unallocated": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unallocated",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "available",
+          "allocated",
+          "unallocated"
+        ],
+        "title": "CurrencyTotal",
         "type": "object"
       },
       "DiagnosticFlag": {
@@ -11204,6 +12418,192 @@
           "excerpt"
         ],
         "title": "InstructionTextLocation",
+        "type": "object"
+      },
+      "InvestmentProfile-Input": {
+        "additionalProperties": false,
+        "description": "Optional user statements; confirmation is recorded by the version service.",
+        "properties": {
+          "cash_needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Needs"
+          },
+          "concentration_constraints": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concentration Constraints"
+          },
+          "loss_capacity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity"
+          },
+          "loss_capacity_amount": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "decimal_places": 8,
+                "ge": 0,
+                "max_digits": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity Amount"
+          },
+          "loss_capacity_currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity Currency"
+          },
+          "restrictions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restrictions"
+          },
+          "risk_tolerance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Tolerance"
+          }
+        },
+        "title": "InvestmentProfile",
+        "type": "object"
+      },
+      "InvestmentProfile-Output": {
+        "additionalProperties": false,
+        "description": "Optional user statements; confirmation is recorded by the version service.",
+        "properties": {
+          "cash_needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Needs"
+          },
+          "concentration_constraints": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concentration Constraints"
+          },
+          "loss_capacity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity"
+          },
+          "loss_capacity_amount": {
+            "anyOf": [
+              {
+                "decimal_places": 8,
+                "ge": 0,
+                "max_digits": 20,
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity Amount"
+          },
+          "loss_capacity_currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Capacity Currency"
+          },
+          "restrictions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restrictions"
+          },
+          "risk_tolerance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Tolerance"
+          }
+        },
+        "title": "InvestmentProfile",
         "type": "object"
       },
       "LazyAttachmentRef": {
@@ -21165,6 +22565,44 @@
         "title": "SectorPluginId",
         "type": "string"
       },
+      "SecurityTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "account_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Account Ids",
+            "type": "array"
+          },
+          "incomplete": {
+            "title": "Incomplete",
+            "type": "boolean"
+          },
+          "known_quantity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Known Quantity",
+            "type": "string"
+          },
+          "security_id": {
+            "title": "Security Id",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "security_id",
+          "unit",
+          "known_quantity",
+          "account_ids",
+          "incomplete"
+        ],
+        "title": "SecurityTotal",
+        "type": "object"
+      },
       "SemanticReview": {
         "additionalProperties": false,
         "properties": {
@@ -28116,6 +29554,421 @@
           }
         },
         "summary": "Get Research Capabilities"
+      }
+    },
+    "/v2/research/capital": {
+      "get": {
+        "operationId": "get_capital_v2_research_capital_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapitalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Get Capital"
+      }
+    },
+    "/v2/research/capital/confirm": {
+      "post": {
+        "operationId": "confirm_capital_v2_research_capital_confirm_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapitalConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapitalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Confirm Capital"
+      }
+    },
+    "/v2/research/capital/preview": {
+      "post": {
+        "operationId": "preview_capital_v2_research_capital_preview_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapitalChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapitalPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed request or replay cursor"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid operation control token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entity not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency or lifecycle conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request body exceeds the configured limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported request content type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Strict contract validation failure"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate or model-call quota exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validated internal failure"
+          }
+        },
+        "summary": "Preview Capital"
       }
     },
     "/v2/research/companies/{identifier}/readthrough": {

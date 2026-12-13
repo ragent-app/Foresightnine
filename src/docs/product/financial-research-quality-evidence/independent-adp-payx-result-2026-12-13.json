@@ -1,0 +1,228 @@
+{
+  "cutoff": "2026-12-11T16:30:00-05:00",
+  "samples": {
+    "ADP": {
+      "cik": "0000008670",
+      "company": "AUTOMATIC DATA PROCESSING INC",
+      "filing": "0000008670-26-000044",
+      "form": "10-Q",
+      "accepted": "2026-10-30T18:53:10+00:00",
+      "period_end": "2026-09-30",
+      "metrics": {
+        "fcf_per_share_ttm_usd": {
+          "actual": "13.08",
+          "independent": "13.08",
+          "matches": true,
+          "reference_accessions": [
+            "0000008670-26-000030",
+            "0000008670-26-000044"
+          ]
+        },
+        "eps_ttm_usd": {
+          "actual": "11.28",
+          "independent": "11.28",
+          "matches": true,
+          "reference_accessions": [
+            "0000008670-26-000030",
+            "0000008670-26-000044"
+          ]
+        },
+        "dividends_per_share_annual_usd": {
+          "actual": "6.80",
+          "independent": "6.80",
+          "matches": true,
+          "reference_accessions": [
+            "0000008670-26-000011",
+            "0000008670-26-000022",
+            "0000008670-26-000030",
+            "0000008670-26-000044"
+          ]
+        },
+        "revenue_yoy_pct": {
+          "actual": "6.50",
+          "independent": "6.50",
+          "matches": true,
+          "reference_accessions": [
+            "0000008670-25-000047",
+            "0000008670-26-000030",
+            "0000008670-26-000044"
+          ]
+        },
+        "operating_margin_pct": {
+          "actual": null,
+          "independent": null,
+          "matches": true,
+          "reference_accessions": [
+            "0000008670-26-000030",
+            "0000008670-26-000044"
+          ]
+        }
+      },
+      "provenance": {
+        "fcf_per_share_ttm_usd": {
+          "source": "sec_companyfacts",
+          "period_end": "2026-09-30",
+          "unit": "USD/share",
+          "accessions": "0000008670-26-000030,0000008670-26-000044",
+          "formula": "TTM (operating cash flow - capex) / TTM time-weighted diluted shares"
+        },
+        "eps_ttm_usd": {
+          "source": "sec_companyfacts",
+          "period_end": "2026-09-30",
+          "unit": "USD/share",
+          "accessions": "0000008670-26-000030,0000008670-26-000044",
+          "formula": "FY, FY + current YTD - prior YTD, or four contiguous quarters of diluted EPS"
+        },
+        "dividends_per_share_annual_usd": {
+          "source": "sec_companyfacts",
+          "period_end": "2026-09-30",
+          "unit": "USD/share",
+          "accessions": "0000008670-26-000044,0000008670-26-000030,0000008670-26-000022,0000008670-26-000011",
+          "formula": "four contiguous quarters of declared common DPS"
+        },
+        "revenue_yoy_pct": {
+          "source": "sec_companyfacts",
+          "period_end": "2026-09-30",
+          "unit": "percent",
+          "accessions": "0000008670-26-000030,0000008670-26-000044,0000008670-25-000047",
+          "formula": "(current TTM revenue / prior TTM revenue - 1) * 100"
+        }
+      }
+    },
+    "PAYX": {
+      "cik": "0000723531",
+      "company": "PAYCHEX INC",
+      "filing": "0000723531-26-000006",
+      "form": "10-Q",
+      "accepted": "2026-09-24T20:06:01+00:00",
+      "period_end": "2026-08-31",
+      "metrics": {
+        "fcf_per_share_ttm_usd": {
+          "actual": "5.62",
+          "independent": "5.62",
+          "matches": true,
+          "reference_accessions": [
+            "0000723531-26-000006",
+            "0001193125-26-307785"
+          ]
+        },
+        "eps_ttm_usd": {
+          "actual": "5.04",
+          "independent": "5.04",
+          "matches": true,
+          "reference_accessions": [
+            "0000723531-26-000006",
+            "0001193125-26-307785"
+          ]
+        },
+        "dividends_per_share_annual_usd": {
+          "actual": "4.54",
+          "independent": "4.54",
+          "matches": true,
+          "reference_accessions": [
+            "0000723531-26-000006",
+            "0001193125-25-328698",
+            "0001193125-26-126204",
+            "0001193125-26-307785"
+          ]
+        },
+        "revenue_yoy_pct": {
+          "actual": "13.97",
+          "independent": "13.97",
+          "matches": true,
+          "reference_accessions": [
+            "0000723531-26-000006",
+            "0001193125-25-224997",
+            "0001193125-26-307785"
+          ]
+        },
+        "operating_margin_pct": {
+          "actual": "39.19",
+          "independent": "39.19",
+          "matches": true,
+          "reference_accessions": [
+            "0000723531-26-000006",
+            "0001193125-26-307785"
+          ]
+        }
+      },
+      "provenance": {
+        "fcf_per_share_ttm_usd": {
+          "source": "sec_companyfacts",
+          "period_end": "2026-08-31",
+          "unit": "USD/share",
+          "accessions": "0001193125-26-307785,0000723531-26-000006",
+          "formula": "TTM (operating cash flow - capex) / TTM time-weighted diluted shares"
+        },
+        "eps_ttm_usd": {
+          "source": "sec_companyfacts",
+          "period_end": "2026-08-31",
+          "unit": "USD/share",
+          "accessions": "0001193125-26-307785,0000723531-26-000006",
+          "formula": "FY, FY + current YTD - prior YTD, or four contiguous quarters of diluted EPS"
+        },
+        "dividends_per_share_annual_usd": {
+          "source": "sec_companyfacts",
+          "period_end": "2026-08-31",
+          "unit": "USD/share",
+          "accessions": "0000723531-26-000006,0001193125-26-307785,0001193125-26-126204,0001193125-25-328698",
+          "formula": "four contiguous quarters of declared common DPS"
+        },
+        "revenue_yoy_pct": {
+          "source": "sec_companyfacts",
+          "period_end": "2026-08-31",
+          "unit": "percent",
+          "accessions": "0001193125-26-307785,0000723531-26-000006,0001193125-25-224997",
+          "formula": "(current TTM revenue / prior TTM revenue - 1) * 100"
+        },
+        "operating_margin_pct": {
+          "source": "sec_companyfacts",
+          "period_end": "2026-08-31",
+          "unit": "percent",
+          "accessions": "0001193125-26-307785,0000723531-26-000006",
+          "formula": "TTM operating income / TTM revenue * 100"
+        }
+      }
+    }
+  },
+  "price_metadata_verified": true,
+  "snapshot_exportable": false,
+  "comparison_status": "complete",
+  "ranking_scope": "complete",
+  "ranking_order": [
+    "PAYX",
+    "ADP"
+  ],
+  "comparison_issues": [],
+  "scenario_audit": {
+    "PAYX": {
+      "scenarios": 3,
+      "independent_scenarios": 3,
+      "matches": true,
+      "tier": "needs_verification",
+      "missing_inputs": [],
+      "counter_evidence_count": 0,
+      "verification_reasons": [
+        "independent_method_validation_missing",
+        "assumptions_and_downside_unverified",
+        "counter_evidence_missing"
+      ]
+    },
+    "ADP": {
+      "scenarios": 3,
+      "independent_scenarios": 3,
+      "matches": true,
+      "tier": "needs_verification",
+      "missing_inputs": [],
+      "counter_evidence_count": 0,
+      "verification_reasons": [
+        "independent_method_validation_missing",
+        "assumptions_and_downside_unverified",
+        "counter_evidence_missing"
+      ]
+    }
+  },
+  "ranking_matches_independent": true,
+  "product_model_calls": 0,
+  "note": "No raw quotes or price-derived numeric results in this file."
+}
