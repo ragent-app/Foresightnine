@@ -81,7 +81,7 @@ input[type="checkbox"] { accent-color:var(--primary); }
 }
 .topic-context:empty { display:none; }
 .topic-context .meta { display:flex; flex-wrap:wrap; gap:4px 10px; margin-block:12px; font-size:.875rem; }
-.sun { display:block; flex:none; background:url("/f9.svg") center/contain no-repeat; }
+.sun { display:block; flex:none; background:url("/f9.svg?v=49d21f15") center/contain no-repeat; }
 /* Focus only changes the surface. Wrap the question in place as it grows. */
 [data-page=HomePage], .tool-scroll, [data-page=SettingsPage] { background:var(--canvas); }
 .home {
@@ -334,7 +334,7 @@ summary { cursor:pointer; }
 .peer-controls-card { min-inline-size:0; margin:0; }
 
 /* Shared controls and navigation */
-.brand-mark { background:transparent url("/f9.svg") center/contain no-repeat; }
+.brand-mark { background:transparent url("/f9.svg?v=49d21f15") center/contain no-repeat; }
 .side .foot { flex-direction:row; align-items:center; }
 .side .foot .account { min-width:0; flex:1; }
 .side .foot .account .q { display:block; text-overflow:ellipsis; }
