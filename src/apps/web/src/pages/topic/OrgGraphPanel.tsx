@@ -604,7 +604,7 @@ export function OrgGraphPanel({
                         ? " is-skipped"
                         : "";
                   const a11yTitle = [
-                    node.displayName,
+                    node.displayName, "查看过程",
                     actionMeta ? `动作：${actionMeta.label}` : null,
                     `状态：${runtimeMeta.label}`,
                     node.currentActivity ? `当前：${node.currentActivity}` : null,
@@ -666,10 +666,6 @@ export function OrgGraphPanel({
             </svg>
           </div>
 
-          <footer className="org-ragent-foot">
-            <span>点击圆球查看节点过程日志</span>
-            {graphState.lastSequence > 0 && <span>seq #{graphState.lastSequence}</span>}
-          </footer>
         </>
       )}
 

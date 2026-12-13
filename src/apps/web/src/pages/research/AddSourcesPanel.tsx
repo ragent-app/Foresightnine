@@ -5,7 +5,7 @@ import { createTextSource, fetchOfficialSource, fetchSecConceptSource, searchSec
 import type { CreatedSource, SecIdentity, SourcePermissionFlags } from "../../api/types";
 import { PERMISSION_LABEL } from "../../lib/copy";
 import {
-  DEFAULT_PERMISSIONS, FETCH_HELP, fetchUrlProblem, fileToBase64, formatBytes, ineligibility, INELIGIBLE_TEXT, MAX_TEXT_CHARACTERS,
+  DEFAULT_PERMISSIONS, FETCH_HELP, HKEX_RESTRICTION, documentHostNotice, fetchUrlProblem, fileToBase64, formatBytes, ineligibility, INELIGIBLE_TEXT, MAX_TEXT_CHARACTERS,
   MAX_LARGE_UPLOAD_BYTES, SEC_UNAVAILABLE, titleFromFilename, UPLOAD_KIND_LABEL, uploadKind, usesStreamingUpload, type UploadKind,
 } from "../../lib/sources";
 import { Disclosure, Segmented } from "../../ui/controls";
@@ -130,6 +130,8 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
   const urlProblem = tab === "url" ? fetchUrlProblem(url, secAvailable, { webFetchEnabled: webFetchAvailable, allowedHosts }) : null;
   const textUrlProblem = tab === "text" && textUrl.trim() ? (() => { try { const parsed = new URL(textUrl.trim()); return /^https?:$/.test(parsed.protocol) ? null : "只支持 http 或 https 网址"; } catch { return "网址格式不正确"; } })() : null;
   const tagProblem = tag.trim() && !TAG_PATTERN.test(tag.trim()) ? "标签只能包含字母、数字和下划线，并以字母开头" : null;
+  const urlNotice = tab === "url" && !urlProblem ? documentHostNotice(url) : null;
+  const showUrlProblem = urlProblem && (urlTouched || urlProblem === INELIGIBLE_TEXT.source_not_authorized || urlProblem === HKEX_RESTRICTION);
   const unitProblem = unit.trim() && !UNIT_PATTERN.test(unit.trim()) ? "单位只能包含字母、数字和连字符" : null;
 
   const pickFile = (next: File | undefined) => {
@@ -308,7 +310,11 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
             <div className="field">
               <label htmlFor={`${ids}-text`}>正文</label>
               <textarea id={`${ids}-text`} className="tall" value={text} maxLength={MAX_TEXT_CHARACTERS} disabled={disabled} onChange={(event) => setText(event.target.value)} placeholder="粘贴报告、公告或笔记的文字" />
-              <span className="help">{text.length.toLocaleString("en-US")} 字符</span>
+              {text.length > 0 && <span className={text.length >= MAX_TEXT_CHARACTERS * .9 ? "warn" : "help"}>
+                {text.length >= MAX_TEXT_CHARACTERS * .9
+                  ? `还可输入 ${(MAX_TEXT_CHARACTERS - text.length).toLocaleString("en-US")} 字符`
+                  : `${text.length.toLocaleString("en-US")} 字符`}
+              </span>}
             </div>
             <div className="field">
               <label htmlFor={`${ids}-text-url`}>来源网址（可选）</label>
@@ -322,11 +328,13 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
           <>
             {!webFetchAvailable ? <p className="callout-lite warn" role="note"><Icon name="alert" size={16} />当前部署限制了开放网页抓取，仅支持已允许的网站或 SEC 申报文件；其他网页可以保存后按文件添加。</p> : null}
             <div className="field">
-              <label htmlFor={`${ids}-url`}>网址</label>
-              <input id={`${ids}-url`} type="url" inputMode="url" value={url} disabled={disabled} aria-invalid={urlTouched && urlProblem ? true : undefined}
-                onChange={(event) => setUrl(event.target.value)} onBlur={() => setUrlTouched(true)} placeholder="https://" />
-              {urlTouched && urlProblem ? <span className="err">{urlProblem}</span> : null}
-              <span className="help">{FETCH_HELP}</span>
+              <label className="sr-only" htmlFor={`${ids}-url`}>网址</label>
+              <input id={`${ids}-url`} type="url" inputMode="url" value={url} disabled={disabled} aria-invalid={showUrlProblem ? true : undefined}
+                onPaste={() => setUrlTouched(true)} onChange={(event) => setUrl(event.target.value)} onBlur={() => setUrlTouched(true)} placeholder="https://" />
+              {showUrlProblem ? <span className="err">{urlProblem}</span> : null}
+              <span className="help">公开 HTTPS 网页、纯文本、PDF 或 SEC 申报文件</span>
+              {urlNotice && <span className="warn" role="status">{urlNotice}</span>}
+              <Disclosure summary="网址使用条件"><p className="note">{FETCH_HELP}</p></Disclosure>
             </div>
             <TitleField id={`${ids}-title`} value={title} onChange={setTitle} disabled={disabled} />
           </>
@@ -432,10 +440,10 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
             ) : null}
         </div>
 
-        <p className={`callout-lite ${preview ? "warn" : "ok"}`} role="status">
-          <Icon name={preview ? "alert" : "ok"} size={16} />
-          {preview ? `添加后下一轮不会读取：${INELIGIBLE_TEXT[preview]}。` : "下一轮研究会读取这份资料。"}
-        </p>
+        {preview && <p className="callout-lite warn" role="status">
+          <Icon name="alert" size={16} />
+          添加后下一轮不会读取：{INELIGIBLE_TEXT[preview]}。
+        </p>}
         {error ? <span className="inline-error" role="alert">{error}</span> : null}
       </form>
     </Panel>

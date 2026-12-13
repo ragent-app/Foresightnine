@@ -192,7 +192,6 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
       <header className="inbox-header">
         <div>
           <h1>我的资产</h1>
-          {!editing && hasPortfolio && <p>关注公司披露和供应链风险</p>}
         </div>
         <Segmented<PortfolioMode> inline label="组合账户模式" value={mode} onChange={setMode}
           options={[
@@ -207,7 +206,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
           role="status"
           data-testid="simulation-mode-banner"
         >
-          当前处于「模拟演练」组合模式：权重变更与试算严格与真实证据和变化收件箱隔离，不会触发真实监控告警。
+          <strong>模拟演练</strong> 不影响真实持仓，不触发真实监控。
         </div>
       ) : null}
 
@@ -227,8 +226,8 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
               {!watch ? <span>{item.weight_pct == null ? "比例未知" : item.weight_pct + "%"}</span> : null}
             </div>)}
           </div> : null;
-        }) : <div><Layers size={36} strokeWidth={1.5} aria-hidden="true" /><h2>添加第一家公司</h2><p>关注公司披露，或记录已有持仓。</p></div>}
-        <button className={hasPortfolio ? "btn" : "btn primary"} type="button" onClick={beginEdit}>{hasPortfolio ? "编辑名单" : "添加标的"}</button>
+        }) : <div><Layers size={36} strokeWidth={1.5} aria-hidden="true" /><p>关注公司披露，或记录已有持仓。</p></div>}
+        <button className={hasPortfolio ? "btn" : "btn primary"} type="button" onClick={beginEdit}>{hasPortfolio ? "编辑名单" : "添加公司"}</button>
       </section> : null}
       {editing ? <section
         aria-label="持仓与观察名单维护"

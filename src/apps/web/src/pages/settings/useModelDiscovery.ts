@@ -12,7 +12,7 @@ export function useModelDiscovery(request: ModelDiscoveryRequest | null, model: 
         const { models, upstream_status } = await discoverModels(request, abort.signal);
         if (abort.signal.aborted) return;
         const message = upstream_status ? `无法取得模型列表（HTTP ${upstream_status}），可手动输入。`
-          : models.length ? `已发现 ${models.length} 个模型，可从列表选择或手动输入。` : "服务商返回了空列表，可手动输入。";
+          : models.length ? "" : "服务商返回了空列表，可手动输入。";
         setCatalog({ request, models, message });
       } catch {
         if (!abort.signal.aborted) setCatalog({ request, models: [], message: "无法取得模型列表，可手动输入。" });

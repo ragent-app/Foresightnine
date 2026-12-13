@@ -19,7 +19,9 @@ export function useTabLens(index: number) {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let x = active.current, velocity = 0, goal = x;
     let lift = 0, liftVelocity = 0, frame = 0, last = 0;
-    let press: { id: number; x: number; dragging: boolean } | null = null;
+    let press: { id: number; x: number; tab: number; dragging: boolean } | null = null;
+    let handledPointer = false;
+    let reconcile = 0;
     const clamp = (value: number) => Math.max(0, Math.min(tabs.length - 1, value));
     let pitch = 0, height = 0;
     const paint = () => {
@@ -78,34 +80,69 @@ export function useTabLens(index: number) {
       const first = tabs[0]!.getBoundingClientRect();
       return (event.clientX - first.left) / first.width - .5;
     };
+    // The middle half of each tab holds the lens on its centre. In the
+    // remaining space slide continuously across the boundary, including
+    // the partial colour/refraction of each glyph.
+    const magnet = (raw: number) => {
+      const tab = Math.round(raw);
+      const distance = raw - tab;
+      return tab + Math.sign(distance) * Math.max(0, Math.abs(distance) * 2 - .5);
+    };
     const down = (event: PointerEvent) => {
-      if (!event.isPrimary || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (!event.isPrimary) return;
+      handledPointer = false;
+      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element).closest("a");
-      if (!link) return;
-      press = {id:event.pointerId, x:event.clientX, dragging:false};
+      cancelAnimationFrame(reconcile);
+      // The lens extends past the links into the bar's padded rim.
+      const tab = link ? tabs.indexOf(link) : clamp(Math.round(position(event)));
+      press = {id:event.pointerId, x:event.clientX, tab, dragging:false};
+      // Capture before the first move, even for a fast flick out of the bar.
+      nav.setPointerCapture(event.pointerId);
       nav.setAttribute("data-pressed", "");
-      move(tabs.indexOf(link));
+      move(tab);
     };
     const drag = (event: PointerEvent) => {
       if (!press || press.id !== event.pointerId) return;
-      if (!press.dragging) {
-        if (Math.abs(event.clientX - press.x) < 6) return;
-        press.dragging = true;
-        nav.setPointerCapture(event.pointerId);
-      }
-      move(position(event));
+      if (!press.dragging && Math.abs(event.clientX - press.x) < 8) return;
+      press.dragging = true;
+      move(magnet(position(event)));
     };
     const release = (event: PointerEvent) => {
       if (!press || press.id !== event.pointerId) return;
-      const { dragging } = press;
+      handledPointer = true;
       const rect = nav.getBoundingClientRect();
-      reset();
-      if (dragging && event.type === "pointerup" && event.clientY >= rect.top && event.clientY <= rect.bottom &&
-        event.clientX >= rect.left && event.clientX <= rect.right) {
-        // Capture retargets the native click to the bar. Activate the real
-        // link so draft guards and router history still run exactly once.
-        tabs[clamp(Math.round(position(event)))]?.click();
+      // Tolerate a thumb drifting one touch target outside the narrow bar.
+      // A deliberate pull away, pinch or interrupted gesture still cancels.
+      if (event.type !== "pointerup" || event.clientY < rect.top - 44 || event.clientY > rect.bottom + 44 ||
+        event.clientX < rect.left - 44 || event.clientX > rect.right + 44) {
+        reset();
+        return;
       }
+      const dragged = press.dragging || Math.abs(event.clientX - press.x) >= 8;
+      const target = dragged ? clamp(Math.round(position(event))) : press.tab;
+      press = null;
+      nav.removeAttribute("data-pressed");
+      move(target);
+      if (target === active.current) return;
+
+      // Commit once without first springing back to the previous route.
+      // Use the real Link so unsaved changes can still block navigation.
+      const link = tabs[target]!;
+      link.click();
+      reconcile = requestAnimationFrame(() => {
+        if (!press && location.pathname !== link.pathname) move(active.current);
+      });
+    };
+    const click = (event: MouseEvent) => {
+      // Touch browsers may also dispatch a compatibility click at the
+      // original contact point. Keep keyboard and programmatic activation.
+      if (!handledPointer || event.detail === 0) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const lost = (event: PointerEvent) => {
+      if (event.target === nav && event.pointerId === press?.id) reset();
     };
     const measure = () => {
       const first = tabs[0]!.getBoundingClientRect();
@@ -130,6 +167,8 @@ export function useTabLens(index: number) {
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(tabs[0]!);
+    nav.addEventListener("click", click, true);
+    nav.addEventListener("lostpointercapture", lost);
     nav.addEventListener("pointerdown", down);
     nav.addEventListener("pointermove", drag);
     window.addEventListener("pointerup", release);
@@ -140,6 +179,9 @@ export function useTabLens(index: number) {
       observer?.disconnect();
       retarget.current = undefined;
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(reconcile);
+      nav.removeEventListener("click", click, true);
+      nav.removeEventListener("lostpointercapture", lost);
       nav.removeEventListener("pointerdown", down);
       nav.removeEventListener("pointermove", drag);
       window.removeEventListener("pointerup", release);

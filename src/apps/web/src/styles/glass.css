@@ -52,7 +52,7 @@
   transition:box-shadow 220ms var(--ease),background-color 180ms var(--ease);
 }
 .app[data-under-top] .bar-cluster,
-.app[data-under-bottom] .composer-dock,.composer:focus-within {
+.composer-home:focus-within {
   --depth:0 5px 19px light-dark(rgb(18 24 30 / .105),rgb(0 0 0 / .32));
 }
 /* Regular – Small uses a 6px backdrop. Approximate Sketch's luminosity

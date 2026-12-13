@@ -142,7 +142,8 @@ describe("SettingsPage", () => {
     });
     renderSettings("/settings?tab=model");
     fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
-    expect(await screen.findByText(/模型接口列出：low、medium/, {}, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "展开模型列表" }, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText(/模型接口列出|已发现 .* 个模型/)).toBeNull();
     expect(bodyOf(fetchMock, "/v1/account/model-config/models", "POST")).toEqual({
       protocol: "openai_chat_completions", base_url: PERSONAL.base_url,
     });
@@ -322,13 +323,13 @@ describe("SettingsPage", () => {
     for (const slot of ["资料取证", "研究规划", "反方审查", "报告撰写"]) {
       expect(screen.getByText(slot)).toBeTruthy();
     }
-    expect(screen.getAllByText(/沿用主模型/)).toHaveLength(1);
+    expect(screen.getAllByText(/均用主模型/)).toHaveLength(1);
     expect(screen.getByRole("button", { name: "配置 反方审查" }).getAttribute("aria-description")).toContain("沿用主模型");
 
     // Collapsing and expanding preserves clean summary.
     fireEvent.click(screen.getByRole("button", { name: "收起" }));
     expect(screen.queryByText("资料取证")).toBeNull();
-    expect(screen.getByText("全部任务沿用主模型")).toBeTruthy();
+    expect(screen.getByText("均用主模型")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "展开" }));
     expect(screen.getByText("反方审查")).toBeTruthy();
 
@@ -367,7 +368,7 @@ describe("SettingsPage", () => {
 
     // Clearing the remaining slot sends clear_model_slots: true and restores all 4 fallbacks.
     fireEvent.click(screen.getByRole("button", { name: "清除 反方审查" }));
-    await waitFor(() => expect(screen.getByText(/全部任务沿用主模型/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/均用主模型/)).toBeTruthy());
 
     const putBodies = fetchMock.mock.calls
       .filter(([input, init]) => new URL(String(input)).pathname === "/v1/account/model-config" && init?.method === "PUT")

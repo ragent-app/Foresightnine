@@ -36,25 +36,25 @@ const SECTOR_LABEL: Readonly<Record<ResearchV2.SectorApplicability["sector_categ
 };
 
 const L2_PACK_LABEL: Readonly<Record<string, string>> = {
-  kpi_saas_cloud: "软件 / 云 (SaaS & Cloud)",
-  kpi_semis_hardware: "半导体 / 硬件 (Semis & Hardware)",
-  kpi_internet_ads: "互联网 / 数字广告 (Internet & Ads)",
-  kpi_consumer_retail: "消费 / 零售 (Consumer & Retail)",
-  kpi_pharma_biotech: "医药 / 生物科技 (Pharma & Biotech)",
+  kpi_saas_cloud: "软件 / 云",
+  kpi_semis_hardware: "半导体 / 硬件",
+  kpi_internet_ads: "互联网 / 数字广告",
+  kpi_consumer_retail: "消费 / 零售",
+  kpi_pharma_biotech: "医药 / 生物科技",
 };
 
 const MARGIN_LINE_LABEL: Readonly<Record<ResearchV2.MarginBridgeItem["line"], string>> = {
-  gross_margin: "毛利率 (Gross Margin)",
-  rd_pct: "研发费用率 (R&D %)",
-  sga_pct: "销售管理费用率 (SG&A %)",
-  operating_margin: "营业利润率 (Operating Margin)",
-  net_margin: "净利率 (Net Margin)",
+  gross_margin: "毛利率",
+  rd_pct: "研发费用率",
+  sga_pct: "销售管理费用率",
+  operating_margin: "营业利润率",
+  net_margin: "净利率",
 };
 
 const FLAG_GROUP_LABEL: Readonly<Record<ResearchV2.DiagnosticFlag["group"], string>> = {
   margin_bridge: "利润率变动桥",
   earnings_quality: "盈利含金量与 FCF",
-  working_capital: "营运资本排雷",
+  working_capital: "营运资本",
   capital_allocation: "资本配置与稀释",
   balance_sheet: "偿债与杠杆",
 };
@@ -67,11 +67,11 @@ const ANCHOR_KIND_LABEL: Readonly<Record<ResearchV2.BearCaseItem["anchor_kind"],
 };
 
 const REDLINE_SECTION_LABEL: Readonly<Record<string, string>> = {
-  item_1a: "Item 1A · 风险因素 (Risk Factors)",
+  item_1a: "Item 1A · 风险因素",
   item_2: "Item 2 · 管理层讨论与分析 (MD&A)",
   item_7: "Item 7 · 管理层讨论与分析 (MD&A)",
-  liquidity: "流动性与资本资源 (Liquidity & Capital Resources)",
-  critical_accounting: "关键会计政策与估计 (Critical Accounting Estimates)",
+  liquidity: "流动性与资本资源",
+  critical_accounting: "关键会计政策与估计",
 };
 
 const STATEMENT_FIELDS: ReadonlyArray<{
@@ -149,7 +149,7 @@ function formatDiagnosticMetricValue(metric: ResearchV2.DiagnosticMetric | null 
 } {
   if (!metric) return { text: "—", sub: "未提供指标", status: "missing" };
   if (metric.status === "disabled_by_sector") {
-    return { text: "行业门控禁用", sub: metric.reason ?? null, status: "disabled_by_sector" };
+    return { text: "不适用于该行业", sub: metric.reason ?? null, status: "disabled_by_sector" };
   }
   if (metric.status === "unavailable" || metric.value === null || metric.value === undefined) {
     return { text: "暂不可用", sub: metric.reason ?? null, status: "unavailable" };
@@ -177,13 +177,13 @@ function guidanceDirectionTone(dir: ResearchV2.NewGuidanceDirectionResult["direc
 function guidanceDirectionLabel(dir: ResearchV2.NewGuidanceDirectionResult["direction"]): string {
   switch (dir) {
     case "Raise":
-      return "Raise (上调)";
+      return "上调";
     case "Maintain":
-      return "Maintain (维持)";
+      return "维持";
     case "Cut":
-      return "Cut (下调)";
+      return "下调";
     default:
-      return "Not Provided (未提供)";
+      return "未提供";
   }
 }
 
@@ -203,13 +203,13 @@ function surpriseTone(outcome: ResearchV2.SurpriseComparison["outcome"]): string
 function surpriseLabel(outcome: ResearchV2.SurpriseComparison["outcome"]): string {
   switch (outcome) {
     case "Beat":
-      return "Beat";
+      return "超预期";
     case "Miss":
-      return "Miss";
+      return "低于预期";
     case "Inline":
-      return "Inline";
+      return "符合预期";
     default:
-      return "Unavailable";
+      return "暂无可比预期";
   }
 }
 
@@ -256,15 +256,15 @@ function formatCitationLocation(cit: ResearchV2.EvidenceCitation): string | null
 
 function formatMetricName(name: string): string {
   const map: Readonly<Record<string, string>> = {
-    revenue: "营业收入 (Revenue)",
+    revenue: "营业收入",
     eps: "每股收益 (EPS)",
     gaap_eps: "GAAP EPS",
     non_gaap_eps: "Non-GAAP EPS",
     diluted_eps: "稀释 EPS",
-    operating_income: "营业利润 (Operating Income)",
-    net_income: "净利润 (Net Income)",
-    gross_margin: "毛利率 (Gross Margin)",
-    operating_margin: "营业利润率 (Operating Margin)",
+    operating_income: "营业利润",
+    net_income: "净利润",
+    gross_margin: "毛利率",
+    operating_margin: "营业利润率",
     free_cash_flow: "自由现金流 (FCF)",
   };
   return map[name.toLowerCase()] ?? name;
@@ -383,7 +383,7 @@ export function EarningsDossierView({
   ).join("、");
   const redactionTooltipText = isExportRestricted
     ? `${sourceNames || "受限来源"}仅供研究。导出时只保留 SEC 披露和已授权内容。`
-    : "所有关联数据源均允许导出（export=True）。";
+    : "";
 
   const cardsById = useMemo(() => {
     const map = new Map<string, ResearchV2.EvidenceCard>();
@@ -642,7 +642,7 @@ export function EarningsDossierView({
   const valuationMetrics = useMemo(() => {
     if (!valuation) return [];
     return [
-      { key: "market_cap", label: "市值 (Market Cap)", metric: valuation.market_cap },
+      { key: "market_cap", label: "市值", metric: valuation.market_cap },
       { key: "enterprise_value", label: "企业价值 (EV)", metric: valuation.enterprise_value },
       { key: "pe_ttm", label: "P/E (TTM)", metric: valuation.pe_ttm },
       { key: "pe_forward", label: "Forward P/E", metric: valuation.pe_forward },
@@ -703,7 +703,7 @@ export function EarningsDossierView({
             <div className="h">
               <Icon name="alert" size={16} />
               <span>
-                行业口径门控已启用：{SECTOR_LABEL[sector.sector_category]}
+                行业口径：{SECTOR_LABEL[sector.sector_category]}
                 {sector.sic_code ? ` (SIC ${sector.sic_code})` : ""}
               </span>
             </div>
@@ -728,7 +728,6 @@ export function EarningsDossierView({
         <div className="chart-head">
           <div className="chart-title-wrap">
             <h3 className="chart-title">业绩与估值</h3>
-            <p className="chart-subtitle">对照 GAAP 与调整后业绩、公司指引和市场预期，查看估值倍数与反向现金流折现结果。</p>
           </div>
           {snap.consensus_summary?.status === "unavailable" ? (
             <span className="chart-badge is-sim">一致预期暂缺（已回退至上期 8-K 指引）</span>
@@ -914,7 +913,7 @@ export function EarningsDossierView({
                     <div className="line">
                       <span className="meta grow">{label}</span>
                       <span className={`role light ${formatted.status === "computed" ? "neutral" : formatted.status === "disabled_by_sector" ? "review" : "neutral"}`}>
-                        {formatted.status === "computed" ? "已计算" : formatted.status === "disabled_by_sector" ? "行业禁用" : "暂缺"}
+                        {formatted.status === "computed" ? "已计算" : formatted.status === "disabled_by_sector" ? "不适用" : "暂缺"}
                       </span>
                     </div>
                     <span className="value">{formatted.text}</span>
@@ -944,7 +943,7 @@ export function EarningsDossierView({
                 </span>
               ) : (
                 <span className="role light review">
-                  {reverseDcf.status === "disabled_by_sector" ? "行业门控禁用" : "无法反推"}
+                  {reverseDcf.status === "disabled_by_sector" ? "不适用于该行业" : "无法反推"}
                 </span>
               )}
             </div>
@@ -1016,7 +1015,7 @@ export function EarningsDossierView({
             ) : (
               <p className="callout-lite warn" data-testid="reverse-dcf-unavailable">
                 <Icon name="alert" size={14} />
-                <span>{reverseDcf.reason ?? "TTM FCF <= 0 或缺少收盘价，Reverse-DCF 已显式降级停算。"}</span>
+                <span>{reverseDcf.reason ?? (sector.is_gated ? "该行业不适用反向现金流折现。" : "近 12 个月自由现金流不为正，或缺少收盘价，无法反推增速。")}</span>
               </p>
             )}
           </div>
@@ -1028,9 +1027,6 @@ export function EarningsDossierView({
         <div className="chart-head">
           <div className="chart-title-wrap">
             <h3 className="chart-title">盈利质量</h3>
-            <p className="chart-subtitle">
-              每项异常均列出判断标准，以及管理层讨论或财报附注中的核查线索。
-            </p>
           </div>
           <div className="chips" data-testid="flag-counts">
             <span className="role light error">红灯 {flagCounts.red}</span>
@@ -1073,8 +1069,8 @@ export function EarningsDossierView({
         ) : (
           <p className="empty-note">
             {sector.is_gated
-              ? `当前为 ${SECTOR_LABEL[sector.sector_category]}，工业类盈利质量排雷指标已按 SIC 门控关闭。`
-              : "未触发盈利质量红/黄/绿灯异常旗标。"}
+              ? `${SECTOR_LABEL[sector.sector_category]}不适用工业企业的盈利质量指标。`
+              : "暂无盈利质量异常记录。"}
           </p>
         )}
 
@@ -1099,7 +1095,7 @@ export function EarningsDossierView({
         ) : null}
 
         {diagnostics ? (
-          <Disclosure summary="查看全部 5 组确定性诊断指标（含利润率桥、现金含金量、营运资本 DSO/DIO/DPO、稀释与杠杆）">
+          <Disclosure summary="财务诊断 · 5 组">
             {diagnostics.margin_bridge.length > 0 ? (
               <div className="md-table-scroll">
                 <table className="ev-table" aria-label="利润率变动桥明细">
@@ -1143,7 +1139,7 @@ export function EarningsDossierView({
                 { label: "CCC (现金周期)", m: diagnostics.working_capital.ccc.current },
                 { label: "Net Debt / TTM EBITDA", m: diagnostics.balance_sheet.net_debt_to_ttm_ebitda },
                 { label: "利息覆盖 (EBIT/Int)", m: diagnostics.balance_sheet.interest_coverage },
-                { label: "流动比率 (Current Ratio)", m: diagnostics.balance_sheet.current_ratio },
+                { label: "流动比率", m: diagnostics.balance_sheet.current_ratio },
               ].map(({ label, m }) => {
                 const disp = formatDiagnosticMetricValue(m);
                 return (
@@ -1208,7 +1204,7 @@ export function EarningsDossierView({
                     const loc = firstMv?.xbrl_tag ?? firstMv?.fact_id ?? key;
                     return (
                       <tr key={key}>
-                        <th scope="row">{label}</th>
+                        <th scope="row" title={label}>{label.replace(/ \([A-Za-z &]+\)$/, "")}</th>
                         <td className="meta">{unitText || "—"}</td>
                         {rowMvs.map((mv, idx) => (
                           <td key={`${key}-${idx}`} className="md-num">
@@ -1369,7 +1365,7 @@ export function EarningsDossierView({
 
         {/* FilingSummary Table Catalog */}
         {snap.filing_table_catalog && (snap.filing_table_catalog.all_reports ?? []).length > 0 ? (
-          <Disclosure summary={`FilingSummary 官方附注表索引（共 ${snap.filing_table_catalog.report_count} 张 R*.htm）`}>
+          <Disclosure summary={`财报附注索引 · ${snap.filing_table_catalog.report_count} 张表`}>
             <div className="chips">
               {(snap.filing_table_catalog.all_reports ?? []).slice(0, 24).map((rep) => (
                 <button
@@ -1427,16 +1423,12 @@ export function EarningsDossierView({
         <div className="chart-head">
           <div className="chart-title-wrap">
             <h3 className="chart-title">披露变化</h3>
-            <p className="chart-subtitle">对照前后两期 10-Q 或 10-K 中的风险因素、会计政策和关键附注。</p>
           </div>
           {redlineSummary ? (
             <div className="chips" data-testid="redline-counts">
-              <span className="role light support">Added +{formatInteger(redlineSummary.total_added ?? 0)}</span>
-              <span className="role light error">Removed -{formatInteger(redlineSummary.total_removed ?? 0)}</span>
-              <span className="role light review">Revised ~{formatInteger(redlineSummary.total_revised ?? 0)}</span>
-              {(redlineSummary.total_filtered_noise ?? 0) > 0 ? (
-                <span className="meta">已过滤噪音 {formatInteger(redlineSummary.total_filtered_noise ?? 0)} 处</span>
-              ) : null}
+              <span className="role light support">新增 {formatInteger(redlineSummary.total_added ?? 0)}</span>
+              <span className="role light error">删除 {formatInteger(redlineSummary.total_removed ?? 0)}</span>
+              <span className="role light review">修订 {formatInteger(redlineSummary.total_revised ?? 0)}</span>
             </div>
           ) : null}
         </div>
@@ -1453,7 +1445,8 @@ export function EarningsDossierView({
                   <div className="line">
                     <span className="title grow">{REDLINE_SECTION_LABEL[sectionKey] ?? sectionKey}</span>
                     <span className={`role light ${sec.has_substantive_changes ? "review" : "neutral"}`}>
-                      {sec.has_substantive_changes ? "存在实质性披露变化" : "无实质性变化"}
+                      {sec.has_substantive_changes || hasItems ? "有实质变化"
+                        : (sec.unchanged_count ?? 0) > 0 ? "未发现实质变化" : "缺少可比较的段落"}
                     </span>
                     {defaultSecFilingSourceId && onInspectSource ? (
                       <button
@@ -1472,7 +1465,7 @@ export function EarningsDossierView({
                         <li className="add" key={`add-${idx}`}>
                           <span className="sign" aria-hidden="true">+</span>
                           <div>
-                            <span className="role light support">Added · 新增</span>{" "}
+                            <span className="role light support">新增</span>{" "}
                             <span>{d.current_text ?? d.redline_markup ?? ""}</span>
                           </div>
                         </li>
@@ -1481,7 +1474,7 @@ export function EarningsDossierView({
                         <li className="remove" key={`rem-${idx}`}>
                           <span className="sign" aria-hidden="true">-</span>
                           <div>
-                            <span className="role light error">Removed · 删除</span>{" "}
+                            <span className="role light error">删除</span>{" "}
                             <del>{d.prior_text ?? d.redline_markup ?? ""}</del>
                           </div>
                         </li>
@@ -1490,7 +1483,7 @@ export function EarningsDossierView({
                         <li className="change" key={`rev-${idx}`}>
                           <span className="sign" aria-hidden="true">~</span>
                           <div>
-                            <span className="role light review">Revised · 修订</span>
+                            <span className="role light review">修订</span>
                             {d.similarity !== null && d.similarity !== undefined ? (
                               <span className="meta"> (相似度 {Math.round(d.similarity * 100)}%)</span>
                             ) : null}
@@ -1506,17 +1499,20 @@ export function EarningsDossierView({
                         </li>
                       ))}
                     </ul>
-                  ) : (
-                    <p className="meta">
-                      本章节未检测到实质性段落增删（未改动 {sec.unchanged_count ?? 0} 段，过滤滚动噪音 {sec.filtered_noise_count ?? 0} 处）。
-                    </p>
+                  ) : null}
+                  {(sec.unchanged_count != null || sec.filtered_noise_count != null) && (
+                    <details className="reader-hash">
+                      <summary>对照详情</summary>
+                      {sec.unchanged_count != null && <div>未改动 {sec.unchanged_count} 段</div>}
+                      {sec.filtered_noise_count != null && <div>过滤格式和滚动更新 {sec.filtered_noise_count} 处</div>}
+                    </details>
                   )}
                 </div>
               );
             })}
           </div>
         ) : (
-          <p className="empty-note">暂无跨期 10-Q / 10-K Redline 变动数据。</p>
+          <p className="empty-note">缺少可对照的两期 10-Q 或 10-K 披露。</p>
         )}
       </section>
 
@@ -1525,7 +1521,6 @@ export function EarningsDossierView({
         <div className="chart-head">
           <div className="chart-title-wrap">
             <h3 className="chart-title">反方观点与证据</h3>
-            <p className="chart-subtitle">逐条核对反证和下季可观察的验证指标。</p>
           </div>
           <span className="role light counter">已核查 {bearCases.length} 条</span>
         </div>
@@ -1573,7 +1568,7 @@ export function EarningsDossierView({
                 <div className="callout ed-invalidation-trigger" data-testid="bear-invalidation-trigger">
                   <div className="h">
                     <Icon name="alert" size={14} />
-                    <span>下季证伪指标 (Next-Quarter Invalidation Trigger)</span>
+                    <span>下季证伪指标</span>
                   </div>
                   <p>{bear.next_quarter_invalidation_trigger}</p>
                 </div>
@@ -1581,11 +1576,11 @@ export function EarningsDossierView({
             ))}
           </ul>
         ) : (
-          <p className="empty-note">当前底稿暂无通过证据锚定门控的空头反证条目。</p>
+          <p className="empty-note">暂未取得可核实的反方证据。</p>
         )}
 
         {rejectedBearCases.length > 0 ? (
-          <Disclosure summary={`服务端门控已拒绝 ${rejectedBearCases.length} 条缺乏硬证据锚点的空头陈词`}>
+          <Disclosure summary={`${rejectedBearCases.length} 条反方意见缺少可核实的依据`}>
             <ul className="list">
               {rejectedBearCases.map((rej, idx) => (
                 <li className="item" key={`${rej.bear_id ?? "rej"}-${idx}`}>
@@ -1622,17 +1617,15 @@ export function EarningsDossierView({
                 <li key={gap.gap_id ?? `${gap.code}-${idx}`}>
                   {gap.message}
                   {gap.fallback ? <span className="why">（替代方式为{gap.fallback}）</span> : null}
-                  <span className="meta ed-gap-source">{[gap.stage, gap.worker_role, gap.code].filter(Boolean).join(" · ")}</span>
+                  {(gap.stage || gap.worker_role || gap.code) && <details className="reader-hash">
+                    <summary>技术详情</summary>
+                    <span className="ed-gap-source">{[gap.stage, gap.worker_role, gap.code].filter(Boolean).join(" · ")}</span>
+                  </details>}
                 </li>
               ))}
             </ul>
           </div>
-        ) : (
-          <div className="callout-lite ok" data-testid="open-gaps-clear">
-            <Icon name="ok" size={15} />
-            <span>已完成计划中的资料收集。</span>
-          </div>
-        )}
+        ) : null}
 
         <div className="ed-provenance">
           <h4 className="gtitle">底稿与行业口径</h4>
@@ -1642,7 +1635,7 @@ export function EarningsDossierView({
                 data-testid="sector-applicability-badge"
               >
                 {sector.is_gated
-                  ? `行业门控 · ${SECTOR_LABEL[sector.sector_category]}`
+                  ? `行业口径 · ${SECTOR_LABEL[sector.sector_category]}`
                   : `${SECTOR_LABEL[sector.sector_category]} · 全指标适用`}
               </span>
               {dossier.locked !== false ? (
@@ -1653,7 +1646,7 @@ export function EarningsDossierView({
               {[
                 dossier.cik ? `CIK ${dossier.cik}` : null,
                 sector.sic_code ? `SIC ${sector.sic_code}${sector.sic_description ? ` (${sector.sic_description})` : ""}` : null,
-                dossier.selected_l2_pack_id ? `行业指标 · ${L2_PACK_LABEL[dossier.selected_l2_pack_id] ?? dossier.selected_l2_pack_id}` : "L1 通用美股财报口径",
+                dossier.selected_l2_pack_id ? `行业指标 · ${L2_PACK_LABEL[dossier.selected_l2_pack_id] ?? dossier.selected_l2_pack_id}` : "通用美股财报口径",
                 dossier.dossier_id ? `底稿 ${dossier.dossier_id}` : null,
               ]
                 .filter(Boolean)
@@ -1690,13 +1683,10 @@ export function EarningsDossierView({
             <h3 className="chart-title">
               {activeMode === "deep_report" ? "完整深研报告" : "买方备忘录"}
             </h3>
-            <p className="chart-subtitle">
-              {activeMode === "deep_report"
-                ? "根据已锁定的底稿生成，不再检索资料。"
-                : "备忘录和完整报告使用同一份底稿。"}
-            </p>
+            {!effectiveDeepReport && onRequestDeepReport && !isDeepLoading && !correction &&
+              <p className="chart-subtitle">完整报告将依据锁定底稿生成，不重新检索资料。</p>}
           </div>
-          {activeMode === "deep_report" && effectiveDeepReport && <span className="meta">已缓存</span>}
+          {activeNarrative && dossier.created_at && <span className="meta">底稿 <time dateTime={dossier.created_at}>{dossier.created_at.slice(0, 10)}</time></span>}
         </div>
 
         {activeMode === "deep_report" && isDeepLoading ? (
@@ -1726,7 +1716,7 @@ export function EarningsDossierView({
         ) : (
           <p className="empty-note">
             {activeMode === "deep_report"
-              ? "尚未生成完整报告。可在上方选择“完整深研报告”。"
+              ? "尚未生成完整报告。"
               : "暂无 Memo 正文内容。"}
           </p>
         )}
@@ -1783,9 +1773,7 @@ export function EarningsDossierView({
               <Icon name="alert" size={15} />
               导出范围{nonExportableSources.length ? ` · ${nonExportableSources.length} 项受限` : ""}
             </button>
-          ) : (
-            <span className="meta">所有来源均允许导出</span>
-          )}
+          ) : null}
         </div>
 
         {isExportRestricted ? (

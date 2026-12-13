@@ -20,8 +20,9 @@ export function useGlassEdges() {
       app.toggleAttribute("data-under-bottom", remaining > 2);
     };
     const measure = () => {
-      const tab = nav ? nav.offsetHeight + parseFloat(getComputedStyle(nav).marginBottom) : 0;
-      app.style.setProperty("--under-tab", tab + "px");
+      // Insets can change the margin without resizing the nav border box.
+      const tab = nav?.offsetHeight;
+      app.style.setProperty("--under-tab", tab ? `calc(${tab}px + var(--tab-gap, 0px))` : "0px");
       app.style.setProperty("--under-bar", (bar?.offsetHeight ?? 0) + "px");
       app.style.setProperty("--under-dock", (dock?.offsetHeight ?? 0) + "px");
       depth();

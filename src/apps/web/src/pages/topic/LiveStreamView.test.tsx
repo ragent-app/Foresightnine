@@ -85,7 +85,7 @@ describe("LiveStreamView", () => {
 
     expect(screen.getByText("思路 · 过程说明（非正式结论）")).toBeTruthy();
     expect(screen.getByText("先读取年报附注说明。")).toBeTruthy();
-    expect(screen.getByText("正在起草研究报告并整理引文，完成后将自动核验原文位置…（已生成约 5 字）")).toBeTruthy();
+    expect(screen.getByText("草稿约 5 字")).toBeTruthy();
 
     act(() => {
       update({
@@ -111,7 +111,7 @@ describe("LiveStreamView", () => {
 
     const box = screen.getByRole("region", { name: "报告草稿" });
     expect(box.className).toContain("draft-preview");
-    expect(screen.getByText("正在写报告 · 写完后会核对引文和数字")).toBeTruthy();
+    expect(screen.getByText("草稿 · 正在撰写报告")).toBeTruthy();
     expect(screen.getByText("第一段未核验草稿。")).toBeTruthy();
     expect(screen.getByText("第二段未核验草稿。")).toBeTruthy();
     expect(container.querySelector(".stream-cursor")).toBeTruthy();
@@ -161,7 +161,7 @@ describe("LiveStreamView", () => {
 
     expect(screen.getByText("<script>alert(1)</script>")).toBeTruthy();
     expect(screen.getByText("<img src=x onerror=alert(2)>")).toBeTruthy();
-    expect(screen.getByText("<svg onload=alert(3)>（已生成约 51 字）")).toBeTruthy();
+    expect(screen.getByText("<svg onload=alert(3)>")).toBeTruthy();
     expect(screen.getByText("<b>加粗不生效</b>")).toBeTruthy();
     expect(screen.getByText("<a href=javascript:alert(4)>链接不生效</a>")).toBeTruthy();
     expect(container.querySelector("script")).toBeNull();

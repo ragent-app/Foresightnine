@@ -81,7 +81,7 @@ const EVASION_SUBTYPE_LABEL: Record<QaEvasionFinding["behavior_subtype"], string
 
 const COMMITMENT_STATUS_META: Record<CommitmentStatus, { label: string; cls: string }> = {
   missed: { label: "违背承诺", cls: "peer-light peer-light-red" },
-  silent_drop_high_risk: { label: "高危 Silent Drop", cls: "peer-light peer-light-red" },
+  silent_drop_high_risk: { label: "重要承诺未再提及（高风险）", cls: "peer-light peer-light-red" },
   manual_nongaap_review: { label: "待人工核对 Non-GAAP", cls: "peer-light peer-light-yellow" },
   pending_10q: { label: "待 10-Q 验证", cls: "peer-light peer-light-yellow" },
   pending_next_call: { label: "待下季电话会跟踪", cls: "peer-light peer-light-na" },
@@ -172,7 +172,7 @@ function CollisionCard({
           ) : null}
           {finding.skeptic_note ? (
             <div className="skeptic-callout v3a-compact-skeptic">
-              <strong>Skeptic 校验：</strong>
+              <strong>反方核验：</strong>
               <span>{finding.skeptic_note}</span>
             </div>
           ) : null}
@@ -640,7 +640,7 @@ export function CallVerificationPanel({
 
           {report.expectation_benchmarks.length > 0 ? (
             <section className="v3a-group">
-              <h4 className="v3a-section-label">四层隔离预期基准（Expectation Benchmarks）</h4>
+              <h4 className="v3a-section-label">预期基准</h4>
               <div className="v3a-card-stack">
                 {report.expectation_benchmarks.map((eb, idx) => {
                   const meta = EXPECTATION_TIER_META[eb.tier] ?? EXPECTATION_TIER_META.sellside_third_party;
@@ -667,7 +667,7 @@ export function CallVerificationPanel({
 
           {report.skeptic_calibration.length > 0 ? (
             <div className="skeptic-callout">
-              <strong>Skeptic 反方与语境校准：</strong>
+              <strong>反方意见：</strong>
               <ul className="v3a-bullet-list">
                 {report.skeptic_calibration.map((note, idx) => (
                   <li key={`sk-${idx}`}>{note}</li>

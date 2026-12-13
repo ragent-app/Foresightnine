@@ -1,12 +1,13 @@
+import { ResearchSun } from "../../ui/ResearchSun";
 import { useTableLayout } from "../../ui/useTableLayout";
 import { TriangleAlert } from "lucide-react";
 import type { ResearchV2 } from "@foresightnine/contracts";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
 import type { ProgressEvent, RecoveryStatus, ResearchClaim } from "../../api/types";
 import { formulaLabel, gapText, isSystemReason, modelPhaseLabel, recoveryReasonLabel, reviewReasonText, toolLabel, turnReasonLabel, VERIFY_NOTE } from "../../lib/copy";
 import { displayTurnNumber, formatClock, formatDuration, formatInteger, formatQuantity, turnStamp } from "../../lib/format";
-import { answerSummary, claimRole, parseAttributions, parseTurnEvents, partialSummary, ROLE_LABEL, stepRows, toolStepCount, turnCharts, turnContent, turnDurationMs } from "../../lib/research";
+import { answerSummary, claimRole, parseAttributions, parseTurnEvents, partialSummary, ROLE_LABEL, toolStepCount, turnCharts, turnContent, turnDurationMs } from "../../lib/research";
 import { Disclosure } from "../../ui/controls";
 import { Icon } from "../../ui/icons";
 import { ClaimRefContext, extractReferencedChartIds, extractReferencedTableIds, MarkdownContent, type ClaimRefs } from "../../ui/MarkdownContent";
@@ -232,7 +233,7 @@ function StatLine({ calculations, turnId }: { calculations: readonly ResearchV2.
 }
 
 /** Usage and per-attempt accounting; shown in the record panel, not under the answer. */
-export function TurnUsage({ turn, calls = [] }: { turn: ResearchV2.ResearchTurn; calls?: string[] }) {
+export function TurnUsage({ turn, calls = [] }: { turn: ResearchV2.ResearchTurn; calls?: Extract<ProgressEvent, { kind: "model" }>[] }) {
   const usage = turn.usage;
   const duration = turnDurationMs(turn);
   const estimated = usage.reported_tokens == null && usage.usage_status === "partial_unknown";
@@ -256,9 +257,16 @@ export function TurnUsage({ turn, calls = [] }: { turn: ResearchV2.ResearchTurn;
         </> : null}
       </dl>
       {estimated && <p className="note">部分调用用量未知，已按预留额度计入。</p>}
-      {calls.length > 0 && <ol aria-label="各次模型调用">
-        {calls.map((call, index) => <li className="meta" key={index}>{call}</li>)}
-      </ol>}
+      {calls.length > 0 && <table className="usage-calls" aria-label="各次模型调用">
+        <thead><tr><th scope="col">调用</th><th scope="col">输入 Token</th><th scope="col">输出 Token</th></tr></thead>
+        <tbody>{calls.map((call, index) => <tr key={index}>
+          <th scope="row">{index + 1}{call.settlement === "unknown" && <span className="meta"> · 未结算</span>}</th>
+          {call.input_tokens == null && call.output_tokens == null
+            ? <td colSpan={2}>{call.usage == null ? "用量未知" : `合计 ${formatInteger(call.usage)}`}</td>
+            : <><td>{call.input_tokens == null ? "未知" : formatInteger(call.input_tokens)}</td>
+              <td>{call.output_tokens == null ? "未知" : formatInteger(call.output_tokens)}</td></>}
+        </tr>)}</tbody>
+      </table>}
       {turn.attempts?.length ? (
         <Disclosure summary="每次执行的用量和成果">
           <ol>{turn.attempts.map((attempt, index) => (
@@ -344,10 +352,14 @@ function reportOpening(lead: string): string | null {
   const match = /^#{1,6} [^\n]+\n+([\p{L}\p{N} ，、,％%−+-]{6,48}(?:。|\.(?=\s|$)))/u.exec(lead);
   const sentence = match?.[1];
   if (!match || !sentence || (sentence.length > 26 && /\p{Script=Han}/u.test(sentence))) return null;
+  // A heading containing a linked source or inline reference is not a plain label.
+  if (lead.slice(0, lead.indexOf("\n")).includes("[")) return null;
   const detail = lead.slice(match[0].length);
-  if (!detail || detail.startsWith("\n\n")) return lead;
+  // The sentence is the headline in the overview. Keep the original Markdown
+  // (including its section title) for copy, records and export.
+  if (!detail || detail.startsWith("\n\n")) return sentence + detail;
   if (!/^[ \t]*[\p{L}\p{N}]/u.test(detail)) return null;
-  return match[0] + "\n\n" + detail.trimStart();
+  return sentence + "\n\n" + detail.trimStart();
 }
 
 const CONCLUSION_MARK = /^\s*(?:\*\*|__)?\s*(?:核心判断|结论|总结|核心结论|一句话结论|Bottom line|Conclusion|Summary)\s*(?:\*\*|__)?\s*[:：]/i;
@@ -676,11 +688,12 @@ function InstructionDelivery({ instruction }: { instruction: ResearchV2.SavedRes
       const fact = view.content.facts?.find((item) => item.fact_id === id);
       const calculation = view.content.calculations?.find((item) => item.calculation_id === id);
       if (!claim && !fact && !calculation) return null;
-      return <button key={`${id}-${index}`} type="button" className="link" onClick={() => {
+      const label = claim?.text || (fact && view.sources.get(fact.source_id)?.title) || (calculation && calculationTitle(calculation));
+      return <button key={`${id}-${index}`} title={id} type="button" className="link" onClick={() => {
         if (claim) view.gotoClaim(id);
         else if (fact) view.openPanel({ kind: "reader", sourceId: fact.source_id, range: [fact.character_start, fact.character_end] });
         else view.openPanel({ kind: "record", tab: "numbers", turnKey: instruction.turn_id });
-      }}>查看{claim ? "结论" : fact ? "原文" : "计算"} · {id}</button>;
+      }}>查看{claim ? "结论" : fact ? "原文" : "计算"} · {label || index + 1}</button>;
     })}
   </div>;
 }
@@ -704,44 +717,6 @@ export function InterruptedTurn({ number, startedAt, question, status, actions, 
         {events.length > 0 ? <ProcessTimeline events={events} initialTailLimit={3} /> : null}
       </div>
     </section>
-  );
-}
-
-/** The same silhouette as /f9.svg, with independently moving reflections. */
-function ResearchSun() {
-  const sun = useRef<SVGSVGElement>(null);
-  useEffect(() => {
-    const node = sun.current;
-    if (!node) return;
-    let inView = true;
-    const pause = () => node.toggleAttribute("data-paused", document.hidden || !inView);
-    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
-      inView = !!entry?.isIntersecting;
-      pause();
-    });
-    observer?.observe(node);
-    document.addEventListener("visibilitychange", pause);
-    pause();
-    return () => { observer?.disconnect(); document.removeEventListener("visibilitychange", pause); };
-  }, []);
-  const amber = useId();
-  const disc = `${amber}-disc`;
-  return (
-    <svg ref={sun} className="research-sun" viewBox="0 0 100 100" aria-hidden="true">
-      <defs>
-        <linearGradient id={amber} gradientUnits="userSpaceOnUse" x2="35" y2="100">
-          <stop stopColor="#ffbf31" /><stop offset="1" stopColor="#ffa317" />
-        </linearGradient>
-        <clipPath id={disc}><circle cx="50" cy="50" r="50" /></clipPath>
-      </defs>
-      <g fill={`url(#${amber})`}>
-        <path clipPath={`url(#${disc})`} d="M0 0h100v45H0z" />
-        {[49, 59, 69, 79, 89, 98].map((y, i) => (
-          <rect key={y} clipPath={`url(#${disc})`} y={y} width="100" height={Math.max(2, 6 - i)}
-            style={{ animationDelay: `${(i - 5) * 260}ms` }} />
-        ))}
-      </g>
-    </svg>
   );
 }
 

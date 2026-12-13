@@ -112,7 +112,7 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
                 )
               }
             >
-              {auditMut.isPending ? "加载中…" : "加载治理体检 (0 LLM)"}
+              {auditMut.isPending ? "加载中…" : "加载治理体检"}
             </button>
           ) : (
             <button
@@ -191,7 +191,7 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
                     )
                   }
                 >
-                  {backfillMut.isPending ? "回溯 8-K 中…" : "回溯近 6 季 8-K 指引 (1 LLM)"}
+                  {backfillMut.isPending ? "回溯 8-K 中…" : "回溯近 6 季 8-K 指引 · 将调用模型 1 次"}
                 </button>
               </div>
             </article>
@@ -212,7 +212,7 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
                 )
               }
             >
-              {cdaMut.isPending ? "生成 CD&A 深度归因中…" : "生成 CD&A 深度归因简评 (1 LLM)"}
+              {cdaMut.isPending ? "生成 CD&A 深度归因中…" : "生成 CD&A 深度归因简评 · 将调用模型 1 次"}
             </button>
           </div>
 

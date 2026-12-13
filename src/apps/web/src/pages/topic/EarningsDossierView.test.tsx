@@ -748,6 +748,30 @@ describe("EarningsDossierView", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("revision=original&original_sha256=");
   });
 
+  it("separates unchanged sections from missing evidence without adding success banners", () => {
+    const source = buildSampleDossier();
+    const { consensus_summary, transcript_index, ...snapshot } = source.snapshot;
+    const dossier: ResearchV2.EarningsDossier = {
+      ...source, open_gaps: [],
+      gate_report: { ...source.gate_report, exportable: true, non_exportable_sources: [], notes: [] },
+      snapshot: {
+        ...snapshot, prefetched_sources: [],
+        redline_summary: { section_diffs: {
+          item_1a: { unchanged_count: 4, filtered_noise_count: 2, has_substantive_changes: false },
+          item_2: { unchanged_count: 0, has_substantive_changes: false },
+        } },
+      },
+    };
+    render(<EarningsDossierView dossier={dossier} topicId="t1" />);
+    expect(screen.getByText("未发现实质变化")).toBeTruthy();
+    expect(screen.getByText("缺少可比较的段落")).toBeTruthy();
+    expect(screen.getByText("未改动 4 段").closest("details")?.open).toBe(false);
+    expect(screen.queryByTestId("open-gaps-clear")).toBeNull();
+    expect(screen.queryByText("所有来源均允许导出")).toBeNull();
+    expect(screen.queryByTestId("export-redaction-tooltip")).toBeNull();
+    expect(screen.getByRole("button", { name: "导出 CSV" })).toBeTruthy();
+  });
+
   it("renders all 7 buy-side sections, transparent R/Y/G diagnostics without composite scores, and Reverse-DCF 3x3 matrix", () => {
     const dossier = buildSampleDossier();
     render(<EarningsDossierView dossier={dossier} topicId="t1" />);
@@ -760,8 +784,8 @@ describe("EarningsDossierView", () => {
     expect(redactionTip.textContent).toContain("FMP 电话会纪要");
 
     // Section 1: Guidance, Valuation & Reverse-DCF
-    expect(screen.getByText("Raise (上调)")).toBeTruthy();
-    expect(screen.getByText("Maintain (维持)")).toBeTruthy();
+    expect(screen.getByText("上调")).toBeTruthy();
+    expect(screen.getByText("维持")).toBeTruthy();
     expect(screen.getByTestId("valuation-strip").textContent).toContain("12,000");
     expect(screen.getByTestId("valuation-strip").textContent).toContain("49.57x");
     expect(screen.getByTestId("reverse-dcf-cagr").textContent).toBe("14.25%");
@@ -790,9 +814,9 @@ describe("EarningsDossierView", () => {
 
     // Section 4: Cross-period Redline diffs
     const redlineCounts = screen.getByTestId("redline-counts");
-    expect(redlineCounts.textContent).toContain("Added +1");
-    expect(redlineCounts.textContent).toContain("Removed -1");
-    expect(redlineCounts.textContent).toContain("Revised ~1");
+    expect(redlineCounts.textContent).toContain("新增 1");
+    expect(redlineCounts.textContent).toContain("删除 1");
+    expect(redlineCounts.textContent).toContain("修订 1");
     expect(screen.getByText(/Added disclosure regarding extended enterprise billing terms/)).toBeTruthy();
     expect(screen.getByText(/Removed legacy on-premise migration bottleneck/)).toBeTruthy();
     expect(screen.getByText(/AI GPU inference costs increased 140 bps/)).toBeTruthy();

@@ -70,7 +70,10 @@ describe("EvidenceViews", () => {
     expect(screen.getByLabelText("来源身份与覆盖").textContent).toContain("5 页文字未读");
     expect(screen.getByLabelText("来源身份与覆盖").textContent).toContain("监管披露");
     expect(screen.getByLabelText("来源身份与覆盖").textContent).toContain("模型使用");
-    expect(screen.getByLabelText("来源身份与覆盖").textContent).not.toContain("导出");
+    const documents = screen.getByLabelText("来源身份与覆盖");
+    expect(within(documents).getByText("不可导出").closest("details.reader-hash")).toBeNull();
+    expect(within(documents).getByText(/权限：保存/).closest("details")?.open).toBe(false);
+    expect(within(table).getAllByText(/只对照已记录/)).toHaveLength(1);
     const link = screen.getByRole("link", { name: "Source: The GDELT Project" });
     expect(link.getAttribute("href")).toBe("https://www.gdeltproject.org/");
     expect(link.getAttribute("rel")).toContain("noopener");

@@ -356,6 +356,7 @@ describe("TopicPage", () => {
     const table = await screen.findByRole("table");
     expect(table.textContent).toContain("48612");
     expect(screen.getByText("收入增加，但利润率未改善。").closest(".answer-lead")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "利润率变化" })).toBeNull();
     expect(screen.getByText("利润率没有提高。").closest("[hidden]")).toBeNull();
     expect(screen.getByRole("link", { name: "查看依据" }).getAttribute("href")).toBe("#claim-C2");
     expect(screen.getByRole("region", { name: "第 2 轮" }).textContent).toContain("按同一财年口径");
@@ -428,7 +429,7 @@ describe("TopicPage", () => {
     expect(screen.queryByRole("button", { name: /升级为/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "资料与核验" }));
-    expect(await screen.findByRole("button", { name: /专家深度研究/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "深度研究财报" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "电话会核验" }));
     const audit = await screen.findByRole("dialog", { name: "电话会核验" });
     expect(within(audit).getByRole("button", { name: "添加核验材料" })).toBeTruthy();
@@ -556,9 +557,9 @@ describe("TopicPage", () => {
     fireEvent.click(await screen.findByRole("tab", { name: "文本" }));
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "年报摘录" } });
     fireEvent.change(screen.getByLabelText("正文"), { target: { value: "收入 100。" } });
-    expect(screen.getByText("下一轮研究会读取这份资料。")).toBeTruthy();
+    expect(screen.queryByText("下一轮研究会读取这份资料。")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "添加" }));
-    expect(await screen.findByText("已添加「年报摘录」。下一轮研究会读取它。")).toBeTruthy();
+    expect(await screen.findByText("已添加「年报摘录」")).toBeTruthy();
     const createCall = fetchMock.mock.calls.find(([input, init]) => String(input).endsWith("/v2/research/sources") && init?.method === "POST");
     expect(JSON.parse(String(createCall![1]!.body))).toEqual({
       title: "年报摘录", text: "收入 100。", permissions: { store: true, model_input: true, display: true, export: true },
@@ -1030,7 +1031,9 @@ describe("TopicPage", () => {
       const dialog = await screen.findByRole("dialog");
       fireEvent.click(within(dialog).getByRole("tab", { name: "过程" }));
       expect(within(dialog).getByText("旧版读取")).toBeTruthy();
-      const calls = within(dialog).getByText("模型调用 · 400 输入 / 100 输出 Token");
+      const calls = within(dialog).getByLabelText("各次模型调用");
+      expect(within(calls).getByText("400")).toBeTruthy();
+      expect(within(calls).getByText("100")).toBeTruthy();
       expect(calls.closest("details")?.open).toBe(false);
       fireEvent.click(within(dialog).getByText("本轮用量"));
       expect(calls.closest("details")?.open).toBe(true);
@@ -1323,7 +1326,7 @@ describe("TopicPage", () => {
           sendFrame("stream.delta", { operation_id: "op_2", call_seq: 2, channel: "draft_report", delta: `草稿句${i} `, seq: i });
         }
         const draftBox = await within(liveRegion).findByRole("region", { name: "报告草稿" });
-        expect(within(draftBox).getByText("正在写报告 · 写完后会核对引文和数字")).toBeTruthy();
+        expect(within(draftBox).getByText("草稿 · 正在撰写报告")).toBeTruthy();
         expect(await within(draftBox).findByText(/草稿句25/)).toBeTruthy();
         expect(durationSpy.mock.calls.length).toBe(turn1CallsBeforeDraftBurst);
 
@@ -2660,8 +2663,8 @@ describe("research turn instructions", () => {
     expect(screen.getByText("已定位原文，取代关系待核验")).toBeTruthy();
     fireEvent.click(screen.getByText("查看相关原文"));
     expect(screen.getByText("报告 · 指令 1：原文内容")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "查看结论 · C1" }));
-    expect(await screen.findByText("总收入为 48,612 百万美元。", { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "查看结论 · 总收入为 48,612 百万美元。" }));
+    expect(await screen.findByText("总收入为 48,612 百万美元。")).toBeTruthy();
   });
 
   it("keeps the draft on an uncertain write, retries with the same key, shows receipts and stops the turn", async () => {
@@ -2687,8 +2690,7 @@ describe("research turn instructions", () => {
     await screen.findByText("研究问题");
     expect(screen.queryByTestId("call-verification-bar")).toBeNull();
     expect(screen.getByRole("button", { name: "追问工具" })).toBeTruthy();
-    const sendButton = screen.getByRole("button", { name: "发送" }) as HTMLButtonElement;
-    expect(sendButton.disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "发送" })).toBeNull();
     expect(screen.getByRole("button", { name: "停止研究" }).closest(".composer")).toBeNull();
     expect(screen.getByRole("button", { name: "停止研究" })).toBeTruthy();
     const input = screen.getByRole("textbox", { name: "追问" }) as HTMLTextAreaElement;
@@ -2703,6 +2705,7 @@ describe("research turn instructions", () => {
     fireEvent.click(screen.getByRole("button", { name: "发送" }));
     await screen.findByText("已收到");
     expect(input.value).toBe("");
+    expect(screen.queryByRole("button", { name: "发送" })).toBeNull();
     const calls = mock.mock.calls.filter(([url]) => String(url).endsWith("/turn_live/instructions"));
     expect(calls).toHaveLength(2);
     expect((calls[0]![1]!.headers as Record<string, string>)["Idempotency-Key"]).toBe((calls[1]![1]!.headers as Record<string, string>)["Idempotency-Key"]);
@@ -3263,8 +3266,8 @@ describe("research turn instructions", () => {
     // Friendly Chinese error callout renders without legacy <InterruptedTurn> collision.
     const errorCallout = await screen.findByTestId("squad-error-callout");
     expect(within(errorCallout).getByText("投研小组执行失败")).toBeTruthy();
-    expect(within(errorCallout).getByText(/结构化研究计划或分析结果格式校验未通过/)).toBeTruthy();
-    expect(within(errorCallout).getByText(/已保存检查点阶段：预热取证/)).toBeTruthy();
+    expect(within(errorCallout).getByText(/模型返回的研究计划或结果格式不正确/)).toBeTruthy();
+    expect(within(errorCallout).getByText(/已保存进度：预热取证/)).toBeTruthy();
     expect(screen.queryByText("运行中断")).toBeNull();
     expect(screen.queryByText("这一轮没有完成，也没有保存新的版本。")).toBeNull();
     expect(screen.queryByText(/Extra inputs are not permitted/)).toBeNull();
@@ -3279,8 +3282,8 @@ describe("research turn instructions", () => {
     fireEvent.click(within(errorCallout).getByRole("button", { name: /收起技术详情/ }));
     expect(screen.queryByTestId("squad-error-detail")).toBeNull();
 
-    // Clicking "重新运行 / 从检查点恢复" re-launches runEarningsSquad, resets error, and resumes SSE.
-    fireEvent.click(within(errorCallout).getByRole("button", { name: /重新运行 \/ 从检查点恢复/ }));
+    // Clicking "从检查点恢复" re-launches runEarningsSquad, resets error, and resumes SSE.
+    fireEvent.click(within(errorCallout).getByRole("button", { name: "从检查点恢复" }));
 
     await waitFor(() => expect(runBodies).toHaveLength(1));
     expect(runBodies[0]).toMatchObject({
@@ -3345,7 +3348,7 @@ describe("research turn instructions", () => {
 
     const errorCallout = await screen.findByTestId("squad-error-callout");
     expect(within(errorCallout).getByText("投研小组执行失败")).toBeTruthy();
-    expect(within(errorCallout).getByRole("button", { name: /重新运行 \/ 从检查点恢复/ })).toBeTruthy();
+    expect(within(errorCallout).getByRole("button", { name: "重新运行" })).toBeTruthy();
     expect(screen.queryByText("运行中断")).toBeNull();
     expect(container.querySelector(".org-ragent-stage-pill")?.textContent).toBe("执行失败");
   });

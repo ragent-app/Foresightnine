@@ -11,10 +11,22 @@
   flex:none; z-index:5; padding:calc(8px + env(safe-area-inset-top)) var(--gutter) 8px;
   width:min(100%,calc(var(--reading-width) + 2 * var(--gutter))); align-self:center;
 }
-.toolbar[data-detail] { grid-template-columns:48px minmax(0,1fr) 48px; }
+.toolbar[data-detail] { grid-template-columns:auto minmax(0,1fr) auto; }
 .toolbar:not([data-detail]) { width:100%; padding-inline:max(14px,env(safe-area-inset-left)); }
 .bar-cluster { --glass-filter:blur(6px); display:flex; width:fit-content; border-radius:42px; }
 .bar-cluster:last-child { justify-self:end; }
+/* The glass owns the outer curve. Only the glyph compresses on press. */
+.toolbar[data-detail] .bar-cluster:last-child { width:80px; height:40px; overflow:hidden; gap:0; }
+.toolbar[data-detail] .bar-cluster:last-child > .icon-btn {
+  flex:1; width:auto; height:100%; border-radius:0; outline-offset:-4px;
+}
+.toolbar[data-detail] .bar-cluster:last-child > .icon-btn:enabled:active {
+  transform:none; background:var(--selected-fill); opacity:1;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .toolbar[data-detail] .bar-cluster:last-child svg { transition:transform 160ms var(--spring); }
+  .toolbar[data-detail] .bar-cluster:last-child button:active svg { transform:scale(.9); }
+}
 .bar-cluster:empty { display:none; }
 .toolbar .icon-btn { width:var(--touch); height:var(--touch); }
 .toolbar .tb-title { grid-column:2; min-width:0; padding-inline:6px; text-align:center; }
@@ -37,7 +49,7 @@
 .landing-notice button { width:44px; height:44px; }
 .side {
   display:flex; flex-direction:column; min-width:0; overflow:auto; gap:4px;
-  padding:calc(12px + env(safe-area-inset-top)) 8px max(12px,env(safe-area-inset-bottom));
+  padding:calc(12px + env(safe-area-inset-top)) 8px calc(12px + var(--system-bottom));
   background:var(--sidebar); border-radius:0 26px 26px 0;
 }
 .side > * { flex-shrink:0; }
@@ -99,7 +111,7 @@
   }
   .toolbar .bar-cluster:last-child { grid-column:3; }
   .toolbar:not([data-detail]) .bar-cluster:first-child { display:none; }
-  .toolbar[data-detail] .bar-cluster { gap:4px; padding:2px; }
+  .toolbar[data-detail] .bar-cluster:first-child { padding:2px; }
   .side-collapsed .toolbar[data-detail] .bar-cluster:first-child { margin-left:36px; }
   .toolbar[data-detail] .icon-btn { width:36px; height:36px; }
   .toolbar[data-detail] .bar-cluster:last-child svg { width:20px; height:20px; }
@@ -110,27 +122,37 @@
   .side { transition:transform 220ms var(--ease),visibility 220ms; }
 }
 @media(max-width:1151px) {
-  .side { display:none; }
-  .side.open { display:flex; position:fixed; inset:0 auto 0 0; z-index:35; box-shadow:var(--float); background:var(--surface-elevated); }
+  .side {
+    position:fixed; inset:0 auto 0 0; z-index:35; background:var(--surface-elevated);
+    transform:translateX(-100%); visibility:hidden; pointer-events:none;
+  }
+  .side.open { visibility:visible; transform:translateX(0); pointer-events:auto; box-shadow:var(--float); }
+  .side-scrim { position:fixed; inset:0; z-index:34; background:var(--scrim); opacity:0; pointer-events:none; visibility:hidden; }
+  .side-scrim[data-open] { opacity:1; pointer-events:auto; visibility:visible; }
+  @media(prefers-reduced-motion:no-preference) {
+    .side { transition:transform 380ms var(--spring-smooth),visibility 0s 380ms; }
+    .side.open { transition:transform 460ms var(--spring-smooth); }
+    .side-scrim { transition:opacity 280ms var(--ease),visibility 0s 280ms; }
+    .side-scrim[data-open] { transition:opacity 300ms var(--ease); }
+  }
   @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
     @media(prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
-      .side.open { background:var(--sidebar); -webkit-backdrop-filter:blur(24px); backdrop-filter:blur(24px); }
+      .side { background:var(--sidebar); -webkit-backdrop-filter:blur(24px); backdrop-filter:blur(24px); }
     }
   }
-  @media(prefers-reduced-motion:no-preference) { .side.open { animation:drawer-in 220ms var(--spring); } }
 }
 @media(min-width:900px) and (max-width:1151px) {
   .app:not([data-settings]) .main { grid-column:2; }
 }
 @media(max-width:899px) {
-  .app,.app.side-collapsed { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
+  .app,.app.side-collapsed { --tab-gap:calc(12px + var(--system-bottom)); grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
   .main { --gutter:24px; }
-  .side.open { width:min(340px,90vw); }
+  .side { width:min(340px,90vw); }
   .side :is(.search,.search-open,.new-study,.row,.workspace-nav a) { font:var(--row); min-height:var(--side-row); }
   .side :is(.history-label,.group-label) { font:var(--supporting); }
   .toolbar[data-detail] .when-collapsed { display:none; }
-  .toolbar[data-detail] { grid-template-columns:104px minmax(0,1fr) 104px; }
-  .toolbar[data-detail] .bar-cluster:last-child { width:104px; justify-content:space-around; }
+  .toolbar[data-detail] .tb-title { padding-inline:10px; }
+  .toolbar[data-detail] .bar-cluster:last-child { width:clamp(88px,100vw - 232px,104px); height:44px; }
   .toolbar:not([data-detail]) .bar-cluster:last-child { grid-column:3; }
   /* iPhone Horizontal / Tabs - No Search / 4 Tabs. The selection
      extends 4px beyond each edge of its 82.5px column at design width. */
@@ -140,8 +162,8 @@
     --lens-width:1; --lens-height:1; --lens-optics:scale(1); --glyph-zoom:1;
     position:relative; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-self:end; justify-self:center;
     width:min(calc(100% - 32px),346px); border-radius:999px; padding:4px 8px;
-    margin-bottom:max(12px,env(safe-area-inset-bottom)); isolation:isolate;
-    touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none;
+    margin-bottom:var(--tab-gap); isolation:isolate;
+    touch-action:pinch-zoom; user-select:none; -webkit-user-select:none;
   }
   .bottom-nav a {
     display:flex; min-width:0; align-items:center; flex-direction:column; justify-content:center;
@@ -182,12 +204,9 @@
   .toolbar:not([data-detail]) { padding-top:max(12px,env(safe-area-inset-top)); }
   .main:has(.tool-scroll) .toolbar { padding-block:max(6px,env(safe-area-inset-top)) 6px; }
 }
-@media(max-width:360px) {
-  .toolbar[data-detail] { grid-template-columns:44px minmax(0,1fr) 104px; }
-}
 :root[data-keyboard=short] .main:has([data-soft-keyboard]) :is(.landing-notice,.toolbar:not([data-detail])) { display:none; }
 @media(max-height:540px) {
-  .bottom-nav { margin-bottom:max(4px,env(safe-area-inset-bottom)); }
+  .app { --tab-gap:calc(4px + var(--system-bottom)); }
   .main:has([data-soft-keyboard]) .landing-notice { display:none; }
   .bottom-nav a { height:44px; gap:0; }
   .bottom-nav .nav-glyph { height:24px; }

@@ -256,11 +256,10 @@ export function ComparePage() {
       {!matrix || editing ? <>
       <fieldset className="peer-controls-card" disabled={compareMutation.isPending} aria-label="选择比较公司">
         <details className="peer-companies" open={editing || symbols.length > 6 || symbols.length < 2}>
-          <summary><strong>{primary} 与 {Math.max(0, symbols.length - 1)} 家公司</strong>
+          <summary><strong className="peer-expanded">比较公司</strong><strong className="peer-collapsed">{primary} 与 {Math.max(0, symbols.length - 1)} 家公司</strong>
             <span>{symbols.filter(symbol => symbol !== primary).join(" · ") || "添加对比公司"}</span>
           </summary>
         <div className="peer-chip-row">
-          <span className="peer-label">选择主公司</span>
           {symbols.map((sym) => (
             <span key={sym} className={`peer-chip${sym === primary ? " peer-chip-primary" : ""}`}>
               <button type="button" aria-pressed={sym === primary} className="peer-chip-btn" onClick={() => { setMatrix(null); setAutoTrackContinuous(false); setPrimary(sym); }}>
@@ -451,7 +450,7 @@ export function ComparePage() {
 
           {matrix.reverse_dcf_assumptions ? <p className="peer-footnote">{matrix.reverse_dcf_assumptions}</p> : null}
           <details className="peer-follow"><summary>持续研究、监控与 AI 简评</summary>
-            <p className="meta">持续研究和 AI 简评可能产生额外用量。开启追踪后会监控披露与价格变化。</p>
+            <p className="meta">持续研究和 AI 简评可能产生额外用量。</p>
             <div className="peer-summary-meta">
               <label className="peer-toggle">
                 <input type="checkbox" checked={autoTrackContinuous} onChange={(event) => setAutoTrackContinuous(event.target.checked)} />
@@ -498,7 +497,7 @@ export function ComparePage() {
                       threshold_decimal: "1500",
                     },
                     {
-                      onSuccess: () => showToast(`已为 ${matrix.primary_symbol} 开启同业估值偏离雷达监控（0 LLM）`),
+                      onSuccess: () => showToast(`已为 ${matrix.primary_symbol} 开启同业估值偏离雷达监控`),
                       onError: (err) => showToast(`监控订阅失败：${err.message}`, { tone: "error" }),
                     },
                   )
@@ -555,11 +554,25 @@ function comparisonGroups(matrix: PeerComparisonMatrix, primary: PeerCompanyMetr
   return groupedRows.map(({group, rows}) => {
     // Only move rows with no information on either side. Zero is a reported value.
     const missing = rows.filter(({key, unit}) =>
-      formatMetricCell(primary[key], unit) === "—" && primary.ranks[key] === undefined &&
+      formatMetricCell(primary[key], unit) === "—" && primary.ranks[key] === undefined && primary.vs_median[key] == null &&
       formatMetricCell(peer ? peer[key] : matrix.peer_medians[key], unit) === "—" &&
-      (peer ? peer.ranks[key] === undefined : matrix.peer_metric_sample_counts?.[key] === undefined));
+      (peer ? peer.ranks[key] === undefined && peer.vs_median[key] == null : matrix.peer_metric_sample_counts?.[key] === undefined));
     return { group, missing, visible: rows.filter(row => !missing.includes(row)) };
   });
+}
+
+function MissingMetrics({ groups, title }: { groups: ReturnType<typeof comparisonGroups>; title: string }) {
+  const unavailable = groups.filter(({ missing }) => missing.length > 0);
+  if (!unavailable.length) return null;
+  return <section className="pair-unavailable">
+    <h3>{title}</h3>
+    {unavailable.map(({ group, missing }) => (
+      <details className="pair-missing" key={group}>
+        <summary>{GROUP_TITLES[group]} · {missing.length} 项</summary>
+        {missing.map(row => row.label).join("、")}
+      </details>
+    ))}
+  </section>;
 }
 
 function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
@@ -572,6 +585,16 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
   const sharedBasis = Boolean(primary && peer && companyBasis(primary) === companyBasis(peer));
   const sharedMissingPrice = Boolean(primary && peer && primary.price_usd == null && peer.price_usd == null);
   const sharedHeader = { sharedBasis, sharedMissingPrice };
+  const [showAll, setShowAll] = useState(false);
+  const first = matrix.companies[0];
+  const tableBasis = first && matrix.companies.every(c => companyBasis(c) === companyBasis(first)) ? companyBasis(first) : "";
+  const noPrices = !!first && matrix.companies.every(c => c.price_usd == null);
+  const groups = groupedRows.map(({ group, rows }) => {
+    const missing = rows.filter(({ key, unit }) =>
+      matrix.companies.every(c => formatMetricCell(c[key], unit) === "—" && c.ranks[key] === undefined && c.vs_median[key] == null) &&
+      formatMetricCell(matrix.peer_medians[key], unit) === "—" && matrix.peer_metric_sample_counts?.[key] === undefined);
+    return { group, missing, visible: narrow || showAll ? rows : rows.filter(row => !missing.includes(row)) };
+  });
   const pair = narrow && primary && !full ? comparisonGroups(matrix, primary, peer) : [];
   const wrap = useRef<HTMLElement>(null);
   const [position, setPosition] = useState(0);
@@ -586,7 +609,7 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
         onChange={view => { setPosition(0); setFull(view === "matrix"); }}
         options={[{value:"pair",label:"双列对比"},{value:"matrix",label:"完整矩阵"}]} />
       <span className="peer-footnote">— 缺失或不适用</span>
-    </div> : <p className="peer-footnote">— 表示缺少数据或不适用。</p>}
+    </div> : null}
     {matrix.companies.map(c => c.quality_notes?.length
       ? <p className="peer-footnote" key={c.symbol}>{c.symbol} · {c.quality_notes.join("、")}</p> : null)}
     {narrow && primary && !full ? <section className="peer-pair" aria-label="双列对比">
@@ -621,17 +644,15 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
           </div>)}</dl>
         </section>
       ))}
-      {pair.some(({missing}) => missing.length > 0) && <section className="pair-unavailable">
-        <h3>双方均缺失或不适用</h3>
-        {pair.map(({group, missing}) => missing.length > 0 && (
-          <p className="pair-missing" key={group}>
-            <strong>{GROUP_TITLES[group]}</strong>
-            {missing.map(row => row.label).join("、")}
-          </p>
-        ))}
-      </section>}
+      <MissingMetrics groups={pair} title="双方均缺失或不适用" />
     </section> : <>
       {narrow && <div className="matrix-location">左右滑动 · {matrix.companies[position]?.symbol ?? "同业中位数"}　{position + 1} / {matrix.companies.length + 1}</div>}
+      <div className="matrix-options">
+        <span>{[tableBasis, noPrices && "均无行情", !narrow && "— 缺失或不适用"].filter(Boolean).join(" · ")}</span>
+        {!narrow && groups.some(g => g.missing.length) && <button type="button" className="link matrix-toggle" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? "仅看有数据的指标" : "显示全部指标"}
+        </button>}
+      </div>
       <section ref={wrap} onScroll={updatePosition} className="peer-table-wrap" tabIndex={0} aria-label="同业指标比较，可横向滚动">
         <table className="peer-table">
           <thead>
@@ -639,14 +660,14 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
               <th scope="col" className="peer-col-metric">指标 / 口径</th>
               {matrix.companies.map((c) => (
                 <th scope="col" key={c.symbol} className={c.symbol === matrix.primary_symbol ? "peer-col-primary" : ""}>
-                  <CompanyHeading c={c} />
+                  <CompanyHeading c={c} sharedBasis={!!tableBasis} sharedMissingPrice={noPrices} />
                 </th>
               ))}
               <th className="peer-col-median">同业中位数</th>
             </tr>
           </thead>
           <tbody>
-            {groupedRows.map(({ group, rows }) => (
+            {groups.map(({ group, visible: rows }) => rows.length > 0 && (
               <Fragment key={group}>
                 <tr className="peer-group-row">
                   <td colSpan={matrix.companies.length + 2}><span>{GROUP_TITLES[group]}</span></td>
@@ -691,6 +712,7 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
           </tbody>
         </table>
       </section>
+      {!narrow && !showAll && <MissingMetrics groups={groups} title="均缺失或不适用" />}
     </>}
   </>;
 }

@@ -12,7 +12,7 @@ import { saveBlob } from "../../lib/download";
 import { formatDateTime, formatInteger, formatQuantity } from "../../lib/format";
 import { FORMULAS, pendingClaimEdits, type ClaimRoleInput, type FormulaId } from "../../lib/review";
 import { ineligibility, INELIGIBLE_TEXT, isFetchableUrl } from "../../lib/sources";
-import { claimRole, parseTurnEvents, readCoverage, ROLE_LABEL, stepRows, type AnswerTab, type ClaimRole } from "../../lib/research";
+import { claimRole, parseTurnEvents, readCoverage, ROLE_LABEL, type AnswerTab, type ClaimRole } from "../../lib/research";
 import { Disclosure, Segmented } from "../../ui/controls";
 import { Icon } from "../../ui/icons";
 import { SiteIdentity } from "../../ui/SiteIcon";
@@ -280,14 +280,13 @@ function SourcesTab() {
     <>
       <div>
         <div className="gtitle">
-          <span className="grow">{rows.length} 份资料</span>
+          <span className="grow">{rows.length ? `${rows.length} 份资料` : query.isSuccess ? "还没有资料" : "资料"}</span>
           <button type="button" className="link" onClick={() => view.openPanel({ kind: "add" })} disabled={view.locked} title={view.locked ? "本轮研究进行中，结束后再添加" : undefined}>
             <Icon name="plus" size={18} />添加资料
           </button>
         </div>
         {query.isLoading ? <div className="skeleton line" /> : null}
         {query.isError ? <p className="note inset">资料列表暂时无法加载。</p> : null}
-        {query.data && rows.length === 0 ? <p className="note inset">这个研究还没有资料。添加文件、文本或官方网址后，下一轮研究会读取它们。</p> : null}
         {rows.length > 0 ? (
           <div className="list">
             {rows.map((source) => {
@@ -547,7 +546,7 @@ function NewCalculation({ facts }: { facts: readonly ResearchV2.ResearchFact[] }
         </button>
       </div>
       {create.isError ? <span className="inline-error" role="alert">{calculationErrorText(create.error)}</span> : null}
-      <p className="note">计算由系统按已记录的数字完成，结果会保存为新版本。</p>
+      <p className="note">计算后保存为新版本。</p>
     </Disclosure>
   );
 }
@@ -562,8 +561,7 @@ function StepsTab({ turnKey, onTurn }: { turnKey: string | undefined; onTurn: (t
   const selectedTurn = liveSelected ? undefined : view.turns.find((turn) => turn.turn_id === selected);
   const events = liveSelected ? view.live!.events : parseTurnEvents(selectedTurn?.events);
   // Keep the chronology of failures and substantive notes. Completed calls are itemized under usage.
-  const calls = selectedTurn ? stepRows(events.filter(event => event.kind === "model"))
-    .flatMap(row => row.kind === "model" ? [row.text] : []) : [];
+  const calls = events.filter(event => event.kind === "model");
   const timeline = selectedTurn ? events.filter(event => event.kind !== "model" || event.note?.trim()) : events;
   const current = liveSelected ? view.live!.progress?.current ?? null : null;
   const stream = liveSelected ? view.live!.stream : undefined;

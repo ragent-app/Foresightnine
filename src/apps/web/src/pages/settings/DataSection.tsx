@@ -124,7 +124,7 @@ function FmpKeyPanel({ fmp, config, onClose }: { fmp: EarningsProviderSummary; c
           {touched && problem ? (
             <span className="err">{problem}</span>
           ) : (
-            <span className="help">密钥加密保存并仅显示掩码提示（••••last4），只用于你的账户获取一致预期与电话会纪要。</span>
+            <span className="help">密钥加密保存，仅显示末四位。只用于本账户获取一致预期与电话会纪要。</span>
           )}
         </div>
         <p className="note">
@@ -235,8 +235,11 @@ export function DataSection() {
             </div>
           ))}
         </div>
-        <p className="note inset">历史行情按列表顺序尝试。仅在未设截止时间、已开启联网搜索和自动获取官方资料时使用。</p>
-        <p className="note inset">A 股单独使用 Tushare Pro 的日线与财报。未设 Token 时，可用已启用的免费 BaoStock 获取净利润、主营收入和比率指标。</p>
+        <details className="reader-hash inset">
+          <summary>使用条件</summary>
+          <p>历史行情按列表顺序尝试。仅在未设截止时间、已开启联网搜索和自动获取官方资料时使用。</p>
+          <p>A 股优先使用 Tushare Pro 的日线与财报。未设 Token 时，可用已启用的免费 BaoStock 获取净利润、主营收入和比率指标。</p>
+        </details>
       </section>
 
       <section aria-label="FMP 财报数据">
@@ -283,7 +286,7 @@ export function DataSection() {
           ) : null}
         </div>
         <p className="note inset">
-          个人密钥可补充美股一致预期和电话会纪要。密钥加密保存，仅显示末四位。个人密钥及其他受限来源的数据仅限本人研究与模型分析，默认不随 Markdown、CSV 或 Excel 导出。
+          个人密钥可补充美股一致预期和电话会纪要。受限数据仅供本人研究与模型分析，默认不随 Markdown、CSV 或 Excel 导出。
         </p>
         {save.isError && keyFor === null && !fmpPanelOpen ? <p className="inline-error" role="alert">{dataErrorText(save.error)}</p> : null}
       </section>

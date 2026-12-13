@@ -69,7 +69,7 @@ export function LiveDraftPreview({ stream, onGrow }: { stream?: LiveStreamStore 
   return (
     <div className={`draft-preview${held ? " is-held" : ""}`} role="region" aria-label="报告草稿">
       <p className="draft-state" role="status">
-        {held ? RETRACTED_SUBMISSION_NOTICE : streamingDraft ? "正在写报告 · 写完后会核对引文和数字" : "报告草稿 · 正在核对引文和数字"}
+        {held ? RETRACTED_SUBMISSION_NOTICE : streamingDraft ? "草稿 · 正在撰写报告" : "草稿 · 正在核对引文"}
       </p>
       <div className="report draft-report">
         <MarkdownContent
@@ -155,18 +155,14 @@ export function LiveThinkingBlock({
 }
 
 function LiveStepContent({ state }: { state: TransientStreamState }) {
-  const draftChars = state.draftReport.length;
-  const showToolStatus = Boolean(state.toolStatus) || draftChars > 0;
-  const statusLine = state.toolStatus
-    ? (draftChars > 0 ? `${state.toolStatus}（已生成约 ${formatInteger(draftChars)} 字）` : state.toolStatus)
-    : draftChars > 0
-      ? `正在起草研究报告并整理引文，完成后将自动核验原文位置…（已生成约 ${formatInteger(draftChars)} 字）`
-      : null;
 
+  const drafting = state.toolStatus?.startsWith("正在起草研究报告");
+  const status = drafting ? (state.draftReport ? null : "正在撰写报告") : state.toolStatus;
   return (
     <div className="ls-step">
       {state.retractedNotice && !state.heldDraft ? <p className="ls-retracted">{state.retractedNotice}</p> : null}
-      {showToolStatus && statusLine ? <p className="ls-tool-status">{statusLine}</p> : null}
+      {status && <p className="ls-tool-status">{status}</p>}
+      {state.draftReport && <span className="meta">草稿约 {formatInteger(state.draftReport.length)} 字</span>}
       <LiveThinkingBlock
         thinking={state.thinking}
         callSeq={state.callSeq}

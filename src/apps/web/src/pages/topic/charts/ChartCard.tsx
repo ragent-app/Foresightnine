@@ -344,10 +344,10 @@ export function ChartCard({
           {currentPoint && mode === "chart" ? <div className="chart-pinned">
             <span>{currentPoint.label}</span>
             <button type="button" className="link" onClick={() => handleSelectProvenance(currentPoint.point.provenance)}>定位原文</button>
-          </div> : <span className="meta chart-foot-hint">
-            {isCausalGraph ? "点击节点或连线可查看条件并跳转结论" : mode === "table" ? "点击数值定位原文"
-              : points.length ? "点选数据或用方向键查看读数" : "点选数据查看原文"}
-          </span>}
+          </div> : mode === "table" ? <span className="meta chart-foot-hint">点选数值定位原文</span>
+            : !isCausalGraph && chart.chart_type !== "price_series" && <span className="meta chart-foot-hint">
+              {points.length ? <>点选数据查看读数<span className="chart-keys">，方向键切换</span></> : "点选数据查看原文"}
+            </span>}
         </figcaption>
       </figure>
 

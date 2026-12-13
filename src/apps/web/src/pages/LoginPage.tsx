@@ -110,7 +110,6 @@ export function LoginPage() {
       <main className="login">
         <div className="login-brand"><span className="brand-mark" aria-hidden="true" />ForesightNine</div>
         <h1 className="heading">登录研究工作台</h1>
-        <p className="lede">从一个问题开始，无需先填写持仓。</p>
         {params.get("oauth") === "failed" ? <div className="banner" role="alert">登录没有完成，请重试。</div> : null}
         {providers.isLoading ? <span role="status">正在读取登录方式…</span> : null}
         {providers.isError ? <div className="banner warn" role="status">暂时无法读取登录方式。<button className="link" onClick={() => void providers.refetch()}>重试</button></div> : null}

@@ -3,6 +3,9 @@
    Keep chart colors concrete: canvas export reads them via getComputedStyle. */
 :root {
   --visible-height:100dvh;
+  --reported-bottom:env(safe-area-inset-bottom,0px);
+  --android-bottom:0px;
+  --system-bottom:max(var(--reported-bottom),var(--android-bottom));
   --touch:44px;
   --reading-width:704px;
   --control-radius:14px;
@@ -99,6 +102,7 @@
   --hover: rgba(0, 0, 0, 0.04); --scrim: rgba(15, 18, 25, 0.10);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro", "SF Pro Text", Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
+  --spring-smooth:var(--spring);
   --ease: cubic-bezier(0.2, 0, 0, 1); --spring: cubic-bezier(0.32, 0.72, 0, 1);
   --focus-ring: #a35b00;
   --control-shadow: 0 2px 6px rgb(0 0 0 / 4%), 0 6px 24px rgb(0 0 0 / 6%);
@@ -186,4 +190,9 @@
     --glass-strong:var(--surface-elevated);
     --blur:none;
   }
+}
+
+/* Critically damped step response 1 − (1 + 9t)e^(-9t), sampled at 1/24. */
+@supports (transition-timing-function:linear(0,1)) {
+  :root { --spring-smooth:linear(0.0, 0.055, 0.1734, 0.3101, 0.4422, 0.5591, 0.6575, 0.7374, 0.8009, 0.8503, 0.8883, 0.9172, 0.9389, 0.9551, 0.9672, 0.9761, 0.9826, 0.9874, 0.9909, 0.9935, 0.9953, 0.9966, 0.9976, 0.9983, 1); }
 }

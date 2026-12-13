@@ -1,3 +1,4 @@
+import { ResearchSun } from "../ui/ResearchSun";
 import { Icon } from "../ui/icons";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Menu } from "../ui/Menu";
@@ -148,7 +149,12 @@ export function HomePage() {
               ? `对比 ${selected.join(" vs ")} 未来 ${horizonMonths} 个月投资价值` : staged.map(item => item.title).join("、"))}</div></div>
             <span role="status" className="meta">正在提交研究…</span>
           </div>}
-          <h1><span className="sun" aria-hidden="true" />今天想研究什么？</h1>
+          <h1>
+            <ResearchSun welcome />
+            <span className="welcome-text" onAnimationEnd={event => { event.currentTarget.dataset.revealed = "true"; }}>
+              今天想研究什么？
+            </span>
+          </h1>
           <div className="prompts">
             {session ? <RecentResearch /> : null}
             <button type="button" onClick={() => {

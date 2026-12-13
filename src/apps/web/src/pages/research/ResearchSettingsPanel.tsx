@@ -60,7 +60,6 @@ export function ResearchSettingsPanel(props: Props) {
         ) : (
           <textarea id={`${ids}-scope`} readOnly value={props.scope || "未设置"} />
         )}
-        {props.mode === "topic" ? <span className="help">主题创建后不能修改。</span> : null}
       </div>
       <div className="field">
         <label htmlFor={`${ids}-asof`}>截止时间</label>
@@ -69,7 +68,7 @@ export function ResearchSettingsPanel(props: Props) {
         ) : (
           <input id={`${ids}-asof`} readOnly value={props.asOfIso ? formatDateTimeWithOffset(props.asOfIso) : "未设置"} />
         )}
-        <span className="help">仅用此前公开的资料。{props.mode === "topic" ? "主题创建后不能修改。" : "留空不限。"}</span>
+        <span className="help">仅用此前公开的资料。{props.mode === "topic" ? "主题创建后，研究范围和截止时间不可修改。" : "留空不限。"}</span>
       </div>
       <div className="list run-options">
         <div className="item">
@@ -80,7 +79,6 @@ export function ResearchSettingsPanel(props: Props) {
               <span />
             </label>
           </div>
-          <span className="meta">搜索提供线索，原文才可作证据。</span>
         </div>
         <div className="item">
           <div className="line"><span className="grow">自动获取官方资料</span>
@@ -92,9 +90,10 @@ export function ResearchSettingsPanel(props: Props) {
           </div>
         </div>
       </div>
-      {options.selectedSourceIds !== null && <p className="note">已选 {options.selectedSourceIds.length} 份资料</p>}
+      {options.selectedSourceIds !== null && (props.mode !== "topic" || !props.sources.length) && <p className="note">已选 {options.selectedSourceIds.length} 份资料</p>}
       {props.mode === "topic" && props.sources.length > 0 ? (
-        <SourceSelection sources={props.sources} asOfIso={props.asOfIso} selected={options.selectedSourceIds} onChange={(selectedSourceIds) => setOptions({ ...options, selectedSourceIds })} />
+        <SourceSelection search={options.discover === "on" && (!options.budget.searchCalls.trim() || Number(options.budget.searchCalls) > 0)}
+          autoFetch={options.autoFetch === "auto" && options.selectedSourceIds?.length !== 0} sources={props.sources} asOfIso={props.asOfIso} selected={options.selectedSourceIds} onChange={(selectedSourceIds) => setOptions({ ...options, selectedSourceIds })} />
       ) : null}
       <Disclosure summary="预算（可选）" defaultOpen={BUDGET_FIELDS.some(({ key }) => options.budget[key] !== "")}>
         <div className="grid2">
@@ -125,7 +124,9 @@ export function ResearchSettingsPanel(props: Props) {
 }
 
 /** Which of the topic's sources the next turn reads; all eligible ones by default (null). */
-function SourceSelection({ sources, asOfIso, selected, onChange }: {
+function SourceSelection({ sources, asOfIso, selected, onChange, search, autoFetch }: {
+  search: boolean;
+  autoFetch: boolean;
   sources: readonly AvailableVersionSource[];
   asOfIso: string | null;
   selected: readonly string[] | null;
@@ -159,7 +160,10 @@ function SourceSelection({ sources, asOfIso, selected, onChange }: {
         })}
       </div>
       <span className="help">
-        已选 {count} / {eligible.length} 份可读取的资料。{count === 0 ? "不选择资料时，本轮只依靠联网搜索和自动获取的资料。" : ""}
+        已选 {count} / {eligible.length} 份可读取的资料。
+        {count === 0 && (autoFetch
+          ? search ? "可搜索线索并尝试获取官方资料。" : "仅尝试获取官方资料。"
+          : search ? "仅搜索线索，不自动获取原文。" : "本轮不会自动取材。")}
         {count > MAX_SOURCES_PER_RUN ? `每轮最多读取 ${MAX_SOURCES_PER_RUN} 份，超出的部分不会处理。` : ""}
       </span>
     </div>

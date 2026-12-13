@@ -173,7 +173,7 @@ export function ReviewPanel({ onClose }: { onClose: () => void }) {
                     <span className="meta"> · {formatDateTime(version.created_at)} · {CREATED_BY_LABEL[version.created_by ?? "unknown"] ?? "未知"} · {REVIEW_LABEL[version.review] ?? version.review}</span>
                   </span>
                   {diff ? (
-                    <button type="button" className="link" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : version.version_id)}>{expanded ? "收起" : "对比"}</button>
+                    <button type="button" className="link" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : version.version_id)}>{expanded ? "收起" : "与上一版对比"}</button>
                   ) : null}
                 </div>
                 <span className="meta">{diff ? diffSummary(diff) : "研究创建"}</span>
@@ -183,7 +183,6 @@ export function ReviewPanel({ onClose }: { onClose: () => void }) {
             );
           })}
         </div>
-        <p className="note inset">“对比”显示这一版相对上一版的变化。每次保存、研究或添加资料都会生成新版本，旧版本保持不变。</p>
       </div>
     </Panel>
   );

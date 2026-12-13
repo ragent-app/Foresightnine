@@ -65,7 +65,7 @@ export function PeerCoordinateBar({ symbol }: PeerCoordinateBarProps) {
               )
             }
           >
-            {compare.isPending ? "加载中…" : "加载同业坐标 (0 LLM)"}
+            {compare.isPending ? "加载中…" : "加载同业坐标"}
           </button>
         ) : null}
         <Link className="peer-coord-link" to={compareHref}>

@@ -35,10 +35,10 @@ function sourceDate(value: string) {
   return value.match(/^\d{4}-\d{2}-\d{2}(?=T| |$)/)?.[0] ?? value;
 }
 
-function sourceTime(value: string) {
+function sourceTime(value: string, includeDate = false) {
   // Keep the original offset and precision; do not move a publication into a different day.
   return value.replace(/^(\d{4}-\d{2}-\d{2})T([\d:.]+)(Z|[+-]\d{2}:\d{2})$/, (_, day, time, offset) =>
-    `${day} ${time} UTC${offset === "Z" || offset === "+00:00" ? "" : offset}`);
+    `${includeDate ? day + " " : ""}${time} UTC${offset === "Z" || offset === "+00:00" ? "" : offset}`);
 }
 
 function useSourceInfo(cell: ReconciliationCell) {
@@ -60,8 +60,8 @@ function SourceDetails({ cell, id }: { cell: ReconciliationCell; id: string }) {
       {canDisplay && cell.quotation_excerpt && <blockquote>{cell.quotation_excerpt}</blockquote>}
       <div className="ev-byline">
         <span>{label}</span>
-        {cell.as_of && sourceDate(cell.as_of) !== cell.as_of && <span>数据截至 <time dateTime={cell.as_of}>{sourceTime(cell.as_of)}</time></span>}
-        {cell.published_at && (cell.as_of || sourceDate(cell.published_at) !== cell.published_at) && <span>发布于 <time dateTime={cell.published_at}>{sourceTime(cell.published_at)}</time></span>}
+        {cell.as_of && sourceDate(cell.as_of) !== cell.as_of && <span>数据截至 <time title={cell.as_of} dateTime={cell.as_of}>{sourceTime(cell.as_of)}</time></span>}
+        {cell.published_at && (cell.as_of || sourceDate(cell.published_at) !== cell.published_at) && <span>发布于 <time title={cell.published_at} dateTime={cell.published_at}>{sourceTime(cell.published_at, !!cell.as_of)}</time></span>}
       </div>
       {link && <a className="link" href={link} target="_blank" rel="noopener noreferrer">打开来源网页</a>}
       {source && canDisplay && <button type="button" className="link" onClick={() => {
@@ -121,7 +121,7 @@ function SourceValue({ cell, active, panelId, toggle }: {
   );
 }
 
-function ReconRow({ row }: { row: ReconciliationRow }) {
+function ReconRow({ row, first }: { row: ReconciliationRow; first: boolean }) {
   const [selected, setSelected] = useState<number | null>(null);
   const panelId = useId();
   const tone = BADGE_TONE[row.badge] ?? "neutral";
@@ -143,7 +143,7 @@ function ReconRow({ row }: { row: ReconciliationRow }) {
         <details className="ev-method">
           <summary title="核对说明" aria-label="核对说明"><Info size={20} aria-hidden="true" /></summary>
           <p>{count} 个独立来源{amount && <> · {verdict}</>}{reference && row.reference?.value && <> · 参考值 {row.reference.value}</>}</p>
-          <p>只对照已记录且可匹配的数值。差异可能来自口径或模型解释，原始数值不变。</p>
+          {first && <p>只对照已记录且可匹配的数值。差异可能来自口径或模型解释，原始数值不变。</p>}
         </details>
       </th>
       <td className="ev-values">
@@ -177,7 +177,7 @@ export function ReconciliationTable({ view }: { view: ReconciliationView }) {
           <th scope="col">指标</th>
           <th scope="col">各来源数值</th>
         </tr></thead>
-        <tbody>{rows.map(row => <ReconRow key={row.row_id} row={row} />)}</tbody>
+        <tbody>{rows.map((row, index) => <ReconRow first={index === 0} key={row.row_id} row={row} />)}</tbody>
       </table>
     </div>
   );
@@ -239,7 +239,8 @@ function CoverageMapBlock({ coverage, standalone }: { coverage: CoverageMapView;
   const dated = rows.some(row => row.data_as_of);
   const stale = rows.some(row => row.data_as_of && row.is_stale);
   const gaps = rows.filter(row => row.not_established.length || COVERAGE_STATUS_TONE[row.status] === "review");
-  const issues = docs.some(doc => docPagesNote(doc).length > 0);
+  const issues = docs.some(doc => docPagesNote(doc).length > 0 ||
+    doc.origin?.endsWith("_unverified") || (doc.permissions && Object.values(doc.permissions).includes(false)));
   const warning = stale ? "数据已过期" : gaps.length ? `${gaps.length} 类有缺口` : issues ? "资料待检查" : null;
   return (
     <details className="ev-coverage" open={standalone || !!warning}>
@@ -269,7 +270,14 @@ function CoverageMapBlock({ coverage, standalone }: { coverage: CoverageMapView;
           {docs.map((doc) => (
             <li key={doc.source_id}>
               <span className="ev-title">{doc.title || doc.source_id}</span>
-              <span className="meta">{[doc.origin ? SOURCE_ORIGINS[doc.origin] ?? "来源身份未知" : "", doc.ingestion_kind ? `入口：${INGESTION[doc.ingestion_kind] ?? "未知"}` : "", doc.retrieval_method ? `获取方式：${METHODS[doc.retrieval_method] ?? "未知"}` : "", doc.permissions ? `权限：${Object.entries(doc.permissions).filter(([, allowed]) => allowed).map(([key]) => PERMISSIONS[key] ?? key).join("、") || "无"}` : "", ...docPagesNote(doc)].filter(Boolean).join(" · ")}</span>
+              <span className="meta">{[SOURCE_ORIGINS[doc.origin ?? "unknown"] ?? "来源身份未知", ...docPagesNote(doc)].join(" · ")}</span>
+              {doc.permissions && Object.entries(doc.permissions).some(([, allowed]) => !allowed) && <span className="flag">
+                不可{Object.entries(doc.permissions).filter(([, allowed]) => !allowed).map(([key]) => PERMISSIONS[key] ?? key).join("、")}
+              </span>}
+              {(doc.ingestion_kind || doc.retrieval_method || doc.permissions) && <details className="reader-hash">
+                <summary>资料详情</summary>
+              <span className="meta">{[doc.ingestion_kind ? `入口：${INGESTION[doc.ingestion_kind] ?? "未知"}` : "", doc.retrieval_method ? `获取方式：${METHODS[doc.retrieval_method] ?? "未知"}` : "", doc.permissions ? `权限：${Object.entries(doc.permissions).filter(([, allowed]) => allowed).map(([key]) => PERMISSIONS[key] ?? key).join("、") || "无"}` : ""].filter(Boolean).join(" · ")}</span>
+              </details>}
             </li>
           ))}
         </ul>

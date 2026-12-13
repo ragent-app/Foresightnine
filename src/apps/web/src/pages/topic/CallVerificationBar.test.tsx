@@ -482,6 +482,7 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
     });
 
     const cancelButtons = screen.getAllByRole("button", { name: "取消" });
+    expect(cancelButtons).toHaveLength(1);
     fireEvent.click(cancelButtons[0]!);
     await waitFor(() => {
       expect(cancelSpy).toHaveBeenCalledTimes(1);
@@ -581,7 +582,7 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("call-audit-live-skeleton")).toBeTruthy();
-      expect(screen.getByText(/实体 0001045810/)).toBeTruthy();
+      expect(screen.getByText(/0001045810/)).toBeTruthy();
       expect(screen.getByText(/已识别 Q&A 6 轮/)).toBeTruthy();
     });
   });

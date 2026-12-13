@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useAccountSummary } from "../../api/settings";
+import { useAccountSummary, useModelConfig } from "../../api/settings";
 import { deleteAccount, signOut } from "../../auth/account";
 import { useSession } from "../../auth/session";
 import { formatDateTime, formatInteger } from "../../lib/format";
@@ -25,6 +25,7 @@ function UsageBar({ consumed, reserved, limit }: { consumed: number; reserved: n
 function Usage() {
   const summary = useAccountSummary();
   const data = summary.data;
+  const model = useModelConfig();
   return (
     <section>
       <div className="gtitle">本期用量</div>
@@ -35,18 +36,19 @@ function Usage() {
           <div className="prow stack">
             <div className="line">
               <b className="grow">{PLAN_LABEL[data.plan] ?? data.plan}{data.entitlement_status !== "active" ? <span className="flag">（{data.entitlement_status}）</span> : null}</b>
-              <span className="value">{formatInteger(data.quota_consumed)} <span className="meta">/ {formatInteger(data.quota_limit)} Token</span></span>
+              <strong className="value">剩余 {formatInteger(data.quota_remaining)} Token</strong>
             </div>
             <UsageBar consumed={data.quota_consumed} reserved={data.quota_reserved} limit={data.quota_limit} />
             <span className="meta">
-              剩余 {formatInteger(data.quota_remaining)} Token
+              已用 {formatInteger(data.quota_consumed)} / {formatInteger(data.quota_limit)} Token
               {data.quota_reserved > 0 ? ` · 进行中的研究预留 ${formatInteger(data.quota_reserved)}` : ""}
               {data.quota_resets_at ? ` · ${formatDateTime(data.quota_resets_at)} 重置` : ""}
             </span>
           </div>
         ) : null}
       </div>
-      <p className="note inset">平台模型按 Token 计入本期额度；使用“我的模型”时不消耗平台额度，费用由你的模型服务结算。</p>
+      {model.data && <p className="note inset">{model.data.mode === "personal"
+        ? "个人模型由服务商计费，不消耗平台额度。" : "平台模型按 Token 计入本期额度。"}</p>}
     </section>
   );
 }

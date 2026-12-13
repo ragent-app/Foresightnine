@@ -45,7 +45,7 @@ export function ThesisLedgerBar({
         setBaseVersion(confirmed?.version ?? 0);
         setDraftEdits(d.claims);
         setExpanded(true);
-        showToast(`已从锁定底稿提炼 ${d.claims.length} 条核心假设草案（0 Token）`);
+        showToast(`已从锁定底稿提炼 ${d.claims.length} 条核心假设草案`);
       },
       onError: (err) => showToast(describeError(err), { tone: "error" }),
     });
@@ -102,7 +102,7 @@ export function ThesisLedgerBar({
           ) : draft ? (
             <span className="ledger-ver-pill draft">草案待确认</span>
           ) : (
-            <span className="ledger-muted">将本轮核心假设与证伪阈值沉淀为版本化台账</span>
+            <span className="ledger-muted">保存核心假设和失效条件</span>
           )}
         </div>
         <div className="ledger-bar-actions">

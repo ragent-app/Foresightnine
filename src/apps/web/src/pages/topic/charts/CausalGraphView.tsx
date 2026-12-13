@@ -415,7 +415,7 @@ export function CausalGraphView({
             {renderClaimJumpButtons(selectedEdge.edge.claim_ids ?? [])}
           </div>
         ) : (
-          <span className="meta">点击或按回车选中节点或连线，可查看条件说明并跳转至对应结论</span>
+          <span className="meta">点选节点或连线查看条件<span className="chart-keys">，回车或空格选中</span></span>
         )}
       </div>
     </div>

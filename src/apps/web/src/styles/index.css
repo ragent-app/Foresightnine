@@ -112,7 +112,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .panel .body.tight { gap: 12px; }
 /* Groups clip their rounded corners (overflow: hidden), which would otherwise let them shrink in this scrolling column. */
 .panel .body > * { flex-shrink: 0; }
-.panel .foot { flex:none; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; justify-content: flex-end; box-shadow: none; flex-wrap: wrap; }
+.panel .foot { flex:none; padding: 10px 14px calc(12px + var(--system-bottom)); display: flex; gap: 8px; justify-content: flex-end; box-shadow: none; flex-wrap: wrap; }
 .panel .foot.split { justify-content: space-between; }
 .panel .foot.stretch > .btn { flex: 1; }
 .panel > .seg { margin:4px 18px 14px; flex:none; }
@@ -280,9 +280,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
   .grid2 { grid-template-columns: minmax(0, 1fr); }
   .hide-narrow { display: none; }
 }
-@keyframes drawer-in { from { transform: translateX(-24px); opacity: 0; } }
 @keyframes sheet-up { from { transform: translateY(28px); opacity: 0; } }
-.side-scrim { position: fixed; inset: 0; z-index: 34; background: var(--scrim); animation: fade-in 180ms var(--ease); }
 /* touch devices: Apple HIG 44pt targets, 16px inputs (prevents iOS focus zoom) */
 @media (pointer: coarse) { .row { min-height: 44px; } .link { min-height: 32px; display: inline-flex; align-items: center; }
   .live-capsule, .foot-btn { min-height: 36px; }
@@ -315,7 +313,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot.running, .skeleton, .pop, .scrim, .side-scrim, .stream-cursor { animation: none; }
+  .dot.running, .skeleton, .pop, .scrim, .stream-cursor { animation: none; }
   .stream-cursor { opacity: 0.7; }
   .app, .main, .toolbar, .dock, .composer, .claims li, .btn, .tb-title, .seg button, .live-capsule, .foot-btn, .claim-ref, .md-copy-btn { transition: none; }
   .btn:active:not([disabled]) { transform: none; }
@@ -644,7 +642,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .ask-edit { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 20px; background: var(--fill-3); box-shadow: inset 0 0 0 1.5px var(--primary); }
 .ask-edit textarea { border: 0; background: transparent; resize: none; outline: none; min-height: 48px; font:var(--editor); }
 .ask-edit .actions-row { justify-content: flex-end; }
-.toasts { position: fixed; left: 50%; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
+.toasts { position: fixed; left: 50%; bottom: calc(112px + var(--system-bottom)); transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
 .toast { display: inline-flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 8px 0 16px; border-radius: 999px; font:var(--supporting); color: var(--on-surface); pointer-events: auto; animation: pop-in 180ms var(--spring); }
 .toast:not(:has(.toast-action)) { padding-right: 16px; }
 .toast.error { color: var(--error); }

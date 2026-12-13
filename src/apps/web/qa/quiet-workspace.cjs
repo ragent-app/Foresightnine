@@ -109,7 +109,7 @@ async function check(browser, root, session, width, height) {
   });
 
   if (process.env.SURFACE_WIDTHS) {
-    await require("./surfaces.cjs").surfaces(page,root,width,snap,output);
+    await require(process.env.MOBILE_CHROME ? "./mobile-chrome.cjs" : "./surfaces.cjs").surfaces(page,root,width,snap,output);
     await page.close();
     assert.deepEqual(errors, []);
     return;
@@ -153,10 +153,15 @@ async function check(browser, root, session, width, height) {
   await question.waitFor();
   assert.equal(await warning.count(), 0, "dismissed notices must stay dismissed on reload");
   const revealHistory = async () => {
-    if (width === 900 && !await page.locator(".workspace-nav").isVisible()) {
+    if (width !== 900) return;
+    // During slide-out the sidebar is still painted, but already inert.
+    if (await page.locator(".desktop-sidebar-toggle").getAttribute("aria-expanded") === "false") {
       await button("展开侧栏").click();
-      await page.waitForTimeout(240);
     }
+    await button("收起侧栏").waitFor();
+    await page.locator("#workspace-sidebar").evaluate(async node => {
+      await Promise.allSettled(node.getAnimations().map(a => a.finished));
+    });
   };
   await revealHistory();
   await page.getByRole("link", { name: /^更新 8 条/ }).waitFor();
@@ -212,7 +217,7 @@ async function check(browser, root, session, width, height) {
   }
 
   const layout = () => page.evaluate(() => {
-    const nodes = document.querySelectorAll(".home h1, .prompts, .composer, .composer textarea, .bar > *, .bottom-nav");
+    const nodes = document.querySelectorAll(".home h1, .prompts, .composer, .composer textarea, .bar > :not(.send), .bottom-nav");
     return [...nodes].map(node => node.getBoundingClientRect().toJSON());
   });
   const nav = page.locator(".bottom-nav");
@@ -229,9 +234,10 @@ async function check(browser, root, session, width, height) {
     const editor = await page.locator(".composer-home").boundingBox();
     const gap = visibleHeight - editor.y - editor.height;
     assert.ok(gap >= 6 && gap <= 14, "composer should sit just above the keyboard");
-    const send = await button("开始研究").boundingBox();
-    assert.ok(send.y >= 0 && send.y + send.height <= visibleHeight);
+    const tool = await button("研究方式").boundingBox();
+    assert.ok(tool.y >= 0 && tool.y + tool.height <= visibleHeight);
   };
+  assert.equal(await button("开始研究").count(), 0);
   const initial = await layout();
   if (mobile) await question.tap();
   else await question.click();
@@ -472,7 +478,7 @@ async function check(browser, root, session, width, height) {
     const table = node.closest(".answer").querySelector(".md-table-scroll");
     const arithmetic = Array.from(node.querySelectorAll(".md-ratio"));
     return {
-      answer: size(answer), title: size(node.querySelector("h2")), body: size(detail),
+      answer: size(answer), body: size(detail),
       line: parseFloat(getComputedStyle(detail).lineHeight),
       space: detail.getBoundingClientRect().top - answer.getBoundingClientRect().bottom,
       cell: size(table.querySelector("td")),
@@ -481,19 +487,15 @@ async function check(browser, root, session, width, height) {
     };
   });
   console.log("Reading", width, reading);
-  assert.ok(reading.answer > reading.title && reading.answer > reading.body);
-  assert.deepEqual([reading.answer, reading.title, reading.body, reading.line, reading.cell],
-    width < 900 ? [34,17,20,25,17] : [26,17,22,26,17], "platform report typography");
+  assert.ok(reading.answer > reading.body);
+  assert.deepEqual([reading.answer, reading.body, reading.line, reading.cell],
+    width < 900 ? [34,20,25,17] : [26,22,26,17], "platform report typography");
   assert.ok(reading.cell >= 17 && reading.space >= 24);
   assert.ok(reading.intact, "short parenthesized ratios fit on one line");
   const lastQuestion = page.locator(".turn .ask").last();
   assert.ok(await lastQuestion.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "show the entire question");
-  assert.ok(await page.locator(".answer-lead h2").last().evaluate(node => {
-    const title = getComputedStyle(node);
-    const answer = getComputedStyle(node.parentElement.querySelector("p"));
-    return title.fontFamily === getComputedStyle(document.body).fontFamily &&
-      title.color !== answer.color && Number(title.fontWeight) < Number(answer.fontWeight);
-  }), "report heading uses system typography with a distinct weight and tone");
+  assert.equal(await opening.locator("h2,h3,h4").count(), 0, "a standalone conclusion replaces the redundant report label");
+  assert.equal(await opening.locator(".md-prose > :first-child").innerText(), "营业利润率没有随收入一起提高。");
   if (mobile) await lastQuestion.tap();
   else await lastQuestion.hover();
   await button("编辑问题").click();
@@ -526,11 +528,21 @@ async function check(browser, root, session, width, height) {
     await snap("zoom");
     await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
   }
-  const dock = await followUp.boundingBox();
+  const composer = page.locator(".composer-dock");
+  const settleWidth = () => composer.evaluate(async node => {
+    getComputedStyle(node).width;
+    await Promise.allSettled(node.getAnimations().map(a => a.finished));
+  });
+  await settleWidth();
+  const dock = await composer.boundingBox();
+  assert.equal(dock.height, 48);
+  assert.equal(await button("发送").count(), 0);
   assert.ok((await page.locator(".dock").boundingBox()).height <= 84, "idle dock too tall");
   if (mobile) await followUp.tap();
   else await followUp.click();
-  assert.deepEqual(await followUp.boundingBox(), dock, "follow-up should keep its position");
+  await settleWidth();
+  const expanded = await composer.boundingBox();
+  assert.ok(expanded.width > dock.width && expanded.y === dock.y, "expand in place on focus");
   await followUp.fill("请对比过去五年的扣非净利润，说明主要风险。".repeat(12));
   await snap("followup");
   // The scrollport now extends behind the glass. The last line must still clear
@@ -568,14 +580,16 @@ async function check(browser, root, session, width, height) {
   const afterOpen = await measure();
   const docked = await page.locator("[data-panel=inspector]").count();
   // Docking takes 360px out of the main column. Its center moves by 180px,
-  // while the reading column and the editor give up the same amount of width.
-  const dockAfter = await followUp.boundingBox();
+  // while the compact editor remains centered within the reading column.
+  await settleWidth();
+  const dockAfter = await composer.boundingBox();
   const shiftX = docked ? -180 : 0;
   const center = rect => rect.x + rect.width/2;
   const shrink = docked ? 180 : 0;
   for (const [before,after] of [[beforeOpen,afterOpen],[dock,dockAfter]]) {
     assert.ok(Math.abs(center(after)-center(before)-shiftX) <= 2);
-    assert.ok(Math.abs(before.width-after.width-shrink) <= 2);
+    const target = before === dock ? Math.min(460, (await page.locator(".dock-inner").boundingBox()).width * .76) : before.width - shrink;
+    assert.ok(Math.abs(after.width-target) <= 2);
   }
   assert.ok(Math.abs(dockAfter.y-dock.y) <= 2);
   assert.ok(Math.abs((await proof.boundingBox()).y-anchor) <= 2, "keep the source in place when lines reflow");
@@ -590,6 +604,13 @@ async function check(browser, root, session, width, height) {
   await page.locator(".reader-text mark.on").waitFor();
   assert.equal(await page.locator("mark.cited").count(), 0);
   await snap("reader");
+  const info = page.locator(".reader-hash").filter({hasText:"当前引文"}).first();
+  const revealInfo = info.locator("summary");
+  assert.equal(await info.evaluate(el => el.open),false);
+  await revealInfo.click();
+  assert.match(await info.innerText(), /当前引文：字符 \d+–\d+/);
+  await snap("readerDetails");
+  await revealInfo.click();
   const current = await page.locator("mark.on").innerText();
   await button("下一处").click();
   assert.notEqual(await page.locator("mark.on").innerText(), current);
@@ -641,7 +662,7 @@ async function check(browser, root, session, width, height) {
         const col = await page.locator(".col").first().boundingBox();
         const panel = await inspector.boundingBox();
         assert.ok(col.x + col.width <= panel.x && col.width >= 599, "reading room at " + w);
-        assert.equal(await page.locator(".side").isVisible(), w >= 1152);
+        await page.locator(".side").waitFor({state: w >= 1152 ? "visible" : "hidden"});
       }
     }
     await page.keyboard.press("Escape");
@@ -696,7 +717,11 @@ async function check(browser, root, session, width, height) {
     assert.equal(await page.locator(".pair-basis").count(),1);
     const company = await page.locator(".pair-head strong").boundingBox();
     assert.ok(Math.abs(company.y - (await choice.boundingBox()).y) < 1);
-    assert.match(await page.locator(".pair-missing").first().innerText(), /企业价值/);
+    const missing = page.locator(".pair-missing").first();
+    assert.equal(await missing.evaluate(el => el.open),false);
+    await missing.locator("summary").tap();
+    assert.match(await missing.innerText(), /企业价值/);
+    await missing.locator("summary").tap();
     assert.equal(await page.locator(".peer-pair dd").allTextContents().then(values => values.some(value => value.endsWith("—"))),false);
     await choice.selectOption("INTC");
     const row = page.locator(".peer-pair dl > div").filter({hasText:"TTM 营收同比"});
@@ -716,7 +741,7 @@ async function check(browser, root, session, width, height) {
     assert.equal(comparisons, 1);
     await snap("matrix");
     await page.goto(root + "/portfolio");
-    await button("添加标的").click();
+    await button("添加公司").click();
     await page.getByLabel("第 1 行标的").fill("AMD");
     const state = page.getByLabel("第 1 行持有状态");
     await state.selectOption("held");
@@ -743,8 +768,16 @@ async function check(browser, root, session, width, height) {
     await button("开始同业对比").click();
     await page.locator(".peer-table").first().waitFor();
     await snap("desktopCompare");
+    assert.equal(await page.getByText(/均无行情/).count(),1);
+    const values = page.locator(".peer-table tbody tr:not(.peer-group-row)");
+    assert.equal(await values.count(),2);
+    assert.match(await values.last().innerText(),/0\.00%/);
+    await button("显示全部指标").click();
+    assert.equal(await values.count(),20);
+    await button("仅看有数据的指标").click();
+    assert.equal(await values.count(),2);
     await page.goto(root + "/portfolio");
-    await button("添加标的").click();
+    await button("添加公司").click();
     await page.getByLabel("第 1 行标的").fill("AMD");
     await page.getByLabel("第 1 行持有状态").selectOption("held");
     await snap("holding");
@@ -836,13 +869,14 @@ async function checkModelPicker(page, root, snap, mobile) {
   await page.goto(root + "/settings?tab=model");
   const press = loc => mobile ? loc.tap() : loc.click();
   await press(page.getByRole("button",{name:"编辑",exact:true}));
-  await page.getByText(/已发现 94 个模型/).waitFor();
+  await page.getByRole("button",{name:"展开模型列表"}).waitFor();
   const model = page.getByLabel("模型名称",{exact:true});
   await model.fill("");
   await press(model);
   const list = page.getByRole("listbox");
   await list.waitFor({timeout:2500});
   assert.equal(await list.getByRole("option").count(),94);
+  assert.ok(await list.getByText("94 个模型").isVisible());
   await snap("models");
   if (mobile) {
     const size = page.viewportSize();
@@ -860,6 +894,7 @@ async function checkModelPicker(page, root, snap, mobile) {
   await press(page.getByRole("button",{name:"展开模型列表"}));
   await list.waitFor();
   assert.equal(await list.getByRole("option").count(),94);
+  assert.ok(await list.getByText("94 个模型").isVisible());
   await page.keyboard.press("Escape");
   assert.equal(await list.count(),0);
   await model.fill("07");
@@ -948,8 +983,8 @@ async function checkRunningTurn(page, root, width, button, snap) {
   await page.emulateMedia({reducedMotion:null});
   console.log(width, "activity", await page.locator(".live-now-text").boundingBox(), "actions", await page.locator(".composer button").count());
   assert.equal(await page.locator(".v3a-wrap").count(), 0, "a general question has no call-audit prompt");
-  assert.equal(await page.locator(".composer button").count(), 2);
-  assert.ok(await button("发送").isDisabled());
+  assert.equal(await page.locator(".composer button").count(), 1);
+  assert.equal(await button("发送").count(), 0);
   const stopBefore = await button("停止研究").boundingBox();
   await button("停止研究").waitFor();
   assert.ok((await progress.boundingBox()).height >= 44);
@@ -985,7 +1020,7 @@ async function checkRunningTurn(page, root, width, button, snap) {
   await page.locator("[data-panel]").waitFor({state:"detached"});
   assert.equal(await extra.inputValue(), "重点核对时间和原文");
   await extra.fill("");
-  assert.ok(await button("发送").isDisabled());
+  assert.equal(await button("发送").count(), 0);
 }
 
 (async () => {

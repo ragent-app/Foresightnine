@@ -48,7 +48,7 @@ export function EditableChoice({ id, label, options, value, defaultValue, onValu
     if (list.current) list.current.scrollTop = 0;
   }, [query]);
   useLayoutEffect(() => {
-    if (active >= 0) list.current?.children[active]?.scrollIntoView?.({block:"nearest"});
+    if (active >= 0) list.current?.querySelectorAll('[role="option"]')[active]?.scrollIntoView?.({block:"nearest"});
   }, [active]);
   useEffect(() => {
     if (query === null) return;
@@ -81,7 +81,7 @@ export function EditableChoice({ id, label, options, value, defaultValue, onValu
           : active < 0 ? matches.length - 1 : Math.max(0, active - 1));
       } else if (open && e.key === "Enter" && e.target instanceof HTMLInputElement) {
         e.preventDefault();
-        const option = list.current?.children[active];
+        const option = list.current?.querySelectorAll('[role="option"]')[active];
         if (option instanceof HTMLButtonElement) option.click();
         else show(null);
       }
@@ -97,6 +97,7 @@ export function EditableChoice({ id, label, options, value, defaultValue, onValu
         onMouseDown={e => e.preventDefault()} onClick={() => show(open ? null : "")}><Icon name="down" size={18} /></button>}
     </div>
     {open && <div ref={list} id={listId} role="listbox" aria-label={label + "列表"} className="choice-list">
+      {label === "模型" && <div className="meta choice-count" role="presentation">{matches.length} 个模型</div>}
       {matches.map((item, i) => <button key={item} type="button" role="option" tabIndex={-1} id={listId + "-" + i}
         aria-selected={text === item} data-active={i === active || undefined}
         onMouseDown={e => e.preventDefault()}

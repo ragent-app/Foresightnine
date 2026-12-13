@@ -117,6 +117,7 @@
   margin-top:5px; max-height:clamp(88px,calc(var(--visible-height) * .9 - 232px),240px);
   overflow:auto; overscroll-behavior:contain; background:var(--control-fill); border-radius:var(--field-radius);
 }
+.choice-count { padding:8px 12px; }
 .choice-list button {
   width:100%; min-height:44px; border:0; cursor:pointer; display:flex; gap:12px;
   align-items:center; justify-content:space-between; text-align:left; overflow-wrap:anywhere;

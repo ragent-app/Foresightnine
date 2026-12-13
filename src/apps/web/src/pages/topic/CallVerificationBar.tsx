@@ -49,10 +49,10 @@ const LIGHT_META: Record<CollisionSeverity, { label: string; cls: string }> = {
 const STAGE_LABEL: Record<string, string> = {
   queued: "排队中",
   starting: "正在初始化",
-  layer0_ready: "Layer 0 文档结构解析完成",
-  layer0b_ocr: "Layer 0b 关键图表页 OCR 中",
-  layer1_ready: "Layer 1 SEC 10-Q 账本对齐完成",
-  layer2_extracting: "Layer 2 语义提取与 7 轨碰撞中",
+  layer0_ready: "已解析文档与问答",
+  layer0b_ocr: "正在识别图表",
+  layer1_ready: "已对照财报",
+  layer2_extracting: "正在核对管理层表述",
   completed: "核验完成",
   cancelled: "已取消",
   failed: "核验失败",
@@ -206,7 +206,7 @@ export function CallVerificationBar({
         return true;
       }
       if (op.stage) {
-        setStageText(STAGE_LABEL[op.stage] ?? op.stage);
+        setStageText(STAGE_LABEL[op.stage] ?? "正在核验");
         setLiveStage((prev) => ({ ...(prev ?? {}), stage: op.stage ?? prev?.stage ?? "running" }));
       }
       return false;
@@ -253,7 +253,7 @@ export function CallVerificationBar({
               frame.data.payload && typeof frame.data.payload === "object" && !Array.isArray(frame.data.payload)
                 ? (frame.data.payload as Record<string, unknown>)
                 : frame.data;
-            setStageText(STAGE_LABEL[stageName] ?? stageName);
+            setStageText(STAGE_LABEL[stageName] ?? "正在核验");
             setLiveStage((prev) => ({
               ...(prev ?? {}),
               stage: stageName,
@@ -292,7 +292,7 @@ export function CallVerificationBar({
       }
       setErrorMsg(null);
       if (opts?.autoTriggered) {
-        setAutoBanner("已识别电话会材料，正在后台执行 4 层核验…");
+        setAutoBanner("已识别电话会材料，自动开始核验。");
       }
       try {
         const res = await runCallAudit({
@@ -448,7 +448,7 @@ export function CallVerificationBar({
               {report.awaiting_current_10q ? <span className="v3a-meta-pill">待 10-Q 自动跟踪</span> : null}
             </>
           ) : isBusy ? (
-            <span className="v3a-progress-pill">{stageText ?? "正在执行电话会核验…"}</span>
+            <span className="v3a-progress-pill" role="status">{stageText ?? "正在执行电话会核验…"}</span>
           ) : (
             <span className="peer-coord-muted">
               {safeSourceIds.length > 0
@@ -462,7 +462,7 @@ export function CallVerificationBar({
         <div className="peer-coord-actions">
           {isBusy ? (
             <>
-              {report && stageText ? <span className="v3a-progress-pill">{stageText}</span> : null}
+              {report && light ? <span className="v3a-progress-pill" role="status">{stageText ?? "正在核验"}</span> : null}
               <button
                 type="button"
                 className="btn peer-coord-btn"
@@ -503,10 +503,6 @@ export function CallVerificationBar({
       {autoBanner && isBusy ? (
         <div className="v3a-auto-banner" role="status">
           <span>{autoBanner}</span>
-          {stageText ? <span className="v3a-progress-pill">{stageText}</span> : null}
-          <button type="button" className="btn plain peer-coord-btn" disabled={cancelling} onClick={() => void handleCancel()}>
-            取消
-          </button>
         </div>
       ) : null}
 
@@ -516,16 +512,18 @@ export function CallVerificationBar({
         </div>
       ) : null}
 
-      {isBusy && !report ? (
+      {isBusy ? (
         <div className="v3a-live-skeleton" role="status" data-testid="call-audit-live-skeleton">
-          <div className="v3a-live-steps">
+          <details className="reader-hash">
+            <summary>核验过程</summary>
+            <div className="v3a-live-steps">
             {(() => {
               const order = ["queued", "starting", "layer0_ready", "layer0b_ocr", "layer1_ready", "layer2_extracting", "completed"];
               const curIdx = Math.max(0, order.indexOf(liveStage?.stage ?? "queued"));
               const pills = [
-                { key: "layer0_ready", label: "Layer 0 文档与 Q&A 解析" },
-                { key: "layer1_ready", label: "Layer 1 SEC 10-Q 账本对齐" },
-                { key: "layer2_extracting", label: "Layer 2 语义提取与 7 轨碰撞" },
+                { key: "layer0_ready", label: "识别文档与问答" },
+                { key: "layer1_ready", label: "对照财报" },
+                { key: "layer2_extracting", label: "核对管理层表述" },
               ];
               return pills.map((p) => {
                 const idx = order.indexOf(p.key);
@@ -539,12 +537,13 @@ export function CallVerificationBar({
               });
             })()}
           </div>
-          {liveStage?.entityKey || liveStage?.fiscalPeriod || liveStage?.ledgerStatus || typeof liveStage?.qaCount === "number" ? (
+            <div>阶段 {liveStage?.stage}{liveStage?.ledgerStatus && ` · 财报状态 ${liveStage.ledgerStatus}`}</div>
+          </details>
+          {liveStage?.entityKey || liveStage?.fiscalPeriod || typeof liveStage?.qaCount === "number" ? (
             <div className="v3a-status-chips">
-              {liveStage.entityKey ? <span className="v3a-meta-pill">实体 {liveStage.entityKey}</span> : null}
+              {liveStage.entityKey ? <span className="v3a-meta-pill">{liveStage.entityKey}</span> : null}
               {liveStage.fiscalPeriod ? <span className="v3a-meta-pill">{liveStage.fiscalPeriod}</span> : null}
               {typeof liveStage.qaCount === "number" ? <span className="v3a-meta-pill">已识别 Q&amp;A {liveStage.qaCount} 轮</span> : null}
-              {liveStage.ledgerStatus ? <span className="v3a-meta-pill">账本 {liveStage.ledgerStatus}</span> : null}
             </div>
           ) : null}
         </div>

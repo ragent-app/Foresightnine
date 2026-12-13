@@ -160,25 +160,25 @@ interface SquadErrorRule {
   readonly title?: string;
 }
 
-const SQUAD_CANCELLED_SUMMARY = "本次研究已停止，已完成的阶段检查点已保留。您可以从检查点恢复或重新运行。";
+const SQUAD_CANCELLED_SUMMARY = "本轮未生成完整报告。";
 
 const SQUAD_ERROR_RULES: readonly SquadErrorRule[] = [
   {
     pattern: /validation error|Field required|extra_forbidden|Extra inputs are not permitted|JSONDecodeError|ResearchDispatchPlan|EvidenceCardBatch|Stage25ReviewDecision|BearCaseBatch|SteeringImpactDecision|WorkerTask|invalid_provider_output|schema/i,
-    summary: "模型返回的结构化研究计划或分析结果格式校验未通过，未能完成当前阶段处理。已完成阶段已保留，请点击下方按钮从检查点恢复或重新运行。",
+    summary: "模型返回的研究计划或结果格式不正确。",
   },
   {
     pattern: /timeout|timed out|time budget|deadline|elapsed/i,
-    summary: "模型或数据源响应超时，本次分析在完成前中断。已完成的阶段检查点已保留，您可以从检查点恢复或重新运行。",
+    summary: "模型或数据源响应超时。",
   },
   {
     pattern: /429|rate.?limit|quota|overloaded|529|503|服务繁忙/i,
-    summary: "模型或外部数据服务当前请求繁忙或触发限流，请稍候片刻后点击下方按钮从检查点恢复或重新运行。",
+    summary: "服务繁忙或请求受限，请稍后重试。",
     preferCleanChinese: true,
   },
   {
     pattern: /network|connection|connect|econn|socket|transport|网络连接失败/i,
-    summary: "连接模型接口或数据源时出现网络波动，请检查网络状态后重试或从检查点恢复。",
+    summary: "无法连接模型或数据源，请检查网络。",
     preferCleanChinese: true,
   },
   {
@@ -188,11 +188,11 @@ const SQUAD_ERROR_RULES: readonly SquadErrorRule[] = [
   },
   {
     pattern: /budget|max_model_calls|max_total_tokens|max_search_calls|call limit/i,
-    summary: "本次运行已达到设定的调用次数或预算上限，可在调整设置后从检查点恢复或重新运行。",
+    summary: "已达到调用次数或预算上限，请先调整设置。",
   },
   {
     pattern: /restart|worker_interrupted|interrupted/i,
-    summary: "服务在执行过程中发生中断或重启，已完成的阶段检查点已保留，可直接从检查点恢复。",
+    summary: "研究服务中断或重启。",
   },
   {
     pattern: /cancel|stopped|已停止|已取消/i,
@@ -221,7 +221,7 @@ function describeSquadError(rawError: string | null, status: OrgRunStatus): Frie
   if (!trimmed) {
     return {
       title,
-      summary: "投研小组未能完成本次财报分析。已完成的阶段检查点已保留，您可以尝试从检查点恢复或重新运行。",
+      summary: "未收到具体失败原因。",
       technicalDetail: null,
       isCancelled: false,
     };
@@ -242,7 +242,7 @@ function describeSquadError(rawError: string | null, status: OrgRunStatus): Frie
     title,
     summary: cleanChinese
       ? trimmed
-      : "投研小组在执行过程中遇到内部异常，未能生成最终研究底稿。您可以尝试从检查点恢复或重新运行。",
+      : "内部错误导致研究底稿未能生成。",
     technicalDetail,
     isCancelled: false,
   };
@@ -267,7 +267,7 @@ function parseInspectLocation(location?: string | null): readonly [number, numbe
 
 export function TopicPage() {
   const { topicId = "" } = useParams();
-  const { state: navigationState } = useLocation();
+  const { state: navigationState, hash } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const callAuditDeepLink = searchParams.get("panel") === "call-audit";
   const selectedSnapshotId = searchParams.get("snapshot");
@@ -287,6 +287,7 @@ export function TopicPage() {
     continuousQuery.data?.snapshots.some((s) => s.snapshot_id === selectedSnapshotId)
       ? selectedSnapshotId
       : null;
+  const pinnedSnapshot = continuousQuery.data?.snapshots.find(s => s.snapshot_id === pinnedSnapshotId);
   const handleSelectSnapshot = useCallback(
     (snapshotId: string | null) => {
       scrollRef.current?.scrollTo?.({ top: 0 });
@@ -877,6 +878,12 @@ export function TopicPage() {
     let saved = "";
     try { saved = sessionStorage.getItem(positionKey) ?? ""; } catch {}
     const frame = requestAnimationFrame(() => {
+      const proposals = hash === "#snapshot-proposals" && scroller.querySelector<HTMLElement>("#snapshot-proposals");
+      if (proposals) {
+        proposals.scrollIntoView?.({ block: "start" });
+        proposals.focus({ preventScroll: true });
+        return;
+      }
       const sections = scroller.querySelectorAll<HTMLElement>(".turn");
       if (saved) {
         try {
@@ -906,7 +913,7 @@ export function TopicPage() {
       window.removeEventListener("pagehide", remember);
       if (scroller.scrollHeight > scroller.clientHeight) remember();
     };
-  }, [positionKey, loaded]);
+  }, [positionKey, loaded, hash]);
 
   const sources = useMemo(() => {
     const map = new Map<string, AvailableVersionSource>();
@@ -931,7 +938,7 @@ export function TopicPage() {
     const reason = ineligibility(source, topicQuery.data?.request.as_of ?? null);
     if (reason === null) setOptions((current) => (current.selectedSourceIds === null || current.selectedSourceIds.includes(source.source_id)
       ? current : { ...current, selectedSourceIds: [...current.selectedSourceIds, source.source_id] }));
-    setNotice({ tone: "info", text: reason === null ? `${label}「${source.title}」。下一轮研究会读取它。` : `${label}「${source.title}」，但下一轮不会读取：${INELIGIBLE_TEXT[reason]}。` });
+    setNotice({ tone: "info", text: reason === null ? `${label}「${source.title}」` : `${label}「${source.title}」，但下一轮不会读取：${INELIGIBLE_TEXT[reason]}。` });
   }, [attach, topicQuery.data, topicId]);
 
   const prefill = useCallback((value: string) => {
@@ -1486,7 +1493,7 @@ export function TopicPage() {
     ...(pinnedSnapshotId
       ? [{
           key: "pinned-snapshot",
-          label: `锁定历史快照 ${pinnedSnapshotId.slice(0, 12)}`,
+          label: `${pinnedSnapshot?.is_simulated ? "模拟 · " : ""}锁定至 ${pinnedSnapshot?.as_of.slice(0, 10)}`,
           removeLabel: "解除锁定回到最新快照",
           onRemove: () => handleSelectSnapshot(null),
         }]
@@ -1768,7 +1775,7 @@ export function TopicPage() {
                       <span>{squadErrorInfo.summary}</span>
                       {squadCheckpointStages.length > 0 ? (
                         <span className="why">
-                          已保存检查点阶段：{squadCheckpointStages.map((stage) => STAGE_LABELS[stage] ?? stage).join("、")}
+                          已保存进度：{squadCheckpointStages.map((stage) => STAGE_LABELS[stage] ?? stage).join("、")}
                         </span>
                       ) : null}
                       {squadErrorInfo.technicalDetail ? (
@@ -1797,7 +1804,7 @@ export function TopicPage() {
                           onClick={() => void handleLaunchSquad()}
                         >
                           <Icon name="regenerate" size={18} />
-                          {squadLaunching ? "正在启动…" : "重新运行 / 从检查点恢复"}
+                          {squadLaunching ? "正在启动…" : squadCheckpointStages.length ? "从检查点恢复" : "重新运行"}
                         </button>
                       </div>
                     </div>
@@ -1865,8 +1872,6 @@ export function TopicPage() {
               </div>}
               {cancel.isError ? <span className="inline-error" role="alert">{describeError(cancel.error)}</span> : null}
               {progress.error && activeRun ? <span className="inline-error" role="alert">无法更新研究进度：{describeError(progress.error)}</span> : null}
-              {hasContinuousSnapshots && !pinnedSnapshotId && !activeRun && !awaitingUser && squadStatus !== "running" ?
-                <div className="meta">追问会关联发送时最新的真实研究判断版本；可在快照中切换历史版本后锁定追问。</div> : null}
               <Composer
                 ref={composerRef}
                 variant="dock"
@@ -1879,7 +1884,7 @@ export function TopicPage() {
                 addDisabled={locked}
                 onDropFiles={(files) => { if (files[0]) setPanel({ kind: "add", initial: { tab: "file", file: files[0] } }); }}
                 label="追问"
-                placeholder={awaitingUser ? "补充这项信息…" : squadStatus === "running" ? "向 Lead 发送中场调度指令…" : activeRun ? "追加研究要求…" : pinnedSnapshotId ? `基于锁定快照 ${pinnedSnapshotId.slice(0, 12)} 提问…` : "继续追问…"}
+                placeholder={awaitingUser ? "补充这项信息…" : squadStatus === "running" ? "向 Lead 发送中场调度指令…" : activeRun ? "追加研究要求…" : pinnedSnapshotId ? "基于当时资料追问…" : "继续追问…"}
                 submitLabel="发送"
 
                 busy={startTurn.isPending || instructionBusy || steerBusy}
@@ -1894,9 +1899,10 @@ export function TopicPage() {
               <button type="button" disabled={locked || !version} onClick={() => setPanel({ kind: "add" })}>添加资料</button>
               <button type="button" onClick={() => setPanel({ kind: "record", tab: "numbers" })}>数字与计算</button>
               {auditAvailable && <button type="button" onClick={() => setPanel({ kind: "call-audit" })}>电话会核验</button>}
-              {canUpgrade && <button type="button" disabled={squadLaunching} onClick={() => { setPanel(null); void handleLaunchSquad(); }}>
-                {squadLaunching ? "正在启动…" : "升级为 6 阶段专家深度研究"}
-              </button>}
+              {canUpgrade && <><p className="meta">适用于公司财报分析。将多次调用模型，可能产生费用。</p>
+              <button type="button" disabled={squadLaunching} onClick={() => { setPanel(null); void handleLaunchSquad(); }}>
+                {squadLaunching ? "正在启动…" : "深度研究财报"}
+              </button></>}
               {turns.length > 1 && lastTurn && <button type="button" onClick={() => {
                 setPanel(null);
                 requestAnimationFrame(() => document.getElementById("turn-" + lastTurn.turn_id)?.scrollIntoView({ block: "start" }));

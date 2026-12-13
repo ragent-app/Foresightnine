@@ -170,7 +170,7 @@ function Workspace({ children }: { children: ReactNode }) {
         if (link.pathname === "/research") rememberSection(session.account.account_id, "research");
         if (link.pathname === "/inbox") rememberSection(session.account.account_id, "updates");
       }}>
-        {!settings && drawer && drawerOpen ? <div className="side-scrim" onClick={closeDrawer} aria-hidden="true" /> : null}
+        {!settings && drawer ? <div className="side-scrim" data-open={drawerOpen || undefined} onClick={closeDrawer} aria-hidden="true" /> : null}
         {!settings && wide && <button type="button" className="icon-btn desktop-sidebar-toggle"
           aria-label={sideOpen ? "收起侧栏" : "展开侧栏"} title={sideOpen ? "收起侧栏" : "展开侧栏"}
           aria-expanded={sideOpen} aria-controls="workspace-sidebar" onClick={toggleSide}>

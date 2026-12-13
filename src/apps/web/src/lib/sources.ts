@@ -95,6 +95,19 @@ const SEC_FILING_PATH = /^\/Archives\/edgar\/data\/\d{1,10}\/\d{18}\/[A-Za-z0-9]
 const NON_PUBLIC_SUFFIXES = [".localhost", ".local", ".internal", ".test", ".invalid", ".arpa"] as const;
 const MAX_FETCH_URL_LENGTH = 2048;
 
+export const HKEX_RESTRICTION = "港交所及披露易暂不可用，可改用公司官网副本。";
+
+/** Match the service host, never a query parameter or a look-alike suffix. */
+export function documentHostNotice(value: string): string | null {
+  try {
+    const host = new URL(value).hostname.replace(/\.$/, "");
+    return /(^|\.)(cninfo\.com\.cn|sse\.com\.cn|szse\.cn)$/.test(host)
+      ? "仅在开启个人使用模式时支持单个文档链接。" : null;
+  } catch {
+    return null;
+  }
+}
+
 export const FETCH_HELP = "支持公开 HTTPS 网页（HTML、纯文本、PDF）以及 SEC EDGAR 申报文件页面，暂不支持 FRED；如果目标网站拦截自动访问，可以保存后按文件添加。巨潮资讯、上交所、深交所的链接仅在运营方开启个人使用模式时，才能按你粘贴的单个文档获取；港交所披露易始终不可用，可改用公司官网的副本。";
 
 export const SEC_UNAVAILABLE = "这个环境还没有配置 SEC 联系信息，暂时无法获取 SEC 资料。";
@@ -246,6 +259,7 @@ export function fetchUrlProblem(raw: string, secAvailable = true, options?: Fetc
   }
 
   if (isFredUrl(value)) return INELIGIBLE_TEXT.source_not_authorized;
+  if (/(^|\.)(hkexnews\.hk|hkex\.com\.hk)$/.test(bareHost)) return HKEX_RESTRICTION;
   if (isSecHost(bareHost)) {
     if (bareHost === "www.sec.gov") {
       if (url.search || !SEC_FILING_PATH.test(url.pathname)) return "只支持 SEC EDGAR 申报文件的 HTML 页面地址";

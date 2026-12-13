@@ -147,7 +147,7 @@ async function surfaces(page, root, width, snap) {
   assert.ok(await origin.getByText("news.example.test").isVisible());
   assert.ok(await origin.getByText(/示例报道给出的收盘价/).isVisible());
   assert.equal(await origin.locator("a").count(),0,"a hostname alone is not the source URL");
-  assert.ok(await origin.getByText("2026-12-11 00:00:00 UTC").isVisible());
+  assert.ok(await origin.getByText("00:00:00 UTC").isVisible());
   await centerChecks();
   await snap("source-detail");
   const filing = turn.locator(".ev-source").nth(1);

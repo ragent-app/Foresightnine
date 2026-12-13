@@ -18,8 +18,8 @@
 .menu [role=menuitem].destructive,.action-sheet button.destructive { color:var(--error); }
 .grabber { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 72px; height: 22px; border: 0; background: none; cursor: pointer; padding: 0; }
 .grabber::before { content: ""; position: absolute; top: 7px; left: 18px; width: 36px; height: 5px; border-radius: 3px; background: var(--fill); }
-.action-sheet { position: fixed; z-index: 41; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  max-height: calc(var(--visible-height) - 16px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+.action-sheet { position: fixed; z-index: 41; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(8px + var(--system-bottom));
+  max-height: calc(var(--visible-height) - 16px - var(--system-bottom) - env(safe-area-inset-top));
   display: flex; flex-direction: column; gap: 8px; outline: none; width:min(260px,calc(100% - 16px)); margin-inline:auto; }
 .action-sheet-scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); }
 
@@ -65,7 +65,7 @@
 }
 .panel[data-editor][data-panel=sheet] > header .btn { min-height:44px; min-width:56px; padding:6px 10px; white-space:normal; }
 .panel[data-editor][data-panel=sheet] > header .primary { justify-self:end; }
-.panel[data-editor][data-panel=sheet] > .body { padding-bottom:max(24px,env(safe-area-inset-bottom)); }
+.panel[data-editor][data-panel=sheet] > .body { padding-bottom:max(24px,var(--system-bottom)); }
 .panel .body { padding-inline:18px; }
 .ask {
   align-self:flex-end; min-width:0; max-width:88%; border-radius:23px;

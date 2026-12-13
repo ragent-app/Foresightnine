@@ -1,5 +1,4 @@
-/* A single grid handles first questions and follow-ups. Neither focus nor the
-   first character replaces the input or changes the toolbar's position. */
+/* Keep the same textarea mounted through focus, edits and send. */
 .home {
   height:100%; width:min(100%,calc(var(--reading-width) + 2 * var(--gutter))); margin-inline:auto;
   display:grid; grid-template-columns:minmax(0,1fr); justify-items:center;
@@ -10,7 +9,16 @@
   margin:0; grid-row:2; text-align:center; text-indent:.45em; color:var(--kit-label);
   font:var(--welcome); letter-spacing:0;
 }
-.home .sun { display:block; width:76px; aspect-ratio:1; margin:0 auto 28px; background:url("/f9.svg") center/contain no-repeat; }
+.home .sun { display:block; width:76px; aspect-ratio:1; margin:0 auto 28px; height:auto; }
+.home .sun rect { animation-duration:4.2s; }
+.home .welcome-text { display:block; }
+@media(prefers-reduced-motion:no-preference) {
+  .home .welcome-text:not([data-revealed]) { animation:welcome-wipe 620ms cubic-bezier(.25,.1,.35,1) both; }
+}
+@keyframes welcome-wipe {
+  from { clip-path:inset(-5% 100% -5% 0); }
+  to { clip-path:inset(-5% 0 -5% 0); }
+}
 .home .composer { grid-row:3; margin-top:36px; }
 .prompts { grid-row:4; display:flex; flex-direction:column; align-items:center; max-width:100%; min-width:0; padding-top:16px; }
 .prompts :is(a,button) {
@@ -24,7 +32,7 @@
 .prompts :focus-visible { outline-offset:-2px; }
 .prompts:has(.resume) button { display:none; }
 .home.writing .prompts { visibility:hidden; }
-.dock { padding:10px var(--gutter) max(18px,env(safe-area-inset-bottom)); flex:none; }
+.dock { padding:10px var(--gutter) calc(18px + var(--system-bottom)); flex:none; }
 .dock-inner { display:flex; flex-direction:column; gap:6px; margin:auto; max-width:var(--reading-width); }
 .composer {
   width:100%; min-width:0; cursor:text; display:grid; grid-template-columns:minmax(0,1fr);
@@ -43,7 +51,7 @@
   position:relative; z-index:0; min-width:44px; height:44px; padding:0;
   border:none; background:transparent; color:var(--kit-label); cursor:pointer;
 }
-.composer .icon-btn::before,.mode-picker::before {
+.composer .send::before,.mode-picker::before {
   content:""; z-index:-1; position:absolute; inset:0; background:var(--kit-field); border-radius:30px;
 }
 .composer .icon-btn svg { width:21px; height:21px; }
@@ -53,7 +61,7 @@
 .composer .send.ready::before { background:var(--amber); }
 .composer .send.ready { color:var(--on-primary); }
 .mode-picker { display:inline-flex; align-items:center; gap:6px; font:var(--supporting); padding-inline:16px; }
-.mode-picker[aria-expanded=true]::before,.composer .icon-btn[data-state=open]::before { background:var(--selected-fill); }
+.mode-picker[aria-expanded=true]::before { background:var(--selected-fill); }
 .composer-context { min-width:0; cursor:auto; max-height:clamp(44px,18dvh,154px); overflow:auto; overscroll-behavior:contain; }
 .composer-home .composer-context:has(.range-summary) + textarea { margin-block:5px; }
 .composer-context :focus-visible { outline-offset:-2px; }
@@ -61,15 +69,29 @@
 .composer .token,.composer .token button { flex:none; }
 .composer .token-count { min-height:44px; margin-left:10px; color:var(--on-variant); }
 .composer .error { color:var(--error); font:var(--supporting); padding:6px 10px; overflow-wrap:anywhere; }
-.composer-dock { grid-template-columns:44px minmax(0,1fr) 44px; padding:6px 8px; align-items:end; }
+/* Narrow while reading. Keep drafts and attachments expanded so blur never
+   rewraps a draft or moves the send button between pointerdown and click. */
+.composer-dock {
+  width:min(100%,760px); margin-inline:auto; padding:2px 4px; border-radius:24px;
+  grid-template-columns:44px minmax(0,1fr) auto; align-items:end;
+}
+.composer-dock[data-empty]:not(:focus-within,.dragover):not(:has(.composer-context)) {
+  width:min(76%,460px);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .composer-dock.material {
+    transition:width 360ms var(--spring-smooth),box-shadow 220ms var(--ease),background-color 180ms var(--ease);
+  }
+}
+.composer .bar .icon-btn:not(.send) { background:transparent; }
+.composer-dock .send::before { inset:4px; }
 .composer-dock .composer-context { grid-column:1/-1; }
 .composer-dock .bar { display:contents; }
-.composer-dock textarea { grid-column:2; grid-row:2; }
+.composer-dock textarea { grid-column:2; grid-row:2; margin-block:max(0px,calc((44px - 1lh) / 2)); padding-inline:2px 12px; }
 .composer-dock .bar button { grid-row:2; }
 .composer-dock .send { grid-column:3; }
-.composer-dock .icon-btn:not(.send)::before { background:var(--kit-field); box-shadow:none; }
 .app:has(.home.sending) .bottom-nav,.home.sending > :is(h1,.prompts) { display:none; }
-.home.sending { grid-template-rows:minmax(0,1fr) auto; padding-bottom:max(18px,env(safe-area-inset-bottom)); }
+.home.sending { grid-template-rows:minmax(0,1fr) auto; padding-bottom:calc(18px + var(--system-bottom)); }
 .pending-request { width:100%; min-height:0; overflow:auto; padding-top:32px; }
 .pending-request .meta { display:block; margin-top:24px; }
 .home.sending .composer { grid-row:2; margin:0; }
@@ -89,7 +111,7 @@
   .composer textarea { max-height:min(120px,calc(var(--visible-height) * .4 - 80px)); }
   .prompts { grid-row:3; padding-top:10px; overflow:auto; }
   .prompts .resume { max-width:100%; }
-  .home.sending,.dock { padding-bottom:max(10px,env(safe-area-inset-bottom)); }
+  .home.sending,.dock { padding-bottom:calc(10px + var(--system-bottom)); }
   .composer .token button { min-height:44px; min-width:44px; }
 }
 @media(max-height:590px) {

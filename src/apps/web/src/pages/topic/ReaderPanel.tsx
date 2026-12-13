@@ -7,7 +7,7 @@ import { formatInteger } from "../../lib/format";
 import { prefersReducedMotion, useInspector } from "../../ui/media";
 import { Panel, useKeyShortcut } from "../../ui/Panel";
 import { useTopicView } from "./context";
-import { DownloadOriginalButton, Permissions, sourceMeta } from "./RecordPanel";
+import { DownloadOriginalButton, Permissions, sourceMeta, sourceSummary, sourceRestrictions } from "./RecordPanel";
 
 type Range = readonly [number, number];
 const CONTEXT = 2000;
@@ -161,6 +161,9 @@ export function ReaderPanel({
   const resolvedTitle = source?.title ?? text.data?.title ?? view.sourceTitle(sourceId);
   const effectiveLocBadge = (index === initial ? locBadge : null) ?? inferPageLabel(text.data?.document_pages, current ? current[0] : null);
   const fallbackPerms = !source ? text.data?.permissions : undefined;
+  const restrictions = source ? sourceRestrictions(source) : fallbackPerms
+    ? (["store", "model_input", "display", "export"] as const)
+      .filter(k => !fallbackPerms[k]).map(k => `不可${PERMISSION_LABEL[k]}`).join("、") : null;
   return (
     <Panel
       title={resolvedTitle}
@@ -188,23 +191,29 @@ export function ReaderPanel({
     >
       <div className="list">
         <div className="item">
-          {source ? <span className="meta">{sourceMeta(source)}</span> : text.data?.retrieval_method ? <span className="meta">跨期 / 账号级资料 · {text.data.retrieval_method}</span> : null}
-          {source ? <Permissions source={source} /> : fallbackPerms ? (
-            <span className="meta">
-              {(["store", "model_input", "display", "export"] as const)
-                .map((k) => `${PERMISSION_LABEL[k]}${fallbackPerms[k] ? "允许" : "禁止"}`)
-                .join(" · ")}
-            </span>
-          ) : null}
+          {source ? <span className="meta">{sourceSummary(source)}</span> : text.data?.retrieval_method ? <span className="meta">跨期 / 账号级资料</span> : null}
+          {restrictions && <span className="flag">{restrictions}</span>}
           {length > 0 && <span className="meta">
             {effectiveLocBadge ? <><span className="v3a-loc-pill">{effectiveLocBadge}</span>{" "}</> : null}
             {currentOutOfBounds
               ? "引文字符偏移超出当前原文长度，已定位到文档起始处"
               : current
-                ? `当前引文：字符 ${current[0]}–${current[1]} · ${DEFAULT_CHECK}`
+                ? DEFAULT_CHECK
                 : `共 ${cited.length} 处引用`}
           </span>}
-          {sha && <details className="reader-hash"><summary>文件指纹</summary><span className="mono">sha256 {sha}</span></details>}
+          {(source || text.data || sha || current) && <details className="reader-hash">
+            <summary>资料详情</summary>
+            {current && <div>当前引文：字符 {current[0]}–{current[1]}</div>}
+            {source ? <span className="meta">{sourceMeta(source)}</span> : text.data?.retrieval_method ? <span className="meta">跨期 / 账号级资料 · {text.data.retrieval_method}</span> : null}
+            {source ? <Permissions source={source} /> : fallbackPerms ? (
+              <span className="meta">
+                {(["store", "model_input", "display", "export"] as const)
+                  .map((k) => `${PERMISSION_LABEL[k]}${fallbackPerms[k] ? "允许" : "禁止"}`)
+                  .join(" · ")}
+              </span>
+            ) : null}
+            {sha && <div>文件指纹 <span className="mono">sha256 {sha}</span></div>}
+          </details>}
         </div>
       </div>
       {text.isLoading ? <><div className="skeleton line" /><div className="skeleton line" /><div className="skeleton line short" /></> : null}

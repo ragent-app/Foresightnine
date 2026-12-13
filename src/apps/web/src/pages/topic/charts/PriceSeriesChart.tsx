@@ -379,7 +379,7 @@ const PriceSeriesChart = forwardRef<ChartCanvasHandle, PriceSeriesChartProps>(fu
             ))}
           </>
         ) : (
-          <span className="meta">悬停查看读数 · 点击数据点查看原文</span>
+          <span className="meta">点选数据查看原文</span>
         )}
       </div>
       <div

@@ -195,8 +195,10 @@ export function ContinuousComparisonView({
   const parent = parentId ? history.snapshots.find((snapshot) => snapshot.snapshot_id === parentId) : undefined;
   const snapshotLabel = snapshotLabels(history.snapshots);
   const sharesBaseline = active.is_simulated && parent && currentReal && baselineId(currentReal) === parent.snapshot_id;
-  const proposals = isHistoricalPinned || !history.pending_proposals ? active.pending_proposals : [
-    ...history.pending_proposals, ...active.pending_proposals.filter(p => p.status !== "pending"),
+  const recorded = active.pending_proposals ?? [];
+  const unknownProposals = active.pending_proposals == null && (isHistoricalPinned || history.pending_proposals == null);
+  const proposals = isHistoricalPinned || !history.pending_proposals ? recorded : [
+    ...history.pending_proposals, ...recorded.filter(p => p.status !== "pending"),
   ];
   const pendingCount = proposals.filter((proposal) => proposal.status === "pending").length;
   const isTracked = history.tracking_status === "tracked";
@@ -603,7 +605,7 @@ export function ContinuousComparisonView({
           data-testid="pinned-snapshot-banner"
         >
           <span>
-            正在查看{active.is_simulated ? "模拟对照" : "历史快照"} <code>{active.snapshot_id}</code>（截至 {active.as_of.slice(0, 10)}）。下方发起的追问将严格锁定于此快照及其当时资料，不会引用后续新增披露。
+            {active.is_simulated && "模拟对照 · "}锁定至 {active.as_of.slice(0, 10)} · 不引用后续披露
           </span>
           {currentReal ? <button type="button" className="btn" onClick={() => onSelectSnapshot(null)}>查看最新研究</button> : null}
         </div>
@@ -629,14 +631,14 @@ export function ContinuousComparisonView({
             </div>)}
           </details>)}
         </section> : null}
-      <div className="proposal-count">
-        {pendingCount > 0 ? (
-          <a href="#snapshot-proposals">需要你的决定：{pendingCount} 项判断修改建议待确认。</a>
-        ) : "当前快照没有待确认的判断修改建议。"}
-      </div>
+      {unknownProposals && <p className="note">待确认数量暂时无法获取。</p>}
+      {pendingCount > 0 && <div className="proposal-count">
+        <a href="#snapshot-proposals">有 {pendingCount} 项待确认，查看建议</a>
+      </div>}
 
-      <details key={"lineage-" + active.snapshot_id} open={isHistoricalPinned || active.is_simulated} className="lineage" data-testid="snapshot-lineage">
+      <details key={"lineage-" + active.snapshot_id} className="lineage" data-testid="snapshot-lineage">
         <summary>版本与比较基准</summary>
+        {!snapshotLabel(active).endsWith(` · ${active.snapshot_id}`) && <div className="meta">快照编号 <code>{active.snapshot_id}</code></div>}
         <div><strong>当前查看：</strong>{snapshotLabel(active)}</div>
         <div>
           <strong>比较基准：</strong>
@@ -876,7 +878,7 @@ export function ContinuousComparisonView({
       ) : null}
 
       {proposals.length > 0 ? (
-        <div id="snapshot-proposals" className="review-group">
+        <div id="snapshot-proposals" tabIndex={-1} className="review-group">
           <div className="section-title">判断修改建议</div>
           {proposals.map((prop) => (
             <div

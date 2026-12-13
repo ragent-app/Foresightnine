@@ -3,6 +3,78 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
+// Use real browser touch dispatch. Emulated mouse drags alone miss the
+// compatibility click Chromium issues back at the original contact point.
+async function checkTouchTabs(page, nav, settle) {
+  const client = await page.context().newCDPSession(page);
+  const first = await nav.locator("a").first().boundingBox();
+  const finger = (type, i, dy = 0) => client.send("Input.dispatchTouchEvent", {
+    type, touchPoints:i == null ? [] : [{
+      x:first.x + first.width * (.5 + i), y:first.y + first.height / 2 + dy,
+    }],
+  });
+  const preview = index => page.waitForFunction(target => {
+    const bar = document.querySelector(".bottom-nav");
+    return Math.abs(Number(bar.style.getPropertyValue("--tab-position")) - target) < .01;
+  }, index);
+  const history = () => page.evaluate(() => window.history.length);
+  const before = await history();
+  // Drag slightly above the bar and off-centre, then release. It must
+  // already be centred before release, with the route still unchanged.
+  await finger("touchStart",0);
+  for (let step = 1; step <= 5; step++) await finger("touchMove",1.84 * step / 5,-38 * step / 5);
+  await preview(2);
+  assert.equal(new URL(page.url()).pathname, "/research");
+  await finger("touchEnd");
+  await settleRoute("/compare");
+  assert.equal(await history(), before + 1);
+  // Slight motion on a tap can generate both pointerup and a native click.
+  await finger("touchStart",1);
+  await finger("touchMove",1.14);
+  await finger("touchEnd");
+  await settleRoute("/inbox");
+  assert.equal(await history(), before + 2);
+  // Cross a boundary with a short stroke: the original link and the
+  // release target differ even though the OS can still classify it as a tap.
+  await finger("touchStart",1.43);
+  await finger("touchMove",1.58);
+  await finger("touchEnd");
+  await settleRoute("/compare");
+  assert.equal(await history(), before + 3);
+  await finger("touchStart",2);
+  await finger("touchMove",.12);
+  await preview(0);
+  await finger("touchCancel");
+  await settleRoute("/compare");
+  assert.equal(await history(), before + 3);
+  await finger("touchStart",2);
+  await finger("touchMove",0,-115);
+  await finger("touchEnd");
+  await settleRoute("/compare");
+  await nav.locator('a[href="/research"]').press("Enter");
+  await settleRoute("/research");
+  // The glass extends into the padding outside the link rectangles.
+  await finger("touchStart",3,first.height / 2 + 2);
+  await finger("touchEnd");
+  await settleRoute("/portfolio");
+  await page.locator(".position-list button").tap();
+  await nav.locator('a[href="/research"]').tap();
+  await page.getByText("放弃未保存的修改？", { exact:true }).waitFor();
+  await settleRoute("/portfolio");
+  await page.keyboard.press("Escape");
+  await page.locator(".hold-toolbar button").first().tap();
+  await nav.locator('a[href="/research"]').tap();
+  await settleRoute("/research");
+  await client.detach();
+
+  async function settleRoute(path) {
+    await page.waitForURL("**" + path);
+    await nav.locator(`a[aria-current][href="${path}"]`).waitFor();
+    await settle();
+    assert.equal(await nav.locator("a[aria-current]").getAttribute("href"), path);
+  }
+}
+
 // Stop the lens across one glyph and check the rendered image, including
 // both curved edges over a striped backdrop with and without displacement.
 async function checkRefraction(nav, output, width) {
@@ -167,11 +239,12 @@ async function surfaces(page, root, width, snap, output) {
       const rect = bar?.querySelector(".tab-lens")?.getBoundingClientRect();
       return active && Math.abs(active.x - rect.x - 4) < .1 && Math.abs(active.width + 8 - rect.width) < .1;
     });
+    if (width < 600) await checkTouchTabs(page,nav,settle);
     await page.mouse.move(center,middle);
     await page.mouse.down();
     await page.waitForFunction(() => document.querySelector(".tab-lens").getBoundingClientRect().height > 55);
     if (output) await snap("press");
-    await page.mouse.move(center + pitch * .535, middle, {steps:6});
+    await page.mouse.move(center + pitch * .5175, middle, {steps:6});
     await page.waitForTimeout(520);
     await checkRefraction(nav, output, width);
     await page.mouse.move(center + pitch * 1.5, middle, {steps:6});
@@ -231,6 +304,29 @@ async function surfaces(page, root, width, snap, output) {
   for (const [label,name] of [["文本","text"],["网址","url"],["SEC 数据","sec"]]) {
     await tap(by("tab",label));
     await capture(name);
+    const panel = page.locator(".panel");
+    assert.doesNotMatch(await panel.innerText(), /下一轮研究会读取这份资料|0 字符/);
+    if (name === "text") {
+      const body = page.getByLabel("正文",{exact:true});
+      await body.fill("摘要");
+      assert.match(await panel.innerText(), /2 字符/);
+      await body.fill("");
+    }
+    if (name === "url") {
+      const input = panel.getByRole("textbox",{name:"网址",exact:true});
+      const rules = panel.locator("summary").filter({hasText:"网址使用条件"});
+      assert.doesNotMatch(await panel.innerText(),/巨潮资讯/);
+      await tap(rules);
+      assert.match(await panel.innerText(),/巨潮资讯/);
+      await tap(rules);
+      await input.fill("https://www.hkexnews.hk/document");
+      assert.match(await panel.innerText(),/披露易暂不可用/);
+      await input.fill("https://www.cninfo.com.cn/document");
+      assert.match(await panel.innerText(),/个人使用模式/);
+      await input.fill("https://fred.stlouisfed.org/series/test");
+      await input.blur();
+      assert.match(await panel.innerText(),/FRED 资料暂未获准/);
+    }
   }
   await go(width < 900 ? "/research" : "/portfolio");
   if (width < 1152) await tap(by("button","展开侧栏"));
@@ -253,7 +349,7 @@ async function surfaces(page, root, width, snap, output) {
   await by("button","编辑").waitFor();
   await capture("model");
   assert.equal(await page.locator("[data-slot] .role-choice").allTextContents().then(items=>items.join("")),"");
-  assert.equal(await page.getByText(/沿用主模型/).count(),1);
+  assert.equal(await page.getByText("均用主模型").count(),1);
   assert.equal(await page.locator(".model-identity b").count(),1);
   assert.deepEqual(await page.locator("[data-slot] b").allTextContents(),["资料取证","研究规划","反方审查","报告撰写"]);
   await page.locator("[data-page=SettingsPage]").evaluate(n=>n.scrollTop=n.scrollHeight);
@@ -264,7 +360,7 @@ async function surfaces(page, root, width, snap, output) {
   await tap(page.locator(".panel").getByRole("button",{name:"取消",exact:true}));
   await page.locator(".panel").waitFor({state:"hidden"});
   await tap(by("button","编辑"));
-  await page.getByText(/已发现 94 个模型/).waitFor();
+  await page.getByRole("button",{name:"展开模型列表"}).waitFor();
   await capture("modelEdit");
   await tap(page.locator(".panel summary").filter({hasText:"生成参数"}));
   await page.locator(".panel .body").evaluate(el => el.scrollTop = el.scrollHeight);

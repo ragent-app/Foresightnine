@@ -349,7 +349,7 @@ describe("ContinuousComparisonView", () => {
     expect(diff.textContent).toContain("盈利假设需复核");
     fireEvent.click(screen.getByText("查看比较基准"));
     expect(onSelect).toHaveBeenCalledWith("prior");
-    expect(screen.getByText("当前快照没有待确认的判断修改建议。")).toBeTruthy();
+    expect(screen.queryByText(/待确认的判断修改建议|项待确认，查看建议/)).toBeNull();
   });
 
   it("names the shared starting point next to the simulated ranking only for sibling branches", () => {
@@ -437,7 +437,7 @@ describe("ContinuousComparisonView", () => {
     wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "暂缓决定" }));
     await waitFor(() => expect(decisions).toEqual([expect.objectContaining({ decision: "defer", request_id: expect.any(String) })]));
-    expect(screen.getByText(/1 项判断修改建议待确认/)).toBeTruthy();
+    expect(screen.getByText(/1 项待确认，查看建议/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "保留原判断" }));
     await waitFor(() => expect(decisions).toEqual([expect.objectContaining({ decision: "defer" }), expect.objectContaining({ decision: "keep_dissent", request_id: expect.any(String) })]));
   });

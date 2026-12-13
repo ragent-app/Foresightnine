@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_UPLOAD_BYTES, usesStreamingUpload, DEFAULT_PERMISSIONS, fetchUrlProblem, fileToBase64, ineligibility, isFetchableUrl, isFredUrl, isSecHost, SEC_UNAVAILABLE, titleFromFilename, uploadKind } from "./sources";
+import { documentHostNotice, MAX_UPLOAD_BYTES, usesStreamingUpload, DEFAULT_PERMISSIONS, fetchUrlProblem, fileToBase64, ineligibility, isFetchableUrl, isFredUrl, isSecHost, SEC_UNAVAILABLE, titleFromFilename, uploadKind } from "./sources";
 
 const ALL = DEFAULT_PERMISSIONS;
 const CUTOFF = "2026-06-30T00:00:00Z";
@@ -76,6 +76,17 @@ describe("fetchUrlProblem (mirrors FetchSourceRequest.validate_public_https_url)
       "当前环境限制了开放网页抓取，可以保存后按文件添加",
     );
     expect(fetchUrlProblem("https://www.bea.gov/news/2026/gdp", true, { webFetchEnabled: false, allowedHosts: ["www.bea.gov"] })).toBeNull();
+  });
+
+  it("explains terms for matching exchange hosts only", () => {
+    for (const host of ["www.cninfo.com.cn", "sse.com.cn", "report.szse.cn"]) {
+      expect(documentHostNotice(`https://${host}/annual.pdf`)).toContain("个人使用模式");
+    }
+    expect(documentHostNotice("https://example.org/?from=szse.cn")).toBeNull();
+    expect(documentHostNotice("https://sse.com.cn.example.org")).toBeNull();
+    expect(fetchUrlProblem("https://www.hkexnews.hk/doc")).toContain("披露易");
+    expect(fetchUrlProblem("https://hkex.com.hk/doc")).toContain("公司官网");
+    expect(fetchUrlProblem("https://hkexnews.hk.example.org/doc")).toBeNull();
   });
 
   it("rejects unsafe, private, non-https, FRED and invalid SEC addresses with exact messages", () => {

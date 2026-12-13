@@ -133,7 +133,7 @@ function InboxCard({
               {item.resulting_ledger_version ? ` · v${item.resulting_ledger_version}` : ""}
             </span>
           </span>
-          {item.snapshot_id && item.pending_proposal_count ? <span className="flag">{item.pending_proposal_count} 项判断修改待决定</span> : null}
+          {item.snapshot_id && item.pending_proposal_count ? <span className="flag">{item.pending_proposal_count} 项待确认</span> : null}
   </>;
   const body = <>
         {(reader || !showQuestion) && question && <p className="meta">{question}</p>}
@@ -160,14 +160,14 @@ function InboxCard({
                 className="inbox-link-btn" state={{ fromInbox: true }}
                 to={
                   item.snapshot_id
-                    ? `/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.snapshot_id)}`
+                    ? `/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.snapshot_id)}${(item.pending_proposal_count ?? 0) > 0 ? "#snapshot-proposals" : ""}`
                     : (v3aAuditUrl ?? `/research/${encodeURIComponent(item.topic_id)}`)
                 }
               >
                 {item.source_channel === "call_commitment_verify"
                   ? "查看核验面板"
                   : item.snapshot_id
-                    ? "查看对应对比快照"
+                    ? (item.pending_proposal_count ?? 0) > 0 ? "查看建议" : "查看对应对比快照"
                     : "查看依据"}
                 <Icon name="chev" size={15} />
               </Link>
@@ -176,12 +176,7 @@ function InboxCard({
         </div>
         {item.snapshot_id ? (
           <div className="revision-links">
-            {item.pending_proposal_count == null
-              ? "判断修改建议数量未提供，请查看对比快照。"
-              : item.pending_proposal_count > 0
-                ? `有 ${item.pending_proposal_count} 项判断修改建议待决定，请在对比快照中处理。`
-                : "当前没有待决定的判断修改建议。"}
-            {" "}标为已读只改变收件箱状态。判断修改请在快照中决定。
+            {item.pending_proposal_count == null && <span>待确认数量未知，请查看对比快照。</span>}
             {item.topic_id ? <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}`}>查看最新研究</Link> : null}
             {item.prior_revisions?.map(old => item.topic_id ? <div key={old.snapshot_id}>
               <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(old.snapshot_id)}`}>

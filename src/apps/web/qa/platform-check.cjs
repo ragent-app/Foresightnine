@@ -22,13 +22,12 @@ function samples(width) {
   const detail = mac ? font(13,400,16) : font(15,400,20);
   const segment = {height: mac ? 36 : 48, paddingTop:2, gap:4};
   const field = {...row, height: mac ? 36 : 52, borderRadius: mac ? 9 : 14};
-  // The Web desktop toolbar uses 36px buttons with the kit spacing.
-  const cluster = mac ? {width:80,height:40,gap:4,paddingTop:2} : {width:104,height:44};
+  // Adjacent button hit areas tile the full capsule.
+  const cluster = mac ? {width:80,height:40,gap:0,paddingTop:0} : {width:Math.max(88,Math.min(104,width-232)),height:44};
   return {
     signin: {
       ".login .heading":welcome,
       ".login .primary":{height:mac?36:50,gap:4},
-      ".login .lede":detail,
     },
     sample:{".sample-report h2":mac ? headline : font(22,700,28)},
     landing:{".landing-notice":detail, ".landing-notice button":{width:44,height:44}},
@@ -36,7 +35,7 @@ function samples(width) {
       ".home h1":{...welcome,color:label},
       ".composer textarea":{...editor,color:label},
       ".composer-home":{backgroundColor:dark ? "rgba(26, 26, 26, 0.5)" : "rgba(255, 255, 255, 0.7)"},
-      ".composer .send":{width:44,height:44},
+      ".composer .bar .icon-btn:first-child":{width:44,height:44},
       ".mode-picker":detail,
       ".resume":{...row,color:secondary},
       ...(mac ? {
@@ -59,7 +58,6 @@ function samples(width) {
       ".topic-title button":headline,
       ".toolbar .bar-cluster:last-child":cluster,
       ".ask":editor,
-      ".answer-lead h2":{...editor,color:secondary},
       ".answer-lead p":large,
       ".answer-lead p + p":mac ? font(22,400,26) : font(20,400,25),
       ".md-table-scroll td":editor,
@@ -93,7 +91,7 @@ function samples(width) {
     proof:{".panel header h2":headline},
     reader:{".reader-text":mac ? font(22,400,26) : font(20,400,25)},
     running:{".live-turn-title":headline, ".live-turn-time":detail, ".live-now-text":row, ".ask":editor},
-    desktopCompare:{".peer-title":large,".peer-table":detail},
+    desktopCompare:{".peer-title":large,".peer-table":editor},
     compare:{".peer-title":large, ".peer-view .seg":segment,".pair-head strong":{height:44}, ".pair-head select":{height:44}, ".peer-pair dd":font(20,600,25)},
     holding:{".assets-page h1":large,".assets-page .seg":segment, ".holding-row input":field, ".holding-row select":field},
     confirm:{".confirm":{width:Math.min(width-32,mac?260:300)}, ".confirm h2":headline},

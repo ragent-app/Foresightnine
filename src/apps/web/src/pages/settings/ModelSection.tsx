@@ -177,20 +177,20 @@ function MyModelPanel({ saved, onClose, onSaved }: { saved: ModelConfig | undefi
           <select id={`${ids}-protocol`} value={protocol} onChange={(event) => { setProtocol(event.target.value as ModelProtocol); setApiKey(""); }}>
             {(Object.keys(PROTOCOL_LABEL) as ModelProtocol[]).map((value) => <option key={value} value={value}>{PROTOCOL_LABEL[value]}</option>)}
           </select>
-          <span className="help">按服务实际支持的接口选择。保存后将用一条测试消息验证研究工具调用，服务商可能计费。</span>
+          <span className="help">保存后会发送一条测试消息验证工具调用，服务商可能计费。</span>
         </div>
         <div className="field">
           <label htmlFor={`${ids}-url`}>服务地址</label>
           <input id={`${ids}-url`} type="url" inputMode="url" value={baseUrl} onChange={(event) => { if (baseUrl && !baseUrlProblem(baseUrl)) setApiKey(""); setBaseUrl(event.target.value); }} placeholder="https://api.example.com/v1"
             autoCapitalize="off" spellCheck={false} aria-invalid={show(problems.baseUrl) ? true : undefined} />
-          {show(problems.baseUrl) ? <span className="err">{problems.baseUrl}</span> : <span className="help">只支持可以从公网访问的 HTTPS 地址（443 端口）。</span>}
+          {show(problems.baseUrl) && <span className="err">{problems.baseUrl}</span>}
         </div>
         <div className="field">
           <label htmlFor={`${ids}-key`}>API Key</label>
           <input id={`${ids}-key`} type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} autoComplete="off"
             placeholder={personal?.key_hint && !needsKey ? `已保存 ${personal.key_hint} · 输入新值即可替换` : "输入 API Key"} aria-invalid={show(problems.apiKey) ? true : undefined} />
           {show(problems.apiKey) ? <span className="err">{problems.apiKey}</span> : (
-            <span className="help">{personal?.key_hint && needsKey ? "更换服务地址的域名或协议后，需要重新输入 API Key。" : "密钥加密保存，只用于调用你配置的模型服务。"}</span>
+            personal?.key_hint && needsKey && <span className="help">更换域名或协议后，请重新输入 API Key。</span>
           )}
         </div>
         <div className="field">
@@ -207,8 +207,9 @@ function MyModelPanel({ saved, onClose, onSaved }: { saved: ModelConfig | undefi
             defaultValue={messages && sameConnection ? personal.messages_options?.effort : savedParameters?.reasoning_effort}
             options={discovery.efforts ?? (messages ? ["low", "medium", "high", "max"] : ["none", "minimal", "low", "medium", "high", "xhigh"])}
             maxLength={64} pattern="[a-zA-Z0-9_\-]{1,64}" />
-          <span className="help">{discovery.efforts?.length ? `${discovery.source === "official_docs" ? "官方模型文档" : "模型接口"}列出：${discovery.efforts.join("、")}。当前协议的工具兼容性以验证结果为准。`
-            : discovery.efforts ? "服务商未列出可用档位。留空使用默认值。" : "可手动设置或留空。通用候选值需由当前模型验证。"}</span>
+          {model && !discovery.efforts?.length && <span className="help">
+            {discovery.efforts ? "服务商未列出档位，可手动输入或留空。" : "通用档位需验证，留空使用默认值。"}
+          </span>}
         </div>
         {messages ? <>
           <div className="field">
@@ -601,6 +602,7 @@ export function ModelSection() {
         <div className="gtitle">
           <span>按研究任务分配模型</span>
           <span className="grow" />
+          {data && !configuredSlotCount && <span className="meta">均用主模型</span>}
           <button
             type="button"
             className="link"
@@ -614,10 +616,10 @@ export function ModelSection() {
         <div className="group-box">
           {config.isLoading ? <div className="prow"><div className="skeleton line grow" /></div> : null}
           {config.isError ? <div className="prow"><span className="meta">暂时无法读取任务配置。</span></div> : null}
-          {data && !slotsOpen ? (
+          {data && !slotsOpen && configuredSlotCount > 0 ? (
             <div className="prow">
               <div className="grow">
-                <b>{configuredSlotCount > 0 ? `已为 ${configuredSlotCount} 项任务指定模型` : "全部任务沿用主模型"}</b>
+                <b>已为 {configuredSlotCount} 项任务指定模型</b>
               </div>
               {slotSummary?.cross_family_bear_review ? <span className="role light support">跨家族互审已启用</span> : null}
             </div>
@@ -676,8 +678,8 @@ export function ModelSection() {
             </>
           ) : null}
         </div>
-        {data && slotsOpen && configuredSlotCount < SLOT_META.length && (
-          <p className="note inset">{configuredSlotCount ? "其余任务" : "全部任务"}沿用主模型{activePrimaryModel ? `（${activePrimaryModel}）` : ""}</p>
+        {data && slotsOpen && configuredSlotCount > 0 && configuredSlotCount < SLOT_META.length && (
+          <p className="note inset">其余任务沿用主模型{activePrimaryModel ? `（${activePrimaryModel}）` : ""}</p>
         )}
       </section>
 

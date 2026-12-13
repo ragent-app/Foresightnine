@@ -162,7 +162,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       <Icon name="tune" />
     </button>
   );
-  const sendButton = (
+  // Files and selected comparison topics can start a study without a question.
+  const hasContent = !!value.trim() || (variant === "home" && canSubmit);
+  const sendButton = hasContent && (
     <button type="button" className={`icon-btn send${ready ? " ready" : ""}`} onClick={submit} disabled={!ready} aria-label={submitLabel} title={touchKeyboard ? submitLabel : `${submitLabel}（Enter）`}>
       <Icon name="send" size={21} />
     </button>
@@ -189,6 +191,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   return (
     <div
+      data-empty={!hasContent || undefined}
       data-soft-keyboard={keyboardOpen || undefined}
       className={`composer material composer-${variant}${dragging ? " dragover" : ""}`}
       onClick={(event) => {
