@@ -62,7 +62,7 @@ describe("EvidenceViews", () => {
     const disclosure = icon.closest("button")!;
     expect(disclosure.textContent).not.toContain("cbsnews.com");
     fireEvent.click(disclosure);
-    expect(within(table).getByText(/新闻与网页 · cbsnews.com/)).toBeTruthy();
+    expect(within(table).getByText("cbsnews.com")).toBeTruthy();
     expect(within(table).queryByRole("link")).toBeNull();
     expect(screen.getByText("没有交易所行情：ANT")).toBeTruthy();
     expect(screen.getByText("未找到")).toBeTruthy();
@@ -74,6 +74,31 @@ describe("EvidenceViews", () => {
     const link = screen.getByRole("link", { name: "Source: The GDELT Project" });
     expect(link.getAttribute("href")).toBe("https://www.gdeltproject.org/");
     expect(link.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("keeps dates available once per category and opens exceptions without an extra tap", () => {
+    const row = { ...coverage.rows[0]!, is_stale: false, not_established: [] };
+    const comparison = { rows: [reconciliation.rows[1]] };
+    const content = (item: typeof row, standalone = false) => (
+      <EvidenceViews turn={turn({
+        reconciliation: standalone ? null : comparison, coverage_map: { ...coverage, rows:[item], documents:[] },
+      })}/>
+    );
+    const { rerender } = render(content(row));
+    const section = () => screen.getByLabelText("数据截至").closest("details")!;
+    expect(section().open).toBe(false);
+    fireEvent.click(screen.getByText("资料与日期"));
+    expect(section().open).toBe(true);
+    expect(screen.getAllByText("行情价格")).toHaveLength(1);
+    fireEvent.click(screen.getByText("资料与日期"));
+    rerender(content({ ...row, is_stale:true }));
+    expect(section().open).toBe(true);
+    rerender(content(row));
+    expect(section().open).toBe(false);
+    rerender(content({ ...row, status:"partial" }));
+    expect(section().open).toBe(true);
+    rerender(content(row, true));
+    expect(section().open).toBe(true);
   });
 
   it("uses the recorded difference only for a matching pair and scale", () => {

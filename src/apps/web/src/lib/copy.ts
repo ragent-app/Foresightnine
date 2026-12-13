@@ -345,9 +345,11 @@ export const GAP_LABEL: Readonly<Record<string, string>> = {
   acquisition_result_unknown: "资料获取结果未知，需要核对。",
 };
 
+export const PENDING_REVIEW_REASON = "A grounded answer requires independent semantic review.";
+
 /** Internal English review reasons, in the words the reader needs. */
 const REVIEW_REASON_LABEL: Readonly<Record<string, string>> = {
-  "A grounded answer requires independent semantic review.": "本轮回答尚未通过独立核验。",
+  [PENDING_REVIEW_REASON]: "本轮回答尚未通过独立核验。",
   "This planned deliverable requires independent review.": "这一项还没有经过独立核验的回答。",
   "Evidence contradicts a candidate answer.": "资料与候选回答相矛盾。",
   "The user instruction has no linked answer.": "这条补充要求还没有对应的回答。",

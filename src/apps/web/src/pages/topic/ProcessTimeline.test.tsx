@@ -168,7 +168,7 @@ describe("ProcessTimeline", () => {
     // discover_sources + expandable leads preview
     expect(screen.getByText("发现 2 条线索（可用 1 · 受限 1）")).toBeTruthy();
     expect(screen.queryByText("Market Blog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "展开线索 (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "展开线索" }));
     expect(screen.getByText("Market Blog")).toBeTruthy();
     expect(screen.getByText("2026-08-01")).toBeTruthy();
     const icons = screen.getAllByRole("button",{name:"来源网站 www.sec.gov"});
@@ -190,7 +190,8 @@ describe("ProcessTimeline", () => {
     expect(screen.getByText("NWEX (2025-01-01 ~ 2026-06-30)")).toBeTruthy();
 
     // read_sources
-    expect(screen.getByText("第 100–900 字符 / 共 18,500 字符")).toBeTruthy();
+    expect(screen.getByText("读取片段")).toBeTruthy();
+    expect(screen.queryByText(/18,500 字符/)).toBeNull();
 
     // record_facts & calculate_financials with live staged tags
     expect(screen.getByText("48,612 百万 · USD")).toBeTruthy();
@@ -278,7 +279,7 @@ describe("ProcessTimeline", () => {
     expect(screen.getByText("<img src=x onerror=alert(1)>")).toBeTruthy();
     expect(screen.getByText("<svg onload=alert(1)>")).toBeTruthy();
     expect(screen.getByText("<iframe>bad</iframe>")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "展开线索 (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "展开线索" }));
     expect(screen.getByText("<em>Lead</em>")).toBeTruthy();
     expect(container.querySelector("script, img, b, em, iframe")).toBeNull();
   });

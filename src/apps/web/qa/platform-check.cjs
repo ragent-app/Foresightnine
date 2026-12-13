@@ -70,11 +70,13 @@ function samples(width) {
     interrupted:{
       ".turn-outcome":{borderRadius:22},
       ".turn-outcome h3":mac ? large : font(22,700,28),
-      ".turn-outcome .part-reason":{fontSize:17},
+      ".turn-outcome .turn-limits p":{fontSize:17},
       ".turn-outcome .answer-suggestions button":{minHeight:44},
       ".review-section h3 button":mac ? large : font(22,700,28),
+      ".ev-coverage strong":headline,
+    },
+    "coverage-dates":{
       ".ev-asof time":mac ? font(22,400,26) : headline,
-      ".ev-block h4":mac ? font(22,700,26) : font(20,600,25),
     },
     "expanded-checks":{
       ".ev-identity":editor,

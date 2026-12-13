@@ -42,8 +42,8 @@ function shortDate(iso: string | null): string | null {
 function DiscoverSummaryView({ summary }: { summary: NewsSearchSummary }) {
   const [open, setOpen] = useState(false);
   const countParts = [`发现 ${formatInteger(summary.found_count)} 条线索`];
-  if (summary.cluster_count !== undefined && summary.cluster_count > 0) countParts.push(`，归并为 ${formatInteger(summary.cluster_count)} 组报道`);
-  if (summary.eligible_count > 0 || summary.denied_count > 0) {
+  if (summary.cluster_count !== undefined && summary.cluster_count > 0 && summary.cluster_count < summary.found_count) countParts.push(`，归并为 ${formatInteger(summary.cluster_count)} 组报道`);
+  if (summary.eligible_count !== summary.found_count || summary.denied_count > 0) {
     const detail = [`可用 ${formatInteger(summary.eligible_count)}`];
     if (summary.denied_count > 0) detail.push(`受限 ${formatInteger(summary.denied_count)}`);
     countParts.push(`（${detail.join(" · ")}）`);
@@ -54,7 +54,7 @@ function DiscoverSummaryView({ summary }: { summary: NewsSearchSummary }) {
         <span className="pt-sub">{countParts.join("")}</span>
         {summary.leads_preview.length > 0 ? (
           <button type="button" className="link pt-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-            {open ? "收起线索" : `展开线索 (${summary.leads_preview.length})`}
+            {open ? "收起线索" : "展开线索"}
           </button>
         ) : null}
       </div>
@@ -110,8 +110,7 @@ function AcquireSummaryView({ summary }: { summary: AcquireSourcesSummary }) {
           {summary.items.map((item, idx) => {
             const status = toolStatusLabel(item.status);
             const reason = toolReasonLabel(item.reason);
-            const chars = item.total_characters !== null ? `${formatInteger(item.total_characters)} 字符` : null;
-            const meta = [status, chars, reason].filter(Boolean).join(" · ");
+            const meta = [item.status === "acquired" || item.status === "completed" ? null : status, reason].filter(Boolean).join(" · ");
             return (
               <li key={`${item.host}-${idx}`} className="pt-item">
                 <span className="pt-item-title">{item.host && <SiteIdentity host={item.host} />}{item.title || item.host || status}</span>
@@ -130,7 +129,6 @@ function SecSummaryView({ summary }: { summary: SecCompanyConceptSummary }) {
   const meta = [
     summary.title,
     toolStatusLabel(summary.status),
-    summary.total_characters !== null ? `${formatInteger(summary.total_characters)} 字符` : null,
   ].filter(Boolean).join(" · ");
   return (
     <div className="pt-summary">
@@ -158,11 +156,11 @@ function ReadSummaryView({ summary }: { summary: ReadSourcesSummary }) {
   return (
     <ul className="pt-items">
       {summary.items.map((item, idx) => {
-        const range = `第 ${formatInteger(item.start)}–${formatInteger(item.end)} 字符${item.total_characters !== null ? ` / 共 ${formatInteger(item.total_characters)} 字符` : ""}`;
+        const excerpt = item.start > 0 || (item.total_characters !== null && item.end < item.total_characters);
         return (
           <li key={`${item.source_id}-${item.start}-${idx}`} className="pt-item">
             <span className="pt-item-title">{item.title || item.source_id}</span>
-            <span className="meta">{range}</span>
+            {excerpt && <span className="meta">读取片段</span>}
           </li>
         );
       })}

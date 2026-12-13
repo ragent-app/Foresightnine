@@ -29,33 +29,6 @@ export function stalenessLabel(row: CoverageRow): { text: string; stale: boolean
   return null;
 }
 
-export function DataAsOfList({ coverage }: { coverage: CoverageMapView }) {
-  const rows = coverage.rows.filter((row) => row.data_as_of);
-  if (rows.length === 0) return null;
-  return (
-    <section className="ev-block">
-      <div className="ev-heading">
-        <h4>数据更新到哪天</h4>
-        {coverage.clock_date && <span>研究日 {coverage.clock_date}</span>}
-      </div>
-      <ul className="ev-asof" aria-label="数据截至">
-        {rows.map((row) => {
-          const stale = stalenessLabel(row);
-          return (
-            <li key={row.category}>
-              <span className="ev-asof-k">
-                {row.label.zh || row.category}
-              </span>
-              <time dateTime={row.data_as_of ?? undefined}>{row.data_as_of}</time>
-              {stale && <span className="ev-age" data-stale={stale.stale || undefined} data-testid="staleness">{stale.text}</span>}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
 // Keep the source's recorded calendar day, independent of the browser's time zone.
 function sourceDate(value: string) {
   return value.match(/^\d{4}-\d{2}-\d{2}(?=T| |$)/)?.[0] ?? value;
@@ -78,16 +51,16 @@ function useSourceInfo(cell: ReconciliationCell) {
   return { view, source, kind, host, link, canDisplay };
 }
 
-function SourceDetails({ cell, id, reference }: { cell: ReconciliationCell; id: string; reference: string | null | undefined }) {
+function SourceDetails({ cell, id }: { cell: ReconciliationCell; id: string }) {
   const { view, source, kind, host, link, canDisplay } = useSourceInfo(cell);
+  const label = host || (canDisplay && source?.title) || kind;
   return (
     <div className="ev-origin" id={id}>
       {canDisplay && cell.quotation_excerpt && <blockquote>{cell.quotation_excerpt}</blockquote>}
       <div className="ev-byline">
-        <span>{[kind, host].filter(Boolean).join(" · ")}</span>
-        {reference && <span>参考值 {reference}</span>}
-        {cell.as_of && <span>数据截至 <time dateTime={cell.as_of}>{sourceTime(cell.as_of)}</time></span>}
-        {cell.published_at && <span>发布于 <time dateTime={cell.published_at}>{sourceTime(cell.published_at)}</time></span>}
+        <span>{label}</span>
+        {cell.as_of && sourceDate(cell.as_of) !== cell.as_of && <span>数据截至 <time dateTime={cell.as_of}>{sourceTime(cell.as_of)}</time></span>}
+        {cell.published_at && (cell.as_of || sourceDate(cell.published_at) !== cell.published_at) && <span>发布于 <time dateTime={cell.published_at}>{sourceTime(cell.published_at)}</time></span>}
       </div>
       {link && <a className="link" href={link} target="_blank" rel="noopener noreferrer">打开来源网页</a>}
       {source && canDisplay && <button type="button" className="link" onClick={() => {
@@ -147,7 +120,7 @@ function SourceValue({ cell, active, panelId, toggle }: {
   );
 }
 
-function ReconRow({ row, first }: { row: ReconciliationRow; first: boolean }) {
+function ReconRow({ row }: { row: ReconciliationRow }) {
   const [selected, setSelected] = useState<number | null>(null);
   const panelId = useId();
   const tone = BADGE_TONE[row.badge] ?? "neutral";
@@ -156,6 +129,7 @@ function ReconRow({ row, first }: { row: ReconciliationRow; first: boolean }) {
   const amount = differenceLabel(row);
   const verdict = row.badge === "single_source" ? "仅单一来源，未交叉核实" : RECONCILIATION_BADGE_LABEL[row.badge] ?? row.badge;
   const count = formatInteger(row.independent_source_count);
+  const showCount = row.badge !== "single_source" && (row.independent_source_count < 2 || row.independent_source_count !== row.cells.length);
   const mixedDates = row.cells.some(cell => cell.as_of) && row.cells.some(cell => !cell.as_of && cell.published_at);
   return (
     <tr>
@@ -165,10 +139,11 @@ function ReconRow({ row, first }: { row: ReconciliationRow; first: boolean }) {
           {!amount && <span className={`role light ${tone}`}>{verdict}</span>}
         </div>
         {amount && mixedDates && <p className="ev-hint">请核实两项数据是否同期。</p>}
-        {first && <details className="ev-method">
+        <details className="ev-method">
           <summary title="核对说明" aria-label="核对说明"><Info size={20} aria-hidden="true" /></summary>
-          <p>只对照已记录且可匹配的数值。单一来源未经交叉核实。差异可能来自口径或模型解释，请查看原文。系统不会自动改动数值。</p>
-        </details>}
+          <p>{count} 个独立来源{amount && <> · {verdict}</>}{reference && row.reference?.value && <> · 参考值 {row.reference.value}</>}</p>
+          <p>只对照已记录且可匹配的数值。差异可能来自口径或模型解释，原始数值不变。</p>
+        </details>
       </th>
       <td className="ev-values">
         {!reference && row.reference?.value && <div className="ev-reference">
@@ -180,13 +155,11 @@ function ReconRow({ row, first }: { row: ReconciliationRow; first: boolean }) {
             <Fragment key={`${cell.fact_id}-${idx}`}>
               <SourceValue cell={cell} active={selected === idx} panelId={panelId}
                 toggle={() => setSelected(selected === idx ? null : idx)} />
-              {selected === idx && <SourceDetails cell={cell} id={panelId} reference={cell.is_reference ? row.reference?.value : null} />}
+              {selected === idx && <SourceDetails cell={cell} id={panelId} />}
             </Fragment>
           ))}
         </div> : <span className="meta">未记录来源数值</span>}
-        {row.badge !== "single_source" && <div className="ev-count">
-          {count} 个独立来源{amount && <> · {verdict}</>}
-        </div>}
+        {showCount && <div className="ev-count">{count} 个独立来源</div>}
       </td>
     </tr>
   );
@@ -203,7 +176,7 @@ export function ReconciliationTable({ view }: { view: ReconciliationView }) {
           <th scope="col">指标</th>
           <th scope="col">各来源数值</th>
         </tr></thead>
-        <tbody>{rows.map((row,index) => <ReconRow key={row.row_id} row={row} first={index===0} />)}</tbody>
+        <tbody>{rows.map(row => <ReconRow key={row.row_id} row={row} />)}</tbody>
       </table>
     </div>
   );
@@ -250,31 +223,46 @@ const METHODS: Record<string, string> = {
 };
 const PERMISSIONS: Record<string, string> = { store: "保存", model_input: "模型使用", display: "展示", export: "导出" };
 
-export function CoverageMapBlock({ coverage }: { coverage: CoverageMapView }) {
-  const docs = coverage.documents;
-  const gaps = coverage.rows.filter(row => row.not_established.length || COVERAGE_STATUS_TONE[row.status] === "review");
+// Only reveal user-opened details, never move the page for an automatic warning.
+function revealCheck(event: React.MouseEvent<HTMLElement>) {
+  const details = event.currentTarget.closest("details");
+  if (!details || details.open) return;
+  requestAnimationFrame(() => {
+    if (details.isConnected && details.open) details.scrollIntoView?.({ block: "nearest" });
+  });
+}
+
+function CoverageMapBlock({ coverage, standalone }: { coverage: CoverageMapView; standalone: boolean }) {
+  const { rows, documents: docs, clock_date: clock } = coverage;
+  if (!docs.length && !rows.length) return null;
+  const dated = rows.some(row => row.data_as_of);
+  const stale = rows.some(row => row.data_as_of && row.is_stale);
+  const gaps = rows.filter(row => row.not_established.length || COVERAGE_STATUS_TONE[row.status] === "review");
   const issues = docs.some(doc => docPagesNote(doc).length > 0);
-  if (!docs.length && !coverage.rows.length) return null;
+  const warning = stale ? "数据已过期" : gaps.length ? `${gaps.length} 类有缺口` : issues ? "资料待检查" : null;
   return (
-    <details className="ev-coverage" open={gaps.length > 0 || issues}>
-      <summary>
-        <strong>资料覆盖</strong>
-        <span>{gaps.length ? `${gaps.length} 类有缺口` : issues ? "资料待检查" : coverage.rows.length ? `共 ${coverage.rows.length} 类` : `${docs.length} 份资料`}</span>
+    <details className="ev-coverage" open={standalone || !!warning}>
+      <summary onClick={revealCheck}>
+        <strong>{dated ? "资料与日期" : "资料覆盖"}</strong>
+        {warning && <span data-warning>{warning}</span>}
       </summary>
-      <ul className="ev-cov">
-        {coverage.rows.map((row) => {
+      {dated && clock && <p className="ev-clock">研究日 {clock}</p>}
+      {rows.length > 0 && <ul className="ev-asof" aria-label={dated ? "数据截至" : "各类资料"}>
+        {rows.map(row => {
+          const age = row.data_as_of && stalenessLabel(row);
           const tone = COVERAGE_STATUS_TONE[row.status] ?? "neutral";
           return (
             <li key={row.category}>
-              <div className="ev-cov-head">
-                <span className="ev-title">{row.label.zh || row.category}</span>
-                <span className={`role light ${tone}`}>{row.status_label.zh || row.status}</span>
-              </div>
+              <span className="ev-asof-k">{row.label.zh || row.category}</span>
+              {row.data_as_of && <time dateTime={row.data_as_of}>{row.data_as_of}</time>}
+              {age && <span className="ev-age" data-stale={age.stale || undefined} data-testid="staleness">{age.text}</span>}
+              {(!row.data_as_of || row.status !== "obtained") &&
+                <span className={`role light ${tone}`}>{row.status_label.zh || row.status}</span>}
               {row.not_established.map((statement, idx) => <span key={idx} className="why ev-not">{statement}</span>)}
             </li>
           );
         })}
-      </ul>
+      </ul>}
       {docs.length > 0 ? (
         <ul className="ev-docs" aria-label="来源身份与覆盖">
           {docs.map((doc) => (
@@ -320,12 +308,13 @@ function CounterEvidenceView({ value }: { value: unknown }) {
   const { attempts, findings } = data;
   const external = attempts.filter((a) => a.scope === "external").length;
   const internal = attempts.filter((a) => a.scope === "document").length;
-  const searched = [external ? `外部搜索 ${external} 次` : "", internal ? `文内搜索 ${internal} 次` : ""].filter(Boolean).join("、");
+  const other = attempts.length - external - internal;
+  const searched = [external ? `外部搜索 ${external} 次` : "", internal ? `文内搜索 ${internal} 次` : "", other ? `其他搜索 ${other} 次` : ""].filter(Boolean).join("、");
   return (
     <details className="ev-counter" open={findings.length > 0}>
-      <summary>
-        <strong>相反证据</strong>
-        <span>{findings.length ? `${findings.length} 条待核实` : `搜索 ${attempts.length} 次，暂未发现`}</span>
+      <summary onClick={revealCheck}>
+        <strong>{findings.length ? "相反证据" : "暂未发现反证"}</strong>
+        {findings.length > 0 && <span data-warning>{findings.length} 条待核实</span>}
       </summary>
       <div className="ev-block">
         <p>{searched ? `${searched}，` : ""}{findings.length ? `找到 ${findings.length} 条可能的反证。` : "未发现反证，但仍不能排除相反的证据。"}</p>
@@ -362,10 +351,9 @@ export function EvidenceViews({ turn, attribution = true }: { turn: ResearchV2.R
   return (
     <div className="ev-views">
       {reconciliation && <ReconciliationTable view={reconciliation} />}
-      {coverage && <DataAsOfList coverage={coverage} />}
       <div className="ev-checks">
+        {coverage && <CoverageMapBlock coverage={coverage} standalone={!reconciliation} />}
         <CounterEvidenceView value={turn.counter_evidence} />
-        {coverage && <CoverageMapBlock coverage={coverage} />}
       </div>
       {attribution ? <AttributionLine items={attributions} /> : null}
     </div>

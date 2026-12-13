@@ -1,5 +1,5 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
-import { formulaLabel, reviewReasonText } from "../../lib/copy";
+import { formulaLabel, PENDING_REVIEW_REASON, reviewReasonText } from "../../lib/copy";
 import { useTopicView } from "./context";
 
 const PART_STATUS = { answered: "已回答", partial: "部分回答", unresolved: "尚未完成" } as const;
@@ -66,6 +66,12 @@ export function QuestionParts({ turn, onlyMissing = false }: { turn: ResearchV2.
   // already states its status. Keep its explanation, answer and evidence.
   const single = parts.length === 1 && parts[0]?.status === "unresolved"
     && !onlyMissing && parts[0].question.trim() === turn.question.trim();
+  // An interrupted turn with no answer has nothing to verify. Keep specific
+  // review findings, partial answers and references even after a provider error.
+  const part = parts[0]!;
+  if (single && !part.answer?.trim() && !part.references?.length &&
+      !turn.report && !turn.draft_report && turn.gaps?.some(gap => gap.code === "provider_error") &&
+      part.reason?.trim() === PENDING_REVIEW_REASON) return null;
   return (
     <section className="parts" aria-label="问题各部分的进展">
       <ol>{parts.map((part, index) => (

@@ -972,7 +972,7 @@ describe("TopicPage", () => {
       const dialog = await screen.findByRole("dialog");
       fireEvent.click(within(dialog).getByRole("tab", { name: "过程" }));
       expect(within(dialog).getByText("首先搜索公司官方披露。")).toBeTruthy();
-      expect(within(dialog).getByText("发现 1 条线索（可用 1）")).toBeTruthy();
+      expect(within(dialog).getByText("发现 1 条线索")).toBeTruthy();
     });
 
     it("renders interrupted run progress steps above the recovery callout", async () => {
@@ -1207,7 +1207,7 @@ describe("TopicPage", () => {
       const panel = await screen.findByRole("dialog");
       expect(await within(panel).findByText("<b>加粗不生效</b>")).toBeTruthy();
       expect(within(panel).getByText("<script>alert(2)</script>")).toBeTruthy();
-      fireEvent.click(within(panel).getByRole("button", { name: "展开线索 (1)" }));
+      fireEvent.click(within(panel).getByRole("button", { name: "展开线索" }));
       expect(within(panel).getByText("<svg onload=alert(3)>")).toBeTruthy();
       expect(container.querySelector("svg[onload]")).toBeNull();
       expect(container.querySelector("img")).toBeNull();

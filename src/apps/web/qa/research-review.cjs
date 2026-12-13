@@ -49,7 +49,7 @@ async function surfaces(page, root, width, snap) {
     await route.fulfill({json:model});
   });
   await page.goto(root + topic);
-  await page.locator(".ev-asof").waitFor();
+  await page.locator(".ev-coverage summary").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   assert.equal(new URL(page.url()).pathname,topic);
@@ -67,24 +67,36 @@ async function surfaces(page, root, width, snap) {
   assert.ok(await outcome.getByText("研究未完成").isVisible());
   assert.equal(await turn.getByText("部分完成").count(),0);
   assert.ok((await action.boundingBox()).y < (await checks.boundingBox()).y);
-  assert.equal(await turn.locator(".parts").evaluate(el => getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)");
+  assert.equal(await turn.locator(".parts").count(),0);
+  assert.ok(await outcome.getByText("模型服务出错，回答生成中断。").isVisible());
+  const coverage = turn.locator(".ev-coverage summary");
+  const list = turn.locator(".ev-asof");
+  assert.ok(await list.isHidden());
+  assert.ok(await turn.locator(".ev-count").isHidden());
+  await press(checks);
+  assert.equal(await checks.getAttribute("aria-expanded"),"false");
+  await press(checks);
+  await press(turn.getByText("暂未发现反证"));
+  assert.ok(await turn.getByText("最新利率决议").isVisible());
+  await press(turn.getByText("暂未发现反证"));
+  await press(turn.getByLabel("核对说明"));
+  assert.ok(await turn.getByText(/只对照已记录/).isVisible());
+  assert.ok(await turn.getByText(/2 个独立来源 · 差异较大/).isVisible());
+  await press(turn.getByLabel("核对说明"));
+  assert.ok(await turn.getByText(/2 个独立来源 · 差异较大/).isHidden());
+  await press(coverage);
+  assert.ok(await list.isVisible());
+  assert.ok(await turn.getByText("早 74 天").isVisible());
+  assert.ok(await turn.getByText("研究日 2026-12-13").isVisible());
   const dates = await turn.locator(".ev-asof time").evaluateAll(els => els.map(el => el.getBoundingClientRect().right));
   assert.equal(dates.length,3);
   if (width < 600) assert.ok(Math.abs(dates[0]-dates[1])<1);
   else assert.ok(dates[0] < dates[1] && dates[1] < dates[2]);
-  await press(checks);
-  assert.equal(await checks.getAttribute("aria-expanded"),"false");
-  await press(checks);
-  await press(turn.getByText("相反证据"));
-  assert.ok(await turn.getByText("最新利率决议").isVisible());
-  await press(turn.getByText("相反证据"));
-  await press(turn.getByLabel("核对说明"));
-  assert.ok(await turn.getByText(/只对照已记录/).isVisible());
-  await press(turn.getByLabel("核对说明"));
-  await press(turn.getByText("资料覆盖"));
-  await turn.locator(".ev-table").waitFor();
-  assert.ok(await turn.locator(".ev-cov").isVisible());
-  await press(turn.getByText("资料覆盖"));
+  await page.waitForTimeout(220);
+  assert.ok(await list.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector(".dock").getBoundingClientRect().top), "date list should clear the composer");
+  await snap("coverage-dates");
+  await press(coverage);
+  assert.ok(await list.isHidden());
   const source = turn.locator(".ev-source").first();
   await source.scrollIntoViewIfNeeded();
   await source.locator("img.site-icon").waitFor();
@@ -117,11 +129,22 @@ async function surfaces(page, root, width, snap) {
     )),selector + " should fit a single line");
   }
   assert.ok(await turn.locator(".ev-source").last().getByText(/截至/).isVisible());
-  assert.ok((await source.boundingBox()).y < (await turn.locator(".ev-asof").boundingBox()).y);
+  assert.ok((await source.boundingBox()).y < (await coverage.boundingBox()).y);
   assert.ok(await turn.locator(".ev-table").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  const overview = await turn.locator(".ev-views").evaluate(el => ({
+    height: el.offsetHeight,
+    textLength: el.innerText.replace(/\s/g,"").length,
+    links: [...el.querySelectorAll(".ev-checks > details > summary")].map(node => ({
+      top:node.getBoundingClientRect().top, height:node.getBoundingClientRect().height,
+    })),
+  }));
+  assert.equal(overview.links.length,2);
+  assert.equal(overview.links[0].top,overview.links[1].top);
+  assert.ok(overview.links.every(link => link.height >= 44 && link.height <= 52));
+  console.log("Default comparison",width,overview);
   await snap("expanded-checks");
   await press(source);
-  assert.ok(await origin.getByText(/新闻与网页 · news.example.test/).isVisible());
+  assert.ok(await origin.getByText("news.example.test").isVisible());
   assert.ok(await origin.getByText(/示例报道给出的收盘价/).isVisible());
   assert.equal(await origin.locator("a").count(),0,"a hostname alone is not the source URL");
   assert.ok(await origin.getByText("2026-12-11 00:00:00 UTC").isVisible());
