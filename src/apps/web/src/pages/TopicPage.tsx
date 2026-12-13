@@ -1,6 +1,6 @@
 import { CalculationPanel } from "./topic/CalculationPanel";
 import type { ResearchV2 } from "@foresightnine/contracts";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { formatQuoteLocationBadge, type GroundedQuoteRef } from "../api/callVerification";
 import {
@@ -55,6 +55,26 @@ import { RecordPanel } from "./topic/RecordPanel";
 import { ReviewPanel, saveErrorText } from "./topic/ReviewPanel";
 
 /** The large title edited in place: Enter or leaving saves, Esc cancels; clearing restores the question. */
+function ReportTitle({ title, onEdit }: { title: string; onEdit: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [long, setLong] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useLayoutEffect(() => {
+    const node = heading.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const measure = () => setLong(node.scrollHeight > 2 * parseFloat(getComputedStyle(node).lineHeight) + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    measure();
+    return () => observer.disconnect();
+  }, [title]);
+  return <>
+    <h1 ref={heading} className={expanded ? undefined : "brief-title"} tabIndex={-1} onDoubleClick={onEdit}>{title}</h1>
+    {long && <button type="button" className="link title-toggle" aria-expanded={expanded}
+      onClick={() => setExpanded(!expanded)}>{expanded ? "收起标题" : "展开完整标题"}</button>}
+  </>;
+}
+
 function TitleEditor({ initial, onDone }: { initial: string; onDone: (title: string | null) => void }) {
   const [value, setValue] = useState(initial);
   const done = useRef(false);
@@ -1480,7 +1500,7 @@ export function TopicPage() {
                     }}
                   />
                 ) : (
-                  <h1 tabIndex={-1} onDoubleClick={() => setRenaming(true)}>{title}</h1>
+                  <ReportTitle key={title} title={title} onEdit={() => setRenaming(true)} />
                 )}
                 {/* Version and turn count live in 复核与版本; the header only names what needs attention. */}
                 {topic!.request.as_of || dirty || topic!.forked_from ? (
@@ -1569,6 +1589,12 @@ export function TopicPage() {
                   actions={index === turns.length - 1 && turn.status === "partial" && !orphanRun && !activeRun && !awaitingUser ? turnActions(turn.question, turn.reason !== "submitted", turn.turn_id) : null}
                 />
               ))}
+              {!live && !awaitingUser && suggestions.length > 0 && (
+                <div className="answer-suggestions" aria-label="继续研究">
+                  {suggestions.map(item => <button key={item.key} type="button" className="link"
+                    onClick={() => prefill(text.trim() ? text + "\n" + item.prefill : item.prefill)}>{item.label}</button>)}
+                </div>
+              )}
               {awaitingUser && progress.progress?.clarification ? (
                 <div className="turn"><div className="callout" role="status">
                   <span className="h">需要你的补充</span>
@@ -1745,13 +1771,7 @@ export function TopicPage() {
         <TopicContext.Provider value={view}>
           <div className="dock">
             <div className="dock-inner">
-              {live ? (
-                awayFromLive ? <LiveCapsule live={live} onJump={scrollToLive} /> : null
-              ) : !awaitingUser && suggestions.length > 0 ? (
-                <div className="suggest">
-                  {suggestions.map((item) => <button key={item.key} type="button" className="link" onClick={() => prefill(item.prefill)}>{item.label}</button>)}
-                </div>
-              ) : null}
+              {live && awayFromLive ? <LiveCapsule live={live} onJump={scrollToLive} /> : null}
               {cancel.isError ? <span className="inline-error" role="alert">{describeError(cancel.error)}</span> : null}
               {progress.error && activeRun ? <span className="inline-error" role="alert">无法更新研究进度：{describeError(progress.error)}</span> : null}
               <Composer

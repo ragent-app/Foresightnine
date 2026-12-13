@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ForesightNine · 研究与核查交互提案</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Microsoft YaHei",sans-serif;color:#202124;background:#e9e9ed}
+button,textarea,select,input{font:inherit;color:inherit}button{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:none;border:0;border-radius:10px;min-height:44px;cursor:pointer;padding:0 10px}button:disabled{cursor:default}
+svg{width:20px;height:20px;flex:none}button:hover:enabled{background:var(--hover,#00000009)}
+:focus-visible{outline:2px solid var(--link,#934900);outline-offset:1px}
+#tools{display:flex;align-items:center;gap:12px;height:56px;padding:0 18px;font-size:14px;background:#f2f2f4}
+#tools select,#tools button{height:38px;min-height:38px;border:none;background:white;border-radius:10px;padding:0 12px}
+#tools small{color:#565659}#tools select{margin-left:auto}#tools b{font-weight:600}
+#screen{--ink:#1d1d1f;--quiet:#646469;--bg:#fff;--paper:#f7f7f8;--soft:#f3f3f5;--hot:#ffb21a;--link:#934900;--mark:#ffe7a3;--hover:#00000009;--line:#00000010;container-type:inline-size;color:var(--ink);height:calc(100dvh - 56px);margin:auto;background:var(--bg);overflow:hidden}
+#screen.dark{--ink:#f5f5f7;--quiet:#babac1;--bg:#19191c;--paper:#202023;--soft:#2b2b30;--hot:#f9b940;--link:#ffca69;--mark:#61470c;--hover:#ffffff10;--line:#ffffff18;color-scheme:dark}
+#screen.phone{max-width:390px;max-height:844px}#screen.phone.short{height:min(448px,100dvh - 56px)}
+#shell{display:flex;height:100%;position:relative}
+aside{width:240px;flex:none;background:var(--paper);padding:20px 14px;display:flex;flex-direction:column;overflow:auto}
+aside button{justify-content:flex-start;gap:13px;font-size:15px;flex:none}
+.brand{display:flex;gap:10px;align-items:center;font-size:18px;letter-spacing:-.5px;font-weight:650;margin:0 10px 24px}
+.f9{width:32px;height:32px}.push{margin-left:auto}aside small{margin:28px 10px 6px;color:var(--quiet)}aside .history{font-size:14px;min-height:38px}aside .account{margin-top:auto}aside button.active{background:var(--bg);font-weight:600}
+main{flex:1;min-width:0;display:flex;flex-direction:column}header{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:600}header button,.bar button,.square{min-width:44px}
+#content{flex:1;overflow:auto;overscroll-behavior:contain;padding:0 22px 32px}article{max-width:680px;margin:clamp(20px,5vh,58px) auto 0}
+h1,h2,p{margin:0}h1{font-size:30px;line-height:1.34;font-weight:620;letter-spacing:-.025em;text-wrap:balance}
+h2{margin:30px 0 9px;font-size:19px}p{font-size:17px;line-height:1.78;margin:12px 0}.muted,small{color:var(--quiet);font-size:14px}strong{font-weight:600}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;margin:22px 0 8px}
+th,td{padding:11px 4px}th{font-size:14px;color:var(--quiet);font-weight:450}td{border-top:1px solid var(--line)}
+:is(td,th):first-child{text-align:left}.link{padding:0 4px;color:var(--link);font-weight:520}.link svg{width:16px}
+#dock{padding:10px 16px 16px;margin:0 auto;width:min(100%,736px)}
+.editor{background:var(--soft);padding:6px 8px;border-radius:23px}
+.editor:focus-within{box-shadow:0 2px 14px #0000000a;background:color-mix(in srgb,var(--soft) 80%,var(--bg))}
+textarea{outline:none!important;display:block;border:0;resize:none;background:transparent;width:100%;padding:10px 9px;font-size:16px;line-height:24px;height:44px;max-height:128px;caret-color:var(--link)}
+textarea::placeholder{color:var(--quiet)}.bar{display:flex;align-items:center}.bar button{font-size:14px}.bar #mode svg{width:15px}.bar .send{background:var(--hot);color:#211c14;border-radius:50%;border:4px solid transparent;background-clip:padding-box;padding:0}.bar .send:disabled{background-color:var(--line);color:var(--quiet)}.bar .send:enabled:hover{background:var(--hot);background-clip:padding-box}
+#resume{color:var(--quiet);font-size:14px;margin:12px auto 0}
+#resume svg{width:17px}#homeTitle{display:none;text-align:center}#homeTitle svg{display:none}
+.home #content,.home header{display:none}.home #homeTitle{display:block;margin:auto auto 20px}
+.home #dock{display:flex;flex-direction:column;margin-bottom:auto}
+.home .editor{order:-1}#dock:not(.ask) #resume, #dock:not(.ask) #mode{display:none}
+#dock:not(.ask) .editor{display:flex;align-items:flex-end}#dock:not(.ask) textarea{flex:1}#dock:not(.ask) .bar{gap:4px}
+nav{display:none}#inspector{width:clamp(340px,30cqw,440px);flex:none;background:var(--paper);overflow:auto;padding:0 24px 30px}#inspector header{position:sticky;top:0;background:inherit;margin:0 -12px;padding:0 0 0 12px}#inspector p{font-size:16px}
+mark{background:var(--mark);color:inherit;border-radius:3px}
+#inspector .cite{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:14px;margin-top:22px}
+details{margin:12px 0}summary{cursor:pointer;padding:12px 0;font-weight:550}
+.path{padding-left:23px;position:relative;margin:22px 0 0 6px;border-left:2px solid var(--line)}
+.path section{position:relative;margin-bottom:23px}.path section:before{content:"";position:absolute;left:-29px;top:8px;background:var(--hot);width:10px;height:10px;border-radius:50%}
+.path p,.list p{font-size:15px;margin:4px 0 10px}.list summary{list-style:none;display:flex;align-items:center;gap:12px}
+.list summary small{margin-left:auto;white-space:nowrap}.list details{padding:5px 0;margin:0;border-bottom:1px solid var(--line)}.list summary::-webkit-details-marker{display:none}
+dialog{color:inherit;border:none;background:var(--bg);width:min(430px,94%);max-height:86dvh;border-radius:22px;padding:12px 22px 22px;margin:auto;box-shadow:0 12px 42px #0001}
+dialog::backdrop{background:#11121a40}dialog header{padding:0}dialog h2{margin:0}dialog button.row{justify-content:flex-start;width:100%;text-align:left;min-height:48px}dialog input{border:0;border-radius:12px;padding:12px;width:100%;background:var(--soft);margin:10px 0}
+[hidden]{display:none!important}
+@container(max-width:1151px){aside{display:none}.home header{display:flex}.home header #ht{display:none}}
+@container(max-width:959px){#inspector{position:absolute;inset:0;width:100%;padding:0 max(20px,(100% - 660px)/2) 26px;background:var(--bg);z-index:2}}
+@container(min-width:1152px) and (max-width:1247px){#shell.proof aside{display:none}}
+@container(max-width:699px){
+header{height:52px;padding:0 6px}#content{padding:0 18px 28px}
+article{margin-top:18px}h1{font-size:25px}p{font-size:16px}
+.home #homeTitle{margin:auto auto auto}.home #homeTitle svg{display:block;width:42px;height:42px;margin:0 auto 16px}
+.home #dock{margin-bottom:0}.home .editor{order:1}
+#resume{margin:0 0 12px;justify-content:space-between}
+#dock{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+nav{display:flex;justify-content:space-around;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+nav button{min-height:52px;flex:1;flex-direction:column;gap:2px;font-size:12px;color:var(--quiet)}
+nav button.active{font-weight:650;color:var(--ink)}nav button.active svg{stroke-width:2.3}
+#shell.short nav,#shell.short #resume,#shell.short #homeTitle svg{display:none}
+#shell.short .home #homeTitle h1{font-size:21px}
+}
+@media(max-width:710px){#tools{padding:0 8px;gap:6px}#tools small,#tools b,#phone{display:none}#tools select{margin-left:0;margin-right:auto;min-width:0}#tools button{padding:0 8px}}
+@media(max-height:510px){.home #homeTitle,#resume{display:none!important}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:fade .15s ease-out}@keyframes fade{from{opacity:0;transform:translateY(5px)}}}
+.path h2{margin-top:5px}.home header button:last-child{display:none}
+#screen.phone.short:after{content:"";display:none}
+body:has(#screen.short)::after{content:"模拟键盘区域";display:block;text-align:center;color:#65656d;font-size:13px;padding:20px 0}
+p{text-wrap:pretty}
+button:disabled:not(.send){color:var(--quiet)}
+#inspector .cite button{background:var(--soft)}
+@container(max-width:699px){.home #homeTitle{margin: auto auto 0;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:min(8vh,70px)}#shell.short .home #homeTitle{padding:0}}
+@media(max-height:510px){.home #dock{margin-top:auto}}
+
+#screen{width:100%;container-type:size}
+.home{position:relative}
+.home #dock{position:relative;padding-block:0;flex:none;margin-bottom:calc(70px + var(--progress,1) * max(0px,52.5cqh - 170px))}
+.home #homeTitle{display:flex;flex:1;min-height:0;flex-direction:column;justify-content:flex-end;padding:0 0 28px;margin:0}
+.home nav{position:absolute;bottom:0;left:0;right:0}
+#dock.ask #resume{position:absolute;top:calc(100% + 10px);align-self:center;margin:0}
+@container(max-width:699px){
+.home #homeTitle{justify-content:center;padding-bottom:6cqh}
+#dock.ask #resume{position:static;margin:0 0 12px;width:100%}
+#shell.short .home #dock{margin-bottom:10px}
+}
+@container(max-height:600px){.home #homeTitle svg,#resume{display:none!important}}
+@container(max-height:400px){.home #homeTitle{visibility:hidden}.home #dock{margin-top:auto}}
+@container(max-height:320px){textarea{max-height:68px}}
+</style>
+<div id="tools"><b>ForesightNine</b><small>交互提案 · 虚构数据</small>
+<select aria-label="查看场景" id="scene"><option value="home">研究首页</option><option value="reading">示例报告</option><option value="proof">核查原文</option><option value="graph">逻辑传导</option><option value="inbox">更新复核</option><option value="login">登录预览</option></select>
+<button id="phone">手机</button><button id="short">模拟键盘</button><button id="theme" aria-label="切换明暗"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></button></div>
+<div id="screen"><div id="shell">
+<aside><div class="brand"><svg class="f9" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="#211c14">  <rect width="48" height="48" rx="13" fill="#ffb21a"/>  <path d="M8 12h17l-4 5H13.5v5h6v5h-6v9H8z"/>  <path fill-rule="evenodd" d="M40 21a9.5 9.5 0 1 0-11.5 9.3L24 36h6.6l7.1-8.8A10 10 0 0 0 40 21zm-5.2 0a4.3 4.3 0 1 1-8.6 0 4.3 4.3 0 1 1 8.6 0"/></svg> ForesightNine</div>
+<button data-go="home"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-square-pen" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"></path></svg> 研究</button><button data-pop="search"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg> 搜索</button><button data-go="inbox"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path></svg> 更新</button><button data-pop="compare"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chart-no-axes-column" aria-hidden="true"><line x1="18" x2="18" y1="20" y2="10"></line><line x1="12" x2="12" y1="20" y2="4"></line><line x1="6" x2="6" y1="20" y2="14"></line></svg> 同业横评</button><button data-pop="assets"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layers" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></svg> 我的资产</button>
+<small>最近研究</small><button class="history" data-go="reading">星河科技 · 示例报告</button><button class="history" data-go="graph">收入与利润率的关系</button><button class="account" data-go="login"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-user-round" aria-hidden="true"><path d="M18 20a6 6 0 0 0-12 0"></path><circle cx="12" cy="10" r="4"></circle><circle cx="12" cy="12" r="10"></circle></svg> 示例账户</button></aside>
+<main>
+<header><button id="back" aria-label="返回"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button><span id="ht">星河科技 · 示例报告</span><button data-pop="more" aria-label="更多操作"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ellipsis" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button></header>
+<div id="content" tabindex="-1"></div>
+<div id="homeTitle"><svg class="f9" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="#211c14">  <rect width="48" height="48" rx="13" fill="#ffb21a"/>  <path d="M8 12h17l-4 5H13.5v5h6v5h-6v9H8z"/>  <path fill-rule="evenodd" d="M40 21a9.5 9.5 0 1 0-11.5 9.3L24 36h6.6l7.1-8.8A10 10 0 0 0 40 21zm-5.2 0a4.3 4.3 0 1 1-8.6 0 4.3 4.3 0 1 1 8.6 0"/></svg><h1>今天想研究什么？</h1></div>
+<div id="dock">
+<button id="resume" data-go="reading">继续上次研究 · 星河科技 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+<div class="editor"><div id="extras" hidden></div><textarea aria-label="问题" rows="1" placeholder="输入研究问题"></textarea><div class="bar">
+<button data-pop="add" aria-label="添加资料"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button><button id="mode" data-pop="modes"><span>标准研究</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+<button class="send push" disabled aria-label="预览示例"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-up" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button></div></div>
+</div>
+<nav><button data-go="home"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-circle" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg> 研究</button><button data-go="inbox"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path></svg> 更新</button><button data-pop="more"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ellipsis" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg> 更多</button></nav>
+</main><section id="inspector" hidden></section>
+</div>
+<dialog><header><h2></h2><button class="square" aria-label="关闭" id="close"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></header><div id="sheet"></div></dialog>
+</div>
+<template id="reading"><article>
+<h1>收入增长，利润率为何下降？</h1>
+<p>营业利润率从 20% 降至 18%，下降 <strong>2 个百分点</strong>。收入增长 20%，营业利润仅增 8%。</p>
+<table aria-label="示例年报对比"><thead><tr><th>指标（万元）</th><th>上年</th><th>本年</th></tr></thead>
+<tbody><tr><td>营业收入</td><td>1,000</td><td>1,200</td></tr><tr><td>营业利润</td><td>200</td><td>216</td></tr><tr><td>营业利润率</td><td>20%</td><td><strong>18%</strong></td></tr></tbody></table>
+<button class="link" id="check">查看计算与原文 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+<h2>还需核实</h2><p>成本明细尚未披露，暂时无法确定原因。</p>
+<button class="link" data-go="graph">查看逻辑传导 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+</article></template>
+<template id="graph"><article><h1>收入与利润率的关系</h1><p class="muted">按同一财年对照收入和营业利润。</p>
+<div class="path"><section><small>已核对 · 年报</small><h2>营业收入增长 20%</h2><p>1,000 万元增至 1,200 万元</p></section>
+<section><small>对照 · 同期数据</small><h2>营业利润只增长 8%</h2><p>200 万元增至 216 万元</p></section>
+<section><small>计算结果</small><h2>营业利润率下降 2 个百分点</h2><button class="link" data-go="proof">核对计算与原文 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></section></div>
+<details><summary>还有哪些可能的解释？</summary><p>产品组合变化、成本上升或一次性支出都可能影响利润率。需要分部和费用明细，当前证据无法区分。</p></details>
+</article></template>
+<template id="inbox"><article class="list"><h1>更新</h1><p class="muted">1 条待复核 · 示例数据</p>
+<details><summary>星河科技发布新年报 <small>待复核</small><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary>
+<p>利润增速落后于收入增速。原判断“规模扩大将带动利润率上升”需要复核。</p><button class="link" data-go="reading">打开示例报告 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></details>
+<details><summary>信源检查 <small>1 项资料待核实</small><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>费用附注获取失败，利润率变化的原因仍待核实。已取得的利润表可以查阅。</p><p class="muted">示例状态 · 最近成功时间未知</p></details>
+</article></template>
+<template id="login"><article style="max-width:340px;text-align:center;margin-top:clamp(18px,14vh,160px)"><svg class="f9" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="#211c14">  <rect width="48" height="48" rx="13" fill="#ffb21a"/>  <path d="M8 12h17l-4 5H13.5v5h6v5h-6v9H8z"/>  <path fill-rule="evenodd" d="M40 21a9.5 9.5 0 1 0-11.5 9.3L24 36h6.6l7.1-8.8A10 10 0 0 0 40 21zm-5.2 0a4.3 4.3 0 1 1-8.6 0 4.3 4.3 0 1 1 8.6 0"/></svg><h1 style="margin:16px 0">登录研究工作台</h1><p class="muted">原型预览 · 不连接真实账户</p>
+<button data-go="home" style="width:100%;background:var(--hot);color:#211c14;border-radius:24px;font-weight:600">进入示例工作台</button><button class="link" data-pop="sample">查看示例报告 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></article></template>
+<script>
+const $=s=>document.querySelector(s),scene=$('#scene'),main=$('main'),screenEl=$('#screen'),shell=$('#shell'),dock=$('#dock'),panel=$('#inspector'),dialog=$('dialog'),content=$('#content'),q=$('textarea');
+let state,ref=0,sourceButton,from='home',draft={home:'',reading:''},file=false,files={};
+function go(next){
+ if(next!=="home"){screenEl.classList.remove("short");shell.classList.remove("short");$("#short").textContent="模拟键盘"}
+ if(dialog.open)dialog.close();
+ if(state==='home'||state==='reading'){draft[state]=q.value;files[state]=file}
+ const proof=next==='proof';if(proof)next='reading';
+ if(next==='reading'&&state!=='reading')from=state==='inbox'?'inbox':'home';
+ state=next;scene.value=next;panel.hidden=true;shell.classList.remove('proof');main.inert=false;
+ main.className=state;content.innerHTML=$('#'+next)?.innerHTML||'';content.scrollTop=0;
+ $('#ht').textContent=({home:'研究',inbox:'更新',login:'示例账户'})[state]||'星河科技 · 示例报告';
+ $('#back').innerHTML=next==='home'?'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-menu" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg>':'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>';$('#back').ariaLabel=next==='home'?'打开菜单':'返回';
+ dock.hidden=!['home','reading'].includes(next);dock.classList.toggle('ask',next==='home');
+ $('nav').hidden=!['home','inbox'].includes(next);$('aside').hidden=next==='login';
+ file=!!files[next];q.value=draft[next]||'';q.placeholder=next==='home'?'输入研究问题':'继续追问…';refresh();
+ document.querySelectorAll('aside button,nav button').forEach(n=>n.classList.toggle('active',n.dataset.go===next));
+ if(proof)openProof(true)
+}
+function refresh(){q.style.height='44px';q.style.height=Math.min(128,q.scrollHeight)+'px';$('.send').disabled=!q.value.trim()&&!file;
+ $('#resume').style.visibility=q.value||file?'hidden':'visible';$('#extras').hidden=!file;$('#extras').innerHTML=file?'<button id="remove" class="muted">示例年报 · 移除 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>':''}
+function openProof(source=false){
+ sourceButton=$('#check');scene.value='proof';panel.hidden=false;shell.classList.add('proof');
+ panel.innerHTML='<header><span>'+(source?'星河科技 · 年报摘录':'计算与原文')+'</span><button id="dismiss" class="square" aria-label="关闭核查"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></header>'+
+ (source?'<button class="link" id="return"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg> 返回计算</button><p class="muted">虚构资料 · 金额单位为万元</p><p>本年度，公司营业收入达到 '+(ref===0?'<mark>1,200 万元</mark>':'1,200 万元')+'，上年为 1,000 万元。</p><p>当期营业利润为 '+(ref===1?'<mark>216 万元</mark>':'216 万元')+'，上年为 200 万元。</p><div class="cite"><button id="prev" '+(!ref?'disabled':'')+'>上一处</button><span>'+(ref+1)+' / 2</span><button id="next" '+(ref?'disabled':'')+'>下一处</button></div>':
+ '<h2>本年营业利润率</h2><p>216 ÷ 1,200 × 100% = <strong>18%</strong></p><p class="muted">与上年相比，18% − 20% = −2 个百分点。</p><button class="link" id="source">定位到原文 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>');
+ panel.scrollTop=0;main.inert=screenEl.clientWidth<960;
+ $('#dismiss').focus({preventScroll:true});
+}
+function dismiss(){main.inert=false;panel.hidden=true;scene.value=state;shell.classList.remove('proof');sourceButton?.focus({preventScroll:true})}
+const row=(to,t)=>'<button class="row" data-go="'+to+'">'+t+'</button>';
+const report=row('reading','星河科技 · 示例报告'),more=row('home','研究首页')+row('inbox','更新')+report+row('graph','逻辑传导')+row('login','登录预览');
+function pop(k){
+ const [title,body]={
+ more:['浏览原型',more+'<button class="row" data-pop="compare">同业横评</button><button class="row" data-pop="assets">我的资产</button>'],
+ compare:['同业横评','<small>虚构数据 · 同一财年</small><table><tr><th>指标</th><th>星河科技</th><th>云海新材</th></tr><tr><td>收入同比</td><td>20%</td><td>12%</td></tr><tr><td>营业利润率</td><td>18%</td><td>暂无</td></tr></table>'+report],
+ assets:['我的资产','<p>星河科技</p><p class="muted">示例自选 · 未登记持仓</p>'+report],
+ search:['搜索研究','<input type="search" aria-label="搜索" placeholder="搜索示例研究">'+report+row('graph','收入与利润率的关系')+'<p hidden>没有匹配的研究</p>'],
+ add:['添加资料','<button class="row" id="file"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg> 使用示例年报</button><small>仅演示附件状态，不读取任何本地文件。</small>'],
+ modes:['研究方式','<button class="row" data-mode>标准研究</button><button class="row" data-mode>深度研究</button><small>仅演示选择状态，不调用研究服务。</small>'],
+ sample:['星河科技 · 虚构数据','<p>收入增长 20%，营业利润率从 20% 降至 18%。</p><details><summary>查看依据与计算</summary><p>按示例年报，营业利润 216 万元 ÷ 营业收入 1,200 万元 = 18%。</p></details>'+row('reading','打开完整示例报告')],
+ demo:['预览示例','<p>此处仅演示界面。草稿留在本地页面，不会发送或生成研究。</p>'+row('reading','阅读固定示例报告')]
+ }[k];$('dialog h2').textContent=title;$('#sheet').innerHTML=body;
+ if(!dialog.open)dialog.showModal();if(k==='search'){$('dialog input').focus();$('dialog input').oninput=e=>{let count=0;document.querySelectorAll('dialog .row').forEach(btn=>{btn.hidden=!btn.textContent.includes(e.target.value);if(!btn.hidden)count++});$('dialog p').hidden=count>0}}
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const a=b.id;
+ if(b.dataset.go)return go(b.dataset.go);if(b.dataset.pop)return pop(b.dataset.pop);
+ if(b.hasAttribute('data-mode')){$('#mode span').textContent=b.textContent;dialog.close();return}
+ if(b.matches('.send'))return pop('demo');
+ if(a==='back')return state==='home'?pop('more'):go(state==='graph'?'reading':state==='reading'?from:'home');
+ if(a==='check'||a==='return')return openProof();
+ if(a==='source'||a==='next'||a==='prev'){ref=+(a==='next');openProof(true);return}
+ if(a==='dismiss')dismiss();if(a==='close')dialog.close();
+ if(a==='file'||a==='remove'){file=a==='file';dialog.close();refresh();q.focus()}
+ if(a==='phone'||a==='short'){
+ if(a==='phone'){screenEl.classList.toggle('phone');screenEl.classList.remove('short')}
+ else {screenEl.classList.add('phone');screenEl.classList.toggle('short');go('home')}
+ shell.classList.toggle('short',screenEl.classList.contains('short'));
+ $('#phone').textContent=screenEl.classList.contains('phone')?'桌面':'手机';$('#short').textContent=screenEl.classList.contains('short')?'收起键盘':'模拟键盘';refresh()
+ }
+ if(a==='theme')b.innerHTML=screenEl.classList.toggle('dark')?'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>':'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>'
+});
+q.oninput=refresh;scene.onchange=()=>go(scene.value);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open&&!panel.hidden)dismiss()});
+new ResizeObserver(()=>{screenEl.style.setProperty('--progress',Math.max(0,Math.min(1,(screenEl.clientWidth-480)/320)));main.inert=!panel.hidden&&screenEl.clientWidth<960}).observe(screenEl);
+go(innerWidth<700?'home':'reading');
+</script></html>
+
+<!-- Lucide icons
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+-->

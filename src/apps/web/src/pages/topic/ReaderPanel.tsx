@@ -3,7 +3,7 @@ import { ApiError } from "../../api/http";
 import { useSourceText } from "../../api/queries";
 import { PERMISSION_LABEL, VERIFICATION_LABEL } from "../../lib/copy";
 import { formatInteger } from "../../lib/format";
-import { prefersReducedMotion } from "../../ui/media";
+import { MEDIA, prefersReducedMotion, useMedia } from "../../ui/media";
 import { Panel, useKeyShortcut } from "../../ui/Panel";
 import { useTopicView } from "./context";
 import { DownloadOriginalButton, Permissions, sourceMeta } from "./RecordPanel";
@@ -26,7 +26,7 @@ function inferPageLabel(
   return null;
 }
 
-/** Spec §4.5: source text with the current citation highlighted and other cited spans underlined. */
+/** Keep the current passage distinct even when several citations overlap. */
 export function ReaderPanel({
   sourceId,
   range,
@@ -71,6 +71,9 @@ export function ReaderPanel({
   }, [view.content, sourceId, range]);
 
   const initial = range ? cited.findIndex((span) => span[0] === range[0] && span[1] === range[1]) : -1;
+  const [showAll, setShowAll] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const inspector = useMedia(MEDIA.inspector);
   const [index, setIndex] = useState(initial);
   const current = index >= 0 ? cited[index] ?? null : null;
 
@@ -90,15 +93,20 @@ export function ReaderPanel({
   // Scroll once per citation change, after the text window containing it has rendered.
   const markRef = useRef<HTMLElement>(null);
   const pendingScroll = useRef(true);
-  useEffect(() => { pendingScroll.current = true; }, [current]);
+  useEffect(() => { pendingScroll.current = true; }, [current, inspector, expanded, length]);
   useEffect(() => {
     if (!pendingScroll.current || !markRef.current) return;
     pendingScroll.current = false;
-    markRef.current.scrollIntoView?.({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    const scroller = markRef.current.closest(".source-reader");
+    if (!scroller) return;
+    const mark = markRef.current.getBoundingClientRect();
+    const offset = mark.top - scroller.getBoundingClientRect().top;
+    scroller.scrollBy?.({ top: offset - Math.max(12, (scroller.clientHeight - mark.height) / 2),
+      behavior: prefersReducedMotion() ? "auto" : "smooth" });
   });
 
   const go = (delta: number) => setIndex((value) => Math.min(cited.length - 1, Math.max(0, (value < 0 ? (delta > 0 ? -1 : cited.length) : value) + delta)));
-  useKeyShortcut({ j: () => go(1), k: () => go(-1) }, cited.length > 0);
+  useKeyShortcut({ j: () => go(1), k: () => go(-1) }, length > 0 && cited.length > 0);
 
   const [start, end] = windowRange;
   const content: ReactNode[] = [];
@@ -112,7 +120,7 @@ export function ReaderPanel({
     if (hasActiveCur) {
       segments.push({ s: curStart, e: curEnd, isCurrent: true, key: `on:${current![0]}:${current![1]}` });
     }
-    for (const span of cited) {
+    for (const span of showAll ? cited : []) {
       if (current && span[0] === current[0] && span[1] === current[1]) continue;
       const s = Math.max(start, span[0]);
       const e = Math.min(end, span[1]);
@@ -150,19 +158,27 @@ export function ReaderPanel({
 
   const sha = text.data?.content_sha256 ?? source?.content_sha256 ?? "";
   const resolvedTitle = source?.title ?? text.data?.title ?? view.sourceTitle(sourceId);
-  const effectiveLocBadge = locBadge ?? inferPageLabel(text.data?.document_pages, current ? current[0] : null);
+  const effectiveLocBadge = (index === initial ? locBadge : null) ?? inferPageLabel(text.data?.document_pages, current ? current[0] : null);
   const fallbackPerms = !source ? text.data?.permissions : undefined;
   return (
     <Panel
       title={resolvedTitle}
       onClose={onClose}
+      expanded={expanded && inspector}
       bodyClassName="source-reader"
-      tabs={onBack ? <button type="button" className="back-link reader-back" onClick={onBack}>返回计算</button> : undefined}
+      tabs={<div className="reader-actions">
+        {onBack && <button type="button" className="back-link reader-back" onClick={onBack}>返回计算</button>}
+        {length > 0 && cited.length > 0 && <button type="button" className="link" aria-pressed={showAll}
+          onClick={() => setShowAll(!showAll)}>{showAll ? "隐藏其他引用" : "显示全部引用"}</button>}
+        {inspector && <button type="button" className="link" aria-pressed={expanded}
+          onClick={() => setExpanded(!expanded)}>{expanded ? "并排阅读" : "展开阅读"}</button>}
+      </div>}
       footerClassName="split"
       footer={
-        <div className="actions-row">
-          <button type="button" className="btn" onClick={() => go(-1)} disabled={cited.length === 0 || index === 0} title="上一处（K）">上一处</button>
-          <button type="button" className="btn" onClick={() => go(1)} disabled={cited.length === 0 || index === cited.length - 1} title="下一处（J）">下一处</button>
+        <div className="actions-row reader-steps">
+          <button type="button" className="btn" onClick={() => go(-1)} disabled={!length || cited.length === 0 || index === 0} title="上一处（K）">上一处</button>
+          {length > 0 && cited.length > 0 && <span className="meta" role="status">{index < 0 ? "共" : (index + 1) + " /"} {cited.length}{index < 0 ? " 处" : ""}</span>}
+          <button type="button" className="btn" onClick={() => go(1)} disabled={!length || cited.length === 0 || index === cited.length - 1} title="下一处（J）">下一处</button>
           {source ? <DownloadOriginalButton source={source} /> : null}
         </div>
       }
@@ -177,21 +193,22 @@ export function ReaderPanel({
                 .join(" · ")}
             </span>
           ) : null}
-          <span className="meta">
+          {length > 0 && <span className="meta">
             {effectiveLocBadge ? <><span className="v3a-loc-pill">{effectiveLocBadge}</span>{" "}</> : null}
             {currentOutOfBounds
               ? "引文字符偏移超出当前原文长度，已定位到文档起始处"
               : current
                 ? `当前引文：字符 ${current[0]}–${current[1]} · ${DEFAULT_CHECK}`
-                : `已标出 ${cited.length} 处引用`}
-            {sha ? <> · <span className="mono">sha256 {sha.slice(0, 8)} {sha.slice(8, 16)}…</span></> : null}
-          </span>
+                : `共 ${cited.length} 处引用`}
+          </span>}
+          {sha && <details className="reader-hash"><summary>文件指纹</summary><span className="mono">sha256 {sha}</span></details>}
         </div>
       </div>
       {text.isLoading ? <><div className="skeleton line" /><div className="skeleton line" /><div className="skeleton line short" /></> : null}
       {forbidden ? <p className="empty-note">这份资料不允许展示原文。</p> : null}
       {mismatch && !forbidden ? <p className="empty-note" role="alert">原文与当前版本不匹配，无法核对该处引用。</p> : null}
       {text.isError && !forbidden ? <p className="empty-note">原文暂时无法加载。</p> : null}
+      {!forbidden && !mismatch && text.isSuccess && !length ? <p className="empty-note">这份资料没有可显示的正文。</p> : null}
       {length ? (
         <>
           {start > 0 ? <button type="button" className="link" onClick={() => setWindowRange([Math.max(0, start - STEP), end])}>加载前文（前面还有 {formatInteger(start)} 字符）</button> : null}

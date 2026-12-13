@@ -81,7 +81,7 @@ function TopicRow({ topic, current, tone, items, renaming, onRename }: {
         }}
       >
         <span className="q">{title}</span>
-        {TONE_LABEL[tone] ? <><StatusDot tone={tone === "stopped" ? "failed" : tone === "waiting" ? "partial" : tone} /><span className="sr-only">{TONE_LABEL[tone]}</span></> : null}
+        {TONE_LABEL[tone] ? <>{tone !== "done" && <StatusDot tone={tone === "stopped" ? "failed" : tone === "waiting" ? "partial" : tone} />}<span className="sr-only">{TONE_LABEL[tone]}</span></> : null}
       </Link>
       <Menu
         label={`“${title}”的操作`}
@@ -125,12 +125,14 @@ function RenameField({ initial, onDone }: { initial: string; onDone: (title: str
   );
 }
 
-export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; open: boolean; onClose: () => void; onToggle: () => void }) {
+export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawer: boolean; navigation: boolean; open: boolean; onClose: () => void; onToggle: () => void }) {
   const navigate = useNavigate();
   const location = useLocation();
   const topics = useTopics();
   const match = useMatch("/research/:topicId");
   const currentId = match?.params.topicId ?? null;
+  const [searching, setSearching] = useState(false);
+  const searchTrigger = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState("");
   const asideRef = useRef<HTMLElement>(null);
   const session = useSession();
@@ -249,20 +251,43 @@ export function Sidebar({ drawer, open, onClose, onToggle }: { drawer: boolean; 
           <Icon name="sidebar" />
         </button>
       </div>
-      {!drawer ? <WorkspaceNav /> : null}
-      <label className="search">
-        <Icon name="search" size={16} />
-        <input value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="搜索研究" placeholder="搜索研究、公司或代码" type="search" />
-      </label>
-
-      <strong className="history-label">研究历史</strong>
+      {navigation && <WorkspaceNav />}
+      {searching || filter ? (
+        <label className="search">
+          <Icon name="search" size={18} />
+          <input autoFocus value={filter} onChange={event => setFilter(event.target.value)}
+            onBlur={() => setSearching(false)}
+            onKeyDown={event => {
+              if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              setFilter("");
+              setSearching(false);
+              requestAnimationFrame(() => searchTrigger.current?.focus());
+            }}
+            aria-label="搜索研究" placeholder="公司、代码或问题" type="search" />
+        </label>
+      ) : (
+        <button type="button" className="search-open" ref={searchTrigger} onClick={() => setSearching(true)}>
+          <Icon name="search" size={19} /> 搜索研究
+        </button>
+      )}
+      <span className="history-label">{filter.trim() ? "搜索结果" : "最近研究"}</span>
       {topics.isLoading ? <div className="empty">正在加载…</div> : null}
       {topics.isError ? <div className="empty">研究列表暂时无法加载。<button className="link" onClick={() => void topics.refetch()}>重试</button></div> : null}
-      {topics.data && groups.length === 0 ? <div className="empty">{filter.trim() ? "没有匹配的研究。" : "还没有研究。"}</div> : null}
+      {!topics.isError && topics.data && groups.length === 0 ? (
+        <div className="empty">
+          {filter.trim() ? <>没有匹配的研究。<button type="button" className="link" onClick={() => {
+            setFilter("");
+            setSearching(true);
+            asideRef.current?.querySelector<HTMLInputElement>(".search input")?.focus();
+          }}>清除搜索</button></> : "还没有研究。"}
+        </div>
+      ) : null}
       <nav aria-label="研究列表">
         {groups.map(([label, items]) => (
           <div key={label}>
-            <div className="group-label">{label}</div>
+            {(label === "置顶" || (topics.data?.length ?? 0) > 8) && <div className="group-label">{label}</div>}
             {items.map((topic) => {
               const current = topic.topic_id === currentId;
               const status = statusByTopic.get(topic.topic_id);

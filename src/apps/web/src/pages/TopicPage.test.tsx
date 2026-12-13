@@ -205,11 +205,12 @@ describe("TopicPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "重试读取快照" }));
     expect(await screen.findByRole("heading", { name: "找不到这个快照" })).toBeTruthy();
     expect(router.state.location.search).toBe("?snapshot=missing");
-    expect(screen.queryByText(/情景排序 待核实/)).toBeNull();
+    expect(screen.queryByLabelText("持续研究多公司对比视图")).toBeNull();
     expect(screen.queryByLabelText("追问")).toBeNull();
     expect(fetchMock.mock.calls.some(([input, init]) => String(input).endsWith("/runs") && init?.method === "POST")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "进入最新版本" }));
-    expect(await screen.findByText(/情景排序 待核实/)).toBeTruthy();
+    expect(await screen.findByText(/期限 12 个月 · 计价 USD/)).toBeTruthy();
+    expect(screen.queryByText(/情景排序/)).toBeNull();
     expect(router.state.location.search).toBe("");
   });
 
@@ -250,7 +251,8 @@ describe("TopicPage", () => {
       return undefined;
     });
     renderTopic();
-    await screen.findByText(/情景排序 待核实/);
+    await screen.findByLabelText("持续研究多公司对比视图");
+    expect(screen.queryByText(/情景排序/)).toBeNull();
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/earnings-squad/dossier"))).toBe(false);
   });
   it("shows the saved requirement and conditional review with a source link in the research record", async () => {
@@ -478,7 +480,8 @@ describe("TopicPage", () => {
       return undefined;
     });
     renderTopic();
-    fireEvent.click(await screen.findByRole("button", { name: "添加资料" }));
+    fireEvent.click(await screen.findByRole("button", { name: "追问工具" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "添加资料" }));
     fireEvent.click(await screen.findByRole("tab", { name: "文本" }));
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "年报摘录" } });
     fireEvent.change(screen.getByLabelText("正文"), { target: { value: "收入 100。" } });
@@ -500,7 +503,8 @@ describe("TopicPage", () => {
       return undefined;
     });
     renderTopic();
-    fireEvent.click(await screen.findByRole("button", { name: "添加资料" }));
+    fireEvent.click(await screen.findByRole("button", { name: "追问工具" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "添加资料" }));
     expect(await screen.findByText("添加后下一轮不会读取：没有公开时间，无法确认在截止时间前已公开。")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: /供模型读取/ }));
     expect(screen.getByText("添加后下一轮不会读取：没有允许供模型读取。")).toBeTruthy();
@@ -521,7 +525,8 @@ describe("TopicPage", () => {
     });
     renderTopic();
     await screen.findByRole("region", { name: "第 1 轮" });
-    fireEvent.click(screen.getByRole("button", { name: "研究设置" }));
+    fireEvent.click(await screen.findByRole("button", { name: "追问工具" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "研究设置" }));
     fireEvent.click(await screen.findByRole("checkbox", { name: /新闻稿/ }));
     fireEvent.click(screen.getByRole("button", { name: "应用" }));
     expect(await screen.findByText("本轮读取 1 份资料")).toBeTruthy();

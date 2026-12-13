@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { saveBlob } from "../../../lib/download";
+import { Menu } from "../../../ui/Menu";
 import { Icon } from "../../../ui/icons";
 import { TopicContext } from "../context";
 import { CausalGraphView, type GraphSelection } from "./CausalGraphView";
@@ -286,42 +287,16 @@ export function ChartCard({
               <span className="chart-tool-label">放大</span>
             </button>
 
-            {isCausalGraph ? (
-              <button
-                type="button"
-                className="chart-tool-btn"
-                aria-label="导出 SVG"
-                title={mode === "chart" ? "导出 SVG 矢量图" : "切换到图表视图可导出 SVG"}
-                disabled={mode !== "chart"}
-                onClick={() => handleExportSvg(false)}
-              >
-                <Icon name="download" size={13} />
-                <span>SVG</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="chart-tool-btn"
-                aria-label="导出 PNG"
-                title={mode === "chart" ? "导出 PNG 图片" : "切换到图表视图可导出 PNG"}
-                disabled={mode !== "chart"}
-                onClick={() => void handleExportPng(false)}
-              >
-                <Icon name="download" size={13} />
-                <span>PNG</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              className="chart-tool-btn"
-              aria-label="导出 CSV"
-              title="导出 CSV 数据明细"
-              onClick={handleExportCsv}
-            >
-              <Icon name="download" size={13} />
-              <span>CSV</span>
-            </button>
+            <Menu
+              label="导出图表"
+              triggerClassName="chart-tool-btn"
+              trigger={<><Icon name="download" size={15} /> 导出</>}
+              items={[
+                { key: "graphic", label: isCausalGraph ? "导出 SVG" : "导出 PNG", disabled: mode !== "chart",
+                  onSelect: () => isCausalGraph ? handleExportSvg(false) : void handleExportPng(false) },
+                { key: "csv", label: "导出 CSV", onSelect: handleExportCsv },
+              ]}
+            />
           </div>
         </div>
 
@@ -370,45 +345,22 @@ export function ChartCard({
                   </div>
                   {chart.subtitle ? <p className="chart-subtitle">{chart.subtitle}</p> : null}
                 </div>
-                <div className="chart-modal-actions">
-                  {isCausalGraph ? (
-                    <button
-                      type="button"
-                      className="chart-tool-btn"
-                      onClick={() => handleExportSvg(true)}
-                    >
-                      <Icon name="download" size={13} />
-                      <span>SVG</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="chart-tool-btn"
-                      onClick={() => void handleExportPng(true)}
-                    >
-                      <Icon name="download" size={13} />
-                      <span>PNG</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="chart-tool-btn"
-                    onClick={handleExportCsv}
-                  >
-                    <Icon name="download" size={13} />
-                    <span>CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn close"
-                    aria-label="关闭放大视图"
-                    onClick={() => setZoomOpen(false)}
-                  >
-                    <Icon name="close" size={16} />
-                  </button>
-                </div>
+                <Dialog.Close className="icon-btn close" aria-label="关闭放大视图">
+                  <Icon name="close" size={16} />
+                </Dialog.Close>
               </div>
               <div className="chart-modal-body">{renderGraphic("modal")}</div>
+              <div className="chart-modal-actions">
+                <button type="button" className="chart-tool-btn"
+                  onClick={() => isCausalGraph ? handleExportSvg(true) : void handleExportPng(true)}>
+                  <Icon name="download" size={14} />
+                  导出 {isCausalGraph ? "SVG" : "PNG"}
+                </button>
+                <button type="button" className="chart-tool-btn" onClick={handleExportCsv}>
+                  <Icon name="download" size={14} />
+                  导出 CSV
+                </button>
+              </div>
               <div className="chart-foot">
                 {sourceLabels.length > 0 ? <span className="meta">来源：{sourceLabels.join("、")}</span> : null}
                 <span className="meta chart-foot-hint">

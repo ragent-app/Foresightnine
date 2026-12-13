@@ -148,6 +148,23 @@ describe("CausalGraphView & causalGraphLayout", () => {
     expect(screen.getByText("失效条件：利用率超 85%")).toBeTruthy();
   });
 
+  it("reads incoming, outgoing and cyclic links without inventing a linear chain", () => {
+    render(<CausalGraphView graph={SAMPLE_GRAPH} title="例图" />);
+    fireEvent.click(screen.getByRole("button", { name: "阅读路径" }));
+    const select = screen.getByRole("combobox", { name: "选择路径起点" });
+    fireEvent.change(select, { target: { value: "a1" } });
+    const path = within(select.parentElement!);
+    expect(path.getByText("相邻关系 · 3 条")).toBeTruthy();
+    expect(path.getByText("效率低迷或扩大回撤风险")).toBeTruthy();
+    expect(path.getByText("反馈检验")).toBeTruthy();
+    fireEvent.click(path.getByRole("button", { name: /负向.*→ 营业利润率承压/ }));
+    expect((select as HTMLSelectElement).value).toBe("a1");
+    fireEvent.click(path.getByRole("button", {name: /查看美联储降息周期的关系/}));
+    expect(path.getByText("相邻关系 · 2 条")).toBeTruthy();
+    fireEvent.change(select, { target: { value: "s2" } });
+    expect(path.getByText("该节点没有相邻关系")).toBeTruthy();
+  });
+
   it("integrates into ChartCard with table toggle, gotoClaim navigation, zoom modal, SVG export, and CSV export", async () => {
     const gotoClaim = vi.fn();
     const view = makeTopicView(gotoClaim);
@@ -170,8 +187,10 @@ describe("CausalGraphView & causalGraphLayout", () => {
     expect(figure.querySelector('[data-chart-engine="causal-svg"]')).toBeTruthy();
 
     // SVG export & CSV export
-    fireEvent.click(within(figure).getByRole("button", { name: "导出 SVG" }));
-    fireEvent.click(within(figure).getByRole("button", { name: "导出 CSV" }));
+    fireEvent.click(within(figure).getByRole("button", { name: "导出图表" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "导出 SVG" }));
+    fireEvent.click(within(figure).getByRole("button", { name: "导出图表" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "导出 CSV" }));
     expect(createObjectUrl).toHaveBeenCalledTimes(2);
     expect(capturedBlobs[0]!.type).toContain("image/svg+xml");
 

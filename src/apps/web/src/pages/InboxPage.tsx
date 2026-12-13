@@ -81,43 +81,46 @@ function InboxCard({
 
   return (
     <article className={`inbox-card${item.review_state === "unread" ? " unread" : ""}`}>
-      <div className="event-title">
-        {item.symbol ? <strong className="inbox-symbol">{item.symbol}</strong> : null}
-        <h3 className="inbox-headline">{item.headline}</h3>
-        <span className={`inbox-impact impact-${item.impact_level}`}>
-          {IMPACT_LABELS[item.impact_level] ?? item.impact_level}
-        </span>
-      </div>
-      <p className="inbox-summary">{item.summary}</p>
-      <div className="inbox-card-head">
-        <span className="inbox-channel">
-          {item.source_channel === "v1_events"
-            ? "SEC 重大事件"
-            : item.source_channel === "peer_relative"
-              ? "同业估值偏离"
-              : item.source_channel === "governance_audit"
-                ? "治理与资本配置"
-                : item.source_channel === "call_commitment_verify"
-                  ? "电话会承诺核验"
-                  : item.source_channel === "supply_chain_readthrough"
-                    ? "供应链读穿"
-                    : "财报增量复核"}
-        </span>
-        {item.disclosed_at ? <time className="inbox-date" dateTime={item.disclosed_at}>披露 {item.disclosed_at}</time>
-          : <time className="inbox-date" dateTime={item.created_at}>收录 {formatDateTimeWithOffset(item.created_at)}</time>}
-        <span className="grow" />
-        <span className={`inbox-state state-${item.review_state}`}>
-          {STATE_LABELS[item.review_state] ?? item.review_state}
-          {item.resulting_ledger_version ? ` · v${item.resulting_ledger_version}` : ""}
-        </span>
-      </div>
-
-      {item.snapshot_id && item.pending_proposal_count ? <p className="flag">{item.pending_proposal_count} 项判断修改待决定</p> : null}
       <details className="event-detail" open={expanded.has(item.inbox_item_id)} onToggle={event => {
         if (event.currentTarget.open) expanded.add(item.inbox_item_id);
         else expanded.delete(item.inbox_item_id);
       }}>
-        <summary>查看影响与复核</summary>
+        <summary className="event-row">
+          <span className="sr-only">查看影响与复核</span>
+          <span className="event-title">
+            {item.symbol ? <strong className="inbox-symbol">{item.symbol}</strong> : null}
+            <span className="inbox-headline">{item.headline}</span>
+            <span className={`inbox-impact impact-${item.impact_level}`}>
+              {IMPACT_LABELS[item.impact_level] ?? item.impact_level}
+            </span>
+          </span>
+          <span className="inbox-summary">{item.summary}</span>
+          <span className="inbox-card-head">
+            <span className="inbox-channel">
+              {item.source_channel === "v1_events"
+                ? "SEC 重大事件"
+                : item.source_channel === "peer_relative"
+                  ? "同业估值偏离"
+                  : item.source_channel === "governance_audit"
+                    ? "治理与资本配置"
+                    : item.source_channel === "call_commitment_verify"
+                      ? "电话会承诺核验"
+                      : item.source_channel === "supply_chain_readthrough"
+                        ? "供应链读穿"
+                        : "财报增量复核"}
+            </span>
+            <time className="inbox-date" dateTime={item.disclosed_at || item.created_at}>
+              {item.disclosed_at ? item.disclosed_at.slice(0, 10) : formatDateTimeWithOffset(item.created_at).slice(0, 10)}
+            </time>
+            <span className={`inbox-state state-${item.review_state}`}>
+              {STATE_LABELS[item.review_state] ?? item.review_state}
+              {item.resulting_ledger_version ? ` · v${item.resulting_ledger_version}` : ""}
+            </span>
+          </span>
+          {item.snapshot_id && item.pending_proposal_count ? <span className="flag">{item.pending_proposal_count} 项判断修改待决定</span> : null}
+        </summary>
+        {item.disclosed_at ? <time className="inbox-date" dateTime={item.disclosed_at}>披露 {item.disclosed_at}</time>
+          : <time className="inbox-date" dateTime={item.created_at}>收录 {formatDateTimeWithOffset(item.created_at)}</time>}
         {item.snapshot_id ? (
           <div style={{ fontSize: 13, marginTop: 6 }}>
             {item.pending_proposal_count == null
@@ -371,8 +374,12 @@ export function InboxPage() {
   useLayoutEffect(() => {
     const scroll = listRef.current?.closest(".tool-scroll");
     if (!scroll || !loaded) return;
+    // Removing the mobile navigation increases the scroller height and clamps
+    // scrollTop before route cleanup. Remember the position while it is visible.
+    const remember = () => { memory.current.top = scroll.scrollTop; };
     scroll.scrollTop = memory.current.top;
-    return () => { memory.current.top = scroll.scrollTop; };
+    scroll.addEventListener("scroll", remember, { passive: true });
+    return () => scroll.removeEventListener("scroll", remember);
   }, [memory, loaded]);
   useEffect(() => {
     Object.assign(memory.current, { state: stateFilter, impact: impactFilter, symbol: symbolFilter });

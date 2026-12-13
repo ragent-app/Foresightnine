@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
@@ -19,6 +19,18 @@ describe("routes", () => {
   it("redirects unauthenticated /research to LoginPage", () => {
     const { container } = renderAt("/research");
     expect(container.querySelector('[data-page="LoginPage"]')).not.toBeNull();
+  });
+
+  it("keeps the example separate and returns focus to the sign-in page", async () => {
+    renderAt("/login");
+    const trigger = screen.getByRole("button", { name: "查看示例报告" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const sample = await screen.findByRole("dialog", { name: "示例研究报告" });
+    expect(sample.closest(".login")).toBeNull();
+    expect(sample.textContent).toContain("虚构数据");
+    fireEvent.click(screen.getByRole("button", { name: "关闭示例报告" }));
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   it("redirects authenticated /login to HomePage inside the layout", () => {

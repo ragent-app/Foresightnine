@@ -5,9 +5,13 @@ export function saveBlob(blob: Blob, filename: string): void {
   anchor.href = url;
   anchor.download = filename;
   document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const revoke = URL.revokeObjectURL.bind(URL, url);
+  try {
+    anchor.click();
+  } finally {
+    anchor.remove();
+    setTimeout(revoke, 1000);
+  }
 }
 
 export function saveJson(data: unknown, filename: string): void {

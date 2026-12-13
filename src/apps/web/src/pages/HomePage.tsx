@@ -1,7 +1,7 @@
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Menu } from "../ui/Menu";
 import { Panel } from "../ui/Panel";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLaunchContinuousTopic } from "../api/continuous";
 import { useCreateResearch } from "../api/queries";
@@ -30,6 +30,16 @@ export function HomePage() {
   const create = useCreateResearch();
   const launchCompare = useLaunchContinuousTopic();
   const { setPanelOpen, homeAction, startFresh } = useLayout();
+  const homeRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = homeRef.current;
+    if (!root) return;
+    // Interpolate the vertical position independently of the navigation breakpoint.
+    const place = () => root.style.setProperty("--home-progress", String(Math.max(0, Math.min(1, (innerWidth - 480) / 320))));
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, []);
   const composerRef = useRef<ComposerHandle>(null);
   const session = useSession();
   const [draft, setDraft] = useState(startFresh ? freshDraft : readDraft);
@@ -51,6 +61,7 @@ export function HomePage() {
   }, [panel, setPanelOpen]);
 
   const tokens: ComposerToken[] = staged.map((source) => ({
+    attachment: true,
     key: `source-${source.source_id}`,
     label: `资料：${source.title}`,
     removeLabel: `移除资料 ${source.title}`,
@@ -120,7 +131,7 @@ export function HomePage() {
       <Toolbar scrolled={false} showNew={hasDraft} onNew={requestNew} />
       <NetworkBanner />
       <div className="scroll" data-page="HomePage">
-        <div className={hasDraft ? "home writing" : "home"}>
+        <div ref={homeRef} className={hasDraft ? "home writing" : "home"}>
           <h1>今天想研究什么？</h1>
           <div className="prompts">
             {session ? <RecentResearch /> : null}

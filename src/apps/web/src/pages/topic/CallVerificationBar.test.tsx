@@ -640,6 +640,9 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
       expect(activeMark?.textContent).toBe(quoteTarget);
     });
     expect(screen.getByText("Slide 2")).toBeTruthy();
-    expect(document.querySelectorAll("mark.cited").length).toBe(2);
+    expect(document.querySelectorAll("mark.cited")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "显示全部引用" }));
+    expect(document.querySelectorAll("mark.cited")).toHaveLength(2);
+    expect(document.querySelector("mark.on")?.textContent).toBe(quoteTarget);
   });
 });

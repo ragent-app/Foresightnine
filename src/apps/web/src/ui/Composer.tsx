@@ -1,9 +1,11 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { Menu } from "./Menu";
 import { Token } from "./controls";
 import { Icon } from "./icons";
 import { useMedia } from "./media";
 
 export interface ComposerToken {
+  attachment?: boolean;
   key: string;
   label: string;
   removeLabel: string;
@@ -57,6 +59,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   useLayoutEffect(() => {
     if (error && contextRef.current) contextRef.current.scrollTop = 0;
   }, [error]);
+  const [showTokens, setShowTokens] = useState(false);
+  const files = tokens.filter(token => token.attachment);
+  const shownTokens = files.length > 2 && !showTokens ? tokens.filter(token => !token.attachment) : tokens;
   const [dragging, setDragging] = useState(false);
   const touchKeyboard = useMedia("(pointer: coarse) and (hover: none)");
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -129,7 +134,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     if (ready) onSubmit();
   };
 
-  const addButton = onAddSources ? (
+  const addButton = variant === "dock" && onAddSources ? (
+    <Menu label="追问工具" triggerClassName="icon-btn" align="end" trigger={<Icon name="plus" />}
+      items={[
+        { key: "add", label: "添加资料", icon: "plus", onSelect: onAddSources, disabled: !!addDisabled },
+        { key: "settings", label: "研究设置", icon: "tune", onSelect: onOpenSettings },
+      ]} />
+  ) : onAddSources ? (
     <button type="button" className="icon-btn" onClick={onAddSources} disabled={addDisabled} aria-label="添加资料" title="添加资料">
       <Icon name="plus" />
     </button>
@@ -180,18 +191,22 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       {tokens.length || props.children || error ? (
         <div className="composer-context" ref={contextRef}>
           {error ? <div className="error" role="alert">{error}</div> : null}
-          {tokens.length > 0 ? (
+          {files.length > 2 && (
+            <button type="button" className="link token-count" aria-expanded={showTokens}
+              onClick={() => setShowTokens(!showTokens)}>{showTokens ? "收起" : "展开"}已选资料（{files.length}）</button>
+          )}
+          {shownTokens.length > 0 && (
             <div className="tokens">
-              {tokens.map((token) => <Token key={token.key} label={token.label} removeLabel={token.removeLabel} onRemove={token.onRemove} />)}
+              {shownTokens.map((token) => <Token key={token.key} label={token.label} removeLabel={token.removeLabel} onRemove={token.onRemove} />)}
             </div>
-          ) : null}
+          )}
           {props.children}
         </div>
       ) : null}
       {textarea}
       <div className="bar">
         {addButton}
-        {props.controls ?? settingsButton}
+        {props.controls ?? (variant === "dock" && onAddSources ? null : settingsButton)}
         {stopButton}
         {sendButton}
       </div>

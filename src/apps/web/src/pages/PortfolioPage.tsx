@@ -262,7 +262,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
           </button>
         </div>
 
-        <p className="asset-guide">{!hasPortfolio ? "输入股票代码，从关注一家公司开始。选择「已持有」可记录仓位和理由。" : ""}权重留空表示未知，填 0 表示零仓位。</p>
+        {drafts.some(row => !row.is_watchlist) && <p className="asset-guide" id="weight-hint">权重留空表示未知，填 0 表示零仓位。</p>}
         {editVersion !== (portfolioQuery.data?.version ?? null) ? <p className="inline-error" role="alert">当前记录已更新。请保留需要的修改，取消后重新编辑。</p> : null}
         {guardNavigation ? <LeaveEditor saving={saveMutation.isPending} /> : null}
         <form onSubmit={handleSave}>
@@ -278,7 +278,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                   required={Boolean(row.weight_pct || row.holding_thesis) && !row.security_id}
                   type="text"
                   aria-label={`第 ${idx + 1} 行标的`}
-                  placeholder="代码 如 NVDA"
+                  placeholder="如 NVDA"
                   value={row.symbol}
                   onChange={(e) =>
                     setDrafts((prev) =>
@@ -300,7 +300,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                 </select>
                 </label>
                 {!row.is_watchlist ? <label>权重<span className="weight-field"><input
-                  inputMode="decimal"
+                  inputMode="decimal" aria-describedby="weight-hint"
                   pattern="0*([0-9]{1,2}([.][0-9]+)?|100([.]0+)?|[.][0-9]+)"
                   title="请输入 0 到 100 之间的百分比"
                   type="text"
@@ -313,6 +313,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                     )
                   }
                 /><span aria-hidden="true">%</span></span></label> : <span className="no-weight">不适用</span>}
+                {row.is_watchlist && !row.symbol.trim() && !row.holding_thesis && !row.security_id ? null : (
                 <label className="holding-thesis">{row.is_watchlist ? "观察理由" : "持有理由或关键前提"}
                 <input
                   type="text"
@@ -326,6 +327,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                   }
                 />
                 </label>
+                )}
                 <button type="button" className="btn plain" onClick={() => {
                   setRemoved(prev => [...prev, {row, index: idx}]);
                   setDrafts(prev => prev.filter(r => r.key !== row.key));

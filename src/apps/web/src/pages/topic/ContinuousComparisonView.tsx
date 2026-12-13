@@ -266,7 +266,8 @@ export function ContinuousComparisonView({
         <div className="decision-head">
           <strong>{valuation ? active.candidates.length === 1 ? "公司投资价值研究" : "投资价值对比" : active.task?.goal === "facts" ? "披露事实核查" : "分红安全性研究"}</strong>
           <span>
-            {valuation ? `期限 ${active.horizon_months} 个月 · 计价 ${active.currency} · 情景排序 ${snapshotRanking(active)}` : active.question}
+            {valuation ? `期限 ${active.horizon_months} 个月 · 计价 ${active.currency}` : active.question}
+            {valuation && active.candidates.length > 1 ? ` · 情景排序 ${snapshotRanking(active)}` : null}
           </span>
           {active.is_simulated ? (
             <span
@@ -284,42 +285,15 @@ export function ContinuousComparisonView({
             </span>
           ) : null}
           {active.reused_operating_research ? (
-            <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "var(--badge-blue-bg)", color: "var(--badge-blue-fg)" }}>
+            <span className="meta">
               复用已有经营研究
             </span>
           ) : null}
         </div>
-        {valuation && active.candidates.length > 0 ? (
-          <div className="decision-summary">
-            <table aria-label="持有期情景回报对比">
-              <thead><tr><th>公司</th><th>参考价</th><th>基准回报</th><th>下行回报</th></tr></thead>
-              <tbody>
-                {active.candidates.map(candidate => {
-                  const anchor = candidate.reference_price;
-                  const stale = !isHistoricalPinned && history.source_checks?.some(row =>
-                    row.kind === "price" && row.symbol === candidate.symbol && row.status !== "ok");
-                  return <tr key={candidate.symbol}>
-                    <th>{candidate.symbol}<small>{TIER_LABELS[candidate.recommendation_tier].label}</small></th>
-                    <td>{metric(anchor?.price_usd, "$")}
-                      <small>{anchor?.is_simulated ? "模拟 " : stale ? "上次有效 " : ""}{anchor?.price_date}</small>
-                    </td>
-                    {[baseScenario(candidate), downsideScenario(candidate)].map((scenario, i) => (
-                      <td key={i}>
-                        <b>{metric(scenario?.total_return_pct, "", "%")}</b>
-                        <MetricBar raw={scenario?.total_return_pct} scale={returnScale} tone="signed" />
-                      </td>
-                    ))}
-                  </tr>;
-                })}
-              </tbody>
-            </table>
-            <p>回报按持有期情景估算，可能与实际表现不同。{active.comparability_warnings.length ? "公司间存在口径差异，请核对下方说明。" : ""}</p>
-          </div>
-        ) : null}
         {active.update_diff ? (
           <div
             data-testid="snapshot-diff-banner"
-            className="snapshot-diff"
+            className="snapshot-diff change-note"
           >
             <div style={{ fontWeight: 600, marginBottom: 4 }}>
               更新摘要
@@ -379,7 +353,35 @@ export function ContinuousComparisonView({
           </div>
         ) : null}
 
-        {active.candidates.some(c => c.strongest_counterpoint) ? <details className="decision-risks">
+        {valuation && active.candidates.length > 0 ? (
+          <div className="decision-summary">
+            {active.comparability_warnings.length > 0 && <p className="basis-alert">公司间存在口径差异，请核对比较依据。</p>}
+            <table aria-label="持有期情景回报对比">
+              <thead><tr><th>公司</th><th>参考价</th><th>基准回报</th><th>下行回报</th></tr></thead>
+              <tbody>
+                {active.candidates.map(candidate => {
+                  const anchor = candidate.reference_price;
+                  const stale = !isHistoricalPinned && history.source_checks?.some(row =>
+                    row.kind === "price" && row.symbol === candidate.symbol && row.status !== "ok");
+                  return <tr key={candidate.symbol}>
+                    <th>{candidate.symbol}<small>{TIER_LABELS[candidate.recommendation_tier].label}</small></th>
+                    <td>{metric(anchor?.price_usd, "$")}
+                      <small>{anchor?.is_simulated ? "模拟 " : stale ? "上次有效 " : ""}{anchor?.price_date}</small>
+                    </td>
+                    {[baseScenario(candidate), downsideScenario(candidate)].map((scenario, i) => (
+                      <td key={i}>
+                        <b>{metric(scenario?.total_return_pct, "", "%")}</b>
+                        <MetricBar raw={scenario?.total_return_pct} scale={returnScale} tone="signed" />
+                      </td>
+                    ))}
+                  </tr>;
+                })}
+              </tbody>
+            </table>
+            <p>回报按持有期情景估算，可能与实际表现不同。</p>
+          </div>
+        ) : null}
+        {active.candidates.some(c => c.strongest_counterpoint) ? <details className="decision-risks" open>
           <summary>关键反证</summary>
           {active.candidates.map(c => c.strongest_counterpoint ?
             <p key={c.symbol}><strong>{c.symbol}</strong>　{c.strongest_counterpoint}</p> : null)}

@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Database, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Database, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMedia } from "../ui/media";
 import { Appearance } from "../ui/Appearance";

@@ -36,7 +36,9 @@ async function check(browser, root, session, width, height) {
     if (output) await page.screenshot({ path: path.join(output, name + width + ".png") });
   };
   page.on("pageerror", error => errors.push(error.message));
-  await page.addInitScript(data => sessionStorage.setItem("foresightnine.web.session.v2", JSON.stringify(data)), session);
+  await page.addInitScript(data => {
+    if (location.pathname !== "/login") sessionStorage.setItem("foresightnine.web.session.v2", JSON.stringify(data));
+  }, session);
   await page.route("**/*", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -44,6 +46,7 @@ async function check(browser, root, session, width, height) {
     const json = data => route.fulfill({ json: data });
     if (url.origin === root && request.resourceType() === "document") return route.fulfill({ path: path.join(dist, "index.html") });
     if (url.origin === root && (key.startsWith("/assets/") || key === "/f9.svg")) return route.fulfill({ path: path.join(dist, key) });
+    if (key.endsWith("/auth/providers")) return json({ providers: [{ provider: "google", enabled: true }] });
     if (key.endsWith("/continuous/launch")) {
       launches.push(request.postDataJSON());
       return route.fulfill({ status: 422, json: {} });
@@ -63,7 +66,16 @@ async function check(browser, root, session, width, height) {
     if (key.endsWith("/portfolio") || key.endsWith("/exposure")) return json(null);
     if (request.method() !== "GET") return route.abort();
     if (key.endsWith("/turn-statuses") || key.endsWith("/runs")) return json([]);
-    if (key.endsWith("/radar/health")) return json({ enabled_subscriptions: 1, healthy_count: 1, unread_inbox_count: 8, error_count: 0 });
+    if (key.endsWith("/radar/subscriptions")) return json([]);
+    if (key.endsWith("/inbox")) return json({
+      items: Array.from({length:8}, (_, i) => ({
+        inbox_item_id: "fixture-" + i, topic_id: "topic_northwind_growth", headline: "测试更新 " + (i+1),
+        summary: "检查披露中的新增信息及其对原有判断的影响。", symbol: "TEST", source_channel: "v1_events",
+        impact_level: "high", review_state: "unread", affected_pillars: [], linked_claim_ids: [],
+        created_at: "2026-12-01T00:00:00Z",
+      })), unread_count: 8, total_count: 8, pending_decision_count: 0,
+    });
+    if (key.endsWith("/radar/health")) return json({ enabled_subscriptions: 1, healthy_count: 1, unread_inbox_count: 8, pending_decision_count: 0, error_count: 0 });
     if (key.endsWith("/continuous/snapshots")) return json({ latest_snapshot: null, snapshots: [] });
     if (key.endsWith("/call-audit/report")) return json(null);
     if (!key.startsWith("/v2/research/")) return route.abort();
@@ -71,10 +83,41 @@ async function check(browser, root, session, width, height) {
     return route.fulfill({ response });
   });
 
+  await page.goto(root + "/login");
+  const sample = page.locator(".sample-trigger");
+  await sample.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await sample.scrollIntoViewIfNeeded();
+  const startY = (await sample.boundingBox()).y;
+  await sample.click();
+  await page.locator(".sample-report summary").click();
+  assert.ok(Math.abs((await sample.boundingBox()).y - startY) <= 1);
+  await snap("sample");
+  if (mobile) await page.goBack();
+  else await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.activeElement?.matches(".sample-trigger"));
+  assert.ok(Math.abs((await sample.boundingBox()).y - startY) <= 1);
+
   await page.goto(root + "/research");
-  await page.getByRole("link", { name: /更新 8 条待复核/ }).waitFor();
+  const revealHistory = async () => {
+    if (width === 900 && !await page.locator(".workspace-nav").isVisible()) {
+      await button("展开侧栏").click();
+      await page.waitForTimeout(240);
+    }
+  };
+  await revealHistory();
+  await page.getByRole("link", { name: /^更新 8 条/ }).waitFor();
   if (mobile) await page.locator(".resume").waitFor();
   await page.evaluate(() => document.fonts.ready);
+  if (width === 1440) {
+    await button("搜索研究").click();
+    const search = page.getByRole("searchbox", { name: "搜索研究" });
+    await search.fill("unmatched-keyword");
+    await button("清除搜索").click();
+    assert.equal(await search.inputValue(), "");
+    await search.press("Escape");
+    await button("搜索研究").waitFor();
+  }
   const home = await metrics(page);
   assert.ok(home.height >= 88 && home.height <= 108);
   const writingWidth = await question.evaluate(node => node.clientWidth - parseFloat(getComputedStyle(node).paddingLeft) * 2);
@@ -196,6 +239,7 @@ async function check(browser, root, session, width, height) {
     });
     await page.reload();
     const tokens = page.locator(".composer .tokens");
+    await button("展开已选资料（3）").click();
     await tokens.waitFor();
     await snap("attachments");
     assert.ok(await tokens.evaluate(node => node.scrollWidth > node.clientWidth));
@@ -242,7 +286,9 @@ async function check(browser, root, session, width, height) {
     await nav.waitFor();
   }
   const value = await question.inputValue();
-  await page.getByRole("link", {name:/更新 8 条待复核/}).click();
+  await revealHistory();
+  await page.getByRole("link", {name:/^更新 8 条/}).click();
+  await page.locator(".inbox-page").waitFor();
   await button("新研究").click();
   await button("取消").click();
   assert.ok(page.url().endsWith("/inbox"));
@@ -254,7 +300,9 @@ async function check(browser, root, session, width, height) {
   await page.waitForFunction(() => document.activeElement.tagName === "TEXTAREA");
   assert.equal(await question.inputValue(), "");
   await question.fill("仅用于验证跨页面的新建操作");
-  await page.getByRole("link", {name:/更新 8 条待复核/}).click();
+  await revealHistory();
+  await page.getByRole("link", {name:/^更新 8 条/}).click();
+  await page.locator(".inbox-page").waitFor();
   await button("新研究").click();
   await button("清空草稿").click();
   await question.waitFor();
@@ -263,7 +311,22 @@ async function check(browser, root, session, width, height) {
   const proof = button("查看计算与原文").last();
   await proof.waitFor();
   const followUp = page.getByLabel("追问", { exact: true });
+  await snap("report");
+  if (mobile) {
+    const table = page.locator(".answer .md-table-scroll").last();
+    assert.ok(await table.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "the example comparison should fit");
+  }
+  if (width === 390) {
+    await page.emulateMedia({forcedColors: "active", reducedMotion: "reduce"});
+    await snap("forced");
+    assert.equal(await followUp.evaluate(n => getComputedStyle(n).borderTopWidth), "0px");
+    await page.emulateMedia({forcedColors: "none", reducedMotion: "no-preference"});
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await snap("zoom");
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+  }
   const dock = await followUp.boundingBox();
+  assert.ok((await page.locator(".dock").boundingBox()).height <= 84, "idle dock too tall");
   if (mobile) await followUp.tap();
   else await followUp.click();
   assert.deepEqual(await followUp.boundingBox(), dock, "follow-up should keep its position");
@@ -284,7 +347,22 @@ async function check(browser, root, session, width, height) {
   await proof.click();
   await button("定位到原文").first().click();
   await page.locator(".reader-text mark.on").waitFor();
+  assert.equal(await page.locator("mark.cited").count(), 0);
   await snap("reader");
+  const current = await page.locator("mark.on").innerText();
+  await button("下一处").click();
+  assert.notEqual(await page.locator("mark.on").innerText(), current);
+  await button("上一处").click();
+  assert.equal(await page.locator("mark.on").innerText(), current);
+  await button("显示全部引用").click();
+  assert.ok(await page.locator("mark.cited").count() > 0);
+  await button("隐藏其他引用").click();
+  if (width === 1440) {
+    await button("展开阅读").click();
+    await page.locator('[data-panel=overlay]').waitFor();
+    await button("并排阅读").click();
+    await page.locator('[data-panel=inspector]').waitFor();
+  }
   await button("返回计算").click();
   await button("定位到原文").first().click();
   await page.locator(".reader-text mark.on").waitFor();
@@ -293,7 +371,7 @@ async function check(browser, root, session, width, height) {
   await page.waitForTimeout(300);
   const shift = Math.abs((await proof.boundingBox()).y - anchor);
   console.log("Anchor shift", width, shift);
-  assert.ok(shift <= 8);
+  assert.ok(shift <= 2);
   if (width === 1440) {
     await proof.click();
     for (const w of [1366,1280,1279,1213,1212,1211,1024,953,952,951,900,899,768]) {
@@ -314,8 +392,21 @@ async function check(browser, root, session, width, height) {
     assert.equal(await page.evaluate(() => localStorage.getItem("foresightnine.web.sidebar.v1")), null);
   }
   if (mobile) {
+    await button("导出图表").last().click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", {name: "导出 SVG"}).click();
+    const svg = await download;
+    assert.match(svg.suggestedFilename(), /[.]svg$/);
+    assert.match(fs.readFileSync(await svg.path(), "utf8"), /<svg.*<text/s);
     await button("放大查看").last().click();
     const graph = page.locator(".chart-modal .cg-scroll");
+    const path = page.locator(".chart-modal .path-reader");
+    await path.waitFor();
+    assert.ok(await path.locator("strong").first().evaluate(n => parseFloat(getComputedStyle(n).fontSize) >= 14));
+    await path.locator(".path-step > button").first().click();
+    await path.locator(".path-step[data-current=true]").waitFor();
+    await snap("path");
+    await page.locator(".chart-modal").getByRole("button", {name:"完整关系图"}).click();
     await graph.waitFor();
     const close = await button("关闭放大视图").boundingBox();
     const csv = await page.locator(".chart-modal-actions .chart-tool-btn").last().boundingBox();
@@ -369,6 +460,48 @@ async function check(browser, root, session, width, height) {
     await button("新研究").click();
     await page.getByRole("alertdialog").getByRole("button",{name:"取消"}).click();
     assert.equal(await weight.inputValue(), "0");
+  }
+  if (width === 390) {
+    await page.goto(root + "/inbox");
+    const row = page.locator(".event-detail").nth(5);
+    await row.waitFor();
+    await snap("updates");
+    await row.locator("summary").click();
+    const updates = page.locator(".tool-scroll");
+    await updates.evaluate(n => { n.scrollTop = n.scrollHeight; });
+    const before = await updates.evaluate(n => n.scrollTop);
+    assert.ok(before > 0);
+    await row.locator(".inbox-link-btn").click();
+    await button("返回").click();
+    await page.locator(".event-detail[open]").waitFor();
+    assert.ok(await row.evaluate(n => n.open));
+    const after = await updates.evaluate(n => n.scrollTop);
+    console.log("Updates scroll", before, after);
+    assert.ok(Math.abs(after - before) <= 2);
+  }
+  if (width === 1440 || width === 390) {
+    await page.setViewportSize({width: 698, height: 640});
+    await page.goto(root + "/research");
+    await question.fill("比较营收");
+    await question.evaluate(node => node.setSelectionRange(1, 3));
+    for (const h of [640, 768, 900]) {
+      for (const pair of [[699,700], [899,900], [1151,1152], [900,899]]) {
+        let last;
+        for (const w of pair) {
+          await page.setViewportSize({width: w, height: h});
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+          const box = await page.locator(".composer").boundingBox();
+          if (last) {
+            assert.ok(Math.abs(box.y - last.y) <= 4, "composer height jump at " + w + "x" + h + ": " + last.y + " to " + box.y);
+            assert.ok(Math.abs(box.x - last.x) <= 2, "composer side shift at " + w);
+          }
+          last = box;
+          assert.deepEqual(await question.evaluate(n => [document.activeElement === n, n.value, n.selectionStart, n.selectionEnd]),
+            [true, "比较营收", 1, 3]);
+        }
+      }
+    }
+    assert.equal(await page.evaluate(() => localStorage.getItem("foresightnine.web.sidebar.v1")), null);
   }
   await page.close();
   assert.deepEqual(errors, []);

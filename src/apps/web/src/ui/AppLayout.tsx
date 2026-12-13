@@ -80,6 +80,7 @@ function Workspace({ children }: { children: ReactNode }) {
   }, []);
   const inbox = useRef(emptyInbox());
   const wide = useMedia(MEDIA.wide);
+  const useSideNav = useMedia(MEDIA.navigation);
   const inspector = useMedia(MEDIA.inspector);
   const fitsHistory = useMedia(MEDIA.fitsHistory);
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -88,8 +89,20 @@ function Workspace({ children }: { children: ReactNode }) {
   const location = useLocation();
   const session = useSession();
 
+  const spacious = useMedia("(min-width: 1152px)");
+  const [showHistory, setShowHistory] = useState<boolean | null>(null);
+  const [editingCollapsed, setEditingCollapsed] = useState<boolean | null>(null);
+  const home = location.pathname === "/research";
+  // A temporary width change must not persist a sidebar preference or squeeze a draft.
+  const narrowHome = wide && home && !spacious;
+  useEffect(() => {
+    if (!home) setEditingCollapsed(null);
+    if (!home || !wide) setShowHistory(null);
+    if (!wide) setEditingCollapsed(value => value === null ? null : true);
+  }, [home, wide]);
   const temporaryCollapse = panelOpen && inspector && !fitsHistory;
-  const sideHidden = collapsed || temporaryCollapse;
+  const preferredCollapsed = narrowHome ? !showHistory : collapsed;
+  const sideHidden = temporaryCollapse || (home ? editingCollapsed ?? preferredCollapsed : collapsed);
   const homeAction = useRef<(() => void) | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const navigate = useNavigate();
@@ -112,16 +125,19 @@ function Workspace({ children }: { children: ReactNode }) {
       setDrawerOpen((open) => !open);
       return;
     }
-    setCollapsed((value) => {
-      const next = !value;
-      try {
-        localStorage.setItem(SIDE_KEY, next ? "collapsed" : "open");
-      } catch {
-        // Preference is then kept for this page load only.
-      }
-      return next;
-    });
-  }, [wide]);
+    setEditingCollapsed(null);
+    if (narrowHome) {
+      setShowHistory(sideHidden);
+      return;
+    }
+    setShowHistory(null);
+    setCollapsed(!sideHidden);
+    try {
+      localStorage.setItem(SIDE_KEY, sideHidden ? "open" : "collapsed");
+    } catch {
+      // Preference is then kept for this page load only.
+    }
+  }, [wide, narrowHome, sideHidden]);
 
   const startFresh = location.state?.startFresh === true;
   const value = useMemo(() => ({
@@ -134,7 +150,16 @@ function Workspace({ children }: { children: ReactNode }) {
   return (
     <InboxMemory.Provider value={inbox}>
     <LayoutContext.Provider value={value}>
-      <div className={classes.join(" ")} data-layout="app" onClickCapture={(event) => {
+      <div className={classes.join(" ")} data-layout="app"
+        onFocusCapture={event => {
+          if (home && event.target.matches(".composer-home textarea")) {
+            setEditingCollapsed(!wide || sideHidden);
+          }
+        }}
+        onBlurCapture={event => {
+          if (event.target.matches(".composer-home textarea")) setEditingCollapsed(null);
+        }}
+        onClickCapture={(event) => {
         if (!session || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const link = (event.target as Element).closest("a");
         if (!link || link.target || link.origin !== window.location.origin) return;
@@ -142,9 +167,9 @@ function Workspace({ children }: { children: ReactNode }) {
         if (link.pathname === "/inbox") rememberSection(session.account.account_id, "updates");
       }}>
         {!wide && drawerOpen ? <div className="side-scrim" onClick={closeDrawer} aria-hidden="true" /> : null}
-        <Sidebar drawer={!wide} open={wide ? !sideHidden : drawerOpen} onClose={closeDrawer} onToggle={toggleSide} />
+        <Sidebar navigation={useSideNav} drawer={!wide} open={wide ? !sideHidden : drawerOpen} onClose={closeDrawer} onToggle={toggleSide} />
         <main className="main">{location.state?.landingNotice ? <div className="banner warn" role="status">更新状态暂不完整，已按上次使用的栏目进入。你可以继续研究或查看更新。</div> : null}{children}</main>
-        {!wide && !location.pathname.startsWith("/research/") ? <WorkspaceNav mobile /> : null}
+        {!useSideNav && !location.pathname.startsWith("/research/") ? <WorkspaceNav mobile /> : null}
         {confirmNew ? <ConfirmDialog title="清空草稿？" description="问题、已选资料和本次研究设置都会清空。"
           onCancel={() => setConfirmNew(false)} actions={[{ key: "clear", label: "清空草稿", tone: "danger", onSelect: startNew }]} /> : null}
         <Toasts />

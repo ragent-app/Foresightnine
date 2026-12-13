@@ -22,6 +22,7 @@ export interface PanelProps {
   footerClassName?: string;
   tabs?: ReactNode;
   detents?: boolean;
+  expanded?: boolean;
   bodyClassName?: string;
 }
 
@@ -80,7 +81,7 @@ export function Panel(props: PanelProps) {
     };
   }, [origin]);
   const inspector = useMedia(MEDIA.inspector);
-  return inspector ? <InspectorPanel {...props} /> : <SheetPanel {...props} />;
+  return inspector && !props.expanded ? <InspectorPanel {...props} /> : <SheetPanel {...props} />;
 }
 
 function PanelHeader({ title, onClose, titleId, closeRef, grabber }: {

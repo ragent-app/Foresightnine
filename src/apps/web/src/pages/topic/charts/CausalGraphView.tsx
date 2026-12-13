@@ -10,7 +10,7 @@ import { computeCausalGraphLayout, type LayoutEdge, type LayoutNode } from "./ca
 
 export type GraphSelection =
   | { kind: "node"; id: string }
-  | { kind: "edge"; index: number }
+  | { kind: "edge"; index: number; anchor?: string }
   | null;
 
 interface CausalGraphViewProps {
@@ -46,14 +46,36 @@ export function CausalGraphView({
   const selected = selection === undefined ? local : selection;
   const setSelected = onSelect ?? setLocal;
   const [zoom, setZoom] = useState(0);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const [needsPath, setNeedsPath] = useState(false);
+  const [choice, setChoice] = useState<"path" | "map" | null>(null);
+  const path = choice ? choice === "path" : needsPath;
+  // Estimate the displayed label size, including both fit constraints. The
+  // SVG stays mounted for export and for switching back to the same selection.
+  useLayoutEffect(() => {
+    const host = wrapper.current;
+    if (!host || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      if (!host.clientWidth) return;
+      const scale = modal ? Math.min(host.clientWidth / layout.width, innerHeight * .44 / layout.height) : 1;
+      const label = host.querySelector(".cg-node-label");
+      const size = label ? parseFloat(getComputedStyle(label).fontSize) : 0;
+      setNeedsPath(host.clientWidth < 600 || size * scale < 14);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    window.addEventListener("resize", measure);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [layout, modal]);
   const viewport = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = viewport.current;
-    if (!box || !modal) return;
+    if (!box || !modal || path) return;
     const active = box.querySelector(".is-selected");
     if (zoom && active) active.scrollIntoView?.({block:"nearest", inline:"center"});
     else if (!zoom) box.scrollLeft = box.scrollTop = 0;
-  }, [zoom, modal, selected]);
+  }, [zoom, modal, selected, path]);
 
   const selectedNode: LayoutNode | null =
     selected?.kind === "node" ? layout.nodeById.get(selected.id) ?? null : null;
@@ -114,8 +136,54 @@ export function CausalGraphView({
     );
   };
 
+  // Selecting an incoming branch should not move the reader to its other end.
+  const anchor = selected?.kind === "edge" && selected.anchor === selectedEdge?.to.node.id
+    ? selectedEdge?.to : selectedEdge?.from;
+  const focus = selectedNode ?? anchor ?? layout.nodes[0];
+  const branches = focus ? layout.edges.filter(edge => edge.from.node.id === focus.node.id || edge.to.node.id === focus.node.id) : [];
+  const [query, setQuery] = useState("");
+  const matches = layout.nodes.filter(({ node }) => node.label.toLowerCase().includes(query.trim().toLowerCase()));
+
   return (
-    <div className={`cg-wrap${modal ? " is-modal" : ""}`} data-chart-engine="causal-svg">
+    <div ref={wrapper} data-view={path ? "path" : "map"} className={`cg-wrap${modal ? " is-modal" : ""}`} data-chart-engine="causal-svg">
+      <div className="graph-switch" role="group" aria-label="传导关系视图">
+        <button type="button" aria-pressed={path} onClick={() => setChoice("path")}>阅读路径</button>
+        <button type="button" aria-pressed={!path} onClick={() => setChoice("map")}>完整关系图</button>
+      </div>
+      {path && focus && <div className="path-reader">
+        {layout.nodes.length > 6 && <input type="search" aria-label="搜索节点" placeholder="搜索节点" value={query}
+          onChange={event => setQuery(event.target.value)} />}
+        <select aria-label="选择路径起点" value={matches.includes(focus) ? focus.node.id : ""}
+          onChange={event => { activateNode(event.target.value); setQuery(""); }}>
+          <option disabled value="">{matches.length ? "选择节点" : "未找到匹配的节点"}</option>
+          {matches.map(({node}) => <option key={node.id} value={node.id}>{node.label}</option>)}
+        </select>
+        <div className="path-heading">
+          <span>{CAUSAL_CATEGORY_LABEL[focus.node.category]} · {CAUSAL_STATUS_LABEL[focus.node.status ?? "assumption"]}</span>
+          <strong>{focus.node.label}</strong>
+          {focus.node.detail && <p>{focus.node.detail}</p>}
+        </div>
+        <div className="meta">{branches.length ? `相邻关系 · ${branches.length} 条` : "该节点没有相邻关系"}</div>
+        {branches.map(item => {
+          const { edge, from, to, index } = item;
+          const neighbor = from.node.id === focus.node.id ? to : from;
+          const unverified = edge.unverified_assumption || !edge.claim_ids?.length;
+          return <section className="path-step" key={index} data-current={selectedEdge?.index === index}>
+            <button type="button" aria-pressed={selectedEdge?.index === index}
+              onClick={() => setSelected({ kind: "edge", index, anchor: focus.node.id })}>
+              <span>{CAUSAL_DIRECTION_LABEL[edge.direction ?? "uncertain"]} · {unverified ? "未核实假设" : "已关联引证"}</span>
+              <strong>{from.node.label} → {to.node.label}</strong>
+            </button>
+            <p>{edge.relation}</p>
+            {renderClaimJumpButtons(edge.claim_ids ?? [])}
+            {neighbor.node.id !== focus.node.id && <button type="button" className="link" onClick={() => {
+              activateNode(neighbor.node.id);
+              setQuery("");
+              wrapper.current?.querySelector<HTMLElement>(".path-reader select")?.focus();
+            }}>查看{neighbor.node.label}的关系 <Icon name="chev" size={14} /></button>}
+          </section>;
+        })}
+      </div>}
       <div className="cg-legend" aria-label="传导图图例">
         <span className="cg-legend-item">
           <span className="cg-swatch is-confirmed" aria-hidden="true" />
@@ -329,7 +397,7 @@ export function CausalGraphView({
             </div>
             {selectedNode.node.detail ? <p className="cg-detail-note">{selectedNode.node.detail}</p> : null}
             {layout.edges.filter(item => [item.edge.from_id, item.edge.to_id].includes(selectedNode.node.id)).map(item =>
-              <button className="graph-path" type="button" key={item.index} onClick={() => setSelected({kind:"edge", index:item.index})}>
+              <button className="graph-path" type="button" key={item.index} onClick={() => setSelected({ kind: "edge", index: item.index, anchor: selectedNode.node.id })}>
                 {item.from.node.label} → {item.to.node.label} · {CAUSAL_DIRECTION_LABEL[item.edge.direction ?? "uncertain"]}
               </button>)}
             {renderClaimJumpButtons(relatedNodeClaimIds)}

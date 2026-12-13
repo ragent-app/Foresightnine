@@ -202,7 +202,8 @@ describe("ChartCard", () => {
     expect(screen.getByText("USD 130.5")).toBeTruthy();
 
     // CSV export
-    fireEvent.click(screen.getByRole("button", { name: "导出 CSV" }));
+    fireEvent.click(screen.getByRole("button", { name: "导出图表" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "导出 CSV" }));
     expect(createObjectUrl).toHaveBeenCalledTimes(1);
     const csvText = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();

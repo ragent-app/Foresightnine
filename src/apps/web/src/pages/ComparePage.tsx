@@ -249,7 +249,10 @@ export function ComparePage() {
         </div>
       </header>
 
-      {matrix ? <div className="peer-selection"><span>{symbols.join(" · ")}</span>
+      {matrix ? <div className="peer-selection">
+        <div><strong>{matrix.primary_symbol}</strong> <span className="meta">主公司</span>
+          <div className="meta">{matrix.companies.filter(c => c.symbol !== matrix.primary_symbol).map(c => c.symbol).join(" · ")}</div>
+        </div>
         <button type="button" className="btn" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "收起配置" : "修改公司"}</button>
       </div> : null}
       {!matrix || editing ? <>

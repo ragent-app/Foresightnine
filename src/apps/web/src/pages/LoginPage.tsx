@@ -1,7 +1,8 @@
-import { Github, BookOpen } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Github, BookOpen, ChevronRight, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { localAuthEnabled, oauthReturnUri } from "../api/config";
 import { ApiError } from "../api/http";
 import { localLogin, localRegister } from "../auth/local";
@@ -82,6 +83,9 @@ function ExampleReport() {
 /** Spec §4.1. Only providers the backend reports as enabled are offered. */
 export function LoginPage() {
   const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const preview = location.state?.sampleReport === true;
   const oauthReady = oauthReturnUri() !== null;
   const providers = useQuery({ queryKey: ["auth-providers"], queryFn: fetchProviders, enabled: oauthReady, staleTime: 60_000 });
   const enabled = (providers.data ?? []).filter((item) => item.enabled).map((item) => item.provider);
@@ -106,7 +110,20 @@ export function LoginPage() {
         {oauthReady && providers.isSuccess && enabled.length === 0 && !local ? <p className="meta">当前没有可用的登录方式。</p> : null}
         {!oauthReady && !local ? <p className="meta">这个环境没有配置登录方式。</p> : null}
         {local ? <LocalAccount /> : null}
-        <details className="login-example"><summary>查看示例报告</summary><ExampleReport /></details>
+        <Dialog.Root open={preview} onOpenChange={open => {
+          if (open) navigate(location, { state: { ...location.state, sampleReport: true } });
+          else if (preview) navigate(-1);
+        }}>
+          <Dialog.Trigger className="sample-trigger">查看示例报告 <ChevronRight size={16} /></Dialog.Trigger>
+          <Dialog.Portal>
+            <div className="scrim" aria-hidden="true" />
+            <Dialog.Content className="sample-dialog" aria-describedby={undefined}>
+              <Dialog.Title className="sr-only">示例研究报告</Dialog.Title>
+              <Dialog.Close className="icon-btn" aria-label="关闭示例报告"><X size={18} /></Dialog.Close>
+              <ExampleReport />
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
         <p className="meta legal"><a href="/privacy.html">隐私政策</a> · <a href="/delete-account.html">删除账户说明</a></p>
       </main>
       </div>
