@@ -272,26 +272,16 @@ export function ChartCard({
               </button>
             </div>
 
-            <button
-              type="button"
-              className="chart-tool-btn"
-              aria-label="放大查看"
-              title="放大查看"
-              onClick={() => {
-                const first = chart.causal_graph?.nodes[0];
-                if (first && !selection) setSelection({ kind: "node", id: first.id });
-                setZoomOpen(true);
-              }}
-            >
-              <Icon name="maximize" size={13} />
-              <span className="chart-tool-label">放大</span>
-            </button>
-
             <Menu
-              label="导出图表"
+              label="图表操作"
               triggerClassName="chart-tool-btn"
-              trigger={<><Icon name="download" size={15} /> 导出</>}
+              trigger={<Icon name="more" size={19} />}
               items={[
+                { key: "enlarge", label: "放大查看", icon: "maximize", onSelect: () => {
+                  const first = chart.causal_graph?.nodes[0];
+                  if (first && !selection) setSelection({ kind: "node", id: first.id });
+                  setZoomOpen(true);
+                } },
                 { key: "graphic", label: isCausalGraph ? "导出 SVG" : "导出 PNG", disabled: mode !== "chart",
                   onSelect: () => isCausalGraph ? handleExportSvg(false) : void handleExportPng(false) },
                 { key: "csv", label: "导出 CSV", onSelect: handleExportCsv },

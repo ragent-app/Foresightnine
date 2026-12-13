@@ -103,14 +103,23 @@ async function copyWithToast(text: string, done: string): Promise<boolean> {
   return ok;
 }
 
-/** The question bubble; copy (and, for the latest turn, edit) appear on hover or focus. */
+/** Keep the verbatim prompt and its tools reachable, including with touch and keyboard. */
+function QuestionText({ text, children }: { text: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  if (text.length < 32 && !text.includes("\n")) return <div className="ask">{children}{text}</div>;
+  return <button type="button" className="ask long-question" aria-expanded={expanded}
+    onClick={() => setExpanded(value => !value)}>
+    <span>{children}{text}</span><Icon name={expanded ? "up" : "down"} size={16} />
+  </button>;
+}
+
 export function AskBubble({ text, focusLabel, tools }: { text: string; focusLabel?: string | null; tools?: ReactNode }) {
   return (
     <div className="ask-wrap">
-      <div className="ask">
+      <QuestionText text={text}>
+
         {focusLabel ? <span className="focus-ref">{focusLabel}</span> : null}
-        {text}
-      </div>
+      </QuestionText>
       <div className="ask-tools">
         {tools}
         <button type="button" className="icon-btn tool" aria-label="复制问题" title="复制问题" onClick={() => void copyWithToast(text, "已复制问题")}>
@@ -292,11 +301,7 @@ function ClaimList({ claims, showRole, className = "claims" }: { claims: readonl
 
 const LIST_START = /^(\s*[-*+]\s|\s*\d+[.)]\s|\s*>|\s*\||\s*```|\s*~~~|\s*\[\[(chart|table):)/;
 
-/**
- * Splits the report's opening from the rest, so the direct answer is set as the lead with the key
- * numbers right under it. A paragraph the writer marked as the conclusion near the top becomes the
- * lead (answer first); otherwise the leading headings and the first prose paragraph do.
- */
+/** Keep dates and qualifications before a marked conclusion. Never move prose across a data block. */
 export function splitLead(report: string): { lead: string; rest: string } {
   const lines = report.replace(/\r\n?/g, "\n").split("\n");
   let index = 0;
@@ -312,12 +317,16 @@ export function splitLead(report: string): { lead: string; rest: string } {
   }
   const text = ([from, to]: [number, number]) => lines.slice(from, to).join("\n");
   const prose = (range: [number, number]) => !lines.slice(range[0], range[1]).some((line) => LIST_START.test(line) || /^#{1,6}\s/.test(line));
-  const marked = ranges.findIndex((range) => prose(range) && CONCLUSION_MARK.test(text(range)));
-  const chosen = marked >= 0 ? ranges[marked]! : ranges[0] && prose(ranges[0]) ? ranges[0] : null;
-  if (!chosen) return { lead: "", rest: report };
-  const headings = lines.slice(0, index).join("\n").trim();
-  const lead = [headings, text(chosen)].filter(Boolean).join("\n\n");
-  const rest = [...lines.slice(index, chosen[0]), ...lines.slice(chosen[1])].join("\n").trim();
+  let end = 0;
+  for (const range of ranges) {
+    if (!prose(range)) break;
+    const conclusion = CONCLUSION_MARK.test(text(range));
+    if (!end || conclusion) end = range[1];
+    if (conclusion) break;
+  }
+  if (!end) return { lead: "", rest: report };
+  const lead = lines.slice(0, end).join("\n").trimEnd();
+  const rest = lines.slice(end).join("\n").replace(/^\n+/, "");
   return { lead, rest };
 }
 
@@ -440,6 +449,7 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
           {items.calculations.some(calc => calc.legacy_unit_warning || calc.result_status === "mismatch") ?
             <span className="flag">部分计算待复核</span> : null}
         </div> : null}
+        {items.calculations.length > 0 && <div id={"calculation-" + turn.turn_id} className="proof-slot" />}
         {rest ? (
           <div className="report">
             <MarkdownContent

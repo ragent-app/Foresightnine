@@ -5,7 +5,7 @@ import { hasResearchDraft, readDraft } from "../pages/research/homeDraft";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSession } from "../auth/session";
 import { rememberSection } from "../app/landing";
-import { MEDIA, useMedia } from "./media";
+import { keyboardInset, MEDIA, useMedia } from "./media";
 import { WorkspaceNav } from "./WorkspaceNav";
 import { Sidebar } from "./Sidebar";
 import { Toasts } from "./toast";
@@ -61,7 +61,7 @@ function Workspace({ children }: { children: ReactNode }) {
       delete root.dataset.keyboard;
     };
     const sync = () => {
-      if (viewport.scale !== 1 || window.innerHeight - viewport.height < 80) {
+      if (viewport.scale !== 1 || window.innerHeight - viewport.height < keyboardInset) {
         reset();
         return;
       }
@@ -89,20 +89,21 @@ function Workspace({ children }: { children: ReactNode }) {
   const location = useLocation();
   const session = useSession();
 
-  const spacious = useMedia("(min-width: 1152px)");
+  const spacious = useMedia(MEDIA.history);
   const [showHistory, setShowHistory] = useState<boolean | null>(null);
   const [editingCollapsed, setEditingCollapsed] = useState<boolean | null>(null);
   const home = location.pathname === "/research";
   // A temporary width change must not persist a sidebar preference or squeeze a draft.
   const narrowHome = wide && home && !spacious;
+  const narrowReport = wide && !spacious && location.pathname.startsWith("/research/");
   useEffect(() => {
     if (!home) setEditingCollapsed(null);
-    if (!home || !wide) setShowHistory(null);
+    if (!narrowHome && !narrowReport) setShowHistory(null);
     if (!wide) setEditingCollapsed(value => value === null ? null : true);
-  }, [home, wide]);
+  }, [home, wide, narrowHome, narrowReport]);
   const temporaryCollapse = panelOpen && inspector && !fitsHistory;
-  const preferredCollapsed = narrowHome ? !showHistory : collapsed;
-  const sideHidden = temporaryCollapse || (home ? editingCollapsed ?? preferredCollapsed : collapsed);
+  const preferredCollapsed = narrowHome || narrowReport ? !showHistory : collapsed;
+  const sideHidden = temporaryCollapse || (home ? editingCollapsed ?? preferredCollapsed : preferredCollapsed);
   const homeAction = useRef<(() => void) | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const navigate = useNavigate();
@@ -126,7 +127,7 @@ function Workspace({ children }: { children: ReactNode }) {
       return;
     }
     setEditingCollapsed(null);
-    if (narrowHome) {
+    if (narrowHome || narrowReport) {
       setShowHistory(sideHidden);
       return;
     }
@@ -137,7 +138,7 @@ function Workspace({ children }: { children: ReactNode }) {
     } catch {
       // Preference is then kept for this page load only.
     }
-  }, [wide, narrowHome, sideHidden]);
+  }, [wide, narrowHome, narrowReport, sideHidden]);
 
   const startFresh = location.state?.startFresh === true;
   const value = useMemo(() => ({

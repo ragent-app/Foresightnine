@@ -247,14 +247,10 @@ export function ComparePage() {
           <h1 className="peer-title">同业横评</h1>
           {!matrix ? <p className="peer-subtitle">选择 2–6 家美股公司，比较增长、盈利与估值。基础对比不消耗模型额度。</p> : null}
         </div>
+        {matrix && <div className="peer-selection">
+          <button type="button" className="link" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "收起配置" : "修改公司"}</button>
+        </div>}
       </header>
-
-      {matrix ? <div className="peer-selection">
-        <div><strong>{matrix.primary_symbol}</strong> <span className="meta">主公司</span>
-          <div className="meta">{matrix.companies.filter(c => c.symbol !== matrix.primary_symbol).map(c => c.symbol).join(" · ")}</div>
-        </div>
-        <button type="button" className="btn" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "收起配置" : "修改公司"}</button>
-      </div> : null}
       {!matrix || editing ? <>
       <fieldset className="peer-controls-card" disabled={compareMutation.isPending} aria-label="选择比较公司">
         <div className="peer-chip-row">
@@ -377,19 +373,8 @@ export function ComparePage() {
         </div>
       </> : null}
 
-      <details className="method-note"><summary>计算方法与数据口径</summary>
-        {matrix ? <p>计算耗时 {matrix.elapsed_ms} ms · 缓存命中 {matrix.cache_hits}/{matrix.cache_hits + matrix.cache_misses}</p> : null}
-        财务数据来自 SEC 结构化披露。可比公司采用美国会计准则和美元口径，排除不适用的金融公司。反向现金流折现默认使用 10% 折现率和 3% 永续增长率，具体以结果说明为准。AI 简评需另行生成。
-      </details>
       {matrix ? (
         <>
-          <section className="peer-summary-strip">
-            <div className="peer-summary-main">
-              <strong>{matrix.primary_symbol} 相对坐标：</strong>
-              <span>{matrix.primary_coordinate_summary}</span>
-            </div>
-          </section>
-
           {matrix.symbol_results?.some((member) => member.status !== "ok" || member.gaps?.length) ? (
             <section className="peer-warnings-box" aria-label="标的纳入情况">
               {matrix.symbol_results.filter((member) => member.status !== "ok" || member.gaps?.length).map((member) => (
@@ -423,6 +408,15 @@ export function ComparePage() {
             </section>
           ) : null}
 
+          <ComparisonTable key={matrix.comparison_id} matrix={matrix} />
+          <PeerChart matrix={matrix} />
+          <section className="peer-summary-strip">
+            <div className="peer-summary-main">
+              <strong>{matrix.primary_symbol} 相对坐标：</strong>
+              <span>{matrix.primary_coordinate_summary}</span>
+            </div>
+          </section>
+
           {briefMutation.data ? (
             <section className="peer-brief-card">
               <div className="peer-brief-head">
@@ -445,8 +439,6 @@ export function ComparePage() {
             </section>
           ) : null}
 
-          <PeerChart matrix={matrix} />
-          <ComparisonTable key={matrix.comparison_id} matrix={matrix} />
           {matrix.reverse_dcf_assumptions ? <p className="peer-footnote">{matrix.reverse_dcf_assumptions}</p> : null}
           <details className="peer-follow"><summary>持续研究、监控与 AI 简评</summary>
             <p className="meta">持续研究和 AI 简评可能产生额外用量。开启追踪后会监控披露与价格变化。</p>
@@ -516,6 +508,10 @@ export function ComparePage() {
           </details>
         </>
       ) : compareMutation.isError ? <p className="inline-error" role="alert">对比失败，请检查公司代码后重试。</p> : null}
+      <details className="method-note"><summary>计算方法与数据口径</summary>
+        {matrix ? <p>计算耗时 {matrix.elapsed_ms} ms · 缓存命中 {matrix.cache_hits}/{matrix.cache_hits + matrix.cache_misses}</p> : null}
+        财务数据来自 SEC 结构化披露。可比公司采用美国会计准则和美元口径，排除不适用的金融公司。反向现金流折现默认使用 10% 折现率和 3% 永续增长率，具体以结果说明为准。AI 简评需另行生成。
+      </details>
     </div>
   );
 }
@@ -524,10 +520,10 @@ const groupedRows = (Object.keys(GROUP_TITLES) as MetricRowSpec["group"][]).map(
   group, rows: METRIC_ROWS.filter(row => row.group === group),
 }));
 
-function CompanyHeading({ c }: { c: PeerCompanyMetrics }) {
+function CompanyHeading({ c, hideName = false }: { c: PeerCompanyMetrics; hideName?: boolean }) {
   return <>
     <div className="peer-th-sym">
-      <span>{c.symbol}</span>
+      {!hideName && <span>{c.symbol}</span>}
       <span className={QUALITY_BADGE[c.quality_light].cls}>
         {QUALITY_BADGE[c.quality_light].label}
       </span>
@@ -559,18 +555,19 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
     {narrow && primary ? <div className="peer-view" role="group" aria-label="比较视图">
       <button type="button" aria-pressed={!full} onClick={() => setFull(false)}>双列对比</button>
       <button type="button" aria-pressed={full} onClick={() => { setPosition(0); setFull(true); }}>完整矩阵</button>
-    </div> : null}
-    <p className="peer-footnote">— 表示缺少数据或不适用。{matrix.companies.map(c =>
-      c.quality_notes?.length ? <span key={c.symbol}> {c.symbol} · {c.quality_notes.join("、")}</span> : null)}</p>
+      <span className="peer-footnote">— 缺失或不适用</span>
+    </div> : <p className="peer-footnote">— 表示缺少数据或不适用。</p>}
+    {matrix.companies.map(c => c.quality_notes?.length
+      ? <p className="peer-footnote" key={c.symbol}>{c.symbol} · {c.quality_notes.join("、")}</p> : null)}
     {narrow && primary && !full ? <section className="peer-pair" aria-label="双列对比">
       <div className="pair-head">
-        <div><strong>主公司</strong><CompanyHeading c={primary} /></div>
+        <div><strong><span className="sr-only">主公司 </span>{primary.symbol}</strong><CompanyHeading c={primary} hideName /></div>
         <div>
           <select aria-label="选择对照" value={symbol} onChange={event => setSymbol(event.target.value)}>
-            {others.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol} · {c.fiscal_period_label || c.period_basis}</option>)}
+            {others.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
             <option value="">同业中位数</option>
           </select>
-          {peer ? <CompanyHeading c={peer} /> : <small>按各指标有效样本计算</small>}
+          {peer ? <CompanyHeading c={peer} hideName /> : <small>按各指标有效样本计算</small>}
         </div>
       </div>
       {groupedRows.map(({group, rows}) => <section key={group}>

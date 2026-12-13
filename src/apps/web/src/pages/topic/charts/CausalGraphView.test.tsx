@@ -187,9 +187,9 @@ describe("CausalGraphView & causalGraphLayout", () => {
     expect(figure.querySelector('[data-chart-engine="causal-svg"]')).toBeTruthy();
 
     // SVG export & CSV export
-    fireEvent.click(within(figure).getByRole("button", { name: "导出图表" }));
+    fireEvent.click(within(figure).getByRole("button", { name: "图表操作" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "导出 SVG" }));
-    fireEvent.click(within(figure).getByRole("button", { name: "导出图表" }));
+    fireEvent.click(within(figure).getByRole("button", { name: "图表操作" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "导出 CSV" }));
     expect(createObjectUrl).toHaveBeenCalledTimes(2);
     expect(capturedBlobs[0]!.type).toContain("image/svg+xml");
@@ -212,7 +212,8 @@ describe("CausalGraphView & causalGraphLayout", () => {
 
     // Switch back to chart and open zoom modal
     fireEvent.click(within(figure).getByRole("button", { name: "图表" }));
-    fireEvent.click(within(figure).getByRole("button", { name: "放大查看" }));
+    fireEvent.click(within(figure).getByRole("button", { name: "图表操作" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "放大查看" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.querySelector('[data-chart-engine="causal-svg"].is-modal')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "关闭放大视图" }));

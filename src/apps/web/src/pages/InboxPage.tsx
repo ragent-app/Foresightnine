@@ -41,10 +41,12 @@ const STATE_LABELS: Record<string, string> = {
 
 function InboxCard({
   item,
+  grouped,
   onDecide,
   busy,
 }: {
   item: ChangeInboxItem;
+  grouped: boolean;
   onDecide: (action: "accept" | "keep_original" | "mark_read", note?: string) => void;
   busy: boolean;
 }) {
@@ -86,7 +88,7 @@ function InboxCard({
       : null);
 
   return (
-    <article className={`inbox-card${item.review_state === "unread" ? " unread" : ""}`}>
+    <article data-grouped={grouped || undefined} className={`inbox-card${item.review_state === "unread" ? " unread" : ""}`}>
       <details className="event-detail" open={expanded.has(item.inbox_item_id)} onToggle={event => {
         if (event.currentTarget.open) expanded.add(item.inbox_item_id);
         else expanded.delete(item.inbox_item_id);
@@ -96,7 +98,7 @@ function InboxCard({
           <span className="event-title">
             {item.symbol ? <strong className="inbox-symbol">{item.symbol}</strong> : null}
             <span className="inbox-headline">{item.headline}</span>
-            <span className={`inbox-impact impact-${item.impact_level}`}>
+            <span className={`${grouped ? "sr-only" : "inbox-impact"} impact-${item.impact_level}`}>
               {IMPACT_LABELS[item.impact_level] ?? item.impact_level}
             </span>
           </span>
@@ -119,7 +121,7 @@ function InboxCard({
             <time className="inbox-date" dateTime={item.disclosed_at || item.created_at}>
               {item.disclosed_at ? item.disclosed_at.slice(0, 10) : formatDateTimeWithOffset(item.created_at).slice(0, 10)}
             </time>
-            <span className={`inbox-state state-${item.review_state}`}>
+            <span className={`${grouped ? "sr-only" : "inbox-state"} state-${item.review_state}`}>
               {STATE_LABELS[item.review_state] ?? item.review_state}
               {item.resulting_ledger_version ? ` · v${item.resulting_ledger_version}` : ""}
             </span>
@@ -379,10 +381,24 @@ function groupDisclosures(items: ChangeInboxItem[]) {
     if (group) group.push(item);
     else groups.set(key, [item]);
   }
-  return Array.from(groups, ([key, rows]) => ({
+  const disclosures = Array.from(groups, ([key, rows]) => ({
     key, rows, section: rows.some(i => i.pending_proposal_count) ? "待我决定" :
       rows.some(i => ["critical", "high"].includes(i.impact_level)) ? "重要变化" : "日常摘要",
   })).sort((a,b) => ["待我决定","重要变化","日常摘要"].indexOf(a.section) - ["待我决定","重要变化","日常摘要"].indexOf(b.section));
+  // Preserve disclosure and decision groups. Only consecutive, equivalent rows may share a label.
+  const runs: { label: string; section: string; items: typeof disclosures }[] = [];
+  for (const group of disclosures) {
+    const item = group.rows[0]!;
+    const label = group.rows.length === 1 && !item.pending_proposal_count && !item.resulting_ledger_version &&
+      item.impact_level !== "critical" && (item.review_state === "read" || item.review_state === "unread")
+      ? (IMPACT_LABELS[item.impact_level] ?? item.impact_level) + " · " + STATE_LABELS[item.review_state]
+      : "";
+    const previous = runs.at(-1);
+    if (label && previous?.label === label && previous.section === group.section) previous.items.push(group);
+    else runs.push({ label, section: group.section, items: [group] });
+  }
+  return runs;
+
 }
 
 export function InboxPage() {
@@ -654,57 +670,64 @@ export function InboxPage() {
               : "目前没有需要显示的变化。"}
           </div>
         ) : null}
-        {groupDisclosures(inbox.data?.items ?? []).map(({ key, rows, section }, index, groups) => {
-          const cards = rows.map(item => (
-            <InboxCard
-              key={item.inbox_item_id}
-              item={item}
-              busy={mutations.decideInboxItem.isPending}
-              onDecide={(action, user_note) => {
-                const v3aObj =
-                  item.scorecard_diff && typeof item.scorecard_diff.v3a_call_collision === "object" && item.scorecard_diff.v3a_call_collision !== null
-                    ? (item.scorecard_diff.v3a_call_collision as { call_audit_url?: string | null })
-                    : null;
-                const targetAuditUrl =
-                  v3aObj?.call_audit_url ||
-                  (item.topic_id && item.source_channel === "call_commitment_verify"
-                    ? `/research/${encodeURIComponent(item.topic_id)}?panel=call-audit`
-                    : null);
-                mutations.decideInboxItem.mutate(
-                  {
-                    inboxItemId: item.inbox_item_id,
-                    action,
-                    ...(item.snapshot_id ? { expected_snapshot_id: item.snapshot_id } : { expected_version: item.expected_version ?? 0, expected_item_updated_at: item.updated_at }),
-                    ...(user_note !== undefined ? { user_note } : {}),
-                  },
-                  {
-                    onSuccess: (res) => {
-                      showToast(
-                        res.new_ledger
-                          ? `已确认并将假设台账升级至 v${res.new_ledger.version}`
-                          : "已更新复核状态",
-                      );
-                      if (
-                        action === "accept" &&
-                        !item.has_confirmed_ledger &&
-                        item.source_channel === "call_commitment_verify" &&
-                        targetAuditUrl
-                      ) {
-                        navigate(targetAuditUrl);
-                      }
-                    },
-                    onError: (err) => showToast(describeError(err), { tone: "error" }),
-                  },
-                );
-              }}
-            />
-          ));
-          return <div key={key}>
-            {section !== groups[index - 1]?.section ? <h2 className="inbox-headline">{section}</h2> : null}
-            {rows.length < 2 ? cards[0] : <details open className="event-detail">
-            <summary>{rows[0]?.symbol} · 同一份披露影响 {rows.length} 项研究</summary>
-            {cards}
-          </details>}</div>;
+        {groupDisclosures(inbox.data?.items ?? []).map(({ label, items, section }, index, groups) => {
+          const grouped = items.length > 1;
+          return <div key={items[0]!.key} className="event-run">
+            {section !== groups[index - 1]?.section && <h2 className="inbox-headline">{section}</h2>}
+            {grouped && <div className="event-group">{label} · {items.length} 条</div>}
+            {items.map(({ key, rows }) => {
+              const cards = rows.map(item => (
+                <InboxCard
+                  key={item.inbox_item_id}
+                  item={item}
+                  grouped={grouped}
+                  busy={mutations.decideInboxItem.isPending}
+                  onDecide={(action, user_note) => {
+                    const v3aObj =
+                      item.scorecard_diff && typeof item.scorecard_diff.v3a_call_collision === "object" && item.scorecard_diff.v3a_call_collision !== null
+                        ? (item.scorecard_diff.v3a_call_collision as { call_audit_url?: string | null })
+                        : null;
+                    const targetAuditUrl =
+                      v3aObj?.call_audit_url ||
+                      (item.topic_id && item.source_channel === "call_commitment_verify"
+                        ? `/research/${encodeURIComponent(item.topic_id)}?panel=call-audit`
+                        : null);
+                    mutations.decideInboxItem.mutate(
+                      {
+                        inboxItemId: item.inbox_item_id,
+                        action,
+                        ...(item.snapshot_id ? { expected_snapshot_id: item.snapshot_id } : { expected_version: item.expected_version ?? 0, expected_item_updated_at: item.updated_at }),
+                        ...(user_note !== undefined ? { user_note } : {}),
+                      },
+                      {
+                        onSuccess: (res) => {
+                          showToast(
+                            res.new_ledger
+                              ? `已确认并将假设台账升级至 v${res.new_ledger.version}`
+                              : "已更新复核状态",
+                          );
+                          if (
+                            action === "accept" &&
+                            !item.has_confirmed_ledger &&
+                            item.source_channel === "call_commitment_verify" &&
+                            targetAuditUrl
+                          ) {
+                            navigate(targetAuditUrl);
+                          }
+                        },
+                        onError: (err) => showToast(describeError(err), { tone: "error" }),
+                      },
+                    );
+                  }}
+                />
+              ));
+              return <div key={key}>
+                {rows.length < 2 ? cards[0] : <details open className="event-detail">
+                <summary>{rows[0]?.symbol} · 同一份披露影响 {rows.length} 项研究</summary>
+                {cards}
+              </details>}</div>;
+            })}
+          </div>;
         })}
       </section>
     </div>

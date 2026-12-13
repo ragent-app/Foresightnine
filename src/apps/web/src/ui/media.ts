@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 
+// Ignore toolbar movements when either the layout or just the visual viewport shrinks.
+export const keyboardInset = 100;
+
 // Breakpoints, spec §3.4.
 export const MEDIA = {
+  reading: "(min-width: 1328px)",
+  pairable: "(min-width: 996px) and (max-width: 1327px)",
+  history: "(min-width: 1152px)",
   navigation: "(min-width: 700px)",
   wide: "(min-width: 900px)",
   // 600px reading column + 12px gap + clamp(340px,29vw,440px), plus 248px for history.

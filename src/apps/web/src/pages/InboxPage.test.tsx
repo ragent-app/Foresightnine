@@ -94,3 +94,28 @@ it("routes a read decision and a scenario opportunity to distinct destinations",
   expect(row.getByText("管理持续跟踪").getAttribute("href")).toBe("/research/t#topic-tracking");
   expect(row.queryByText("标为已读")).toBeNull();
 });
+
+it("shares status only between consecutive matching updates and keeps critical risks explicit", async () => {
+  storeSession();
+  const items = ["unread", "unread", "read", "unread", "unread", "unread"].map((review_state, i) => ({
+    inbox_item_id: String(i), topic_id: "topic", headline: "更新 " + i, summary: "新证据",
+    impact_level: i < 4 ? "high" : "critical", review_state, source_channel: "v1_events",
+    affected_pillars: [], linked_claim_ids: [], created_at: "2026-01-02T00:00:00Z",
+  }));
+  const writes: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    if (init?.method && init.method !== "GET") writes.push(path);
+    if (path.endsWith("/health")) return jsonResponse({ enabled_subscriptions: 1, healthy_count: 1, unread_inbox_count: 5 });
+    return jsonResponse(path.endsWith("/inbox") ? { items, total_count: 6, unread_count: 5 } : []);
+  }));
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><MemoryRouter><InboxPage /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText("高影响 · 未读 · 2 条")).toBeTruthy();
+  const cards = screen.getAllByRole("article");
+  expect(cards.map(card => card.dataset.grouped === "true")).toEqual([true, true, false, false, false, false]);
+  expect(within(cards[0]!).getByText("未读").classList.contains("sr-only")).toBe(true);
+  expect(within(cards[2]!).getByText("已读", { selector: ".inbox-state" })).toBeTruthy();
+  fireEvent.click(within(cards[0]!).getByText("查看影响与复核"));
+  expect(writes).toEqual([]);
+});

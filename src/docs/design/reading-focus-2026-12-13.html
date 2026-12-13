@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>ForesightNine · 阅读与核查设计演示</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e7e7e9;color:#1d1d1f;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif}
+button,textarea,select{font:inherit;color:inherit;border:0;background:none}
+button,select,summary{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:10px;padding:0 10px;font-size:14px;line-height:1.45}
+button:disabled{cursor:default}button:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--link,#934900);outline-offset:1px}
+svg{flex:none;width:20px;height:20px;vertical-align:middle}b,strong,h1,h2,h3,th{font-weight:600}
+@media(hover:hover){button:enabled:hover,summary:hover{background:var(--hover,#0001)}}
+#controls{display:flex;gap:10px;align-items:center;padding:0 16px;height:54px;font-size:14px;background:#ececee}
+#controls select,#controls button{font-size:14px;min-height:38px;padding:0 9px;background:#fff;border-radius:9px;max-width:32vw}
+#controls button[aria-pressed=true]{color:white;background:#343438}
+#controls small{font-size:13px;color:#5b5b61}#scene{margin-left:auto}
+#wrap{height:calc(100dvh - 54px);display:grid;align-items:center;justify-items:center;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#app{--text:#1d1d1f;--muted:#626267;--bg:#fff;--soft:#f5f5f7;--rail:#f7f7f8;--amber:#ffb21a;--link:#934900;--warning:#604598;--mark:#ffecbd;--hover:#00000009;--rule:#00000014;color:var(--text);background:var(--bg);width:100%;height:100%;position:relative;container-type:size;overflow:hidden}
+#app.dark{color-scheme:dark;--bg:#19191c;--text:#f4f4f5;--soft:#29292c;--rail:#202023;--muted:#b4b4bb;--amber:#f9b940;--link:#ffca69;--warning:#cfc2fb;--mark:#604615;--hover:#ffffff10;--rule:#ffffff1f}
+#app.phone{max-width:390px;max-height:844px}#app.tablet{max-width:1024px;max-height:820px}#app.short{max-width:390px;max-height:448px}
+#shell{--s:0px;display:grid;grid-template-columns:var(--s) minmax(0,1fr);height:100%;position:relative}
+#rail{display:none;overflow:auto;min-width:0;background:var(--rail);padding:14px 12px 10px}
+.logo{display:flex;align-items:center;gap:9px;padding:0 8px 14px;font-size:17px;letter-spacing:-.4px}
+.logo>svg{width:29px;height:29px}.logo{padding-right:0;gap:7px}
+#rail button,.options button{justify-content:flex-start;gap:13px;font-size:15px;flex:none;text-align:left}
+#rail button[aria-current=page]{font-weight:600}
+#rail small{padding:28px 10px 8px}
+#rail .record{font-size:14px;line-height:1.55;padding-block:10px}
+#rail .foot{margin-top:auto;padding-top:24px;color:var(--muted)}
+#main{grid-column:2;display:flex;flex-direction:column;min-width:0;min-height:0}
+header,footer,.row,.bar,.head,.foot,.options{display:flex;align-items:center;gap:8px}
+header{padding:0 12px;min-height:56px;flex:none;color:var(--muted)}
+header b{font-size:14px;font-weight:500;color:var(--text);margin:auto}header .ic,.ic{width:44px;min-width:44px;padding:0}
+.auto{margin-left:auto}
+#scroll{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0}
+#body{margin:0 auto;padding:clamp(8px,4cqh,44px) 0 60px;width:min(calc(100% - 40px),664px)}
+#dock{margin:0 auto;width:min(calc(100% - 32px),704px);flex:none;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+#main.report #body,#main.report #dock{width:min(calc(100% - 32px),664px)}
+#main.report #body{padding-top:14px;overflow-anchor:none}
+#main.report #dock{padding-block:8px 16px}
+#editor{background:var(--soft);border-radius:23px;padding:6px 8px;display:flex;flex-direction:column}
+#editor textarea{display:block;border-radius:14px;outline:none;resize:none;flex:1;min-width:0;width:100%;min-height:44px;height:44px;padding:9px 10px;line-height:26px;caret-color:var(--link)}
+textarea::placeholder{color:var(--muted)}
+body.keys #editor:has(textarea:focus-visible){box-shadow:inset 0 0 0 1.5px var(--link)}
+#editor:has(textarea:focus){caret-color:var(--link)}
+#send{border-radius:50%;background:var(--amber);color:#211c14;width:36px;height:36px;min-height:36px;min-width:36px;margin:4px 4px 4px auto;position:relative}
+#send:after{position:absolute;content:'';inset:-4px}#send:disabled{background:var(--rule);color:var(--muted)}
+#mode{gap:4px;padding:0 6px;color:var(--muted)}#mode svg,.small-icon svg{width:15px;height:15px}
+.bar{gap:0}
+#tokens:empty{display:none}#tokens{font-size:14px;line-height:1.5;padding:6px 10px 0}
+#tokens button{padding:0;color:var(--link)}
+#editor.compact{padding:6px;border-radius:26px;display:grid;grid-template-columns:1fr auto;align-items:end}
+.compact #tokens{grid-column:span 2}
+#main.home #body{padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center;height:100%;gap:7px}
+.home #scroll{transition:opacity .14s ease}
+.home.writing #scroll,.home.writing .welcome{visibility:hidden;opacity:0}
+.home h1{font-size:26px}
+.home .resume{color:var(--muted);gap:5px;max-width:100%;font-size:14px}
+#nav{height:calc(58px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:flex;flex:none}
+#nav button{flex:1;gap:3px;flex-direction:column;color:var(--muted);font-size:12px}
+#nav button[aria-current=page]{color:var(--text);font-weight:600}
+#nav button[aria-current=page] svg{stroke-width:2.4}
+h1,h2,h3,p{margin:0}h1{font-size:26px;line-height:1.35}h2{text-wrap:balance;font-size:21px;line-height:1.45;margin:17px 0 10px}
+h3{font-size:17px;margin:24px 0 6px}p{margin:8px 0 10px;line-height:1.75;text-wrap:pretty}
+small,.meta{font-size:13px;line-height:1.6;color:var(--muted)}.quiet{color:var(--muted)}.link{color:var(--link);padding-inline:0;font-weight:500}
+.note{font-size:14px;color:var(--warning)}.nowrap{white-space:nowrap}
+summary{list-style:none;min-height:44px;padding-block:10px}
+summary::-webkit-details-marker{display:none}
+summary svg{margin-left:auto}details[open]>summary .chev{transform:rotate(180deg)}
+.ask{color:var(--muted);font-size:14px}.ask summary{display:flex;align-items:center;gap:8px}.ask summary span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ask[open] summary span{white-space:normal}
+.stats{font-variant-numeric:tabular-nums;border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+.metrics{overflow:auto;max-width:100%}
+th,td{padding:13px 0 13px 8px;text-align:right;white-space:nowrap}
+th{color:var(--muted);font-size:13px;font-weight:500}
+th:first-child,td:first-child{text-align:left;white-space:normal;padding-left:0}
+td{border-top:1px solid var(--rule)}
+#proof{display:none;position:absolute;right:0;top:0;z-index:4;background:var(--rail);padding:10px 22px 24px;overflow:auto;overscroll-behavior:contain}
+#proof .head{position:sticky;top:-10px;background:inherit;min-height:56px;z-index:1}
+#proof p{font-size:15px}#proof h2{font-size:21px;margin-top:22px}
+#proof mark{background:var(--mark);color:inherit}
+#proof .stat{font-size:26px;line-height:1.4;font-weight:600;margin:8px 0}
+#proof.shown{display:block;width:min(100%,520px);top:auto;bottom:0;max-height:94%;border-radius:24px 24px 0 0;background:var(--bg);right:max(0px,50% - 260px)}
+#scrim{position:absolute;inset:0;background:#10101636;z-index:3}
+#proof.inline{display:block;position:static;max-height:45cqh;border-radius:16px;margin-top:8px}
+.options{align-items:stretch;flex-direction:column;gap:2px}
+#menu{padding:16px;border:none;border-radius:22px;max-height:85%;width:min(380px,calc(100% - 30px));color:var(--text);background:var(--bg);box-shadow:0 10px 45px #0002}
+#menu::backdrop{background:#1616182b}
+#menu p{font-size:15px}#menu b{padding-left:9px}
+.story{margin-bottom:14px}.story summary{padding-right:24px;position:relative}.story summary:after{position:absolute;content:"〉";font-size:13px;color:var(--muted);top:14px;right:0}.story[open] summary:after{transform:rotate(90deg)}.story strong{font-size:17px;display:block;line-height:1.55}
+.story p{font-size:15px;color:var(--muted);margin:4px 0 7px}
+.story .meta{display:block}.story[open]{padding-bottom:14px}
+.group{font-size:14px;font-weight:500;color:var(--link);margin:24px 0 8px}
+#msg{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 15px;border-radius:16px;max-width:90%;width:max-content;font-size:14px;z-index:5}
+[hidden]{display:none!important}
+@container (min-width:700px){#nav{display:none}.home h1{font-size:30px}.home #body{justify-content:flex-end!important}.home #scroll{flex:1;display:flex;align-items:flex-end;overflow:hidden}.home #body{height:auto!important}.home #dock{margin-bottom:max(24px,calc(50cqh - 94px));padding:24px 0 0}
+#main.report p{font-size:17px}h2{font-size:24px}
+}
+@container (min-width:900px){#shell:not(.fold){--s:248px}#shell:not(.fold) #rail{display:flex;flex-direction:column}#shell:not(.fold) .hamburger{display:none}}
+@container (min-width:900px) and (max-width:1151px){#shell:has(.home,.report){--s:0px!important}#shell:has(.home,.report) #rail{display:none!important}#shell:has(.home,.report) .hamburger{display:flex!important}}
+@container (min-width:1152px){
+#shell:not(.fold) .home .resume{display:none}
+}
+@container (min-width:640px){
+#main.report header{width:var(--b);padding:0;margin-left:var(--start)}
+
+#main.report{--b:clamp(600px,100cqw - 728px,664px);--start:max(20px,calc((100cqw - var(--b))/2 - var(--s)))}
+#main.report #body,#main.report #dock{width:var(--b);margin-left:var(--start);margin-right:0}
+}
+@container (min-width:1328px){
+#proof.docked{display:block;width:min(400px,calc((100cqw - 664px)/2 - 24px));min-width:340px;max-width:400px;height:100%}
+}
+@container (max-width:699px){#editor:not(.compact){padding:2px 6px 6px}header{padding:0 8px}#main.home #body{transform:translateY(-3cqh)}.stats{font-size:13px}th,td{padding-left:5px}}
+@container (max-height:510px){.home #scroll{visibility:hidden}.home #dock{margin-bottom:0}#nav{display:none}#main.home #dock{padding-bottom:10px}}
+@media(max-width:660px){#controls{gap:6px;padding-inline:8px}#controls b,#controls small{display:none}#controls select,#controls button{font-size:13px;padding:0 6px}#scene{margin-left:0}#theme{margin-left:auto}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(forced-colors:active){button,textarea{border:1px solid ButtonText}button:focus-visible,textarea:focus-visible{outline:2px solid Highlight}}
+</style>
+<body>
+<!-- Lucide icons
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+-->
+
+<div id="controls"><b>ForesightNine</b><small>离线设计稿 · 虚构数据</small>
+<select id="scene" aria-label="演示场景"><option value="home">研究首页</option><option value="report" selected>阅读报告</option><option value="check">计算与原文</option><option value="inbox">更新</option><option value="peers">同业横评</option></select>
+<select id="size" aria-label="演示视口"><option value="">窗口</option><option value="phone">手机</option><option value="short">键盘可见区</option><option value="tablet">平板</option></select>
+<button id="theme" aria-pressed="false">深色</button><button id="help">说明</button></div>
+<div id="wrap"><div id="app">
+<div id="shell"><aside id="rail"></aside><main id="main">
+<header></header><div id="scroll"><div id="body"></div></div>
+<div id="dock"><div id="editor"><div id="tokens"></div><textarea id="q" rows="1" aria-label="研究问题"></textarea>
+<div class="bar"><button class="ic" id="add" aria-label="添加资料"></button><button id="mode" aria-label="研究方式"></button><button class="ic auto" disabled id="send" aria-label="发送演示"></button></div></div></div>
+<nav id="nav"></nav></main>
+<div id="scrim" hidden></div><section id="proof" tabindex="-1" aria-label="计算与原文"></section>
+</div><dialog id="menu"></dialog><div id="msg" hidden role="status"></div></div></div>
+<script>
+const paths={"MessageCircle":"<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"></path>","Bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"></path><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"></path>","ChartColumn":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"></path><path d=\"M18 17V9\"></path><path d=\"M13 17V5\"></path><path d=\"M8 17v-3\"></path>","Info":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M12 16v-4\"></path><path d=\"M12 8h.01\"></path>","PanelLeft":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"></rect><path d=\"M9 3v18\"></path>","ArrowUp":"<path d=\"m5 12 7-7 7 7\"></path><path d=\"M12 19V5\"></path>","ArrowLeft":"<path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path>","ArrowRight":"<path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path>","ArrowUpRight":"<path d=\"M7 7h10v10\"></path><path d=\"M7 17 17 7\"></path>","CornerDownLeft":"<polyline points=\"9 10 4 15 9 20\"></polyline><path d=\"M20 4v7a4 4 0 0 1-4 4H4\"></path>","SquarePen":"<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"></path><path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"></path>","Menu":"<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"></line><line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"></line><line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"></line>","ChevronDown":"<path d=\"m6 9 6 6 6-6\"></path>","ChevronRight":"<path d=\"m9 18 6-6-6-6\"></path>","X":"<path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path>","Ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\"></circle><circle cx=\"19\" cy=\"12\" r=\"1\"></circle><circle cx=\"5\" cy=\"12\" r=\"1\"></circle>","FileText":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"></path><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"></path><path d=\"M10 9H8\"></path><path d=\"M16 13H8\"></path><path d=\"M16 17H8\"></path>","ListFilter":"<path d=\"M3 6h18\"></path><path d=\"M7 12h10\"></path><path d=\"M10 18h4\"></path>","BookOpen":"<path d=\"M12 7v14\"></path><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"></path>","Plus":"<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>"};
+const $=s=>document.querySelector(s);
+const icon=k=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[k]+'</svg>';
+const mark='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="#211c14">  <rect width="48" height="48" rx="13" fill="#ffb21a"/>  <path d="M8 12h17l-4 5H13.5v5h6v5h-6v9H8z"/>  <path fill-rule="evenodd" d="M40 21a9.5 9.5 0 1 0-11.5 9.3L24 36h6.6l7.1-8.8A10 10 0 0 0 40 21zm-5.2 0a4.3 4.3 0 1 1-8.6 0 4.3 4.3 0 1 1 8.6 0"/></svg>';
+const app=$('#app'),q=$('#q'),proof=$('#proof'),shell=$('#shell'),main=$('#main'),menu=$('#menu'),scene=$('#scene'),rail=$('#rail'),scrollbox=$('#scroll');
+let view='report',show=false,source=false,tipTimer,company=0,mode='标准研究',file=false,filter=false,from='home',lastControl;
+const drafts={home:'',report:''};
+function btn(a,t,i='',cls=''){return '<button data-do="'+a+'" class="'+cls+'">'+(i?icon(i):'')+t+'</button>'}
+const ic=(a,t,i,c='')=>'<button data-do="'+a+'" class="ic '+c+'" aria-label="'+t+'" title="'+t+'">'+icon(i)+'</button>';
+const nav=(a,t,i)=>'<button data-do="'+a+'" '+(view===a||view==='report'&&a==='home'?'aria-current="page"':'')+'>'+icon(i)+t+'</button>';
+function navigation(){
+const base=nav('home','研究','MessageCircle')+nav('inbox','更新','Bell');
+rail.innerHTML='<div class="logo">'+mark+'<strong>ForesightNine</strong>'+ic('fold','收起历史','PanelLeft','auto')+'</div>'+base+nav('peers','同业横评','ChartColumn')+'<small>最近研究</small>'+btn('report','Northwind 收入增长与利润率','','record')+'<div class="foot">'+btn('guide','设计说明','Info')+'</div>';
+$('#nav').innerHTML=base+nav('more','更多','Ellipsis');
+$('header').innerHTML=view==='report'?ic('back','返回','ArrowLeft')+'<b>Northwind · 示例报告</b>'+ic('more','更多操作','Ellipsis'):ic('rail','打开导航','Menu','hamburger')+(view==='home'?'':ic('home','研究首页','SquarePen','auto'));
+}
+function report(){return '<details class="ask"><summary><span>营业利润率有没有随收入一起提高？请同时列出不支持“增长强劲”的证据。</span>'+icon('ChevronDown')+'</summary><div class="row">'+btn('follow','放入追问框','CornerDownLeft','link')+'</div></details>'+
+'<h2>收入增长，营业利润率小幅下降</h2><p>2026 财年，营业利润率从 31.45% 降至 <b>31.07%</b>，下降 <span class="nowrap">0.38 个百分点</span>。营业利润增速低于收入增速。</p>'+
+'<div class="row">'+btn('proof','计算与原文 '+icon('ChevronRight'),'','link small-icon')+'<span class="meta">·　年报摘录</span></div><div id="slot"></div>'+
+'<div class="metrics"><table class="stats" aria-label="两期财务指标"><thead><tr><th>百万美元</th><th>FY2025</th><th>FY2026</th><th>同比变化</th></tr></thead><tbody><tr><td>总收入</td><td>41,270</td><td>48,612</td><td>+17.79%</td></tr><tr><td>营业利润</td><td>12,980</td><td>15,104</td><td>+16.36%</td></tr><tr><td>营业利润率</td><td>31.45%</td><td>31.07%</td><td>−0.38 个百分点</td></tr></tbody></table></div>'+
+'<h3>增长的质量仍有疑问</h3><p>收入增加并没有带来更高的利润率。仅看这两期数据，还不能判断成本增长是暂时的，还是会持续影响盈利。</p><p class="note">仍缺少分项成本和可比期间的投入数据。</p>'+
+'<details><summary class="quiet">研究记录与范围　⌄</summary><p class="meta">虚构公司 · 2 个财年 · 1 份年报摘录。此稿用手写样例演示结构，没有运行研究或核验真实数据。</p></details>'}
+function inbox(){
+ const event=(title,desc,date,check)=>'<details class="story"><summary><strong>'+title+'</strong><p>'+desc+'</p><span class="meta">'+date+'</span></summary><span class="note">'+check+'</span><div>'+btn('report','打开相关研究','ArrowUpRight','link')+'</div></details>';
+ return '<div class="row"><h1>更新</h1>'+btn('filter',filter?'全部更新':'仅看待复核','ListFilter','auto quiet')+'</div><p class="meta">模拟跟踪 · 1 家公司 · 监控正常</p><div class="group">高影响 · 2 条待复核</div>'+
+ event('Northwind 营业利润增速落后于收入','本期营业利润率下降 0.38 个百分点。','年度报告 · 12 月 8 日','需复核成本控制假设。展开不会确认判断。')+
+ event('Northwind 扩大数据中心投入','新增支出的回收期仍不明确。','公司公告 · 12 月 6 日','核对后续资本开支指引。')+
+ (filter?'':'<h3 class="quiet">已读</h3>'+event('Northwind 补充收入拆分口径','新增云业务与订阅收入的分类说明。','低影响 · 公司说明 · 12 月 3 日','已读，尚未确认判断。'))}
+function peers(){
+const cmp=[['Southwind','12,530','4.30%','20.62%','−0.21'],['Lakeside','18,603','9.42%','33.87%','+0.52']][company];
+return '<h1>同业横评</h1><p class="meta">虚构样例 · FY2026 · 百万美元</p><div class="metrics"><table class="stats"><thead><tr><th>指标</th><th>Northwind</th><th>'+btn('swap',cmp[0]+icon('ChevronDown'),'','small-icon link')+'</th></tr></thead><tbody>'+
+['总收入','收入同比','营业利润率','利润率变化<br>（百分点）'].map((t,i)=>'<tr><td>'+t+'</td><td>'+['48,612','17.79%','31.07%','−0.38'][i]+'</td><td>'+cmp[i+1]+'</td></tr>').join('')+'</tbody></table></div><details class="quiet"><summary>计算方法与数据口径　⌄</summary><p>营业利润率等于营业利润除以收入。变化列为当期利润率减去上期利润率，单位为百分点。</p></details>'+btn('report','查看 Northwind 示例报告','ArrowUpRight','link')}
+function go(v){
+if(menu.open)menu.close();
+$('#msg').hidden=true;
+if(show)closeProof(false);
+if(v==='report'&&view!=='report')from=view;
+view=v;scene.value=v;main.className=v;navigation();scrollbox.scrollTop=0;
+$('#nav').hidden=v==='report';
+$('#dock').hidden=!['home','report'].includes(v);
+$('#body').innerHTML=v==='report'?report():v==='inbox'?inbox():v==='peers'?peers():'<h1>今天想研究什么？</h1>'+btn('report','继续研究 · Northwind 利润率 '+icon('ArrowRight'),'','resume small-icon');
+$('#editor').className=v==='report'?'compact':'';
+q.value=drafts[v]||'';q.placeholder=v==='home'?'公司、行业或研究问题':'继续追问…';q.setAttribute('aria-label',v==='home'?'研究问题':'继续追问');$('#mode').hidden=v!=='home';refresh();
+}
+function refresh(){
+ if($('#dock').hidden)return;
+ drafts[view]=q.value;q.style.height='44px';q.style.height=Math.min(q.scrollHeight,Math.min(150,app.clientHeight*.28))+'px';
+ const ready=!!q.value.trim()||file&&view==='home';
+ main.classList.toggle('writing',view==='home'&&(ready||mode!=='标准研究'));
+ $('#send').disabled=!ready;$('#mode').innerHTML=mode+icon('ChevronDown');
+ $('#tokens').innerHTML=view==='home'?((file?btn('remove','示例年报 · 移除','X'):'')+(mode!=='标准研究'?'<div class="note">仅适用于单家美股财报，可能消耗更多额度。</div>':'')):'';
+}
+function renderProof(){
+ const inner=source?'<div class="head">'+btn('calc','计算','ArrowLeft','link')+ic('close','关闭核查','X','auto')+'</div><h2>2026 财年年报摘录</h2><small>Northwind · 虚构原文 · 1 / 1</small><p lang="en">For fiscal year 2026, Northwind reported <mark>revenue of USD 48,612 million and operating income of USD 15,104 million</mark>. For fiscal year 2025, revenue was USD 41,270 million and operating income was USD 12,980 million.</p><p class="meta">高亮表示引用位置。结论仍需结合上下文判断。</p>':
+ '<div class="head"><b>计算与原文</b>'+ic('close','关闭核查','X','auto')+'</div><h2>营业利润率</h2><small>2026 财年 · 百万美元</small><div class="stat">31.07%</div><p>15,104 ÷ 48,612 × 100%</p><p class="meta">2025 财年　12,980 ÷ 41,270 = 31.45%</p><p>同比下降 0.38 个百分点</p>'+btn('source','定位到原文','BookOpen','link')+'<p class="meta">Northwind · 2026 财年年报摘录<br>虚构示例，按未舍入结果计算。</p>';
+ proof.innerHTML=inner;proof.scrollTop=0;
+}
+function place(){
+ const w=app.clientWidth;const state=w>=1328?'docked':w>=952?'inline':'shown';
+ if(proof.className===state)return;
+ proof.className=state;
+ (state==='inline'?$('#slot'):shell).append(proof);
+ $('#scrim').hidden=state!=='shown';main.inert=rail.inert=state==='shown';
+ proof.setAttribute('role',state==='shown'?'dialog':'region');
+ proof.setAttribute('aria-modal',String(state==='shown'));
+ if(state==='inline'&&proof.getBoundingClientRect().top>scrollbox.getBoundingClientRect().bottom-130)scrollbox.scrollBy(0,160);
+}
+function openProof(){
+ show=true;source=false;scene.value='check';lastControl=$('[data-do=proof]');renderProof();place();proof.focus({preventScroll:true})
+}
+function closeProof(focus=true){
+ show=source=false;scene.value=view;proof.className='';shell.append(proof);$('#scrim').hidden=true;main.inert=rail.inert=false;
+ if(focus)lastControl?.focus({preventScroll:true});
+}
+function pop(title,items){
+ menu.innerHTML='<div class="head"><b>'+title+'</b>'+ic('exit','关闭','X','auto')+'</div><div class="options">'+items+'</div>';menu.showModal();
+}
+function info(){pop('交互设计演示','<p>所有内容均为虚构样例。顶部为演示工具，可切换页面、视口和颜色。没有网络请求或真实提交。</p><p>点击“计算与原文”，试着改变窗口宽度。宽屏并排，平板就地展开，手机使用底部阅读层。按 Esc 逐层返回。</p><p>首页可以打字、切换模式和添加虚构资料。发送仅打开同一份预制报告，草稿保留在本页内存。</p>'+btn('home','从首页开始','ArrowRight','link'))}
+function toast(t){clearTimeout(tipTimer);$('#msg').textContent=t;$('#msg').hidden=false;tipTimer=setTimeout(()=>$('#msg').hidden=true,2300)}
+function send(){if($('#send').disabled)return;if(view==='home')go('report');toast('离线演示 · 不提交问题，只展示固定样例')}
+$('#send').innerHTML=icon('ArrowUp');$('#add').innerHTML=icon('Plus');
+$('#send').onclick=send;$('#mode').onclick=()=>pop('研究方式',btn('standard','标准研究')+btn('deep','深度研究')+'<p class="meta">演示仅包含两种模式。真实产品保留多股研究与高级设置。</p>');
+$('#add').onclick=()=>view==='home'?pop('添加资料',btn('file','使用虚构年报','FileText')):pop('追问工具','<p>正式设计沿用添加资料和研究设置。本稿不上传文件。</p>');
+q.oninput=refresh;q.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&!e.repeat&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();send()}};
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-do]');if(!b)return;
+ const a=b.dataset.do;if(menu.open)menu.close();
+ if(['report','inbox','home','peers'].includes(a))return go(a);
+ if(a==='rail'&&app.clientWidth>=900&&!(['home','report'].includes(view)&&app.clientWidth<1152)){shell.classList.remove('fold');return}
+ if(a==='fold'){shell.classList.add('fold');return}
+ if(a==='more'||a==='rail')pop('工作区',(view==='report'&&app.clientWidth>=1152&&shell.classList.contains('fold')?btn('rail','展开历史栏','PanelLeft'):'')+btn('home','研究首页','MessageCircle')+btn('report','示例报告','BookOpen')+btn('inbox','更新','Bell')+btn('peers','同业横评','ChartColumn')+btn('guide','演示说明','Info'));
+ if(a==='back')go(from);
+ if(a==='guide')info();
+ if(a==='proof')show?closeProof():openProof();
+ if(a==='close')closeProof();
+ if(a==='source'||a==='calc'){source=a==='source';renderProof();proof.focus({preventScroll:true})}
+ if(a==='filter'){filter=!filter;go('inbox')}
+ if(a==='swap')pop('选择对照公司',btn('one','Southwind')+btn('two','Lakeside'));
+ if(a==='one'||a==='two'){company=Number(a==='two');go('peers')}
+ if(a==='follow'){q.value=$('.ask span').textContent;refresh();q.focus()}
+ if(['file','remove','deep','standard'].includes(a)){if(a==='file'||a==='remove')file=a==='file';else mode=a==='deep'?'深度研究':'标准研究';refresh();q.focus()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&show&&!menu.open){if(source){source=false;renderProof();proof.focus({preventScroll:true})}else closeProof()}});
+$('#scrim').onclick=closeProof;
+scene.onchange=()=>{const v=scene.value;if(v==='check'){go('report');openProof()}else go(v)};
+$('#size').onchange=e=>{app.className=(app.classList.contains('dark')?'dark ':'')+e.target.value};
+$('#theme').onclick=()=>$('#theme').setAttribute('aria-pressed',app.classList.toggle('dark'));
+$('#help').onclick=info;
+new ResizeObserver(()=>{refresh();if(show)place()}).observe(app);
+document.addEventListener('pointerdown',()=>document.body.classList.remove('keys'),true);
+document.addEventListener('keydown',e=>{if(e.key==='Tab')document.body.classList.add('keys')},true);
+go('report');
+</script></body></html>

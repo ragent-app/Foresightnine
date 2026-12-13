@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { MetricBar } from "../ui/MetricBar";
 import { localInputToIso } from "./research/options";
 import { formatDateTimeWithOffset } from "../lib/format";
@@ -328,10 +329,10 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                 />
                 </label>
                 )}
-                <button type="button" className="btn plain" onClick={() => {
+                <button type="button" className="btn plain remove-position" aria-label="移除" title={"移除 " + (row.symbol || "此行")} onClick={() => {
                   setRemoved(prev => [...prev, {row, index: idx}]);
                   setDrafts(prev => prev.filter(r => r.key !== row.key));
-                }}>移除</button>
+                }}><X size={17} aria-hidden="true" /></button>
                 {row.is_watchlist && row.weight_pct.trim() ? <small role="status">保存后将移除 {row.weight_pct}% 权重，切回已持有可恢复。</small> : null}
               </div>
             ))}
@@ -351,9 +352,10 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
               </label>
             ) : null}
             <div className="holding-actions">
+            <span className="meta">保存为新版本</span>
             <button type="button" className="btn" disabled={saveMutation.isPending} onClick={() => setEditing(false)}>取消</button>
-            <button type="submit" className="btn primary" disabled={unavailable || saveMutation.isPending || editVersion !== (portfolioQuery.data?.version ?? null)}>
-              {saveMutation.isPending ? "保存中…" : "保存组合版本"}
+            <button type="submit" className="btn primary" aria-label={saveMutation.isPending ? "保存中…" : "保存组合版本"} disabled={unavailable || saveMutation.isPending || editVersion !== (portfolioQuery.data?.version ?? null)}>
+              {saveMutation.isPending ? "保存中…" : "保存组合"}
             </button>
             </div>
           </fieldset>

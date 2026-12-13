@@ -323,6 +323,11 @@ function buildComponents(variant: MarkdownVariant): Components {
       const cls = cellClassName(isNumericCellText(text), style?.textAlign);
       return <td className={cls}>{children}</td>;
     },
+    code: ({ children, className }) => {
+      const value = extractNodeText(children);
+      const measure = variant === "report" && !className && /^[+−-]?[0-9][0-9,.]*[ ]?(?:%|pp|bps|个百分点|基点)$/i.test(value);
+      return <code className={measure ? "measurement" : className}>{children}</code>;
+    },
     pre: ({ children }) => <MarkdownCodeBlock showCopy={allowCopy}>{children}</MarkdownCodeBlock>,
   };
 }

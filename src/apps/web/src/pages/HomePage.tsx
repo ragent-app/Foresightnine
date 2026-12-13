@@ -129,7 +129,7 @@ export function HomePage() {
 
   return (
     <>
-      <Toolbar scrolled={false} showNew={hasDraft} onNew={requestNew} />
+      <Toolbar scrolled={false} showNew={false} />
       <NetworkBanner />
       <div className="scroll" data-page="HomePage">
         <div ref={homeRef} className={hasDraft ? "home writing" : "home"}>
@@ -159,7 +159,7 @@ export function HomePage() {
             onAddSources={() => setPanel({ kind: "add" })}
             onDropFiles={files => { if (files[0]) setPanel({ kind: "add", initial: { tab: "file", file: files[0] } }); }}
             label="研究问题"
-            placeholder={staged.length ? "写下问题，或直接概括资料" : "输入研究问题"}
+            placeholder={staged.length ? "写下问题，或直接概括资料" : "公司、行业或研究问题"}
             submitLabel="开始研究"
             busy={busy}
             disabled={busy}

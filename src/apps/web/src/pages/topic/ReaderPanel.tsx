@@ -31,12 +31,14 @@ export function ReaderPanel({
   sourceId,
   range,
   locBadge,
+  paired = false,
   onBack,
   onClose,
 }: {
   sourceId: string;
   range: Range | null;
   locBadge?: string | null;
+  paired?: boolean;
   onBack?: (() => void) | undefined;
   onClose: () => void;
 }) {
@@ -73,7 +75,7 @@ export function ReaderPanel({
   const initial = range ? cited.findIndex((span) => span[0] === range[0] && span[1] === range[1]) : -1;
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const inspector = useMedia(MEDIA.inspector);
+  const inspector = useMedia(MEDIA.reading) || paired;
   const [index, setIndex] = useState(initial);
   const current = index >= 0 ? cited[index] ?? null : null;
 
@@ -164,6 +166,9 @@ export function ReaderPanel({
     <Panel
       title={resolvedTitle}
       onClose={onClose}
+      reading="source"
+      paired={paired}
+      onEscape={onBack}
       expanded={expanded && inspector}
       bodyClassName="source-reader"
       tabs={<div className="reader-actions">

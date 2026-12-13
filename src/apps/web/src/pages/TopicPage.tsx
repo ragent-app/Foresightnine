@@ -288,6 +288,7 @@ export function TopicPage() {
       : null;
   const handleSelectSnapshot = useCallback(
     (snapshotId: string | null) => {
+      scrollRef.current?.scrollTo?.({ top: 0 });
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -318,6 +319,11 @@ export function TopicPage() {
   const scrolled = useScrolledPast(scrollRef);
 
   const [panel, setPanel] = useState<PanelState>(null);
+  const [pairRequested, setPairRequested] = useState(false);
+  const pairRoom = useMedia(MEDIA.pairable);
+  const reading = panel?.kind === "calculation" || panel?.kind === "reader";
+  const paired = reading && pairRequested && pairRoom;
+  useEffect(() => { if (!reading) setPairRequested(false); }, [reading]);
   const [text, setText] = useState("");
   const [instructionBusy, setInstructionBusy] = useState(false);
   const [instructionError, setInstructionError] = useState<string | null>(null);
@@ -443,9 +449,9 @@ export function TopicPage() {
   const sourcesQuery = useVersionSources(topicId, version?.version_id ?? null);
 
   useEffect(() => {
-    setPanelOpen((panel !== null && panel.kind !== "cite") || orgDrawerOpen);
+    setPanelOpen((panel !== null && panel.kind !== "cite" && !reading) || orgDrawerOpen);
     return () => setPanelOpen(false);
-  }, [panel, orgDrawerOpen, setPanelOpen]);
+  }, [panel, reading, orgDrawerOpen, setPanelOpen]);
 
   // Reset per-topic state when navigating between topics.
   useEffect(() => {
@@ -772,7 +778,17 @@ export function TopicPage() {
   }, [topicQuery.data, draft, saveVersion]);
 
   // Leaving with unsaved review changes asks first (spec §7); closing the tab uses the browser prompt.
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
+  // Consume in-app Back one level at a time without introducing phantom history entries.
+  const returning = useRef(false);
+  const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
+    returning.current = reading && historyAction === "POP";
+    return returning.current || (dirty && currentLocation.pathname !== nextLocation.pathname);
+  });
+  useEffect(() => {
+    if (blocker.state !== "blocked" || !returning.current) return;
+    blocker.reset();
+    setPanel(previous => previous?.kind === "reader" ? previous.back ?? null : null);
+  }, [blocker]);
   const [leaveError, setLeaveError] = useState<string | null>(null);
   useEffect(() => {
     if (!dirty) return undefined;
@@ -1806,7 +1822,7 @@ export function TopicPage() {
               />
             </div>
           </div>
-          {panel?.kind === "calculation" ? <CalculationPanel turnId={panel.turnId} calculationId={panel.calculationId} onClose={() => setPanel(null)} /> : null}
+          {panel?.kind === "calculation" ? <CalculationPanel paired={paired} togglePair={() => setPairRequested(value => !value)} turnId={panel.turnId} calculationId={panel.calculationId} onClose={() => setPanel(null)} /> : null}
           {panel?.kind === "record" ? (
             <RecordPanel
               tab={panel.tab}
@@ -1816,7 +1832,7 @@ export function TopicPage() {
               onClose={() => setPanel(null)}
             />
           ) : null}
-          {panel?.kind === "reader" ? <ReaderPanel key={`${panel.sourceId}:${panel.range?.join(":") ?? ""}`} sourceId={panel.sourceId} range={panel.range} locBadge={panel.locBadge ?? null} onBack={panel.back ? () => setPanel(panel.back ?? null) : undefined} onClose={() => setPanel(null)} /> : null}
+          {panel?.kind === "reader" ? <ReaderPanel paired={paired} key={`${panel.sourceId}:${panel.range?.join(":") ?? ""}`} sourceId={panel.sourceId} range={panel.range} locBadge={panel.locBadge ?? null} onBack={panel.back ? () => setPanel(panel.back ?? null) : undefined} onClose={() => setPanel(null)} /> : null}
           {panel?.kind === "cite" ? <CitationSheet n={panel.n} claimId={panel.claimId} citationIndex={panel.citationIndex} onClose={() => setPanel(null)} /> : null}
           {panel?.kind === "settings" ? (
             <ResearchSettingsPanel mode="topic" options={options} asOfIso={topic!.request.as_of ?? null} scope={topic!.request.scope ?? ""} sources={[...sources.values()]} onApply={setOptions} onClose={() => setPanel(null)} />
@@ -1849,7 +1865,7 @@ export function TopicPage() {
               ]}
             />
           ) : null}
-          {blocker.state === "blocked" ? (
+          {blocker.state === "blocked" && !returning.current ? (
             <ConfirmDialog
               title="离开前保存复核修改吗？"
               description="没有保存的修改离开后会丢失。"

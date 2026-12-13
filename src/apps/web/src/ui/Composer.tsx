@@ -2,7 +2,7 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, typ
 import { Menu } from "./Menu";
 import { Token } from "./controls";
 import { Icon } from "./icons";
-import { useMedia } from "./media";
+import { keyboardInset, useMedia } from "./media";
 
 export interface ComposerToken {
   attachment?: boolean;
@@ -84,7 +84,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       const visibleHeight = Math.min(window.innerHeight, viewport?.height ?? window.innerHeight);
       // Ignore address-bar movement. Keep the controls still between pointer
       // down (textarea loses focus) and click on an action in the composer.
-      open = (focused || open) && restingHeight - visibleHeight >= 120;
+      open = (focused || open) && restingHeight - visibleHeight >= keyboardInset;
       setKeyboardOpen(open);
     };
     input.addEventListener("focus", sync);

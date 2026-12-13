@@ -202,7 +202,7 @@ describe("ChartCard", () => {
     expect(screen.getByText("USD 130.5")).toBeTruthy();
 
     // CSV export
-    fireEvent.click(screen.getByRole("button", { name: "导出图表" }));
+    fireEvent.click(screen.getByRole("button", { name: "图表操作" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "导出 CSV" }));
     expect(createObjectUrl).toHaveBeenCalledTimes(1);
     const csvText = await new Promise<string>((resolve, reject) => {
@@ -214,7 +214,8 @@ describe("ChartCard", () => {
     expect(csvText).toContain("NWD,2026-08-01,130.5,USD 130.5,src_annual,30-75,否");
 
     // Zoom modal
-    fireEvent.click(screen.getByRole("button", { name: "放大查看" }));
+    fireEvent.click(screen.getByRole("button", { name: "图表操作" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "放大查看" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Northwind 日线收盘走势")).toBeTruthy();
     await waitFor(

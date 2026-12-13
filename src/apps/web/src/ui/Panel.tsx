@@ -1,12 +1,13 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { createContext, useContext, useLayoutEffect, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
 import { MEDIA, useMedia } from "./media";
 
 /**
  * Level-2 panel, spec §3.2.
- * - ≥952: inspector (role complementary) that pushes content; no scrim, no focus trap.
+ * - Research evidence uses the reserved reading gutter, or an inline slot on a tablet.
+ * - Other tools use the original push inspector from 952px.
  * - 900–951: floating glass dialog over content with a faint scrim.
  * - <900: bottom sheet; `detents` adds the 58% / 92% heights toggled by the grabber.
  *
@@ -24,6 +25,10 @@ export interface PanelProps {
   detents?: boolean;
   expanded?: boolean;
   bodyClassName?: string;
+  reading?: "calculation" | "source";
+  inlineId?: string;
+  onEscape?: (() => void) | undefined;
+  paired?: boolean;
 }
 
 function isEditable(target: EventTarget | null): boolean {
@@ -37,6 +42,7 @@ interface FocusSession {
   scroll: Element | null;
   turn: HTMLElement | null;
   top: number;
+  calculationScroll?: number;
 }
 const FocusContext = createContext<React.MutableRefObject<FocusSession | null> | null>(null);
 
@@ -81,7 +87,13 @@ export function Panel(props: PanelProps) {
     };
   }, [origin]);
   const inspector = useMedia(MEDIA.inspector);
-  return inspector && !props.expanded ? <InspectorPanel {...props} /> : <SheetPanel {...props} />;
+  const wideReading = useMedia(MEDIA.reading);
+  if (props.expanded || !inspector) return <SheetPanel {...props} />;
+  if (props.reading && !wideReading && !props.paired) {
+    const slot = props.inlineId && document.getElementById(props.inlineId);
+    return slot ? <InspectorPanel {...props} target={slot} /> : <SheetPanel {...props} />;
+  }
+  return <InspectorPanel {...props} />;
 }
 
 function PanelHeader({ title, onClose, titleId, closeRef, grabber }: {
@@ -98,26 +110,46 @@ function PanelHeader({ title, onClose, titleId, closeRef, grabber }: {
   );
 }
 
-function PanelInner({ children, footer, footerClassName, tabs, bodyClassName }: PanelProps) {
+function PanelInner({ children, footer, footerClassName, tabs, bodyClassName, reading }: PanelProps) {
+  const session = useContext(FocusContext);
+  const body = useRef<HTMLDivElement>(null);
+  // The source reader replaces the calculation. Restore the precise row on return.
+  useLayoutEffect(() => {
+    const element = body.current;
+    const origin = session?.current;
+    if (reading !== "calculation" || !element || !origin) return;
+    if (origin.calculationScroll !== undefined) element.scrollTop = origin.calculationScroll;
+  }, [reading, session]);
+  // A click can navigate away before the browser dispatches the final scroll event.
+  const rememberPosition = reading === "calculation" ? (event: SyntheticEvent<HTMLDivElement>) => {
+    if (session?.current) session.current.calculationScroll = event.currentTarget.scrollTop;
+  } : undefined;
   return (
     <>
       {tabs}
-      <div className={`body${bodyClassName ? ` ${bodyClassName}` : ""}`}>{children}</div>
+      <div ref={body} className={`body${bodyClassName ? ` ${bodyClassName}` : ""}`}
+        onScroll={rememberPosition} onClickCapture={rememberPosition}>{children}</div>
       {footer ? <div className={`foot${footerClassName ? ` ${footerClassName}` : ""}`}>{footer}</div> : null}
     </>
   );
 }
 
-function InspectorPanel(props: PanelProps) {
+function InspectorPanel(props: PanelProps & { target?: HTMLElement }) {
   const { title, onClose } = props;
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  onCloseRef.current = props.onEscape ?? onClose;
 
   useEffect(() => {
     closeRef.current?.focus({ preventScroll: true });
-  }, []);
+    const slot = props.target;
+    const scroll = slot?.closest(".scroll");
+    if (slot && scroll) {
+      const hidden = slot.getBoundingClientRect().top + 156 - scroll.getBoundingClientRect().bottom;
+      if (hidden > 0) scroll.scrollTop += hidden;
+    }
+  }, [props.target]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -131,11 +163,11 @@ function InspectorPanel(props: PanelProps) {
   }, []);
 
   return createPortal(
-    <aside className="panel" role="complementary" aria-labelledby={titleId} data-panel="inspector">
+    <aside className="panel" role="complementary" aria-labelledby={titleId} data-panel={props.target ? "inline" : "inspector"} data-reading={props.reading} data-paired={props.paired || undefined}>
       <PanelHeader title={title} onClose={onClose} titleId={titleId} closeRef={closeRef} />
       <PanelInner {...props} />
     </aside>,
-    document.body,
+    props.target ?? document.body,
   );
 }
 
@@ -153,6 +185,19 @@ function SheetPanel(props: PanelProps) {
         <Dialog.Content
           className={`panel${detentClass}`}
           aria-describedby={undefined}
+          onEscapeKeyDown={event => {
+            if (!props.reading && !props.onEscape) return;
+            event.preventDefault();
+            (props.onEscape ?? onClose)();
+          }}
+          onKeyDown={event => {
+            // A second Escape can reach the new calculation before Radix has
+            // registered its layer. Never consume a key already handled above.
+            if (!props.reading || event.defaultPrevented || event.key !== "Escape" ||
+              event.nativeEvent.isComposing || event.repeat || event.target !== closeRef.current) return;
+            event.preventDefault();
+            (props.onEscape ?? onClose)();
+          }}
           data-panel={narrow ? "sheet" : "overlay"}
           onOpenAutoFocus={(event) => {
             event.preventDefault();

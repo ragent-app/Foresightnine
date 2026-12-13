@@ -127,7 +127,7 @@ export function CausalGraphView({
               title={text || `跳转至结论 ${cid}`}
               onClick={() => onSelectClaim?.(cid)}
             >
-              <span>{text ? `结论：${text.slice(0, 26)}${text.length > 26 ? "…" : ""}` : `定位结论 #${idx + 1} (${cid})`}</span>
+              <span>{text ? `${text.slice(0, 26)}${text.length > 26 ? "…" : ""}` : `定位结论 #${idx + 1} (${cid})`}</span>
               <Icon name="chev" size={12} />
             </button>
           );
@@ -160,7 +160,7 @@ export function CausalGraphView({
         </select>
         <div className="path-heading">
           <span>{CAUSAL_CATEGORY_LABEL[focus.node.category]} · {CAUSAL_STATUS_LABEL[focus.node.status ?? "assumption"]}</span>
-          <strong>{focus.node.label}</strong>
+          {!matches.includes(focus) && <strong>{focus.node.label}</strong>}
           {focus.node.detail && <p>{focus.node.detail}</p>}
         </div>
         <div className="meta">{branches.length ? `相邻关系 · ${branches.length} 条` : "该节点没有相邻关系"}</div>
@@ -170,9 +170,11 @@ export function CausalGraphView({
           const unverified = edge.unverified_assumption || !edge.claim_ids?.length;
           return <section className="path-step" key={index} data-current={selectedEdge?.index === index}>
             <button type="button" aria-pressed={selectedEdge?.index === index}
+              aria-label={[CAUSAL_DIRECTION_LABEL[edge.direction ?? "uncertain"], unverified ? "未核实假设" : "已关联引证", from.node.label + " → " + to.node.label].join(" · ")}
               onClick={() => setSelected({ kind: "edge", index, anchor: focus.node.id })}>
               <span>{CAUSAL_DIRECTION_LABEL[edge.direction ?? "uncertain"]} · {unverified ? "未核实假设" : "已关联引证"}</span>
-              <strong>{from.node.label} → {to.node.label}</strong>
+              <strong>{from.node.id === to.node.id ? "回到 " + from.node.label
+                : from.node.id === focus.node.id ? "→ " + to.node.label : "← " + from.node.label}</strong>
             </button>
             <p>{edge.relation}</p>
             {renderClaimJumpButtons(edge.claim_ids ?? [])}
@@ -180,7 +182,7 @@ export function CausalGraphView({
               activateNode(neighbor.node.id);
               setQuery("");
               wrapper.current?.querySelector<HTMLElement>(".path-reader select")?.focus();
-            }}>查看{neighbor.node.label}的关系 <Icon name="chev" size={14} /></button>}
+            }} aria-label={"查看" + neighbor.node.label + "的关系"}>继续查看 <Icon name="chev" size={14} /></button>}
           </section>;
         })}
       </div>}

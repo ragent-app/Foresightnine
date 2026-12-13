@@ -25,6 +25,7 @@ async function check(browser, root, session, width, height) {
     viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
     locale: "zh-CN", timezoneId: "Asia/Shanghai", colorScheme: width === 900 ? "dark" : "light",
   });
+  page.setDefaultTimeout(8000);
   const errors = [];
   const launches = [];
   let comparisons = 0;
@@ -129,7 +130,9 @@ async function check(browser, root, session, width, height) {
     assert.ok(home.count <= 10);
     const gap = await page.evaluate(() => document.querySelector(".composer").getBoundingClientRect().top -
       document.querySelector(".prompts").getBoundingClientRect().bottom);
-    assert.ok(gap >= 16 && gap <= 24);
+    const welcomeGap = await page.evaluate(() => document.querySelector(".prompts").getBoundingClientRect().top -
+      document.querySelector(".home h1").getBoundingClientRect().bottom);
+    assert.ok(gap > 80 && Math.abs(welcomeGap) <= 12, "resume belongs with the heading");
     console.log("Prompt gap", gap);
   }
   await snap("home");
@@ -179,6 +182,7 @@ async function check(browser, root, session, width, height) {
   await question.dispatchEvent("keydown", {key:"Enter", isComposing:true});
   await question.dispatchEvent("keydown", {key:"Enter", repeat:true});
   assert.deepEqual(await layout(), initial, "a short draft should stay in place");
+  await page.locator(".home h1").waitFor({state:"hidden"});
   await question.press(mobile ? "Enter" : "Shift+Enter");
   await page.keyboard.insertText("利润");
   assert.equal(await question.inputValue(), "营收\n利润");
@@ -295,7 +299,8 @@ async function check(browser, root, session, width, height) {
   await page.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "新研究");
   await page.getByRole("link", {name:"研究",exact:true}).click();
   assert.equal(await question.inputValue(), value);
-  await button("新研究").click();
+  await button("研究方式").click();
+  await page.getByRole("menuitem", {name:"清空草稿"}).click();
   await button("清空草稿").click();
   await page.waitForFunction(() => document.activeElement.tagName === "TEXTAREA");
   assert.equal(await question.inputValue(), "");
@@ -338,10 +343,18 @@ async function check(browser, root, session, width, height) {
   await followUp.fill("");
   await proof.evaluate(n => n.scrollIntoView({block:"center"}));
   await page.waitForTimeout(250);
-  const anchor = (await proof.boundingBox()).y;
+  const original = await proof.boundingBox();
+  const anchor = original.y;
+  const measure = () => page.locator(".answer-lead").last().boundingBox();
+  const beforeOpen = await measure();
   await proof.click();
   await page.locator(".calc-input mark").first().waitFor();
   await snap("proof");
+  const afterOpen = await measure();
+  for (const axis of ["x","y","width"]) {
+    assert.ok(Math.abs(afterOpen[axis]-beforeOpen[axis]) <= 2, "report moved on " + axis);
+    assert.ok(Math.abs((await followUp.boundingBox())[axis]-dock[axis]) <= 2, "follow-up moved on " + axis);
+  }
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.activeElement.textContent.trim() === "查看计算与原文");
   await proof.click();
@@ -364,26 +377,46 @@ async function check(browser, root, session, width, height) {
     await page.locator('[data-panel=inspector]').waitFor();
   }
   await button("返回计算").click();
-  await button("定位到原文").first().click();
+  const lastSource = button("定位到原文").last();
+  // Measure at the click, after browser alignment and before React replaces the panel.
+  await lastSource.evaluate(node => node.addEventListener("click", () => {
+    window.sourcePositionAtClick = node.closest(".body").scrollTop;
+  }, {once:true}));
+  await lastSource.click();
+  const sourcePosition = await page.evaluate(() => window.sourcePositionAtClick);
+  assert.ok(sourcePosition > 0, "the last source should require scrolling");
   await page.locator(".reader-text mark.on").waitFor();
+  await page.keyboard.press("Escape");
+  await lastSource.waitFor();
+  const restored = await page.locator("[data-panel] .body").evaluate(node => node.scrollTop);
+  console.log("Calculation scroll", width, sourcePosition, restored);
+  assert.ok(Math.abs(restored - sourcePosition) <= 2, "return to the selected fact");
+  await page.waitForFunction(() => document.activeElement.closest("[data-panel]")?.querySelector("h2")?.textContent === "计算与原文");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.activeElement.textContent.trim() === "查看计算与原文");
   await page.waitForTimeout(300);
   const shift = Math.abs((await proof.boundingBox()).y - anchor);
   console.log("Anchor shift", width, shift);
-  assert.ok(shift <= 2);
+  assert.ok(shift <= 2 && Math.abs((await proof.boundingBox()).x - original.x) <= 2);
   if (width === 1440) {
     await proof.click();
-    for (const w of [1366,1280,1279,1213,1212,1211,1024,953,952,951,900,899,768]) {
+    for (const w of [1920,1680,1440,1392,1366,1328,1327,1280,1212,1211,1152,1151,1024,996,952,951,900,899,768]) {
       await page.setViewportSize({width:w,height:768});
       await page.waitForTimeout(300);
       const inspector = page.locator("[data-panel=inspector]");
-      assert.equal(await inspector.count(), w >= 952 ? 1 : 0);
-      if (w >= 952) {
+      assert.equal(await inspector.count(), w >= 1328 ? 1 : 0);
+      assert.equal(await page.locator("[data-panel=inline]").count(), w >= 952 && w < 1328 ? 1 : 0);
+      if (w === 1024) {
+        await button("并排查看").click();
+        await inspector.waitFor();
+        await button("原位查看").click();
+        await page.locator("[data-panel=inline]").waitFor();
+      }
+      if (w >= 1328) {
         const col = await page.locator(".col").first().boundingBox();
         const panel = await inspector.boundingBox();
         assert.ok(col.x + col.width <= panel.x && col.width >= 599, "reading room at " + w);
-        assert.equal(await page.locator(".side").isVisible(), w >= 1212);
+        assert.equal(await page.locator(".side").isVisible(), true);
       }
     }
     await page.keyboard.press("Escape");
@@ -392,13 +425,14 @@ async function check(browser, root, session, width, height) {
     assert.equal(await page.evaluate(() => localStorage.getItem("foresightnine.web.sidebar.v1")), null);
   }
   if (mobile) {
-    await button("导出图表").last().click();
+    await button("图表操作").last().click();
     const download = page.waitForEvent("download");
     await page.getByRole("menuitem", {name: "导出 SVG"}).click();
     const svg = await download;
     assert.match(svg.suggestedFilename(), /[.]svg$/);
     assert.match(fs.readFileSync(await svg.path(), "utf8"), /<svg.*<text/s);
-    await button("放大查看").last().click();
+    await button("图表操作").last().click();
+    await page.getByRole("menuitem", {name:"放大查看"}).click();
     const graph = page.locator(".chart-modal .cg-scroll");
     const path = page.locator(".chart-modal .path-reader");
     await path.waitFor();
@@ -424,6 +458,8 @@ async function check(browser, root, session, width, height) {
     await page.goto(root + "/compare");
     await button("开始同业对比").click();
     const choice = page.getByLabel("选择对照");
+    await choice.waitFor();
+    if (width === 390) assert.ok((await page.locator(".peer-pair dd").first().boundingBox()).y <= 320);
     await choice.selectOption("INTC");
     const row = page.locator(".peer-pair dl > div").filter({hasText:"TTM 营收同比"});
     assert.match(await row.innerText(), /0.00%/);
