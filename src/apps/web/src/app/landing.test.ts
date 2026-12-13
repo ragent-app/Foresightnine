@@ -15,8 +15,9 @@ function data(items: object[], subscriptions: object[] = []) {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("root landing", () => {
-  it("only enables alternative strategies explicitly", () => {
-    expect(landingStrategy("")).toBe("research");
+  it("uses context on root while preserving explicit destinations", () => {
+    expect(landingStrategy("")).toBe("contextual");
+    expect(landingStrategy("?landing=research")).toBe("research");
     expect(landingStrategy("?landing=updates")).toBe("updates");
     expect(landingStrategy("?landing=contextual")).toBe("contextual");
     expect(landingStrategy("?landing=other")).toBe("research");
@@ -38,6 +39,8 @@ describe("root landing", () => {
   it("routes only unread ranking changes or pending proposals to updates", async () => {
     data([{ review_state: "unread", snapshot_id: "s", scorecard_diff: { ranking_changed: true } }]);
     expect(await contextualSection("a")).toBe("updates");
+    data([{ review_state: "unread", impact_level: "medium", snapshot_id: "s", scorecard_diff: { ranking_changed: true } }]);
+    expect(await contextualSection("a")).toBe("research");
     data([{ review_state: "read", snapshot_id: "s", pending_proposal_count: 1 }]);
     expect(await contextualSection("a")).toBe("updates");
     data([{ review_state: "read", snapshot_id: "s", scorecard_diff: { ranking_changed: true }, pending_proposal_count: 0 }, { review_state: "unread", impact_level: "high" }]);

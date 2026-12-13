@@ -1,0 +1,319 @@
+{
+  "input_matched": true,
+  "documents_checked": 5,
+  "unchanged_other_facts": true,
+  "baseline": {
+    "rounds": [
+      {
+        "round": "t0",
+        "processed": 2,
+        "new_versions": 1,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 89,
+        "unmapped": 60,
+        "seconds_to_read": 4.831,
+        "new_price_alerts": 0,
+        "errors": 0
+      },
+      {
+        "round": "t1",
+        "processed": 2,
+        "new_versions": 2,
+        "new_topic_alerts": 1,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 84,
+        "unmapped": 73,
+        "seconds_to_read": 2.917,
+        "new_price_alerts": 0,
+        "errors": 0
+      },
+      {
+        "round": "t1_repeat",
+        "processed": 2,
+        "new_versions": 0,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 8,
+        "unmapped": 0,
+        "seconds_to_read": 2.775,
+        "new_price_alerts": 0,
+        "errors": 0
+      },
+      {
+        "round": "t2",
+        "processed": 2,
+        "new_versions": 2,
+        "new_topic_alerts": 1,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 99,
+        "unmapped": 86,
+        "seconds_to_read": 2.542,
+        "new_price_alerts": 0,
+        "errors": 0
+      },
+      {
+        "round": "t2_repeat",
+        "processed": 2,
+        "new_versions": 0,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 8,
+        "unmapped": 0,
+        "seconds_to_read": 2.296,
+        "new_price_alerts": 0,
+        "errors": 0
+      }
+    ],
+    "distinct_quotes": 6,
+    "checks": {
+      "version_chain": true,
+      "due_checks": true,
+      "four_primary_checks": true,
+      "source_checks": true,
+      "latest_filings": true,
+      "no_export": true,
+      "usd_actual": true,
+      "date_warning": true,
+      "no_false_leader": true,
+      "old_links_retained": true,
+      "price_alerts_match_only_verified_flips": true,
+      "expected_delivery": true,
+      "peer_facts_preserved": true,
+      "repeat_quiet": true,
+      "six_quotes": true,
+      "dividend_checks": true,
+      "alert_quote_warnings": true,
+      "mixed_session_paused": true,
+      "expected_scenarios": true,
+      "coverage_boundary": true,
+      "all_computations": true,
+      "round_end_comparisons": true,
+      "ko_gap_or_exact_amount": true
+    },
+    "mixed_versions": 2,
+    "unmapped_requests": {
+      "efts": 6,
+      "filing_xml": 174,
+      "companyconcept": 39
+    },
+    "scenarios": {
+      "KO": 0,
+      "PEP": 15
+    },
+    "math": {
+      "candidates_checked": 10,
+      "operating_fields_checked": 50,
+      "source_fields_checked": 45,
+      "scenario_fields_checked": 150,
+      "scenarios_generated": 15,
+      "scenarios_missing": 15,
+      "scenarios_checked": 15,
+      "scenarios_unverifiable": 0,
+      "quote_checks": 10,
+      "quote_missing": 0,
+      "quote_exact_matches": 6,
+      "quote_exact_differences": 4,
+      "quote_cent_matches": 10,
+      "quote_cent_differences": 0,
+      "rankings_checked": 5,
+      "decompositions_checked": 8,
+      "unavailable_fields": 10,
+      "rounds_checked": 5,
+      "round_candidates_checked": 10,
+      "round_candidate_gaps": 0,
+      "decomposition_sets_missing_or_invalid": 0,
+      "mismatches": 0,
+      "snapshots": 5
+    },
+    "complete_valuation": false,
+    "additional_source_statuses": {
+      "dividend": {
+        "missing": 5,
+        "ok": 5
+      },
+      "directory": {
+        "ok": 10
+      },
+      "filing": {
+        "ok": 10
+      },
+      "insider": {
+        "failed": 10
+      },
+      "ownership": {
+        "failed": 10
+      },
+      "scale": {
+        "failed": 6
+      }
+    },
+    "complete_comparisons": 0,
+    "pending_comparisons": 5,
+    "ranking_change_count": 0,
+    "filing_alerts": 2,
+    "verified_primary_checks": 20
+  },
+  "supplemented": {
+    "rounds": [
+      {
+        "round": "t0",
+        "processed": 2,
+        "new_versions": 1,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 89,
+        "unmapped": 60,
+        "seconds_to_read": 4.65,
+        "new_price_alerts": 0,
+        "errors": 0
+      },
+      {
+        "round": "t1",
+        "processed": 2,
+        "new_versions": 2,
+        "new_topic_alerts": 1,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 84,
+        "unmapped": 73,
+        "seconds_to_read": 3.025,
+        "new_price_alerts": 0,
+        "errors": 0
+      },
+      {
+        "round": "t1_repeat",
+        "processed": 2,
+        "new_versions": 0,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 8,
+        "unmapped": 0,
+        "seconds_to_read": 2.311,
+        "new_price_alerts": 0,
+        "errors": 0
+      },
+      {
+        "round": "t2",
+        "processed": 2,
+        "new_versions": 2,
+        "new_topic_alerts": 1,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 99,
+        "unmapped": 86,
+        "seconds_to_read": 2.599,
+        "new_price_alerts": 1,
+        "errors": 0
+      },
+      {
+        "round": "t2_repeat",
+        "processed": 2,
+        "new_versions": 0,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 8,
+        "unmapped": 0,
+        "seconds_to_read": 2.373,
+        "new_price_alerts": 0,
+        "errors": 0
+      }
+    ],
+    "distinct_quotes": 6,
+    "checks": {
+      "version_chain": true,
+      "due_checks": true,
+      "four_primary_checks": true,
+      "source_checks": true,
+      "latest_filings": true,
+      "no_export": true,
+      "usd_actual": true,
+      "date_warning": true,
+      "old_links_retained": true,
+      "price_alerts_match_only_verified_flips": true,
+      "expected_delivery": true,
+      "peer_facts_preserved": true,
+      "repeat_quiet": true,
+      "six_quotes": true,
+      "dividend_checks": true,
+      "alert_quote_warnings": true,
+      "mixed_session_paused": true,
+      "expected_scenarios": true,
+      "coverage_boundary": true,
+      "all_computations": true,
+      "round_end_comparisons": true,
+      "ko_gap_or_exact_amount": true
+    },
+    "mixed_versions": 2,
+    "unmapped_requests": {
+      "efts": 6,
+      "filing_xml": 174,
+      "companyconcept": 39
+    },
+    "scenarios": {
+      "KO": 15,
+      "PEP": 15
+    },
+    "math": {
+      "candidates_checked": 10,
+      "operating_fields_checked": 50,
+      "source_fields_checked": 50,
+      "scenario_fields_checked": 300,
+      "scenarios_generated": 30,
+      "scenarios_missing": 0,
+      "scenarios_checked": 30,
+      "scenarios_unverifiable": 0,
+      "quote_checks": 10,
+      "quote_missing": 0,
+      "quote_exact_matches": 6,
+      "quote_exact_differences": 4,
+      "quote_cent_matches": 10,
+      "quote_cent_differences": 0,
+      "rankings_checked": 5,
+      "decompositions_checked": 8,
+      "unavailable_fields": 0,
+      "rounds_checked": 5,
+      "round_candidates_checked": 10,
+      "round_candidate_gaps": 0,
+      "decomposition_sets_missing_or_invalid": 0,
+      "mismatches": 0,
+      "snapshots": 5
+    },
+    "complete_valuation": true,
+    "additional_source_statuses": {
+      "dividend": {
+        "ok": 10
+      },
+      "directory": {
+        "ok": 10
+      },
+      "filing": {
+        "ok": 10
+      },
+      "insider": {
+        "failed": 10
+      },
+      "ownership": {
+        "failed": 10
+      },
+      "scale": {
+        "failed": 6
+      }
+    },
+    "complete_comparisons": 3,
+    "pending_comparisons": 2,
+    "ranking_change_count": 1,
+    "filing_alerts": 2,
+    "verified_primary_checks": 20
+  },
+  "comparison_protocol_passed": true,
+  "full_monitoring_healthy": false
+}

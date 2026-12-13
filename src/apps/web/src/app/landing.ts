@@ -9,7 +9,7 @@ const sectionKey = (accountId: string) => `foresightnine.web.last-section.v1:${e
 
 export function landingStrategy(search: string): LandingStrategy {
   const value = new URLSearchParams(search).get("landing");
-  return value === "updates" || value === "contextual" ? value : "research";
+  return value === null || value === "contextual" ? "contextual" : value === "updates" ? "updates" : "research";
 }
 export function rememberSection(accountId: string, section: LandingSection): void {
   try { localStorage.setItem(sectionKey(accountId), section); } catch { /* optional preference */ }
@@ -51,9 +51,9 @@ export async function contextualSection(accountId: string, onIncomplete?: () => 
       apiRequest<ChangeInboxListResponse>("/v2/research/inbox"),
     ]);
     if (!topics.length && !subscriptions.some((subscription) => subscription.enabled)) return "research";
-    if (inbox.items.some((item) => item.review_state === "unread" && item.snapshot_id && item.scorecard_diff?.ranking_changed === true)) return "updates";
+    if (inbox.items.some((item) => item.review_state === "unread" && item.snapshot_id && item.impact_level !== "medium" && item.impact_level !== "low" && item.scorecard_diff?.ranking_changed === true)) return "updates";
     // Reading a card does not resolve its separately tracked proposals.
-    if (inbox.items.some((item) => (item.pending_proposal_count ?? 0) > 0)) return "updates";
+    if ((inbox.pending_decision_count ?? 0) > 0 || inbox.items.some((item) => (item.pending_proposal_count ?? 0) > 0)) return "updates";
     if (inbox.items.some((item) => item.snapshot_id && item.pending_proposal_count == null)) onIncomplete?.();
     return fallback;
   } catch { onIncomplete?.(); return fallback; }

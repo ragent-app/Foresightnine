@@ -1,6 +1,8 @@
 // Frozen, local-only stage 4 reading extraction. Requires a local Vite server.
 // No research, quote, model, export, or source requests are made. Raw snapshots
 // remain in memory; only consistently ordinal-masked visible page text is saved.
+// This historical reader requires the already-recorded price-real.json artifact;
+// new client-supplied price runs are simulations and are not interchangeable.
 const fs = require("node:fs"),
   path = require("node:path"),
   assert = require("node:assert/strict");

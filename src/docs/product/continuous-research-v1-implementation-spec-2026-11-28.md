@@ -1,5 +1,7 @@
 # 首版持续研究实施规格
 
+**本轮补充**　[持续研究改进方案](continuous-research-v1-improvement-proposal.md)细化同一阶段内的四批工程工作。[验收记录](financial-research-quality-evidence/continuous-improvement-acceptance.md)列出当前授权、决定、任务及送达边界。当前的手填报价仅用于试算，真实研究由服务端授权取证推进。
+
 **2026 年 12 月 12 日修订。** 首版仍覆盖阶段 B 的首次研究和阶段 C 的持续更新。首要目标是让用户能把一组公司交给系统持续跟踪，知道哪些前提变了、哪些数据没查到、何时需要自己决定。
 
 **[第 6 节四批升级](#6-首版升级顺序与验收)已完成本地实施与分项检查。** 原①至④用于核对样本，记录保留在第 5 节。根据[首版评估](continuous-research-v1-upgrade-review-2026-12-12.md)，新增多公司、多轮事件和用户决定三个验收维度。[工程验收记录](financial-research-quality-evidence/continuous-research-v1-upgrade-acceptance-2026-12-12.md)区分已检验的行为和仍缺的长期证据。
@@ -86,7 +88,7 @@
 
 ## 6. 首版升级顺序与验收
 
-四批均在阶段 B、C 内。第一、二批已有隔离回归证据，第三批已接通明确的美股价值与分红问题。第四批完成离线对照、代理阅读和默认页任务检查。下一步按时间顺序观察独立的授权披露与行情，核对提醒、成本和覆盖范围。扩大试用、真人操作及投资效果另行评估。画像、仓位和实绩服务按后端规划后续阶段交付，不将当前档位直接换算成调仓金额。
+四批均在阶段 B、C 内。第一、二批已有隔离回归证据，第三批已接通明确的美股价值与分红问题。第四批完成离线对照、代理阅读和默认页任务检查。[双公司时序验收](financial-research-quality-evidence/continuous-research-v1-sec-timeline-2026-12-12.md)已用真实资料切片核对两次季报送达、重复到期、报价与采集用量。[可靠性实施与验收](financial-research-quality-evidence/continuous-research-reliability-2026-12-12.md)补齐异日报价的比较边界、分主题送达、股息资料接入和故障补查。补充证据后双公司完整估值通过受控复算。短窗自然调度完成一次检查，未出现新的申报，实际事件时延、提醒质量与日常成本待验证。扩大试用、真人操作及投资效果另行评估。画像、仓位和实绩服务按后端规划后续阶段交付，不将当前档位直接换算成调仓金额。
 
 用[决策边界评估脚本](../../apps/api/scripts/eval_continuous_v1_decisions.py)和[修复前的隔离观察记录](financial-research-quality-evidence/continuous-research-v1-decision-audit-2026-12-12.json)定位反例。实现时把以下预期结果写成断言，保留修复前后的输入、版本和记录。脚本正常退出只说明完成观察。
 

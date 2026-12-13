@@ -22,6 +22,24 @@ def state(monkeypatch):
     yield client, headers, topic, snapshot, bundle, price
     api.reset_state()
 
+def test_stale_subscription_link_cannot_fetch_for_untracked_snapshot_without_metadata(state, monkeypatch):
+    _client, _headers, topic, snapshot, bundle, price = state
+    snapshot = snapshot.model_copy(update={'tracking_status': 'untracked'})
+    api.CONTINUOUS_RESEARCH_SNAPSHOTS.put(snapshot.snapshot_id, snapshot)
+    sub = FilingWatchSubscription(account_id=snapshot.account_id, topic_id=topic, topic_ids=[topic],
+                                  cik=bundle.cik, symbol=bundle.symbol)
+    api.WATCH_SUBSCRIPTIONS.put(sub.subscription_id, sub)
+    assert not api._radar_external_fetch_authorized(sub)
+    calls = []
+    def fetch(*args, **kwargs):
+        calls.append(kwargs['cache_only'])
+        return bundle, price
+    monkeypatch.setattr(api, '_fetch_continuous_candidate_inputs', fetch)
+    counts = api._refresh_core_research(snapshot.account_id, [sub], {})
+    assert calls == []
+    assert counts == {}
+    assert api.CONTINUOUS_RESEARCH_EVENTS.get(api._topic_check_key(snapshot.account_id, topic)) is None
+
 def test_stopped_topic_is_not_refreshed_after_simulation(state, monkeypatch):
     client, headers, topic, snapshot, bundle, price = state
     simulated, _ = apply_continuous_update(snapshot, as_of='2026-07-02T00:00:00+00:00', trigger_kind='price_control_sim', updated_prices={'JPM': price.model_copy(update={'price_usd': '90', 'is_simulated': True})})
@@ -156,6 +174,24 @@ def test_price_inbox_uses_quote_date_instead_of_old_filing_date(state):
     assert item.disclosed_at == '2026-07-31'
     assert item.report_date is None and item.accession is None
     assert item.source_channel == 'peer_relative'
+    assert '报价日期不同' not in item.summary
+
+
+def test_inbox_identifies_mixed_dates_and_no_relative_ranking(state):
+    _, _, topic, snapshot, bundle, price = state
+    known = bundle.model_copy(update={'dividends_per_share_annual_usd': '2'})
+    peer = bundle.model_copy(update={'symbol': 'BAC', 'cik': '0000070858', 'entity_id': 'cik:0000070858'})
+    price = price.model_copy(update={'status': 'current_close'})
+    parent = build_initial_continuous_snapshot(topic_id=topic, account_id=snapshot.account_id,
+        question='Compare', as_of=snapshot.as_of, candidates=[(known, price), (peer, price.model_copy(update={'symbol': 'BAC'}))])
+    updated, _ = apply_continuous_update(parent, as_of='2026-10-16', trigger_kind='filing_update',
+        updated_bundles={'JPM': known.model_copy(update={'accession': 'jpm-2', 'rotce_pct': '12'})},
+        updated_prices={'JPM': price.model_copy(update={'price_date': '2026-10-16'})})
+    item_id = api._emit_continuous_inbox_item(snapshot.account_id, topic, parent, updated)
+    item = api.CHANGE_INBOX_ITEMS.get(item_id)
+    assert item.snapshot_id == updated.snapshot_id
+    assert '披露更新，暂不能比较相对优劣' in item.headline
+    assert '报价日期不同' in item.summary
 
 def test_radar_rechecks_tracking_after_fetch(state, monkeypatch):
     client, headers, topic, snapshot, bundle, price = state

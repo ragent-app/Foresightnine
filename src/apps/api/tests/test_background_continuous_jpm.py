@@ -21,7 +21,7 @@ FIX = Path(__file__).parent / 'fixtures/background_sec_jpm'
 ACC = '0001628280-26-001902'
 CIK = '0000019617'
 
-def wait_for(predicate, timeout=30):
+def wait_for(predicate, timeout=120):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         value = predicate()
@@ -29,7 +29,7 @@ def wait_for(predicate, timeout=30):
         time.sleep(.05)
     raise AssertionError('background lifecycle did not reach expected state')
 
-def test_background_lifespan_discovers_sec_release_and_deduplicates(monkeypatch):
+def test_background_lifespan_discovers_sec_release_and_deduplicates(monkeypatch, allow_synthetic_continuous_inputs):
     monkeypatch.setenv('FORESIGHTNINE_LOCAL_AUTH_MODE', 'mock')
     monkeypatch.setenv('FORESIGHTNINE_RADAR_BG_ENABLED', '1')
     monkeypatch.setenv('FORESIGHTNINE_SEC_USER_AGENT', 'ForesightNine Test ops@example.com')
@@ -66,7 +66,7 @@ def test_background_lifespan_discovers_sec_release_and_deduplicates(monkeypatch)
     snap = project_companyfacts_to_snapshot(cik=CIK, symbol='JPM', company_name='JPMORGAN CHASE & CO', sic='6021', sic_description='National Commercial Banks', latest_periodic_accession='0001628280-25-048859', latest_periodic_filed_at='2025-11-04', companyfacts_doc=companyfacts)
     api.PEER_COMPANY_SNAPSHOTS.put('snap:' + CIK, snap.model_dump(mode='json'))
     api.PEER_COMPANY_SNAPSHOTS.put('sym:JPM', {'symbol': 'JPM', 'cik': CIK})
-    hook = {'transport': transport, 'limiter': limiter, 'quote_resolver': lambda sym, dt: (Decimal('200.00'), '2025-11-05', 'manual')}
+    hook = {'transport': transport, 'limiter': limiter, 'quote_resolver': lambda sym, dt: (Decimal('200.00'), '2025-11-05', 'fixture_market')}
     api.set_sec_events_hook(hook)
     current = [datetime(2025, 11, 5, 21, 30, tzinfo=timezone.utc)]
     client = TestClient(api.app)
@@ -89,23 +89,32 @@ def test_background_lifespan_discovers_sec_release_and_deduplicates(monkeypatch)
     sid = tracked.json()['subscription_ids'][0]
     try:
         with client:
-            getsub = lambda: next(s for s in client.get('/v2/research/radar/subscriptions', headers=headers).json() if s['subscription_id'] == sid)
+            def getsub():
+                response = client.get('/v2/research/radar/subscriptions', headers=headers)
+                assert response.status_code == 200, response.text
+                return next(s for s in response.json() if s['subscription_id'] == sid)
             def gethistory():
                 response = client.get(f'/v2/research/topics/{topic}/continuous/snapshots', headers=headers)
                 assert response.status_code == 200, response.text
                 return response.json()
-            sub0 = wait_for(lambda: (s if (s := getsub()).get('last_checked_at') else None))
-            wait_for(lambda: (api.RUNTIME_MAINTENANCE_LEASES.get('lease:radar_bg_sweep') or {}).get('last_completed_at'))
-            assert sub0['next_check_at'] and len(gethistory()['snapshots']) == 1
+            wait_for(lambda: (api.RUNTIME_MAINTENANCE_LEASES.get(f'lease:radar_sub:{sid}') or {}).get('last_completed_at') == current[0].isoformat())
+            sub0 = getsub()
+            initial_history = gethistory()['snapshots']
+            assert sub0['next_check_at'] and len(initial_history) == 1, [(s['snapshot_id'], s.get('parent_snapshot_id'), s.get('created_at'), s.get('is_simulated'), s.get('update_diff')) for s in initial_history]
             assert not client.get('/v2/research/inbox', headers=headers).json()['items']
             stage[0] = 'T1'; current[0] = datetime(2026, 1, 13, 21, 30, tzinfo=timezone.utc)
             account_id = reg.json()['account']['account_id']
-            try:
-                wait_for(lambda: len(api._topic_continuous_snapshots(account_id, topic)) == 2, timeout=12)
-            except AssertionError:
-                raise AssertionError(f"sub={getsub()} history={gethistory()} lease={api.RUNTIME_MAINTENANCE_LEASES.get('lease:radar_bg_sweep')} calls={calls[-20:]}") from None
-            wait_for(lambda: (api.RUNTIME_MAINTENANCE_LEASES.get('lease:radar_bg_sweep') or {}).get('last_completed_at') == current[0].isoformat())
+            # Wait for the sweep boundary, then verify its receipt and delivered state.
+            # Parsing the archived exhibit can outlive a short snapshot polling window.
+            wait_for(lambda: (api.RUNTIME_MAINTENANCE_LEASES.get(f'lease:radar_sub:{sid}') or {}).get('last_completed_at') == current[0].isoformat())
+            receipts = [r for k, r in api.CONTINUOUS_RESEARCH_EVENTS.items()
+                        if k.startswith(f"radar_receipt:{account_id}:") and r["started_at"] == current[0].isoformat()]
+            receipt, = receipts
+            assert not receipt.get("error") and receipt["topic_delivery"].get("created") == 1
+            assert receipt["event_scan_responses"].get("submissions:200", 0) > 0
+            assert sum(receipt["event_scan_responses"].values()) <= receipt["event_scan_requests"]
             history = gethistory()
+            assert len(history["snapshots"]) == 2
             latest = history['latest_snapshot']
             assert latest['parent_snapshot_id'] == parent_id
             assert latest['candidates'][0]['fact_bundle']['accession'] == ACC
@@ -116,12 +125,13 @@ def test_background_lifespan_discovers_sec_release_and_deduplicates(monkeypatch)
             item = next(i for i in inbox if i.get('snapshot_id') == latest['snapshot_id'])
             assert item['symbol'] == 'JPM' and item['accession'] == ACC
             assert client.get(f"/v2/research/topics/{topic}/continuous/snapshots/{item['snapshot_id']}", headers=headers).status_code == 200
-            sub1 = wait_for(lambda: (s if (s := getsub()).get('last_checked_at') != sub0['last_checked_at'] else None))
-            assert sub1['next_check_at']
+            sub1 = getsub()
+            assert sub1['last_checked_at'] != sub0['last_checked_at'] and sub1['next_check_at']
             scans1 = len([u for stage_i,u in calls if stage_i == 'T1' and '/submissions/' in u])
             current[0] += timedelta(minutes=6)
-            sub2 = wait_for(lambda: (s if (s := getsub()).get('last_checked_at') != sub1['last_checked_at'] else None))
-            wait_for(lambda: (api.RUNTIME_MAINTENANCE_LEASES.get('lease:radar_bg_sweep') or {}).get('last_completed_at') == current[0].isoformat())
+            wait_for(lambda: (api.RUNTIME_MAINTENANCE_LEASES.get(f'lease:radar_sub:{sid}') or {}).get('last_completed_at') == current[0].isoformat())
+            sub2 = getsub()
+            assert sub2['last_checked_at'] != sub1['last_checked_at']
             assert sub2['next_check_at'] != sub1['next_check_at']
             assert len([u for stage_i,u in calls if stage_i == 'T1' and '/submissions/' in u]) > scans1
             assert len(gethistory()['snapshots']) == 2

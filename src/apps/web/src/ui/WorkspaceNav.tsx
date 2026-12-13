@@ -28,7 +28,8 @@ export function MorePage() {
 
 export function WorkspaceNav({ mobile = false }: { mobile?: boolean }) {
   const health = useRadarHealth();
-  const count = health.data?.unread_inbox_count;
+  const pending = health.data?.pending_decision_count ?? 0;
+  const count = pending || health.data?.unread_inbox_count;
   const { pathname } = useLocation();
   const { requestNew } = useLayout();
   const current = mobile && tools.some(tool => tool.to === pathname) ? "/more" : pathname;
@@ -38,7 +39,7 @@ export function WorkspaceNav({ mobile = false }: { mobile?: boolean }) {
         <span className="nav-glyph"><Glyph size={21} strokeWidth={1.75} aria-hidden="true" /></span>
         {title}
         {to === "/inbox" && (health.isError || (current !== to && count)) ?
-          <span className="side-inbox-badge" aria-label={health.isError ? "监控状态未知" : count + " 条待复核"}>{health.isError ? "!" : count}</span> : null}
+          <span className="side-inbox-badge" data-alert={health.isError || pending > 0 || undefined} aria-label={health.isError ? "监控状态未知" : count + (pending ? " 项待决定" : " 条未读")}>{health.isError ? "!" : count}</span> : null}
       </Link>;
       return !mobile && to === "/research" ? <div className="research-nav" key={to}>
         {link}

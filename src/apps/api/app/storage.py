@@ -27,6 +27,8 @@ ValueDumper = Callable[[ValueT], Any]
 DOCUMENT_TABLE = "research_state_documents"
 _COLLECTION_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 _POSTGRES_UNIT_OF_WORK: ContextVar[tuple[str, Any, Any] | None] = ContextVar("foresightnine_postgres_uow", default=None)
+_MEMORY_JOURNAL: ContextVar[list[tuple[Any, str, bool, Any, int | None]] | None] = ContextVar("foresightnine_memory_journal", default=None)
+_MEMORY_TRANSACTION_LOCK = RLock()
 
 
 @contextmanager
@@ -264,6 +266,9 @@ class InMemoryDocumentRepository(MutableMapping[str, ValueT], Generic[ValueT]):
             current = self._versions.get(key)
             if expected_version is not None and current != expected_version:
                 raise StorageConflictError("Storage document version conflict.")
+            journal = _MEMORY_JOURNAL.get()
+            if journal is not None:
+                journal.append((self, key, key in self._values, self._values.get(key), current))
             version = (current or 0) + 1
             self._values[key] = value
             self._versions[key] = version
@@ -274,6 +279,9 @@ class InMemoryDocumentRepository(MutableMapping[str, ValueT], Generic[ValueT]):
 
     def delete(self, key: str) -> bool:
         existed = key in self._values
+        journal = _MEMORY_JOURNAL.get()
+        if journal is not None:
+            journal.append((self, key, existed, self._values.get(key), self._versions.get(key)))
         self._values.pop(key, None)
         self._versions.pop(key, None)
         return existed
@@ -293,7 +301,24 @@ class InMemoryDocumentRepository(MutableMapping[str, ValueT], Generic[ValueT]):
         with self._advisory_locks_guard:
             lock = self._advisory_locks.setdefault(key, RLock())
         with lock:
-            return operation()
+            if not key.startswith("continuous:") or _MEMORY_JOURNAL.get() is not None:
+                return operation()
+            with _MEMORY_TRANSACTION_LOCK:
+                journal: list[tuple[Any, str, bool, Any, int | None]] = []
+                token = _MEMORY_JOURNAL.set(journal)
+                try:
+                    return operation()
+                except BaseException:
+                    for repo, item_key, existed, value, version in reversed(journal):
+                        if existed:
+                            repo._values[item_key] = value
+                            repo._versions[item_key] = version
+                        else:
+                            repo._values.pop(item_key, None)
+                            repo._versions.pop(item_key, None)
+                    raise
+                finally:
+                    _MEMORY_JOURNAL.reset(token)
 
     def items_for_retention(self) -> ItemsView[str, ValueT]:
         """Enumerate all stored documents for retention, including expired values."""

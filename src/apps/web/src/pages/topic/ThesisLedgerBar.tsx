@@ -23,6 +23,7 @@ export function ThesisLedgerBar({
   hasLockedDossier: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [baseVersion, setBaseVersion] = useState<number | null>(null);
   const [draftEdits, setDraftEdits] = useState<ThesisClaim[] | null>(null);
   const ledger = useTopicThesisLedger(topicId);
   const subs = useRadarSubscriptions(Boolean(cik || symbol));
@@ -41,6 +42,7 @@ export function ThesisLedgerBar({
   const handleGenerateDraft = () => {
     mutations.generateLedgerDraft.mutate(topicId, {
       onSuccess: (d) => {
+        setBaseVersion(confirmed?.version ?? 0);
         setDraftEdits(d.claims);
         setExpanded(true);
         showToast(`已从锁定底稿提炼 ${d.claims.length} 条核心假设草案（0 Token）`);
@@ -52,10 +54,11 @@ export function ThesisLedgerBar({
   const handleConfirm = () => {
     if (activeClaims.length === 0) return;
     mutations.confirmLedger.mutate(
-      { topicId, claims: activeClaims, decision_summary: "用户确认核心假设台账" },
+      { topicId, claims: activeClaims, expected_version: baseVersion ?? draft?.parent_version ?? confirmed?.version ?? 0, decision_summary: "用户确认核心假设台账" },
       {
         onSuccess: (saved) => {
           setDraftEdits(null);
+          setBaseVersion(null);
           showToast(`已确认假设台账 v${saved.version}`);
         },
         onError: (err) => showToast(describeError(err), { tone: "error" }),
@@ -148,6 +151,7 @@ export function ThesisLedgerBar({
                 value={claim.statement}
                 onChange={(e) => {
                   const next = activeClaims.map((c, i) => (i === idx ? { ...c, statement: e.target.value } : c));
+                  setBaseVersion(prev => prev ?? draft?.parent_version ?? confirmed?.version ?? 0);
                   setDraftEdits(next);
                 }}
               />
@@ -157,11 +161,15 @@ export function ThesisLedgerBar({
               </div>
             </div>
           ))}
+          {baseVersion !== null && baseVersion !== (confirmed?.version ?? 0) ?
+            <div role="alert">判断已更新。请保留需要的文字后重新核对。
+              <button type="button" className="btn" onClick={() => { setDraftEdits(null); setBaseVersion(null); }}>放弃本次编辑并读取最新判断</button>
+            </div> : null}
           <div className="ledger-drawer-foot">
             <button
               type="button"
               className="inbox-btn primary"
-              disabled={mutations.confirmLedger.isPending}
+              disabled={mutations.confirmLedger.isPending || (baseVersion !== null && baseVersion !== (confirmed?.version ?? 0))}
               onClick={handleConfirm}
             >
               {mutations.confirmLedger.isPending

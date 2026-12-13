@@ -1,0 +1,242 @@
+{
+  "start": "2026-12-13T02:44:23.002195+00:00",
+  "end": "2026-12-13T02:51:14.741591+00:00",
+  "new_filings": {
+    "WMT": [],
+    "NKE": []
+  },
+  "initial": [
+    {
+      "versions": 1,
+      "goal": "dividend_safety",
+      "comparison": "not_applicable",
+      "sources": {
+        "WMT/disclosure": "ok",
+        "WMT/dividend": "ok",
+        "NKE/disclosure": "ok",
+        "NKE/dividend": "ok"
+      },
+      "reasons": {
+        "WMT": [
+          "holding",
+          "this_topic",
+          "other_topic"
+        ],
+        "NKE": [
+          "explicit",
+          "this_topic"
+        ]
+      }
+    },
+    {
+      "versions": 1,
+      "goal": "facts",
+      "comparison": "not_applicable",
+      "sources": {
+        "WMT/disclosure": "ok"
+      },
+      "reasons": {
+        "WMT": [
+          "holding",
+          "this_topic",
+          "other_topic"
+        ]
+      }
+    }
+  ],
+  "final": [
+    {
+      "versions": 1,
+      "goal": "dividend_safety",
+      "comparison": "not_applicable",
+      "sources": {
+        "WMT/disclosure": "ok",
+        "WMT/dividend": "ok",
+        "NKE/disclosure": "ok",
+        "NKE/dividend": "ok",
+        "NKE/directory": "ok",
+        "NKE/filing": "ok",
+        "NKE/insider": "ok",
+        "NKE/ownership": "ok",
+        "WMT/directory": "ok",
+        "WMT/filing": "ok",
+        "WMT/insider": "ok",
+        "WMT/ownership": "ok",
+        "WMT/scale": "ok"
+      },
+      "reasons": {
+        "WMT": [
+          "holding",
+          "this_topic",
+          "other_topic"
+        ],
+        "NKE": [
+          "explicit",
+          "this_topic"
+        ]
+      }
+    },
+    {
+      "versions": 1,
+      "goal": "facts",
+      "comparison": "not_applicable",
+      "sources": {
+        "WMT/disclosure": "ok",
+        "WMT/directory": "ok",
+        "WMT/filing": "ok",
+        "WMT/insider": "ok",
+        "WMT/ownership": "ok",
+        "WMT/scale": "ok"
+      },
+      "reasons": {
+        "WMT": [
+          "holding",
+          "this_topic",
+          "other_topic"
+        ]
+      }
+    }
+  ],
+  "checked": 4,
+  "rounds": [
+    2,
+    2
+  ],
+  "raw_cards": 0,
+  "topic_alerts": [],
+  "subscriptions": 2,
+  "receipts": [
+    {
+      "started_at": "2026-12-13T02:50:54.213255+00:00",
+      "finished_at": "2026-12-13T02:51:11.409230+00:00",
+      "raw_created": 0,
+      "raw_updated": 0,
+      "http_429_count": 0,
+      "pacing_wait_ms": 537,
+      "topic_delivery": {
+        "candidate_reuses": 1,
+        "candidate_fetches": 1
+      },
+      "http_429_wait_ms": 0,
+      "subscriptions_due": 1,
+      "event_scan_requests": 12,
+      "event_scan_responses": {
+        "efts:200": 1,
+        "submissions:200": 1,
+        "companyconcept:200": 8,
+        "companyconcept:404": 2
+      }
+    },
+    {
+      "started_at": "2026-12-13T02:50:54.117337+00:00",
+      "finished_at": "2026-12-13T02:51:03.221184+00:00",
+      "raw_created": 0,
+      "raw_updated": 0,
+      "http_429_count": 0,
+      "pacing_wait_ms": 0,
+      "topic_delivery": {
+        "candidate_fetches": 1
+      },
+      "http_429_wait_ms": 0,
+      "subscriptions_due": 1,
+      "event_scan_requests": 2,
+      "event_scan_responses": {
+        "efts:200": 1,
+        "submissions:200": 1
+      }
+    },
+    {
+      "started_at": "2026-12-13T02:44:53.348347+00:00",
+      "finished_at": "2026-12-13T02:45:25.460263+00:00",
+      "raw_created": 0,
+      "raw_updated": 0,
+      "http_429_count": 0,
+      "pacing_wait_ms": 6321,
+      "topic_delivery": {
+        "candidate_fetches": 1
+      },
+      "http_429_wait_ms": 0,
+      "subscriptions_due": 1,
+      "event_scan_requests": 52,
+      "event_scan_responses": {
+        "xml:200": 38,
+        "efts:200": 1,
+        "filing:200": 5,
+        "submissions:200": 1,
+        "filing_index:200": 7
+      }
+    },
+    {
+      "started_at": "2026-12-13T02:44:53.360471+00:00",
+      "finished_at": "2026-12-13T02:45:37.727554+00:00",
+      "raw_created": 0,
+      "raw_updated": 0,
+      "http_429_count": 0,
+      "pacing_wait_ms": 10313,
+      "topic_delivery": {
+        "candidate_reuses": 1,
+        "candidate_fetches": 1
+      },
+      "http_429_wait_ms": 0,
+      "subscriptions_due": 1,
+      "event_scan_requests": 71,
+      "event_scan_responses": {
+        "xml:200": 53,
+        "efts:200": 1,
+        "filing:200": 3,
+        "submissions:200": 1,
+        "filing_index:200": 3,
+        "companyconcept:200": 8,
+        "companyconcept:404": 2
+      }
+    }
+  ],
+  "requests": {
+    "sec": 161
+  },
+  "by_phase": {
+    "baseline/sec/200": 2,
+    "initial/sec/200": 8,
+    "scheduled/sec/200": 145,
+    "scheduled/sec/404": 4,
+    "final/sec/200": 2
+  },
+  "by_source": {
+    "baseline/submissions/200": 2,
+    "initial/other/200": 1,
+    "initial/submissions/200": 5,
+    "initial/companyfacts/200": 2,
+    "scheduled/submissions/200": 12,
+    "scheduled/companyfacts/200": 4,
+    "scheduled/efts/200": 4,
+    "scheduled/filing/200": 8,
+    "scheduled/filing_index/200": 10,
+    "scheduled/xml/200": 91,
+    "scheduled/companyconcept/200": 16,
+    "scheduled/companyconcept/404": 4,
+    "final/submissions/200": 2
+  },
+  "budget_denied": {},
+  "outside_provider_blocked": 0,
+  "model_calls": 0,
+  "billed_cost": null,
+  "context": {
+    "environment": "isolated_local_postgres",
+    "symbols": [
+      "WMT",
+      "NKE"
+    ],
+    "holding": "synthetic WMT",
+    "version": "window before expanded goal review and raw input write restriction",
+    "new_relevant_filings": 0,
+    "miss_rate": null,
+    "false_positive_share": null,
+    "delivery_latency": null,
+    "human_readers": 0,
+    "prices": 0,
+    "search_provider_calls": 0,
+    "interval_minutes": 5,
+    "scheduler_seconds": 30,
+    "cap_gets": 240
+  }
+}

@@ -20,7 +20,11 @@ process owner gate. Terminal transitions lock the operation row and append the
 event before committing. Rerunning the migration is safe; it does not alter
 existing rows.
 
-For the development Compose stack, PostgreSQL runs both files from its standard
+`003_radar_due.sql` indexes enabled subscription due times, continuous snapshots
+per account and topic, and real snapshots with pending proposals. It creates
+indexes only. Reapplying it leaves the research documents unchanged.
+
+For the development Compose stack, PostgreSQL runs all three files from its standard
 first-initialization directory. Existing named volumes must be migrated with a
 normal migration runner (or a one-time `psql` invocation) because Docker's
 first-initialization directory is only applied to an empty data directory.

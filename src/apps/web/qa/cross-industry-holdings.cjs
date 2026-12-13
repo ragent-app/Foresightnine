@@ -40,9 +40,9 @@ async function main() {
     const snapshotsPath = '/v2/research/topics/' + session.topic_id + '/continuous/snapshots';
     const original = await get(snapshotsPath);
     const real = original.latest_snapshot;
-    assert(real && !real.is_simulated && real.trigger_kind === 'price_update');
-    assert.equal(real.parent_snapshot_id, session.snapshot_id);
-    assert(original.snapshots.some(s => s.is_simulated && s.parent_snapshot_id === session.snapshot_id));
+    assert(real && !real.is_simulated && real.snapshot_id === session.snapshot_id);
+    const simulation = original.snapshots.find(s => s.is_simulated && s.parent_snapshot_id === session.snapshot_id);
+    assert(simulation, 'Expected an isolated price simulation');
     const initialPortfolio = await get('/v2/research/portfolio?mode=real');
     assert.equal(initialPortfolio?.positions?.length ?? 0, 0, 'Use a fresh, isolated portfolio');
     const snapshotsBefore = original.snapshots.map(s => s.snapshot_id).sort();
@@ -116,8 +116,8 @@ async function main() {
     await observe('held_unknown_weight');
     await savePosition(true);
     await observe('confirmed_reason');
-    // Reading the historical version cannot attach today's personal thesis to T0.
-    await select.selectOption(session.snapshot_id);
+    // A price simulation cannot attach today's personal thesis to the scenario.
+    await select.selectOption(simulation.snapshot_id);
     await page.getByTestId('pinned-snapshot-banner').waitFor();
     assert(!(await microsoft.innerText()).includes(reason));
     const after = await get('/v2/research/portfolio?mode=real');
@@ -125,9 +125,9 @@ async function main() {
     assert.equal(after.positions[0].weight_pct ?? null, null);
     assert.deepEqual(issues, []);
     fs.writeFileSync(path.join(out, 'web-holdings-receipt.json'), JSON.stringify({
-      observations, historicalThesisHidden: true, confirmedReasonUnchanged: true, issues
+      observations, simulationThesisHidden: true, confirmedReasonUnchanged: true, issues
     }, null, 2) + '\n', {mode: 0o600});
-    console.log('Three portfolio states passed on the same real snapshot; the earlier snapshot retained its historical view.');
+    console.log('Three portfolio states passed on the real baseline; the simulation did not expose the personal thesis.');
   } finally { await browser.close(); }
 }
 main().catch(e => { console.error(e.message); process.exitCode = 1; });

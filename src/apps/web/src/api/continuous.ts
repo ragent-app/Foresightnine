@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ResearchV2 } from "@foresightnine/contracts";
-import { apiRequest } from "./http";
+import { apiRequest, newIdempotencyKey } from "./http";
 import { queryKeys } from "./queries";
 
 export type RecommendationTier = "prefer" | "conditional" | "low_appeal" | "needs_verification";
 export type CheckStatus = "checked_changed" | "checked_unchanged" | "check_failed";
-export type ProposalStatus = "pending" | "accepted" | "rejected" | "kept_dissent";
+export type ProposalStatus = "pending" | "accepted" | "rejected" | "kept_dissent" | "superseded";
 
 export interface ContinuousMetricDatum {
   name: string;
@@ -49,7 +49,7 @@ export interface CompanyFactBundleRef {
   cet1_buffer_bps?: string | null;
   dividends_per_share_annual_usd?: string | null;
   nii_q_usd?: string | null;
-  valuation_model?: "bank_total_return_v1" | "corp_fcf_total_return_v1";
+  valuation_model?: "bank_total_return_v1" | "corp_fcf_total_return_v1" | "unknown";
   fcf_per_share_ttm_usd?: string | null;
   eps_ttm_usd?: string | null;
   revenue_yoy_pct?: string | null;
@@ -122,6 +122,11 @@ export interface CandidateAssessment {
   reference_price?: ReferencePriceAnchor | null;
   scenarios: HoldingPeriodScenario[];
   recommendation_tier: RecommendationTier;
+  verification_reasons?: string[];
+  verification_next_steps?: string[];
+  valuation_basis?: string | null;
+  assumption_provenance?: Record<string, string>;
+  counter_evidence?: string[];
   relative_to: string[];
   decisive_reasons: string[];
   strongest_counterpoint: string;
@@ -130,6 +135,8 @@ export interface CandidateAssessment {
 }
 
 export interface DualPriceDecomposition {
+  unresolved_reason?: string | null;
+  assumption_effect_pp?: string | null;
   symbol: string;
   old_price_usd?: string | null;
   new_price_usd?: string | null;
@@ -154,8 +161,23 @@ export interface MetricChangeEntry {
   impact_note: string;
 }
 
+export interface SignalAssessment {
+  status: "disabled" | "evaluated" | "unavailable";
+  security_id?: string;
+  reason?: string;
+  replay_id?: string;
+  validation_ref?: string;
+  b?: {status: "triggered" | "not_triggered" | "unavailable"};
+  company_review?: {status: "triggered" | "not_triggered" | "unavailable"};
+  portfolio_impact?: {route: "unknown" | "threshold_met" | "summary" | "no_candidate"; contribution?: number | null};
+}
+
 export interface SnapshotDiff {
+  signal_assessment?: SignalAssessment;
   parent_snapshot_id?: string | null;
+  comparison_baseline_id?: string | null;
+  comparison_scope_changed?: boolean;
+  comparison_became_available?: boolean;
   trigger_kind: string;
   conclusion_changed: boolean;
   ranking_changed: boolean;
@@ -169,6 +191,9 @@ export interface SnapshotDiff {
   metric_changes: MetricChangeEntry[];
   assumption_impacts: string[];
   dual_price_decompositions: DualPriceDecomposition[];
+  cumulative_decompositions?: Array<DualPriceDecomposition & { unresolved_reason?: string | null; assumption_effect_pp?: string | null }>;
+  primary_driver_symbol?: string | null;
+  primary_driver_reason?: string | null;
   explanation: string;
   check_status: CheckStatus;
   check_error?: string | null;
@@ -176,7 +201,12 @@ export interface SnapshotDiff {
 }
 
 export interface PendingJudgmentProposal {
+  snapshot_id?: string;
   proposal_id: string;
+  successor_snapshot_id?: string | null;
+  prior_decision_snapshot_id?: string | null;
+  prior_decision_proposal_id?: string | null;
+  prior_decision?: "accepted" | "rejected" | "kept_dissent" | null;
   target_claim_id: string;
   target_kind: "confirmed_thesis" | "holding_reason";
   symbol: string;
@@ -190,6 +220,10 @@ export interface PendingJudgmentProposal {
 }
 
 export interface ContinuousTask {
+  goals?: string[];
+  requested_metrics?: string[];
+  lookback_months?: number | null;
+  tracking_requested?: boolean;
   controls?: { selected_source_ids?: string[] | null };
   goal: "valuation" | "facts" | "dividend_safety";
   source_ids: string[];
@@ -203,7 +237,30 @@ export interface ContinuousTask {
   cache_only: boolean;
 }
 
+export interface PublishedComparison {
+  snapshot_id: string;
+  price_date: string;
+  symbols: string[];
+  ranking_groups: string[][];
+  split_basis: string;
+  dividend_basis: string;
+  currency: string;
+  horizon_months: number;
+}
+
+export interface GoalResult {
+  goal: ContinuousTask["goal"];
+  symbol: string;
+  findings: string[];
+  gaps: string[];
+  counter_evidence: string[];
+  source_ids: string[];
+  citations: { source_id: string; metric: string; value: string; period_end: string;
+    character_start: number; character_end: number }[];
+}
+
 export interface ContinuousResearchSnapshot {
+  goal_results?: GoalResult[];
   task?: ContinuousTask;
   schema_version: "v1";
   snapshot_id: string;
@@ -221,6 +278,9 @@ export interface ContinuousResearchSnapshot {
   ranking_order: string[];
   ranking_groups?: string[][];
   ranking_scope?: "complete" | "partial" | "unavailable";
+  comparison_status?: "complete" | "partial" | "pending" | "not_applicable" | "simulation";
+  comparison_issues?: string[];
+  last_valid_comparison?: PublishedComparison | null;
   flip_conditions: FlipCondition[];
   comparability_warnings: string[];
   update_diff?: SnapshotDiff | null;
@@ -232,17 +292,37 @@ export interface ContinuousResearchSnapshot {
   is_simulated: boolean;
 }
 
+export interface SourceCheck {
+  symbol: string;
+  kind: "price" | "disclosure" | "dividend" | "directory" | "filing" | "insider" | "ownership" | "scale";
+  provider: string;
+  status: "ok" | "stale" | "missing" | "failed" | "blocked" | "future" | "disabled" | "throttled";
+  checked_at: string;
+  last_successful_at?: string | null;
+  price_date?: string | null;
+  covered_through?: string | null;
+  next_retry_at?: string | null;
+  gap_since?: string | null;
+  gap_until?: string | null;
+}
+
+export interface TrackingCompany {
+  requested_at?: string | null;
+  requested_interval_minutes?: number | null;
+  requested_lookback_days?: number | null;
+  symbol: string;
+  status: "pending_identity" | "pending_authorization" | "active" | "partial" | "disabled";
+  source_checks?: SourceCheck[];
+  recovery_gap_since?: string | null;
+  unrecoverable_gap_until?: string | null;
+}
+
 export interface ContinuousTopicHistoryView {
+  holding_conditions?: { claim_id: string; trigger_id: string; symbol: string; status: "monitoring" | "limited"; reason?: string | null }[];
+  pending_proposals?: PendingJudgmentProposal[];
+  tracking_companies?: TrackingCompany[];
   tracking_reasons?: Record<string, Array<"holding" | "watchlist" | "explicit" | "this_topic" | "other_topic" | "disabled" | "unresolved">>;
-  source_checks?: Array<{
-    symbol: string;
-    kind: "price" | "disclosure";
-    provider: string;
-    status: "ok" | "stale" | "missing" | "failed" | "blocked" | "future";
-    checked_at: string;
-    last_successful_at?: string;
-    price_date?: string;
-  }>;
+  source_checks?: SourceCheck[];
   topic_id: string;
   tracking_status: "untracked" | "tracked";
   latest_snapshot_id?: string | null;
@@ -257,9 +337,11 @@ export interface ContinuousTrackingResponse {
   topic_id: string;
   tracking_status: "untracked" | "tracked";
   subscription_ids: string[];
+  companies?: TrackingCompany[];
 }
 
 export interface ContinuousLaunchRequest {
+  range_confirmed?: boolean;
   source_ids?: string[];
   scope?: string;
   controls?: Omit<ResearchV2.ResearchRunRequest, "parent_version_id">;
@@ -364,7 +446,7 @@ export function decideContinuousProposal(
   topicId: string,
   snapshotId: string,
   proposalId: string,
-  body: { decision: "accept" | "reject" | "keep_dissent"; decision_note?: string | null },
+  body: { request_id: string; decision: "accept" | "reject" | "keep_dissent" | "defer"; decision_note?: string | null },
 ): Promise<ContinuousResearchSnapshot> {
   return apiRequest<ContinuousResearchSnapshot>(
     `/v2/research/topics/${enc(topicId)}/continuous/snapshots/${enc(snapshotId)}/proposals/${enc(proposalId)}/decide`,
@@ -398,10 +480,11 @@ export function useContinuousProposalDecision(topicId: string) {
     mutationFn: (vars: {
       snapshotId: string;
       proposalId: string;
-      decision: "accept" | "reject" | "keep_dissent";
+      decision: "accept" | "reject" | "keep_dissent" | "defer";
       decision_note?: string | null;
-    }) => decideContinuousProposal(topicId, vars.snapshotId, vars.proposalId, { decision: vars.decision, ...(vars.decision_note ? { decision_note: vars.decision_note } : {}) }),
-    onSuccess: () => {
+    }) => decideContinuousProposal(topicId, vars.snapshotId, vars.proposalId, { request_id: newIdempotencyKey(), decision: vars.decision, ...(vars.decision_note ? { decision_note: vars.decision_note } : {}) }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["radar", "health"] });
       void qc.invalidateQueries({ queryKey: continuousQueryKey(topicId) });
       void qc.invalidateQueries({ queryKey: ["radar", "ledger", topicId] });
       void qc.invalidateQueries({ queryKey: ["radar", "inbox"] });

@@ -418,6 +418,12 @@ def _initialize_runtime_state(
     if focus is not None:
         payload['focus_citation'] = focus
         focus_ranges = [{'source_id': focus['source_id'], 'start': focus['character_start'], 'end': focus['character_end']}]
+    from .research_continuous_task import question_plan, evidence_for
+    plan = question_plan(question)
+    if len(plan["goals"]) > 1 or plan["requested_metrics"] or plan["tracking_requested"]:
+        payload["question_plan"] = {**plan,
+            "required_evidence": {goal: evidence_for(goal) for goal in plan["goals"]},
+            "purpose": "Provisional reading only. Respect the user’s corrections. Answer each requested goal or explain its evidence gap. No permissions or subscriptions are granted by this interpretation."}
     if prior is not None:
         payload['prior_research'], prior_state = _prior_research(
             prior,

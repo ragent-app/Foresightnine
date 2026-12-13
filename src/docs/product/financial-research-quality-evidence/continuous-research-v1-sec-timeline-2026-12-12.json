@@ -1,0 +1,269 @@
+{
+  "capture": {
+    "sec_requests": 34,
+    "sec_failed": 0,
+    "sec_bytes": 18567699,
+    "sec_ms": 10826,
+    "quote_requests": 2,
+    "quote_metadata_verified": true,
+    "quote_bytes": 3453,
+    "quote_ms": 329,
+    "quote_credits_estimated": 2,
+    "product_model_calls": 0,
+    "billed_cost": null
+  },
+  "before": {
+    "rounds": [
+      {
+        "round": "t0",
+        "processed": 2,
+        "new_versions": 1,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 115,
+        "unmapped": 86,
+        "seconds_to_read": 5.41
+      },
+      {
+        "round": "t1",
+        "processed": 2,
+        "new_versions": 2,
+        "new_topic_alerts": 1,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 97,
+        "unmapped": 86,
+        "seconds_to_read": 4.204
+      },
+      {
+        "round": "t1_repeat",
+        "processed": 2,
+        "new_versions": 0,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 94,
+        "unmapped": 86,
+        "seconds_to_read": 2.379
+      },
+      {
+        "round": "t2",
+        "processed": 2,
+        "new_versions": 2,
+        "new_topic_alerts": 1,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 99,
+        "unmapped": 86,
+        "seconds_to_read": 2.289
+      },
+      {
+        "round": "t2_repeat",
+        "processed": 2,
+        "new_versions": 0,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 94,
+        "unmapped": 86,
+        "seconds_to_read": 4.263
+      }
+    ],
+    "delivery": [
+      {
+        "symbol": "PEP",
+        "accession": "0000077476-25-000053",
+        "intermediate": false,
+        "mixed_quotes": false,
+        "date_warning_in_original_card": false
+      },
+      {
+        "symbol": "KO",
+        "accession": "0001628280-25-046054",
+        "intermediate": true,
+        "mixed_quotes": true,
+        "date_warning_in_original_card": false
+      }
+    ],
+    "distinct_quotes": 6,
+    "checks": {
+      "version_chain": true,
+      "due_checks": true,
+      "source_checks": true,
+      "latest_filings": true,
+      "no_export": true,
+      "usd_actual": true,
+      "date_warning": true,
+      "no_false_leader": true,
+      "old_links_retained": true,
+      "expected_delivery": true,
+      "peer_facts_preserved": true,
+      "repeat_quiet": true,
+      "six_quotes": true
+    },
+    "mixed_versions": 2,
+    "unmapped_requests": {
+      "efts": 10,
+      "filing_xml": 290,
+      "companyconcept": 130
+    },
+    "scenarios": {
+      "KO": 0,
+      "PEP": 0
+    },
+    "math": {
+      "candidates_checked": 10,
+      "operating_fields_checked": 50,
+      "source_fields_checked": 45,
+      "scenario_fields_checked": 0,
+      "scenarios_generated": 0,
+      "scenarios_missing": 30,
+      "scenarios_checked": 0,
+      "scenarios_unverifiable": 0,
+      "quote_checks": 10,
+      "quote_missing": 0,
+      "quote_exact_matches": 6,
+      "quote_exact_differences": 4,
+      "quote_cent_matches": 10,
+      "quote_cent_differences": 0,
+      "rankings_checked": 5,
+      "decompositions_checked": 8,
+      "unavailable_fields": 20,
+      "rounds_checked": 5,
+      "round_candidates_checked": 10,
+      "round_candidate_gaps": 0,
+      "decomposition_sets_missing_or_invalid": 0,
+      "mismatches": 10,
+      "snapshots": 5
+    },
+    "complete_valuation": false
+  },
+  "after": {
+    "rounds": [
+      {
+        "round": "t0",
+        "processed": 2,
+        "new_versions": 1,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 115,
+        "unmapped": 86,
+        "seconds_to_read": 4.841
+      },
+      {
+        "round": "t1",
+        "processed": 2,
+        "new_versions": 2,
+        "new_topic_alerts": 1,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 97,
+        "unmapped": 86,
+        "seconds_to_read": 2.809
+      },
+      {
+        "round": "t1_repeat",
+        "processed": 2,
+        "new_versions": 0,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 94,
+        "unmapped": 86,
+        "seconds_to_read": 2.314
+      },
+      {
+        "round": "t2",
+        "processed": 2,
+        "new_versions": 2,
+        "new_topic_alerts": 1,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 99,
+        "unmapped": 86,
+        "seconds_to_read": 2.57
+      },
+      {
+        "round": "t2_repeat",
+        "processed": 2,
+        "new_versions": 0,
+        "new_topic_alerts": 0,
+        "raw_cards_total": 0,
+        "degraded": 2,
+        "sec_lookups": 94,
+        "unmapped": 86,
+        "seconds_to_read": 2.306
+      }
+    ],
+    "delivery": [
+      {
+        "symbol": "PEP",
+        "accession": "0000077476-25-000053",
+        "intermediate": true,
+        "mixed_quotes": true,
+        "date_warning_in_original_card": false
+      },
+      {
+        "symbol": "KO",
+        "accession": "0001628280-25-046054",
+        "intermediate": false,
+        "mixed_quotes": false,
+        "date_warning_in_original_card": false
+      }
+    ],
+    "distinct_quotes": 6,
+    "checks": {
+      "version_chain": true,
+      "due_checks": true,
+      "source_checks": true,
+      "latest_filings": true,
+      "no_export": true,
+      "usd_actual": true,
+      "date_warning": true,
+      "no_false_leader": true,
+      "old_links_retained": true,
+      "expected_delivery": true,
+      "peer_facts_preserved": true,
+      "repeat_quiet": true,
+      "six_quotes": true
+    },
+    "mixed_versions": 2,
+    "unmapped_requests": {
+      "efts": 10,
+      "filing_xml": 290,
+      "companyconcept": 130
+    },
+    "scenarios": {
+      "KO": 0,
+      "PEP": 15
+    },
+    "math": {
+      "candidates_checked": 10,
+      "operating_fields_checked": 50,
+      "source_fields_checked": 45,
+      "scenario_fields_checked": 150,
+      "scenarios_generated": 15,
+      "scenarios_missing": 15,
+      "scenarios_checked": 15,
+      "scenarios_unverifiable": 0,
+      "quote_checks": 10,
+      "quote_missing": 0,
+      "quote_exact_matches": 6,
+      "quote_exact_differences": 4,
+      "quote_cent_matches": 10,
+      "quote_cent_differences": 0,
+      "rankings_checked": 5,
+      "decompositions_checked": 8,
+      "unavailable_fields": 10,
+      "rounds_checked": 5,
+      "round_candidates_checked": 10,
+      "round_candidate_gaps": 0,
+      "decomposition_sets_missing_or_invalid": 0,
+      "mismatches": 0,
+      "snapshots": 5
+    },
+    "complete_valuation": false
+  }
+}

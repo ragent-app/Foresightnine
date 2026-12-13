@@ -5,7 +5,7 @@ export function freshDraft() {
   return {
     question: "", topic: { asOf: "", scope: "" }, options: DEFAULT_OPTIONS,
     staged: [] as { source_id: string; title: string }[],
-    entry: "auto" as "auto" | "compare" | "question", symbols: null as string | null, months: null as string | null, autoTrack: false, prices: "",
+    entry: "auto" as "auto" | "compare" | "question", symbols: null as string | null, months: null as string | null, autoTrack: false, rangeConfirmed: false, prices: "",
   };
 }
 
@@ -22,7 +22,7 @@ export function readDraft(): HomeDraft {
     if (![draft.question, draft.prices, topic.asOf, topic.scope,
       ...Object.keys(EMPTY_BUDGET).map(key => options.budget[key as keyof typeof EMPTY_BUDGET])].every(x => typeof x === "string")
       || ![draft.symbols, draft.months].every(value => value === null || typeof value === "string")
-      || !["auto", "compare", "question"].includes(draft.entry) || typeof draft.autoTrack !== "boolean"
+      || !["auto", "compare", "question"].includes(draft.entry) || typeof draft.autoTrack !== "boolean" || typeof draft.rangeConfirmed !== "boolean"
       || !Array.isArray(draft.staged) || !draft.staged.every(s => typeof s.source_id === "string" && typeof s.title === "string")
       || !["on", "off"].includes(options.discover) || !["auto", "off"].includes(options.autoFetch)
       || !["standard", "deep_squad"].includes(options.depthTier)

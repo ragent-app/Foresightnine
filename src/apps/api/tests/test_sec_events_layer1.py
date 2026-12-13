@@ -29,7 +29,14 @@ from app.fin_data.adapters.sec_events import (
 from app.fin_data.adapters.sec_events.form4 import normalize_officer_tier, strip_xsl_prefix
 from app.fin_data.adapters.sec_events.form8k import classify_8k_items, slice_8k_items
 from app.fin_data.adapters.sec_events.form13dg import strip_13dg_xsl_prefix
-from app.fin_data.adapters.sec_events.pacing import RawSubmissionRow, sec_get_json
+from app.fin_data.adapters.sec_events.pacing import (
+    PacingTelemetry,
+    RawSubmissionRow,
+    sec_get_bytes,
+    sec_get_json,
+    sec_get_to_tempfile,
+    sec_request_kind,
+)
 from app.fin_data.policy import default_policy
 from app.research_signals import (
     EventRunMetrics,
@@ -193,6 +200,52 @@ def test_externalized_rules_schema_and_taxonomy_hash_decoupling() -> None:
 
 
 # --------------------------------------------------------------------------- 2. Pacing limiter, 429 Retry-After, Redis/PG & submissions pagination
+def test_sec_request_kind_keeps_only_known_endpoint_classes() -> None:
+    archive = "https://www.sec.gov/Archives/edgar/data/123/456/"
+    cases = {
+        "https://data.sec.gov/submissions/CIK0000000123.json": "submissions",
+        "https://data.sec.gov/submissions/CIK0000000123-submissions-002.json": "submissions",
+        "https://data.sec.gov/api/xbrl/companyconcept/CIK0000000123/us-gaap/Assets.json": "companyconcept",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0000000123.json": "companyfacts",
+        "https://efts.sec.gov/LATEST/search-index?ciks=123&forms=SC13D": "efts",
+        archive + "index.json": "filing_index",
+        archive + "456-index.htm": "filing_index",
+        archive + "xslF345X05/ownership.XML?token=private": "xml",
+        archive + "report.htm?redirect=hidden.xml": "filing",
+        "https://www.sec.gov/unknown?access_token=private": "other",
+        "https://example.invalid/submissions/CIK0000000123.json": "other",
+    }
+    assert {url: sec_request_kind(url) for url in cases} == cases
+
+
+@pytest.mark.parametrize("fetch", [sec_get_bytes, sec_get_to_tempfile])
+@pytest.mark.parametrize("stream", [False, True])
+def test_pacing_response_counts_per_http_attempt_without_private_data(fetch, stream) -> None:
+    clock = FakeClock()
+    telemetry = PacingTelemetry()
+    concept = "https://data.sec.gov/api/xbrl/companyconcept/CIK0000000123/us-gaap/"
+    replies = iter([Reply(429, headers={"Retry-After": "1"}), Reply(), Reply(404), Reply(404)])
+
+    def send(*args):
+        reply = next(replies)
+        if stream:
+            args[-1].write(reply.body)
+        return reply
+
+    options = dict(user_agent=UA, limiter=SecPacingLimiter(clock=clock, sleep_fn=clock.sleep),
+                   clock=clock, sleep_fn=clock.sleep, telemetry=telemetry)
+    options["stream_transport" if stream else "transport"] = send
+    body, _, _ = fetch(concept + "Assets.json?token=private", **options)
+    if fetch is sec_get_to_tempfile:
+        body.unlink()
+    for tag in ("Revenues", "SalesRevenueNet"):
+        with pytest.raises(SecPacingError, match="404"):
+            fetch(concept + tag + ".json", **options)
+    assert telemetry.requests_sent == 4 and telemetry.http_429_count == 1
+    assert telemetry.response_counts == {"companyconcept:429": 1, "companyconcept:200": 1, "companyconcept:404": 2}
+    assert PacingTelemetry().response_counts == {}
+
+
 def test_pacing_limiter_waits_cleanly_at_4_5_rps_and_supports_cancel_and_deadline() -> None:
     clock = FakeClock(start=100.0)
     limiter = SecPacingLimiter(rate_per_sec=4.5, burst=4.5, clock=clock, sleep_fn=clock.sleep)

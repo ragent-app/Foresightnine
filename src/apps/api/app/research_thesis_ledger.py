@@ -70,6 +70,7 @@ class ThesisClaim(_FrozenLedgerModel):
 
     claim_id: str = Field(default_factory=lambda: _new_id("clm"), min_length=1, max_length=120)
     pillar: ThesisPillar
+    kind: Literal["confirmed_thesis", "holding_reason"] = "confirmed_thesis"
     symbol: str | None = None
     statement: str = Field(min_length=1, max_length=2000)
     stance: ThesisStance = "neutral"
@@ -137,6 +138,7 @@ class ThesisLedgerHistoryView(_FrozenLedgerModel):
     pending_draft: ThesisLedger | None = None
     versions: list[ThesisLedger] = Field(default_factory=list)
     latest_diff: ThesisLedgerDiff | None = None
+    pending_proposals: list[dict[str, Any]] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- Helpers
@@ -653,12 +655,17 @@ def continuous_claim_inputs(ledger: ThesisLedger | None) -> list[dict[str, objec
     if ledger is None:
         return []
     return [
-        {"claim_id": claim.claim_id, "statement": claim.statement,
+        {"claim_id": claim.claim_id, "statement": claim.statement, "kind": claim.kind,
          "symbol": claim.symbol or ledger.symbol or "", "ledger_version": ledger.version,
          "metric_keys": [t.metric_key for t in claim.watch_triggers if t.metric_key],
+         "change_metrics": [t.metric_key for t in claim.watch_triggers
+                            if t.kind == "disclosure_rule" and t.metric_key],
          "price_conditions": [(t.operator, t.threshold_decimal) for t in claim.watch_triggers
                               if t.metric_key in {"price", "price_usd", "reference_price", "reference_price_usd"}
                               and t.operator and t.threshold_decimal is not None],
+         "metric_conditions": {t.metric_key: [(x.operator, x.threshold_decimal) for x in claim.watch_triggers
+                               if x.metric_key == t.metric_key and x.operator and x.threshold_decimal is not None]
+                               for t in claim.watch_triggers if t.metric_key},
          "evidence_refs": claim.evidence_refs}
         for claim in ledger.claims if claim.status not in ("superseded", "invalidated")
     ]

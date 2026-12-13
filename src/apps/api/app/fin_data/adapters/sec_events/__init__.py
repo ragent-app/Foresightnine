@@ -66,7 +66,13 @@ from .rules import (
     normalize_event_subtype,
     resolve_affected_pillars,
 )
-from .scale_anchor import MaterialityCheck, build_scale_anchor, evaluate_materiality_against_anchor, evaluate_share_pct_against_anchor
+from .scale_anchor import (
+    MaterialityCheck,
+    build_scale_anchor,
+    evaluate_materiality_against_anchor,
+    evaluate_share_pct_against_anchor,
+    required_scale_metrics,
+)
 
 EventCategory = Literal["material_8k", "insider_trade", "ownership_13dg", "foreign_6k"]
 ALL_EVENT_CATEGORIES: tuple[EventCategory, ...] = (
@@ -281,8 +287,8 @@ def rescreen_from_l1_cache(
     lookback = lookback_days if lookback_days is not None else rules.limits.default_lookback_days
     target_start = as_of - timedelta(days=lookback)
     context_start = target_start - timedelta(days=rules.limits.recent_context_days)
-    baseline_start = as_of - timedelta(days=rules.limits.baseline_lookback_days)
-    active_cats = set(categories) if categories else set(ALL_EVENT_CATEGORIES)
+    baseline_start = min(target_start, as_of - timedelta(days=rules.limits.baseline_lookback_days))
+    active_cats = set(ALL_EVENT_CATEGORIES if categories is None else categories)
 
     filtered_rows = [r for r in rows if r.filed_at <= as_of]
     timing_ctx, precedent = _build_timing_and_precedent(
@@ -470,6 +476,9 @@ def scan_sec_material_events(
     symbol: str | None = None,
     entity_id: str | None = None,
     include_scale_anchor: bool = True,
+    anchor_on_demand: bool = False,
+    retry_accessions: Sequence[str] = (),
+    telemetry: PacingTelemetry | None = None,
     submissions_override: RawSubmissionsResult | None = None,
     facts_override: Mapping[str, Any] | None = None,
 ) -> tuple[SecEventScanResult, dict[str, str]]:
@@ -486,7 +495,8 @@ def scan_sec_material_events(
     active_rules = rules or load_sec_events_rules(rules_path)
     active_policy = policy or load_policy()
     active_limiter = limiter or SecPacingLimiter()
-    telemetry = PacingTelemetry()
+    telemetry = telemetry or PacingTelemetry()
+    retries = set(retry_accessions)
 
     effective_as_of = as_of or now_fn().date()
     lookback = lookback_days if lookback_days is not None else active_rules.limits.default_lookback_days
@@ -495,10 +505,10 @@ def scan_sec_material_events(
 
     target_start = effective_as_of - timedelta(days=lookback)
     context_start = target_start - timedelta(days=active_rules.limits.recent_context_days)
-    baseline_start = effective_as_of - timedelta(days=active_rules.limits.baseline_lookback_days)
+    baseline_start = min(target_start, effective_as_of - timedelta(days=active_rules.limits.baseline_lookback_days))
     fetch_since = min(context_start, baseline_start)
 
-    active_cats = set(categories) if categories else set(ALL_EVENT_CATEGORIES)
+    active_cats = set(ALL_EVENT_CATEGORIES if categories is None else categories)
     unknown_cats = active_cats - set(ALL_EVENT_CATEGORIES)
     if unknown_cats:
         raise ValueError(f"Unsupported event categories: {', '.join(sorted(unknown_cats))}")
@@ -574,6 +584,7 @@ def scan_sec_material_events(
                 cancel_event=cancel_event,
                 deadline=deadline,
                 telemetry=telemetry,
+                gaps=open_gaps,
             )
             if extra_13dg:
                 sub_rows.extend(extra_13dg)
@@ -583,6 +594,8 @@ def scan_sec_material_events(
                 )
         except SecPacingError as err:
             open_gaps.append(f"efts_13dg_backfill_stopped:{err.reason}")
+        except (TypeError, ValueError, ArithmeticError) as err:
+            open_gaps.append(f"efts_13dg_backfill_stopped:{type(err).__name__}")
 
     timing_ctx, precedent = _build_timing_and_precedent(
         sub_rows,
@@ -611,7 +624,7 @@ def scan_sec_material_events(
             if row.filed_at < baseline_start:
                 continue
             if row.filed_at < context_start:
-                if hist_f4_count >= _MAX_BASELINE_FORM4_FETCHES:
+                if hist_f4_count >= _MAX_BASELINE_FORM4_FETCHES and row.accession not in retries:
                     hist_f4_truncated = True
                     continue
                 hist_f4_count += 1
@@ -620,7 +633,7 @@ def scan_sec_material_events(
             if row.filed_at < baseline_start:
                 continue
             if row.filed_at < context_start:
-                if hist_13dg_count >= _MAX_BASELINE_13DG_FETCHES:
+                if hist_13dg_count >= _MAX_BASELINE_13DG_FETCHES and row.accession not in retries:
                     continue
                 hist_13dg_count += 1
             to_inspect.append((row, cat))
@@ -639,6 +652,7 @@ def scan_sec_material_events(
     new_to_cache: dict[str, L1RawRecord] = {}
     failed_accessions: list[FailedAccession] = []
     aborted_reason: str | None = None
+    throttled: set[EventCategory] = set()
 
     # 4. Fetch & parse cache misses outside DB transaction
     for row, cat in to_inspect:
@@ -658,8 +672,9 @@ def scan_sec_material_events(
             parsed_records[row.accession] = cached_rec
             continue
 
-        if aborted_reason is not None:
-            open_gaps.append(f"unfetched_after_{aborted_reason}:{row.accession}:{row.form}")
+        if aborted_reason is not None or cat in throttled:
+            reason = aborted_reason or "provider_rate_limited"
+            open_gaps.append(f"unfetched_after_{reason}:{row.accession}:{row.form}")
             continue
 
         l1_misses += 1
@@ -763,6 +778,8 @@ def scan_sec_material_events(
             )
             if err.reason in ("cancelled", "deadline_exceeded"):
                 aborted_reason = err.reason
+            if err.reason == "provider_rate_limited":
+                throttled.add(cat)
             continue
         except Exception as err:
             failed_accessions.append(
@@ -783,25 +800,7 @@ def scan_sec_material_events(
     if new_to_cache:
         _batch_put_l1(l1_cache, new_to_cache)
 
-    # 6. Build compliant SEC-native ScaleAnchor (strictly filed_at <= effective_as_of, owner_scoped=False)
-    scale_anchor: ScaleAnchor | None = None
-    if include_scale_anchor and aborted_reason is None:
-        scale_anchor = build_scale_anchor(
-            target_cik,
-            as_of_filed_date=effective_as_of,
-            is_fpi=is_fpi,
-            user_agent=user_agent,
-            limiter=active_limiter,
-            policy=active_policy,
-            transport=transport,
-            stream_transport=stream_transport,
-            cancel_event=cancel_event,
-            deadline=deadline,
-            telemetry=telemetry,
-            facts_override=facts_override,
-        )
-
-    # 7. Apply externalized rules deterministically over unfiltered parsed records
+    # 6. Apply externalized rules deterministically over unfiltered parsed records
     inspected_rows = [row for row, _cat in to_inspect if row.accession in parsed_records]
     rescreened, kept_source_texts = rescreen_from_l1_cache(
         cik=target_cik,
@@ -815,13 +814,42 @@ def scan_sec_material_events(
         is_fpi=is_fpi,
         symbol=resolved_symbol,
         company_name=resolved_name,
-        scale_anchor=scale_anchor,
         max_target_candidates=max_target_candidates,
         max_recent_context_candidates=max_recent_context_candidates,
     )
 
+    # 7. Skip optional probes when no event needs a denominator. A due retry
+    # can still request the anchor after the original event was processed.
+    scale_anchor: ScaleAnchor | None = None
+    if include_scale_anchor and aborted_reason is None and (
+        not anchor_on_demand or required_scale_metrics(rescreened.target_candidates)
+    ):
+        try:
+            scale_anchor = build_scale_anchor(
+                target_cik,
+                as_of_filed_date=effective_as_of,
+                is_fpi=is_fpi,
+                user_agent=user_agent,
+                limiter=active_limiter,
+                policy=active_policy,
+                transport=transport,
+                stream_transport=stream_transport,
+                cancel_event=cancel_event,
+                deadline=deadline,
+                telemetry=telemetry,
+                facts_override=facts_override,
+            )
+        except (SecPacingError, TypeError, ValueError, ArithmeticError) as err:
+            # Missing scale cannot invalidate an independently read filing or its directory.
+            reason = getattr(err, "reason", type(err).__name__)
+            scale_anchor = ScaleAnchor(cik=target_cik, as_of_filed_date=effective_as_of,
+                                       scale_anchor_gaps=[f"xbrl_fetch_failed:{reason}"])
+
     # Ensure failed_accessions are NEVER in processed_accessions
     processed = dict(rescreened.processed_accessions)
+    for row in inspected_rows:
+        if row.accession in retries and row.filed_at < target_start:
+            processed.setdefault(row.accession, "context_only")
     for failed in failed_accessions:
         processed.pop(failed.accession, None)
 
@@ -867,6 +895,7 @@ def scan_sec_material_events(
             "timing_context": timing_ctx,
             "historical_precedent": {**precedent, **{k: v for k, v in rescreened.historical_precedent.items() if k not in precedent}},
             "periodic_filings": periodic_filings,
+            "scale_anchor": scale_anchor,
             "failed_accessions": failed_accessions,
             "processed_accessions": processed,
             "open_gaps": combined_gaps,

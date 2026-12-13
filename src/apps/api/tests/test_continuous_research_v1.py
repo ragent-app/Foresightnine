@@ -131,7 +131,7 @@ def _price_anchor_from_quotes(
 
 
 @pytest.fixture
-def env(monkeypatch: pytest.MonkeyPatch) -> Any:
+def env(monkeypatch: pytest.MonkeyPatch, allow_synthetic_continuous_inputs) -> Any:
     monkeypatch.setenv("FORESIGHTNINE_LOCAL_AUTH_MODE", "mock")
     api.reset_state()
     client = TestClient(api.app)
@@ -274,13 +274,13 @@ def test_t0_jpm_vs_bac_comparison_exact_decimal_math_and_flip_conditions(env: di
 
 def test_missing_price_downgrades_to_needs_verification(env: dict[str, Any]) -> None:
     snap = _create_t0(env, omit_bac_price=True)
-    assert snap["ranking_order"] == ["JPM"]
-    assert snap["ranking_scope"] == "partial"
+    assert snap["ranking_order"] == [] and snap["comparison_status"] == "pending"
+    assert snap["ranking_scope"] == "unavailable"
     by_sym = {c["symbol"]: c for c in snap["candidates"]}
     assert by_sym["BAC"]["recommendation_tier"] == "needs_verification"
     assert by_sym["BAC"]["missing_inputs"] == ["reference_price_usd"]
     assert by_sym["JPM"]["recommendation_tier"] == "needs_verification"
-    assert any("full-group ranking is pending" in w for w in snap["comparability_warnings"])
+    assert any("仅 JPM" in w and "全组排序仍需补齐 BAC" in w for w in snap["comparability_warnings"])
 
 
 @pytest.mark.parametrize("pending_release", [False, True])
@@ -303,11 +303,12 @@ def test_unverified_bank_inputs_cannot_publish_relative_ranking(env: dict[str, A
     )
     assert result.status_code == 200, result.text
     snap = result.json()["snapshot"]
-    assert snap["ranking_order"] == ["BAC"]
-    assert snap["ranking_scope"] == "partial"
+    assert snap["ranking_order"] == [] and snap["comparison_status"] == "pending"
+    assert snap["ranking_scope"] == "unavailable"
     assert all(c["recommendation_tier"] == "needs_verification" for c in snap["candidates"])
     assert gap in next(c for c in snap["candidates"] if c["symbol"] == "JPM")["missing_inputs"]
-    assert "partial" in snap["update_diff"]["explanation"]
+    assert "暂不能" in snap["update_diff"]["explanation"]
+    assert snap["last_valid_comparison"]["snapshot_id"] == t0["snapshot_id"]
 
 
 def test_t1_staggered_update_reuses_bac_dual_price_and_dedup(env: dict[str, Any]) -> None:
@@ -410,13 +411,14 @@ def test_confirmed_ledger_proposal_and_accept_updates_thesis_version(env: dict[s
         f"/v2/research/topics/{env['topic_id']}/thesis-ledger/confirm",
         headers=env["headers"],
         json={
+            "expected_version": 0, "request_id": "initial-confirm",
             "claims": [
                 {
                     "claim_id": "clm_jpm_rotce",
                     "pillar": "margin",
                     "statement": "JPM sustains 20.00% ROTCE on diversified NII and markets fees.",
                     "stance": "bull",
-                    "watch_triggers": [{"kind": "metric_rule", "description": "ROTCE", "metric_key": "rotce_pct"}],
+                    "watch_triggers": [{"kind": "metric_rule", "description": "ROTCE", "metric_key": "rotce_pct", "operator": "<", "threshold_decimal": "19"}],
                     "invalidation_condition": "ROTCE drops >= 100 bps",
                     "status": "active",
                     "evidence_refs": [env["sources"]["jpm_t0"]],
@@ -497,7 +499,7 @@ def test_confirmed_ledger_proposal_and_accept_updates_thesis_version(env: dict[s
     decide_resp = env["client"].post(
         f"/v2/research/topics/{env['topic_id']}/continuous/snapshots/{upd['snapshot_id']}/proposals/{prop['proposal_id']}/decide",
         headers=env["headers"],
-        json={"decision": "accept", "decision_note": "Approved after Q4 call"},
+        json={"decision": "accept", "decision_note": "Approved after Q4 call", "request_id": "accept-q4"},
     )
     assert decide_resp.status_code == 200, decide_resp.text
     assert decide_resp.json()["pending_proposals"][0]["status"] == "accepted"

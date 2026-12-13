@@ -16,6 +16,8 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().paren
 
 
 def main():
+    # This offline, isolated in-process replay deliberately injects synthetic data.
+    api.app.dependency_overrides[api._allow_raw_continuous_test_fixtures] = lambda: True
     client = TestClient(api.app)
     session = client.post("/v1/auth/local/register", json={"email": f"{uuid4().hex}@example.test", "password": "offline fixture password!"})
     session.raise_for_status()

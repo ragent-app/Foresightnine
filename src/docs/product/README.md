@@ -4,7 +4,9 @@ ForesightNine 帮助自主投资者持续判断公司发生了什么变化、以
 
 ## 当前首版从哪里继续
 
-2026 年 12 月 12 日确认[首版升级顺序与验收](continuous-research-v1-implementation-spec-2026-11-28.md#6-首版升级顺序与验收)。**四批的本地实施与隔离验收见[升级验收记录](financial-research-quality-evidence/continuous-research-v1-upgrade-acceptance-2026-12-12.md)。** 下面用独立的授权时序样本验证长期表现。 原①至④是[样本验收记录](continuous-research-v1-implementation-spec-2026-11-28.md#5-分步交付与验收)。[升级评估](continuous-research-v1-upgrade-review-2026-12-12.md)记录了样本之外的反例，包括第三名反超时漏报、模拟结果进入默认草稿和重复确认增版。
+[本轮方案](continuous-research-v1-improvement-proposal.md)与[工程验收](financial-research-quality-evidence/continuous-improvement-acceptance.md)是当前入口。新版已接通多目标研究、独立决定、更正复核、条件跟踪与分项调度。真实事件效果、独立推荐度验证和用户理解仍待积累证据。以下为前一轮方案与样本沿革。
+
+2026 年 12 月 12 日确认[首版升级顺序与验收](continuous-research-v1-implementation-spec-2026-11-28.md#6-首版升级顺序与验收)。**四批的本地实施与隔离验收见[升级验收记录](financial-research-quality-evidence/continuous-research-v1-upgrade-acceptance-2026-12-12.md)。** 原①至④是[样本验收记录](continuous-research-v1-implementation-spec-2026-11-28.md#5-分步交付与验收)。[升级评估](continuous-research-v1-upgrade-review-2026-12-12.md)记录了样本之外的反例，包括第三名反超时漏报、模拟结果进入默认草稿和重复确认增版。
 
 | 阶段 B、C 内的批次 | 要解决的用户问题 |
 | --- | --- |
@@ -12,6 +14,10 @@ ForesightNine 帮助自主投资者持续判断公司发生了什么变化、以
 | 第二批（P0）保证比较和监测可信 | 所有候选都检查了吗？缺价、并列或排名变化时，哪些结论仍成立，为什么要复核？ |
 | 第三批（P1）接通协调者和主题 | 用自然语言、附件或专业表单提出同一问题，能否沿用相同资料、限制和研究目标？ |
 | 第四批（P1）验证是否值得长期使用 | 用户能否找到原文、解释变化，决定维持、修改或暂缓？持续更新需要多少时间和成本？ |
+
+[首个独立时序样本](financial-research-quality-evidence/continuous-research-v1-sec-timeline-2026-12-12.md)使用百事和可口可乐的真实披露及历史日线。后台回放在两次错峰披露后分别送达一条提醒，重复检查保持安静。原材料只有百事具备计算含息回报的输入。
+
+[可靠性改进方案](continuous-research-reliability-proposal-2026-12-12.md)已完成本地实施。[分项验收](financial-research-quality-evidence/continuous-research-reliability-2026-12-12.md)记录了两组对照、苹果留出样本和一次隔离账户自然到期。使用[授权补充资料](dividend-evidence-inputs.md)后，历史样本的三个时点均可完整比较，两个异日中间版本暂停排名。自动获得充分股息依据、真实新事件送达时延和长期成本仍需验证。
 
 当前开发版保留默认研究页。已检查四个合成场景和两种呈现。真人理解、核验时间、长期送达成本与投资效果仍需分别验证。
 

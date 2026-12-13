@@ -78,6 +78,32 @@ class SecPacingError(RuntimeError):
         self.retry_after_seconds = retry_after_seconds
 
 
+def sec_request_kind(url: str) -> str:
+    """Return a fixed SEC endpoint class, never caller-controlled URL components."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+    except ValueError:
+        return "other"
+    path = parts.path.lower()
+    if host == "data.sec.gov":
+        if path.startswith("/submissions/"):
+            return "submissions"
+        if path.startswith("/api/xbrl/companyconcept/"):
+            return "companyconcept"
+        if path.startswith("/api/xbrl/companyfacts/"):
+            return "companyfacts"
+    if host == "efts.sec.gov" and path.rstrip("/") == "/latest/search-index":
+        return "efts"
+    if host == "www.sec.gov" and path.startswith("/archives/edgar/data/"):
+        if path.endswith(("/index.json", "-index.htm", "-index.html")):
+            return "filing_index"
+        if path.endswith(".xml"):
+            return "xml"
+        return "filing"
+    return "other"
+
+
 @dataclass
 class PacingTelemetry:
     requests_sent: int = 0
@@ -85,6 +111,16 @@ class PacingTelemetry:
     pacing_wait_ms: int = 0
     http_429_count: int = 0
     http_429_wait_ms: int = 0
+    response_counts: dict[str, int] = field(default_factory=dict)
+
+
+def _response_status(telemetry: PacingTelemetry | None, url: str, status: int) -> int:
+    """Count each HTTP reply, including retries, before local body processing."""
+    code = int(status)
+    if telemetry is not None:
+        key = f"{sec_request_kind(url)}:{code if 100 <= code <= 599 else 'invalid'}"
+        telemetry.response_counts[key] = telemetry.response_counts.get(key, 0) + 1
+    return code
 
 
 def _wait_with_cancel(delay: float, cancel_event: Event | None, sleep_fn: Callable[[float], None]) -> bool:
@@ -389,11 +425,13 @@ def sec_get_bytes(
                 with tempfile.TemporaryFile() as sink:
                     capped = _CappedSink(sink, max_bytes)
                     reply = send_stream("GET", url, headers, b"", req_timeout, capped)
+                    code = _response_status(telemetry, url, reply.status_code)
                     sink.flush()
                     sink.seek(0)
                     raw_body = sink.read()
             else:
                 reply = send_plain("GET", url, headers, b"", req_timeout)
+                code = _response_status(telemetry, url, reply.status_code)
                 raw_raw = reply.body
                 raw_body = raw_raw.encode("utf-8") if isinstance(raw_raw, str) else bytes(raw_raw or b"")
                 if len(raw_body) > max_bytes:
@@ -409,7 +447,6 @@ def sec_get_bytes(
                 ) from None
             raise SecPacingError("source_unavailable", f"SEC transport failed for {url}", retryable=True) from None
 
-        code = int(reply.status_code)
         if code == 429:
             wait_s = _parse_retry_after_seconds(reply.headers)
             active_limiter.notify_rate_limited(wait_s)
@@ -523,8 +560,10 @@ def sec_get_to_tempfile(
                 if send_stream is not None:
                     capped = _CappedSink(sink, max_bytes)
                     reply = send_stream("GET", url, headers, b"", req_timeout, capped)
+                    code = _response_status(telemetry, url, reply.status_code)
                 else:
                     reply = send_plain("GET", url, headers, b"", req_timeout)
+                    code = _response_status(telemetry, url, reply.status_code)
                     raw_raw = reply.body
                     raw_body = raw_raw.encode("utf-8") if isinstance(raw_raw, str) else bytes(raw_raw or b"")
                     if len(raw_body) > max_bytes:
@@ -544,7 +583,6 @@ def sec_get_to_tempfile(
                 ) from None
             raise SecPacingError("source_unavailable", f"SEC transport failed for {url}", retryable=True) from None
 
-        code = int(reply.status_code)
         if code == 429:
             tmp_path.unlink(missing_ok=True)
             wait_s = _parse_retry_after_seconds(reply.headers)
@@ -888,4 +926,5 @@ __all__ = [
     "sec_get_bytes",
     "sec_get_json",
     "sec_get_text",
+    "sec_request_kind",
 ]

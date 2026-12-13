@@ -19,6 +19,8 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .research_continuous_coverage import SourceCheck
+from .research_radar_coverage import due, scan_checks, scan_options, source_alert
 from .research_signals import (
     CompanySignalEnvelope,
     PeriodicFilingRef,
@@ -88,6 +90,8 @@ class FilingWatchSubscription(_FrozenRadarModel):
     account_id: str = Field(min_length=1, max_length=120)
     topic_id: str | None = None
     topic_ids: list[str] = Field(default_factory=list)
+    topic_requirements: dict[str, dict[str, int]] = Field(default_factory=dict)
+    explicit_requirement: dict[str, int] | None = None
     cik: str = Field(min_length=1, max_length=20)
     symbol: str | None = None
     company_name: str | None = None
@@ -102,8 +106,11 @@ class FilingWatchSubscription(_FrozenRadarModel):
     # Per-channel idempotency & failure isolation: accession -> {"v1"?: status, "earnings"?: status}
     seen_accessions: dict[str, dict[str, str]] = Field(default_factory=dict)
     failed_accessions: dict[str, dict[str, str]] = Field(default_factory=dict)
+    source_checks: list[SourceCheck] = Field(default_factory=list)
+    recovery_gap_since: str | None = None
+    unrecoverable_gap_until: str | None = None
     lookback_days: int = Field(default=30, ge=1, le=365)
-    check_interval_minutes: int = Field(default=60, ge=5, le=1440)
+    check_interval_minutes: int = Field(default=60, ge=5, le=10080)
     last_checked_at: datetime | None = None
     next_check_at: datetime | None = None
     last_signal_at: datetime | None = None
@@ -113,23 +120,59 @@ class FilingWatchSubscription(_FrozenRadarModel):
     updated_at: datetime = Field(default_factory=_utcnow)
 
 
+def radar_scan_options(sub: FilingWatchSubscription, *, as_of: date | None = None) -> dict[str, Any]:
+    """Share the same channel plan across scheduled and manual radar scans."""
+    return scan_options(sub, _utcnow(), as_of)
+
+
 def update_tracking_reasons(
     sub: FilingWatchSubscription, *, topic_id: str | None = None,
     topic_enabled: bool | None = None, portfolio_watch: bool | None = None,
     explicit_watch: bool | None = None, manually_disabled: bool | None = None,
+    lookback_days: int | None = None, check_interval_minutes: int | None = None,
 ) -> FilingWatchSubscription:
     """Recompute effective tracking from independent user-selected reasons."""
     topics = list(dict.fromkeys([*sub.topic_ids, *([sub.topic_id] if sub.topic_id else [])]))
+    requirements = dict(sub.topic_requirements)
     if topic_id is not None and topic_enabled is not None:
         topics = [t for t in topics if t != topic_id]
         if topic_enabled:
             topics.append(topic_id)
+            requirements[topic_id] = {
+                "lookback_days": lookback_days if lookback_days is not None else requirements.get(topic_id, {}).get("lookback_days", sub.lookback_days),
+                "check_interval_minutes": check_interval_minutes if check_interval_minutes is not None else requirements.get(topic_id, {}).get("check_interval_minutes", sub.check_interval_minutes),
+            }
+        else:
+            requirements.pop(topic_id, None)
     portfolio = sub.portfolio_watch if portfolio_watch is None else portfolio_watch
     explicit = sub.explicit_watch if explicit_watch is None else explicit_watch
     disabled = sub.manually_disabled if manually_disabled is None else manually_disabled
+    effective = list(requirements.values())
+    # Explicit and portfolio watches are independent of the topic requirements.
+    if explicit:
+        effective.append(sub.explicit_requirement or {"lookback_days": sub.lookback_days, "check_interval_minutes": sub.check_interval_minutes})
+    if portfolio:
+        effective.append({"lookback_days": 30, "check_interval_minutes": 60})
+    effective_interval = min((r["check_interval_minutes"] for r in effective), default=sub.check_interval_minutes)
+    next_check = sub.next_check_at
+    if effective and (not sub.enabled or effective_interval < sub.check_interval_minutes):
+        next_check = None
     return sub.model_copy(update={"topic_ids": topics, "topic_id": topics[0] if topics else None,
+        "topic_requirements": requirements,
+        "lookback_days": max((r["lookback_days"] for r in effective), default=sub.lookback_days),
+        "check_interval_minutes": effective_interval, "next_check_at": next_check,
         "portfolio_watch": portfolio, "explicit_watch": explicit, "manually_disabled": disabled,
         "enabled": bool(topics or portfolio or explicit) and not disabled, "updated_at": _utcnow()})
+
+
+class InboxRevision(_FrozenRadarModel):
+    snapshot_id: str
+    parent_snapshot_id: str | None = None
+    accession: str | None = None
+    review_state: InboxReviewState
+    user_decision_note: str | None = None
+    resulting_ledger_version: int | None = None
+    updated_at: datetime
 
 
 class ChangeInboxItem(_FrozenRadarModel):
@@ -142,6 +185,7 @@ class ChangeInboxItem(_FrozenRadarModel):
     cik: str = Field(min_length=1, max_length=20)
     symbol: str | None = None
     company_name: str | None = None
+    related_symbols: list[str] = Field(default_factory=list)
     source_channel: InboxSourceChannel
     event_thread_key: str = Field(min_length=1, max_length=240)
     accession: str | None = None
@@ -164,6 +208,7 @@ class ChangeInboxItem(_FrozenRadarModel):
     has_confirmed_ledger: bool | None = None
     snapshot_id: str | None = None
     parent_snapshot_id: str | None = None
+    prior_revisions: list[InboxRevision] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
 
@@ -180,6 +225,7 @@ class SubscriptionHealthView(_FrozenRadarModel):
     last_signal_at: datetime | None = None
     last_error: str | None = None
     failed_accession_count: int = 0
+    source_checks: list[SourceCheck] = Field(default_factory=list)
 
 
 class RadarHealthSummary(_FrozenRadarModel):
@@ -189,6 +235,7 @@ class RadarHealthSummary(_FrozenRadarModel):
     degraded_count: int = 0
     error_count: int = 0
     unread_inbox_count: int = 0
+    pending_decision_count: int = 0
     last_checked_at: datetime | None = None
     subscriptions: list[SubscriptionHealthView] = Field(default_factory=list)
     maintenance_lease: dict[str, Any] | None = None
@@ -209,6 +256,7 @@ class SubscriptionCheckOutcome(_FrozenRadarModel):
 
 
 class RadarSweepSummary(_FrozenRadarModel):
+    topic_delivery: dict[str, int] = Field(default_factory=dict)
     subscriptions_checked: int = 0
     l1_zero_change_count: int = 0
     l2_queued_count: int = 0
@@ -324,7 +372,7 @@ def upsert_inbox_item_with_status(
     new_item: ChangeInboxItem,
     existing_items: Sequence[ChangeInboxItem],
 ) -> tuple[ChangeInboxItem, bool, bool]:
-    """Fold amendments sharing ``(account_id, cik, event_thread_key)`` without spurious rewrites.
+    """Fold amendments within one source stream or one topic's decision thread.
 
     Returns ``(item_to_persist, is_new, is_modified)``.
     """
@@ -334,7 +382,26 @@ def upsert_inbox_item_with_status(
             and old.cik == new_item.cik
             and old.source_channel == new_item.source_channel
             and old.event_thread_key == new_item.event_thread_key
+            and old.topic_id == new_item.topic_id
+            and bool(old.snapshot_id) == bool(new_item.snapshot_id)
         ):
+            if old.snapshot_id and new_item.snapshot_id:
+                # A retry, including an old revision arriving after a correction,
+                # must not move the link back or reset a decision to unread.
+                if old.snapshot_id == new_item.snapshot_id or any(
+                    row.snapshot_id == new_item.snapshot_id for row in old.prior_revisions
+                ):
+                    return old, False, False
+                previous = InboxRevision(
+                    snapshot_id=old.snapshot_id, parent_snapshot_id=old.parent_snapshot_id,
+                    accession=old.accession, review_state=old.review_state, updated_at=old.updated_at,
+                    user_decision_note=old.user_decision_note,
+                    resulting_ledger_version=old.resulting_ledger_version,
+                )
+                return new_item.model_copy(update={
+                    "inbox_item_id": old.inbox_item_id, "created_at": old.created_at,
+                    "prior_revisions": [*old.prior_revisions, previous], "updated_at": _utcnow(),
+                }), False, True
             if old.accession == new_item.accession and old.summary == new_item.summary and old.scorecard_diff == new_item.scorecard_diff:
                 return old, False, False
             updated = old.model_copy(
@@ -374,7 +441,7 @@ def upsert_inbox_item_with_folding(
     new_item: ChangeInboxItem,
     existing_items: Sequence[ChangeInboxItem],
 ) -> tuple[ChangeInboxItem, bool]:
-    """Fold amendments sharing ``(account_id, cik, event_thread_key)`` instead of spamming duplicates.
+    """Fold amendments only within the same source stream or topic.
 
     Returns ``(item_to_persist, is_new)`` (2-tuple compatibility wrapper).
     """
@@ -568,13 +635,13 @@ def summarize_radar_health(
     for sub in subscriptions:
         if sub.enabled:
             enabled += 1
-        if sub.health_status == "healthy":
-            healthy += 1
-        elif sub.health_status == "degraded":
-            degraded += 1
-        else:
-            error += 1
-        if sub.last_checked_at is not None and (latest_check is None or sub.last_checked_at > latest_check):
+            if sub.health_status == "healthy":
+                healthy += 1
+            elif sub.health_status == "degraded":
+                degraded += 1
+            else:
+                error += 1
+        if sub.enabled and sub.last_checked_at is not None and (latest_check is None or sub.last_checked_at > latest_check):
             latest_check = sub.last_checked_at
         views.append(
             SubscriptionHealthView(
@@ -589,6 +656,7 @@ def summarize_radar_health(
                 last_signal_at=sub.last_signal_at,
                 last_error=sub.last_error,
                 failed_accession_count=len(sub.failed_accessions),
+                source_checks=sub.source_checks,
             )
         )
     unread = sum(1 for it in inbox_items if it.review_state == "unread")
@@ -873,15 +941,29 @@ def run_p1b_radar_sweep(
     for sub in subscriptions:
         if not sub.enabled:
             continue
+        directory = next((r for r in sub.source_checks if r.kind == "directory"), None)
+        if not due(directory, now):
+            # No external attempt: retain the prior failure, without counting a quiet check.
+            error_count += 1
+            save_subscription(sub.model_copy(update={
+                "next_check_at": now + timedelta(minutes=sub.check_interval_minutes),
+                "updated_at": now,
+            }))
+            outcomes_by_id[sub.subscription_id] = SubscriptionCheckOutcome(
+                subscription_id=sub.subscription_id, cik=sub.cik, symbol=sub.symbol,
+                health_status="error", error=sub.last_error)
+            continue
         seen_v1 = seen_accessions_for_channel(sub, "v1")
         try:
             scan_res, source_texts = scan_fn(sub, seen_v1)
         except Exception as exc:
             error_count += 1
+            reason = getattr(exc, "reason", None) or type(exc).__name__
             failed_sub = sub.model_copy(
                 update={
+                    "source_checks": scan_checks(sub, now, None, error=reason),
                     "health_status": "error",
-                    "last_error": f"L1 scan failed: {type(exc).__name__}: {exc}"[:500],
+                    "last_error": f"L1 scan failed: {reason}"[:500],
                     "last_checked_at": now,
                     "next_check_at": now + timedelta(minutes=sub.check_interval_minutes),
                     "updated_at": now,
@@ -896,6 +978,10 @@ def run_p1b_radar_sweep(
                 error=failed_sub.last_error,
             )
             continue
+
+        observed = scan_checks(sub, now, scan_res)
+        l1_health, l1_err = source_alert(observed)
+        sub = sub.model_copy(update={"source_checks": observed})
 
         # Detect new earnings accessions routed away from V1
         seen_earn = set(seen_accessions_for_channel(sub, "earnings"))
@@ -929,12 +1015,13 @@ def run_p1b_radar_sweep(
         for fail in scan_res.failed_accessions:
             new_failed.setdefault(fail.accession, {})["v1"] = fail.error_reason
 
-        l1_health: WatchHealthStatus = "degraded" if scan_res.failed_accessions else "healthy"
-        l1_err = (
-            f"{len(scan_res.failed_accessions)} SEC accession(s) failed in L1"
-            if scan_res.failed_accessions
-            else None
-        )
+        # Successfully reparsed historical context does not produce a candidate.
+        # Clear only its own prior failure and never mark it as a delivered event.
+        for accession, state in scan_res.processed_accessions.items():
+            if state == "context_only" and accession in new_failed:
+                new_failed[accession].pop("v1", None)
+                if not new_failed[accession]:
+                    del new_failed[accession]
 
         # 1b. Optional 0-LLM peer_relative channel (runs even when V1/earnings have 0 new SEC filings)
         peer_created = 0
@@ -996,10 +1083,12 @@ def run_p1b_radar_sweep(
         total_updated += gov_updated
 
         if not v1_cands and not new_earnings_accs and not new_periodic_filings:
-            if peer_created == 0 and peer_updated == 0 and gov_created == 0 and gov_updated == 0:
+            if l1_health == "healthy" and not any((peer_created, peer_updated, gov_created, gov_updated)):
                 zero_change_count += 1
             if l1_health == "degraded":
                 degraded_count += 1
+            elif l1_health == "error":
+                error_count += 1
             updated_sub = sub.model_copy(
                 update={
                     "seen_accessions": new_seen,
@@ -1033,6 +1122,8 @@ def run_p1b_radar_sweep(
         )
         staged_sub = sub.model_copy(
             update={
+                "health_status": l1_health,
+                "last_error": l1_err,
                 "seen_accessions": new_seen,
                 "failed_accessions": new_failed,
                 "last_signal_at": peer_last_sig,
@@ -1062,12 +1153,7 @@ def run_p1b_radar_sweep(
 
         created_here = 0
         updated_here = 0
-        sub_health: WatchHealthStatus = "degraded" if scan_res.failed_accessions else "healthy"
-        sub_err: str | None = (
-            f"{len(scan_res.failed_accessions)} SEC accession(s) failed in L1"
-            if scan_res.failed_accessions
-            else None
-        )
+        sub_health, sub_err = sub.health_status, sub.last_error
         last_sig_at = sub.last_signal_at
 
         # 2a. V1 Events Channel

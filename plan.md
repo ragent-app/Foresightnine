@@ -2,7 +2,11 @@
 
 ## 当前执行方案：金融 Agent 自建运行时与研究闭环
 
-**2026-12-12 首版持续研究四批升级已完成本地实施与分项检查。** [工程验收与证据边界](src/docs/product/financial-research-quality-evidence/continuous-research-v1-upgrade-acceptance-2026-12-12.md)记录真实版本、用户决定、比较、监测及统一入口的验证结果。下一步用独立的授权时序样本核对真实披露、报价覆盖、提醒和成本。原①至④为样本验收，升级要求见[首版实施规格第 6 节](src/docs/product/continuous-research-v1-implementation-spec-2026-11-28.md#6-首版升级顺序与验收)。尚未扩大试用、部署或发布。
+**当前开发基线**　[本轮方案](src/docs/product/continuous-research-v1-improvement-proposal.md)继续在 B、C 内实施。[分批验收记录](src/docs/product/financial-research-quality-evidence/continuous-improvement-acceptance.md)覆盖真实写入边界、待决定事项、更正、复合研究、逐订阅调度及隔离观察。WMT 和 NKE 各完成两轮检查，期间没有新增披露。真实正例送达、独立档位校准、用户复核效果及单位成本仍缺证。本文记录提交前的工程验收，部署状态以运行服务的版本及发布记录为准。
+
+**2026-12-12 首版持续研究四批升级已完成本地实施与分项检查。** [工程验收与证据边界](src/docs/product/financial-research-quality-evidence/continuous-research-v1-upgrade-acceptance-2026-12-12.md)记录真实版本、用户决定、比较、监测及统一入口的验证结果。原①至④为样本验收，升级要求见[首版实施规格第 6 节](src/docs/product/continuous-research-v1-implementation-spec-2026-11-28.md#6-首版升级顺序与验收)。
+
+**上一轮独立资料与持续服务验证。** [原时序样本](src/docs/product/financial-research-quality-evidence/continuous-research-v1-sec-timeline-2026-12-12.md)发现股息依据与订阅覆盖缺口。[可靠性实施与验收](src/docs/product/financial-research-quality-evidence/continuous-research-reliability-2026-12-12.md)已核对异日暂停比较、同一申报多主题送达、修订恢复、补充宣告证据和一次隔离账户自然到期。原材料保留缺口，加入五份获准公告后 30 个情景可复算。下一步在新的观察和预算约定内，核查真实新事件、来源覆盖、提醒质量及成本。本批尚未发布或扩大试用。
 
 本节为执行入口，沿用 2026-11-16 运行时基线与 2026-11-27 产品定位。旧 F1–F6、339 及其他历史计划已归档。阶段 B 尚未通过真实质量验收。历史批次 357 两题均在取证决策阶段失败，未进入研究生成，后续入口补修仅有离线证据，不重放原批次。356 的离线工程验证和多页边界见[记录](src/docs/product/phase-a/356-generation-reliability.md)，357 见[评价](src/docs/product/phase-a/357-generation-reliability-validation/evaluation.md)。
 

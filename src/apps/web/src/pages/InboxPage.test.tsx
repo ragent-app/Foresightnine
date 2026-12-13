@@ -26,3 +26,71 @@ it("distinguishes a failed monitor from a successful empty response and supports
   expect(await health.findByText(/最近检查/)).toBeTruthy();
   expect(health.getByText("0")).toBeTruthy();
 });
+
+it("groups one filing, leaves the two decisions separate and links each revision to its own snapshot", async () => {
+  storeSession();
+  const time = "2026-01-01T00:00:00Z";
+  const items = ["value", "cash"].map(id => ({
+    inbox_item_id: id, symbol: "AAA", cik: "01", source_channel: "earnings_delta", accession: "one",
+    topic_id: id, snapshot_id: id + "-now", parent_snapshot_id: id + "-parent", topic_question: id,
+    headline: id + " changed", summary: "公告修订", review_state: "unread", impact_level: "medium",
+    affected_pillars: [], linked_claim_ids: [], created_at: time, updated_at: time,
+    prior_revisions: [{ snapshot_id: id + "-before", updated_at: time, review_state: "read" }],
+  }));
+  const decisions: [string, unknown][] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith("/health")) return jsonResponse({
+      enabled_subscriptions: 1, healthy_count: 0, degraded_count: 1, unread_inbox_count: 2,
+      subscriptions: [{ enabled: true, source_checks: [{ symbol: "AAA", provider: "SEC", kind: "ownership",
+        status: "missing", checked_at: time, gap_since: time, gap_until: "2026-02-12T17:00:00Z" }] }],
+    });
+    if (path.endsWith("/decide")) {
+      decisions.push([path, JSON.parse(String(init?.body))]);
+      items[0]!.review_state = "read";
+      return jsonResponse({ item: items[0] });
+    }
+    return jsonResponse(path.endsWith("/inbox") ? { items, total_count: items.length, unread_count: 2 } : []);
+  }));
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><MemoryRouter><InboxPage /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText(/同一份披露影响 2 项研究/)).toBeTruthy();
+  expect(await screen.findByText(/需另补历史资料/)).toBeTruthy();
+  const cards = screen.getAllByRole("article");
+  for (const [i, card] of cards.entries()) {
+    const topic = items[i]!.topic_id;
+    const view = within(card);
+    fireEvent.click(view.getByText("查看影响与复核"));
+    expect(view.getByText(/查看对应对比快照/).getAttribute("href")).toBe(`/research/${topic}?snapshot=${topic}-now`);
+    expect(view.getByText(/查看更正前版本/).getAttribute("href")).toBe(`/research/${topic}?snapshot=${topic}-before`);
+  }
+  fireEvent.click(within(cards[0]!).getByText("标为已读"));
+  expect(await within(cards[0]!).findByText("已读", {selector: ".inbox-state"})).toBeTruthy();
+  expect(decisions).toEqual([["/v2/research/inbox/value/decide", { action: "mark_read", expected_snapshot_id: "value-now" }]]);
+  expect(within(cards[1]!).getByText("标为已读")).toBeTruthy();
+});
+
+it("routes a read decision and a scenario opportunity to distinct destinations", async () => {
+  storeSession();
+  const requests: string[] = [];
+  const item = {inbox_item_id:"ev", symbol:"ALP", topic_id:"t",snapshot_id:"v2",source_channel:"peer_relative",
+    review_state:"read",event_thread_key:"e",impact_level:"medium",pending_proposal_count:1,headline:"新比较",
+    summary:"情景翻转",affected_pillars:[],linked_claim_ids:["c"],created_at:"2026-10-20T00:00:00Z",
+    scorecard_diff:{relative_opportunity:{candidate:"BET",alternative:"ALP",advantage_pp:"2.50",
+      horizon_months:12,price_date:"2026-10-20",driver:"ALP",invalid_if:"同日价格发生变化时重算。"}}};
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    requests.push(url.pathname+url.search);
+    if (url.pathname.endsWith("/health")) return jsonResponse({enabled_subscriptions:1,healthy_count:1,unread_inbox_count:0,pending_decision_count:1,subscriptions:[]});
+    return jsonResponse(url.pathname.endsWith("/inbox") ? {items:[item],total_count:1,unread_count:0,pending_decision_count:1} : []);
+  }));
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><MemoryRouter><InboxPage /></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", {name:/待我决定.*1/}));
+  const row = within(await screen.findByRole("article"));
+  fireEvent.click(row.getByText("查看影响与复核"));
+  expect(requests.some(r => r.includes("pending_decision=true"))).toBe(true);
+  expect(row.getByText("查看本次比较").getAttribute("href")).toBe("/research/t?snapshot=v2");
+  expect(row.getByText("管理持续跟踪").getAttribute("href")).toBe("/research/t#topic-tracking");
+  expect(row.queryByText("标为已读")).toBeNull();
+});

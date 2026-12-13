@@ -7,7 +7,7 @@ import { useLaunchContinuousTopic } from "../api/continuous";
 import { useCreateResearch } from "../api/queries";
 import { ChartNoAxesColumn, ChevronDown, ChevronRight, FileSearch } from "lucide-react";
 import { hasResearchDraft, readDraft, saveDraft, freshDraft, type HomeDraft } from "./research/homeDraft";
-import { researchRange, tickerCodes, validateRange } from "./research/range";
+import { researchRange, tickerCodes, trackingRequest, validateRange } from "./research/range";
 import { RecentResearch } from "./research/RecentResearch";
 import { useSession } from "../auth/session";
 import { formatDateTime } from "../lib/format";
@@ -72,7 +72,7 @@ export function HomePage() {
   tokens.push(...optionTokens(options, setOptions));
 
   const [clearOpen, setClearOpen] = useState(false);
-  const { standard, detected, comparison, horizonMonths, selected, explicitMonths } = researchRange(draft);
+  const { standard, detected, comparison, horizonMonths, selected, explicitMonths, lookback } = researchRange(draft);
   const hasDraft = hasResearchDraft(draft);
   const canSubmit = Boolean(question.trim() || staged.length || (comparison && selected.length));
   // Keep the form locked while the lazily loaded topic route opens after a successful request.
@@ -92,9 +92,10 @@ export function HomePage() {
     navigate("/research", { replace: true });
     composerRef.current?.focus();
   }, [startFresh, navigate]);
-  const finish = (result: { topic: { topic_id: string } }) => {
+  const finish = (result: { topic: { topic_id: string }; snapshot?: { is_simulated: boolean; snapshot_id: string } }) => {
     saveDraft(null);
-    navigate('/research/' + encodeURIComponent(result.topic.topic_id));
+    const trial = result.snapshot?.is_simulated ? "?snapshot=" + encodeURIComponent(result.snapshot.snapshot_id) : "";
+    navigate('/research/' + encodeURIComponent(result.topic.topic_id) + trial);
   };
 
   function submit() {
@@ -119,7 +120,7 @@ export function HomePage() {
     if ("error" in result) return setEntryError(result.error);
     const { manual } = result;
     launchCompare.mutate({
-      ...input, symbols: selected, horizon_months: horizonMonths, auto_track: autoTrack,
+      ...input, ...(draft.rangeConfirmed ? { range_confirmed: true } : {}), symbols: selected, horizon_months: horizonMonths, auto_track: autoTrack,
       question: text || `对比 ${selected.join(" vs ")} 未来 ${horizonMonths} 个月投资价值`,
       controls: runRequestFields(options),
       ...(Object.keys(manual).length ? { manual_prices: manual } : {}),
@@ -151,7 +152,7 @@ export function HomePage() {
               const previous = tickerCodes(question);
               const next = tickerCodes(value);
               const changed = previous?.join() !== next?.join();
-              patch({ question: value, ...(!value && entry === "question" ? { entry: "auto" } : {}), ...(changed ? { autoTrack: false } : {}) });
+              patch({ question: value, ...(!value && entry === "question" ? { entry: "auto" } : {}), rangeConfirmed: false, ...(changed || trackingRequest(value) !== trackingRequest(question) ? { autoTrack: trackingRequest(value) } : {}) });
             }}
             onSubmit={submit}
             onOpenSettings={() => setPanel({ kind: "settings" })}
@@ -181,7 +182,7 @@ export function HomePage() {
           >
             {comparison ? (
               <button className="range-summary" type="button" onClick={() => setPanel({ kind: "range" })}>
-                <span>{selected.join(" · ") || "选择公司"} · {explicitMonths === null && draft.months === null ? "默认 " : ""}{horizonMonths} 个月{autoTrack ? " · 持续追踪" : ""}{prices ? " · 手动价格" : ""}</span>
+                <span>{selected.join(" · ") || "选择公司"} · {explicitMonths === null && draft.months === null ? "默认 " : ""}{horizonMonths} 个月{lookback ? " · 回看 " + lookback + " 个月" : ""}{/(分红|股息|dividend)/i.test(question) && /投资价值|投资|估值|investment/i.test(question) ? " · 分红与投资价值" : ""}{autoTrack ? " · 持续追踪" : ""}{prices ? " · 价格试算" : ""}</span>
                 <ChevronRight size={16} />
               </button>
             ) : !standard ? <p className="mode-note">深度研究适用于单家美股财报，可能消耗更多额度。{entry === "compare" ? "多股设置已保留，本轮不使用。" : ""}</p>
@@ -235,25 +236,27 @@ function RangeEditor({ draft, onApply, onClose }: {
     const result = validateRange(edited);
     if ("error" in result) return setError(result.error);
     onApply({ entry: "compare", symbols: edited.symbols, months: edited.months,
-      prices: edited.prices, autoTrack: edited.autoTrack, options: edited.options });
+      prices: edited.prices, autoTrack: edited.autoTrack, rangeConfirmed: edited.rangeConfirmed, options: edited.options });
   };
   return <Panel title="多股研究" onClose={onClose} footer={<button type="button" className="btn primary" onClick={apply}>应用</button>}>
     <div className="comparison-input">
       <p>比较 1–6 家美股公司，使用标准研究。{!draft.months && explicitMonths === null ? "未指定期限时默认 12 个月。" : ""}</p>
       <label>美股代码<input aria-label="输入 1–6 个美股代码" placeholder="如 MSFT, AAPL" value={codes}
-        onChange={e => change({ symbols: e.target.value, autoTrack: false })} /></label>
+        onChange={e => change({ symbols: e.target.value, autoTrack: false, rangeConfirmed: false })} /></label>
       <label>持有期（月）<input type="number" min={1} max={120} value={edited.months ?? String(explicitMonths ?? 12)}
         onChange={e => change({ months: e.target.value })} /></label>
+      {draft.question && <label className="track"><input type="checkbox" checked={edited.rangeConfirmed}
+        onChange={e => change({ rangeConfirmed: e.target.checked })} />公司或期限识别有误，按上方范围研究</label>}
       <details open={edited.prices ? true : undefined}>
-        <summary>手动填写参考价（可选）</summary>
+        <summary>手填价格仅用于试算，不改变真实判断</summary>
         <input aria-label="参考价" placeholder="例如 MSFT:400, AAPL:200" value={edited.prices} onChange={e => change({ prices: e.target.value })} />
       </details>
       <label className="track"><input type="checkbox" checked={edited.autoTrack}
         onChange={e => change({ autoTrack: e.target.checked })} />持续追踪这些公司的披露与价格变化</label>
       {error ? <div role="alert" className="inline-error">{error}</div> : null}
-      {detected ? <button type="button" className="link" onClick={() => change({ symbols: null, months: null, autoTrack: false })}>恢复识别结果</button> : null}
+      {detected ? <button type="button" className="link" onClick={() => change({ symbols: null, months: null, autoTrack: trackingRequest(draft.question), rangeConfirmed: false })}>恢复识别结果</button> : null}
       {draft.entry === "compare" || detected ? <button type="button" className="link" onClick={() =>
-        onApply({ entry: draft.question ? "question" : "auto", symbols: null, months: null, prices: "", autoTrack: false })}>
+        onApply({ entry: draft.question ? "question" : "auto", symbols: null, months: null, prices: "", autoTrack: false, rangeConfirmed: false })}>
         {detected ? "只研究原问题" : "退出多股研究"}{draft.prices || draft.autoTrack ? "（移除手动价格与追踪）" : ""}
       </button> : null}
     </div>

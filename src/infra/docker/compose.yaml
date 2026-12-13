@@ -17,6 +17,7 @@ services:
       - foresightnine-postgres-data:/var/lib/postgresql/data
       - ../migrations/001_research_state.sql:/docker-entrypoint-initdb.d/001_research_state.sql:ro
       - ../migrations/002_operation_state.sql:/docker-entrypoint-initdb.d/002_operation_state.sql:ro
+      - ../migrations/003_radar_due.sql:/docker-entrypoint-initdb.d/003_radar_due.sql:ro
 
   redis:
     image: redis:7-alpine
@@ -99,7 +100,7 @@ services:
       FORESIGHTNINE_METRICS_ENABLED: "true"
       # Background P1-B / V3a Phase 2c radar sweep (single-leader Postgres lease protected).
       FORESIGHTNINE_RADAR_BG_ENABLED: "true"
-      FORESIGHTNINE_RADAR_BG_INTERVAL_SECONDS: "3600"
+      FORESIGHTNINE_RADAR_BG_INTERVAL_SECONDS: "30"
       # Development-only Redis wiring; production requires TLS/authenticated
       # Redis and deployment-owned configuration.
       FORESIGHTNINE_ABUSE_MODE: redis

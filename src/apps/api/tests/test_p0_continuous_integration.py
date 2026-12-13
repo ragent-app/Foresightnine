@@ -14,7 +14,6 @@ import pytest
 import app.main as api
 from app.fin_data.adapters.twelve_data import TwelveDataAdapter
 from app.research_peer_compare import project_companyfacts_to_snapshot
-from app.research_radar_scheduler import FilingWatchSubscription
 from app.research_signals import SecEventScanResult, SuppressedEventRecord
 from app.research_thesis_ledger import confirm_thesis_ledger_version
 
@@ -223,16 +222,11 @@ def test_p0_manual_radar_earnings_delta_no_nameerror(monkeypatch: pytest.MonkeyP
     )
     api.THESIS_LEDGERS.put(f"{acct_id}:{tid}:v{confirmed.version}", confirmed)
 
-    sub = FilingWatchSubscription(
-        account_id=acct_id,
-        topic_id=tid,
-        topic_ids=[tid],
-        cik="0000019617",
-        symbol="JPM",
-        company_name="JPMorgan Chase & Co.",
-        watched_channels=["earnings_delta"],
-    )
-    api.WATCH_SUBSCRIPTIONS.put(sub.subscription_id, sub)
+    subscription = client.post("/v2/research/radar/subscriptions", headers=headers, json={
+        "topic_id": tid, "cik": "0000019617", "symbol": "JPM", "company_name": "JPMorgan Chase & Co.",
+        "enabled": True, "watched_channels": ["earnings_delta"],
+    })
+    assert subscription.status_code == 200 and subscription.json()["explicit_watch"], subscription.text
 
     monkeypatch.setattr(
         api,
@@ -301,7 +295,9 @@ def test_p0_manual_radar_earnings_delta_no_nameerror(monkeypatch: pytest.MonkeyP
 
 
 def test_p0_corporate_launch_check_now_multi_topic_tracking_radar_flip_and_ledger_draft(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.research_clock import exchange_session, last_completed_session
     cutoff = datetime.now(timezone.utc)
+    session = last_completed_session(cutoff, exchange_session("NYSE")).isoformat()
     monkeypatch.setattr(api.lifecycle_clock, 'now', lambda: cutoff)
     client = TestClient(api.app)
     headers, acct_id = _register(client)
@@ -309,6 +305,11 @@ def test_p0_corporate_launch_check_now_multi_topic_tracking_radar_flip_and_ledge
     _seed_corp_snapshot("NVDA", "0001045810", 25_000_000_000, growth=1.45, cutoff=cutoff)
     _seed_corp_snapshot("AMD", "0000002488", 10_000_000_000, growth=1.15, cutoff=cutoff)
 
+    # Hold a market session fixed. User-entered prices must not seed live tracking.
+    original_close = api._resolve_peer_close
+    monkeypatch.setattr(api, "_resolve_peer_close", lambda symbol, **kw:
+        original_close(symbol, **kw) if kw.get("manual_prices") else
+        api._PeerClose(Decimal("120" if symbol == "NVDA" else "150"), session, "fixture_market", "NASDAQ", "split_adjusted"))
     # 1. Pure-Web Corporate Launch
     launch_resp = client.post(
         "/v2/research/continuous/launch",
@@ -316,7 +317,6 @@ def test_p0_corporate_launch_check_now_multi_topic_tracking_radar_flip_and_ledge
         json={
             "symbols": ["NVDA", "AMD"],
             "horizon_months": 12,
-            "manual_prices": {"NVDA": "120.00", "AMD": "150.00"},
             "cache_only": True,
         },
     )
@@ -325,6 +325,8 @@ def test_p0_corporate_launch_check_now_multi_topic_tracking_radar_flip_and_ledge
     tid1 = launched["topic"]["topic_id"]
     snap_t0 = launched["snapshot"]
     assert snap_t0["candidates"][0]["fact_bundle"]["valuation_model"] == "corp_fcf_total_return_v1"
+    assert not snap_t0["is_simulated"]
+    assert snap_t0["comparison_status"] == "complete", snap_t0["comparison_issues"]
     assert len(snap_t0["flip_conditions"]) >= 1
     second_sym = snap_t0["ranking_order"][1]
     second_flip = next(f for f in snap_t0["flip_conditions"] if f["target_symbol"] == second_sym)
@@ -337,7 +339,8 @@ def test_p0_corporate_launch_check_now_multi_topic_tracking_radar_flip_and_ledge
         json={"manual_prices": {"NVDA": "120.00", "AMD": "149.00"}, "cache_only": True},
     )
     assert chk_resp.status_code == 200, chk_resp.text
-    assert chk_resp.json()["snapshot"]["trigger_kind"] in ("price_update", "manual_recheck")
+    assert chk_resp.json()["snapshot"]["is_simulated"]
+    assert client.get(f"/v2/research/topics/{tid1}/continuous/snapshots", headers=headers).json()["latest_snapshot_id"] == snap_t0["snapshot_id"]
 
     launch_2 = client.post(
         "/v2/research/continuous/launch",
@@ -345,7 +348,6 @@ def test_p0_corporate_launch_check_now_multi_topic_tracking_radar_flip_and_ledge
         json={
             "symbols": ["NVDA", "AMD"],
             "horizon_months": 24,
-            "manual_prices": {"NVDA": "120.00", "AMD": "150.00"},
             "cache_only": True,
         },
     )
@@ -386,9 +388,9 @@ def test_p0_corporate_launch_check_now_multi_topic_tracking_radar_flip_and_ledge
         {
             "cache_only": True,
             "quote_resolver": lambda sym, _dt: (
-                (Decimal(breached_px) if sym == second_sym else Decimal("120.00")),
-                "2026-07-31",
-                "manual",
+                (Decimal(breached_px) if sym == second_sym else Decimal("120.00" if sym == "NVDA" else "150.00")),
+                session,
+                "fixture_market", "NASDAQ", "split_adjusted",
             ),
         }
     )

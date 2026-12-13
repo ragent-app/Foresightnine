@@ -1,6 +1,7 @@
 """Conservative, offline corroboration of news against an account's SEC disclosure."""
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 import re
 from urllib.parse import urlsplit
@@ -30,14 +31,22 @@ def _numbers(text: str, pattern: str, period: str) -> set[Decimal]:
 
 def match_news_evidence(lead: ResearchSource, original: ResearchSource | None,
                      candidate: CandidateAssessment) -> tuple[dict[str, Decimal], str]:
-    if lead.url and (urlsplit(str(lead.url)).hostname or "").lower().endswith(".stlouisfed.org"):
+    host = (urlsplit(str(lead.url)).hostname or "").lower() if lead.url else ""
+    if host == "stlouisfed.org" or host.endswith(".stlouisfed.org"):
         return {}, "This source is not authorized for research use."
-    if lead.is_simulated or not lead.permissions.store:
-        return {}, "The lead is simulated or lacks permission to retain it."
+    if lead.is_simulated or not lead.permissions.store or not lead.permissions.display:
+        return {}, "The lead is simulated or lacks storage or display permission."
     if original is None:
         return {}, "The original disclosure has not been supplied."
-    if original.is_simulated or not original.permissions.store or original.retrieval_method != "sec_filing_html" or original.kind != "official" or not original.url:
-        return {}, "The supplied original is not an available SEC filing."
+    if (original.is_simulated or not original.permissions.store or not original.permissions.display
+            or original.retrieval_method != "sec_filing_html" or original.kind != "official" or not original.url
+            or original.derived_from_source_id is not None
+            or not re.fullmatch(r"[0-9a-f]{64}", original.response_sha256 or "")):
+        return {}, "The supplied original is not a directly retrieved SEC filing with a response digest."
+    if (lead.source_id == original.source_id or lead.content_sha256 == original.content_sha256
+            or lead.derived_from_source_id == original.source_id or original.derived_from_source_id == lead.source_id
+            or (lead.url and str(lead.url) == str(original.url))):
+        return {}, "The lead and original are the same source or a direct reproduction, not independent reporting."
     url = str(original.url)
     parsed = urlsplit(url)
     match = re.fullmatch(r"/Archives/edgar/data/(\d+)/(\d{18})/[^/]+", parsed.path, re.I)
@@ -46,8 +55,8 @@ def match_news_evidence(lead: ResearchSource, original: ResearchSource | None,
     if url not in lead.text or not re.search(rf"\b{re.escape(candidate.symbol)}\b", lead.text, re.I):
         return {}, "The lead does not identify both the company and the original disclosure."
     old = candidate.fact_bundle
-    if not original.published_at or old.period_end_date not in original.text or old.period_end_date not in lead.text:
-        return {}, "The reporting period or disclosure time cannot be verified."
+    if old.period_end_date not in original.text or old.period_end_date not in lead.text:
+        return {}, "The reporting period cannot be verified."
     matches = {}
     for key, pattern in _METRICS.items():
         reported = _numbers(original.text, pattern, old.period_end_date)
@@ -60,10 +69,12 @@ def match_news_evidence(lead: ResearchSource, original: ResearchSource | None,
 
 
 def corroborate_news(lead: ResearchSource, original: ResearchSource | None,
-                     candidate: CandidateAssessment) -> tuple[CompanyFactBundleRef | None, str]:
+                     candidate: CandidateAssessment, *, verified_published_at: datetime | None = None) -> tuple[CompanyFactBundleRef | None, str]:
     matches, reason = match_news_evidence(lead, original, candidate)
     if not matches or original is None:
         return None, reason
+    if verified_published_at is None or verified_published_at.utcoffset() is None or verified_published_at > original.obtained_at:
+        return None, "SEC acceptance time is unavailable or later than retrieval; the disclosure remains a lead."
     old = candidate.fact_bundle
     changes = {}
     for key, value in matches.items():
@@ -78,11 +89,13 @@ def corroborate_news(lead: ResearchSource, original: ResearchSource | None,
     accession_raw = urlsplit(str(original.url)).path.split("/")[-2]
     accession = f"{accession_raw[:10]}-{accession_raw[10:12]}-{accession_raw[12:]}"
     bundle = old.model_copy(update={**changes, "accession": accession,
-        "content_sha256": original.content_sha256, "disclosed_at": original.published_at.isoformat(),
+        "content_sha256": original.content_sha256, "disclosed_at": verified_published_at.isoformat(),
         "obtained_at": original.obtained_at.isoformat(),
-        "revised_at": original.revised_at.isoformat() if original.revised_at else None,
+        # The user-supplied revision time is not SEC evidence; first observed is
+        # retained as obtained_at and the actual revision time remains unknown.
+        "revised_at": None,
         "source_ids": list(dict.fromkeys([*old.source_ids, lead.source_id, original.source_id])),
-        "metric_provenance": {**old.metric_provenance, **{key: {"source_id": original.source_id} for key in changes}},
+        "metric_provenance": {**old.metric_provenance, **{key: {"source_id": original.source_id, "independence": "one_primary_disclosure", "lead_source_id": lead.source_id} for key in changes}},
         "operating_metrics": [metric for metric in old.operating_metrics if metric.name not in changes],
         "exportable": old.exportable and lead.permissions.export and original.permissions.export})
-    return bundle, "The named premise and period match the original SEC disclosure."
+    return bundle, "The named premise and period match one SEC disclosure; the news report is not an independent primary source."

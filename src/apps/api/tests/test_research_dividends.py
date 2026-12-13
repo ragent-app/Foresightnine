@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -51,3 +51,57 @@ def test_missing_same_day_wrong_unit_and_conflicting_quarter_are_not_filled():
     conflict = rows + [fact("2025-07-01", "2025-09-30", "0.30", "2025-10-31", "other")]
     assert trailing_declared_dps(snap("USD/shares", conflict), target, cutoff)[0] is None
     assert trailing_declared_dps(snap("USD/shares", rows[:-2] + rows[-1:]), target, cutoff)[0] is None
+
+
+def weekly_rows(weeks):
+    start = date(2023, 1, 1)
+    q3 = start + timedelta(weeks=36, days=-1)
+    year = start + timedelta(weeks=weeks, days=-1)
+    rows = [
+        fact(start, q3, "3.125", q3 + timedelta(weeks=4), "prior_q3"),
+        fact(start, year, "4.50", year + timedelta(weeks=6), "fy", "10-K"),
+    ]
+    end = year
+    for i in range(3):
+        begin = end + timedelta(days=1)
+        end += timedelta(weeks=12)
+        rows.append(fact(begin, end, "1.425", end + timedelta(weeks=4), f"q{i+1}"))
+    return rows, end, end + timedelta(weeks=4, days=1)
+
+
+def declared(rows):
+    return SimpleNamespace(facts_by_line={"common_dividends_per_share_declared": {
+        "CommonStockDividendsPerShareDeclared": {"USD/shares": rows}}})
+
+
+@pytest.mark.parametrize("year_weeks", [52, 53])
+def test_exact_weekly_fiscal_bridge_preserves_source_and_precision(year_weeks):
+    rows, end, cutoff = weekly_rows(year_weeks)
+    assert trailing_declared_dps(declared(rows), end, cutoff) == (
+        Decimal("5.650"), ["q3", "q2", "q1", "fy", "prior_q3"], rows[-1]["filed"])
+    assert trailing_declared_dps(declared(rows), end, rows[-1]["filed"])[0] is None
+
+
+@pytest.mark.parametrize("defect", ["shifted", "short", "wrong_form", "negative", "conflict", "paid", "gap"])
+def test_extended_quarter_requires_consistent_disclosures(defect):
+    rows, end, cutoff = weekly_rows(52)
+    prior, annual = rows[:2]
+    if defect == "shifted":
+        prior["end"] -= timedelta(days=1)
+    elif defect == "short":
+        prior["start"] += timedelta(days=1)
+        annual["start"] += timedelta(days=1)
+    elif defect == "wrong_form":
+        annual["form"] = "10-Q"
+    elif defect == "negative":
+        annual["val"] = "3"
+    elif defect == "conflict":
+        rows.append(fact(prior["end"] + timedelta(days=1), annual["end"], "1.40",
+                         annual["filed"], "reported", "10-K"))
+    elif defect == "gap":
+        rows[2]["start"] += timedelta(days=1)
+    snap = declared(rows)
+    if defect == "paid":
+        snap.facts_by_line["common_dividends_per_share_declared"] = {
+            "CommonStockDividendsPerShareCashPaid": {"USD/shares": rows}}
+    assert trailing_declared_dps(snap, end, cutoff) == (None, [], None)

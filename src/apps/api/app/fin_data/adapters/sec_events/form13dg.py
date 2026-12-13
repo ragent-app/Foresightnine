@@ -535,6 +535,7 @@ def backfill_13dg_via_cik_efts(
     cancel_event: Event | None,
     deadline: float | None,
     telemetry: PacingTelemetry | None,
+    gaps: list[str] | None = None,
 ) -> list[RawSubmissionRow]:
     """Strictly single-CIK EFTS backfill for third-party 13D/G filings omitted from issuer submissions."""
     target_cik = cik10(cik)
@@ -544,6 +545,8 @@ def backfill_13dg_via_cik_efts(
         if not isinstance(active_policy.decide(PROVIDER, "filing_search"), Denied):
             cat = "filing_search"
         else:
+            if gaps is not None:
+                gaps.append("efts_13dg_backfill_stopped:policy_denied")
             return []
 
     params = {
@@ -571,11 +574,21 @@ def backfill_13dg_via_cik_efts(
     except SecPacingError as err:
         if err.reason in ("cancelled", "deadline_exceeded"):
             raise
+        if gaps is not None:
+            gaps.append(f"efts_13dg_backfill_stopped:{err.reason}")
         return []
 
-    hits = ((doc.get("hits") or {}).get("hits")) if isinstance(doc, Mapping) else None
+    section = doc.get("hits") if isinstance(doc, Mapping) else None
+    hits = section.get("hits") if isinstance(section, Mapping) else None
     if not isinstance(hits, list):
+        if gaps is not None:
+            gaps.append("efts_13dg_backfill_stopped:invalid_response")
         return []
+    total = section.get("total")
+    count = total.get("value") if isinstance(total, Mapping) else total
+    if gaps is not None and ((isinstance(count, int) and count > len(hits))
+                             or (isinstance(total, Mapping) and total.get("relation") == "gte")):
+        gaps.append("efts_13dg_backfill_incomplete")
 
     out: list[RawSubmissionRow] = []
     seen = set(existing_accessions)

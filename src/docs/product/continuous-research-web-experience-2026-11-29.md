@@ -2,7 +2,7 @@
 
 2026 年 11 月 29 日初稿，12 月 12 日按[升级评估](continuous-research-v1-upgrade-review-2026-12-12.md)修订。本文把[后端规划](personal-investment-agent-backend-plan-2026-11-27.md)与[首版实施规格](continuous-research-v1-implementation-spec-2026-11-28.md)落实为网页任务。下文为目标体验，默认落点仍待验证。
 
-**开发版现状**　[四批工程验收](financial-research-quality-evidence/continuous-research-v1-upgrade-acceptance-2026-12-12.md)覆盖共同研究入口、实际判断与模拟的区分、逐源检查、剩余跟踪原因及提案操作。[四场景阅读](financial-research-quality-evidence/continuous-research-v1-reader-2026-12-12.md)记录两名代理读者的回答。[默认页对照](financial-research-quality-evidence/continuous-research-v1-landing-2026-12-12.md)只测量预设任务切换，现行默认保留研究页。
+**开发版现状**　[四批工程验收](financial-research-quality-evidence/continuous-research-v1-upgrade-acceptance-2026-12-12.md)覆盖共同研究入口、实际判断与模拟的区分、逐源检查、剩余跟踪原因及提案操作。[四场景阅读](financial-research-quality-evidence/continuous-research-v1-reader-2026-12-12.md)记录两名代理读者的回答。[默认页对照](financial-research-quality-evidence/continuous-research-v1-landing-2026-12-12.md)只测量预设任务切换。[本轮本地实现](financial-research-quality-evidence/continuous-improvement-acceptance.md)从根入口按情境选择栏目，草稿优先，已读但待决定的事项仍可进入更新。正式体验效果待验证。
 
 ## 1. 两个日常入口，共用一张研究主题页
 

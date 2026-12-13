@@ -17,6 +17,13 @@ sys.path.insert(0, str(API_ROOT))
 from app.main import reset_state
 
 
+@pytest.fixture
+def allow_synthetic_continuous_inputs(monkeypatch):
+    """Explicit in-process fixture for offline synthetic financial inputs."""
+    from app import main as api
+    monkeypatch.setitem(api.app.dependency_overrides, api._allow_raw_continuous_test_fixtures, lambda: True)
+
+
 @pytest.fixture(autouse=True)
 def clean_in_memory_state() -> None:
     from app.research_news_tool import reset_news_search_cache

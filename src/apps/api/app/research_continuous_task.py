@@ -46,10 +46,33 @@ class AttachmentEvidence(BaseModel):
     character_end: int | None = None
 
 
+class Citation(BaseModel):
+    source_id: str
+    character_start: int
+    character_end: int
+    metric: str
+    value: str
+    period_end: str
+
+
+class GoalResult(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    symbol: str
+    goal: Goal
+    findings: list[str]
+    gaps: list[str]
+    counter_evidence: list[str]
+    source_ids: list[str]
+    citations: list[Citation]
+
+
 class ContinuousTask(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     question: str
     goal: Goal
+    goals: list[Goal] = Field(default_factory=list)
+    lookback_months: int | None = None
+    requested_metrics: list[str] = Field(default_factory=list)
     symbols: list[str]
     horizon_months: int
     currency: str
@@ -68,14 +91,62 @@ class ContinuousTask(BaseModel):
     search_calls: int = 0
 
 
+_HORIZON = re.compile(
+    r"(?<![\d.])(\d{1,3}|[一二两三四五六七八九十])\s*[- ]?\s*(个月|年|months?\b|years?\b)", re.I)
+_HISTORICAL = re.compile(r"(?:过去|最近|近|此前|前|历史|回看|past|last|previous|trailing)\s*$", re.I)
+_METRICS = {
+    "revenue_yoy_pct": r"(?:营收|收入|销售)(?:增|同比)|revenue growth|sales growth|revenue yoy",
+    "revenue_ttm_usd": r"营收(?!增|同比)|营业收入(?!增|同比)|revenue(?! growth| yoy)",
+    "operating_margin_pct": r"营业利润率|经营利润率|operating margin",
+    "roic_pct": r"\broic\b|投入资本回报",
+    "eps_ttm_usd": r"\beps\b|每股收益",
+    "ebitda": r"ebitda|息税折旧摊销前",
+    "fcf_per_share_ttm_usd": r"自由现金流|\bfcf\b|free cash flow",
+}
+_TRACK = re.compile(r"(?:持续|长期|定期|请|帮我|自动)(?:跟踪|追踪|关注|监控)|(?:^|[，。；、\s])(?:跟踪|追踪|监控)|加入(?:我的)?(?:关注|跟踪)|\b(?:track|monitor|watchlist)\b", re.I)
+_NO_TRACK = re.compile(r"(?:别|不|停止|取消|无需|不要|不用|不必)(?:再|自动|持续|长期|定期)*(?:跟踪|追踪|关注|监控)|(?:do not|don't|never|stop) (?:track|monitor)", re.I)
+
+
+def wants_tracking(question: str) -> bool:
+    return bool(_TRACK.search(question) and not _NO_TRACK.search(question))
+
+
+def question_windows(question: str) -> tuple[int | None, set[int]]:
+    past = None
+    forward = set()
+    for match in _HORIZON.finditer(question):
+        raw, unit = match.groups()
+        n = int(raw) if raw.isdigit() else "〇一二三四五六七八九十".index(raw.replace("两", "二"))
+        months = n * (12 if unit.lower().startswith(("年", "year")) else 1)
+        if _HISTORICAL.search(question[:match.start()]):
+            past = months
+        else:
+            forward.add(months)
+    return past, forward
+
+
+def requested_metrics(question: str) -> list[str]:
+    return [key for key, pattern in _METRICS.items() if re.search(pattern, question, re.I)]
+
+
+def goals_for(question: str) -> list[Goal]:
+    value = re.search(r"投资价值|估值|值得|买入|优先|吸引力|valuation|attractive|worth|investment|prioriti|\bbuy\b", question, re.I)
+    dividend = re.search(r"分红|派息|股息|dividend|payout", question, re.I)
+    safety = re.search(r"安全|稳定|可持续|覆盖|削减|保障|saf|sustain|cover|cut|reliab", question, re.I)
+    facts = requested_metrics(question) or re.search(
+        r"多少|列出|查一下|何时|哪天|财报数据|what (?:is|was|were)|how (?:much|many)|when did", question, re.I)
+    goals: list[Goal] = []
+    if value:
+        goals.append("valuation")
+    if dividend and (safety or value or not facts):
+        goals.append("dividend_safety")
+    if facts and (not goals or requested_metrics(question) or re.search(r"多少|列出|何时|how much", question, re.I)):
+        goals.append("facts")
+    return goals or ["valuation"]
+
+
 def goal_for(question: str) -> Goal:
-    if re.search(r"分红|派息|股息|dividend|payout", question, re.I) and re.search(
-            r"安全|稳|持续|覆盖|削减|保障|saf|sustain|cover|cut|reliab", question, re.I):
-        return "dividend_safety"
-    if re.search(r"多少|列出|查一下|何时|哪天|财报数据|what (?:is|was|were)|how (?:much|many)|when did", question, re.I) and not re.search(
-            r"估值|投资价值|值得|优先|valuation|worth|prioriti", question, re.I):
-        return "facts"
-    return "valuation"
+    return goals_for(question)[0]
 
 
 def evidence_for(goal: Goal) -> list[str]:
@@ -89,19 +160,39 @@ def evidence_for(goal: Goal) -> list[str]:
 def inspect_attachment(source: Any, symbols: list[str], cutoff: datetime, goal: Goal) -> AttachmentEvidence:
     """Find an inspectable lead. Supplied text never overrides verified financial inputs."""
     data = {"source_id": source.source_id, "sha256": source.content_sha256}
-    if source.url and (source.url.host or "").lower().endswith(".stlouisfed.org"):
+    from .research_source_policy import is_fred_source
+    if source.url and is_fred_source(str(source.url)):
         return AttachmentEvidence(**data, status="restricted")
-    if not source.permissions.display or not source.permissions.model_input:
+    if not source.permissions.store or not source.permissions.display or not source.permissions.model_input:
         return AttachmentEvidence(**data, status="restricted")
     if source.is_simulated:
         return AttachmentEvidence(**data, status="simulated")
-    if any(dt and dt > cutoff for dt in (source.published_at or source.obtained_at, source.revised_at)):
+    if not source.published_at or source.published_at > cutoff or (source.revised_at and source.revised_at > cutoff):
         return AttachmentEvidence(**data, status="after_cutoff")
-    pattern = re.compile(r"dividend|payout|分红|股息|派息|现金流" if goal == "dividend_safety" else
-                         r"return|cash|revenue|earnings|price|capital|FCF|ROTCE|营收|现金流|盈利|价格|资本", re.I)
+    pattern = re.compile(r"dividend|payout|分红|股息|派息|现金流|DPS|FCF|free cash flow" if goal == "dividend_safety" else
+                         r"return|cash|revenue|earnings|price|capital|FCF|ROTCE|ROIC|DPS|dividend|股息|分红|营收|现金流|盈利|价格|资本", re.I)
     for match in pattern.finditer(source.text):
         start, end = max(0, match.start() - 100), min(len(source.text), match.end() + 100)
         found = [s for s in symbols if re.search(rf"(?<![A-Z0-9]){re.escape(s)}(?![A-Z0-9])", source.text[start:end], re.I)]
         if found:
             return AttachmentEvidence(**data, status="lead", symbols=found, character_start=start, character_end=end)
     return AttachmentEvidence(**data, status="unmatched")
+
+
+def named_symbols(question: str) -> list[str]:
+    """Match known aliases locally before resolving an issuer at an authorized source."""
+    from .research_earnings_routing import _CJK_ALIASES, _EN_ALIAS_PATTERNS
+    found = [(question.index(alias), ticker) for alias, ticker in _CJK_ALIASES if alias in question]
+    found += [(m.start(), ticker) for pattern, ticker in _EN_ALIAS_PATTERNS if (m := pattern.search(question))]
+    return list(dict.fromkeys(ticker for _, ticker in sorted(found)))
+
+def question_plan(question: str) -> dict[str, Any]:
+    """Same preliminary requirements for interactive acquisition and persistent research."""
+    lookback, horizons = question_windows(question)
+    return {"goals": goals_for(question), "lookback_months": lookback,
+            "forward_months": sorted(horizons), "requested_metrics": requested_metrics(question),
+            "tracking_requested": wants_tracking(question)}
+
+
+def missing_comparison_target(question: str, symbols: list[str]) -> bool:
+    return len(symbols) == 1 and bool(re.search(r"哪家|谁更|二者|两家公司|两者|\bvs\.?\s|\bwhich company", question, re.I))

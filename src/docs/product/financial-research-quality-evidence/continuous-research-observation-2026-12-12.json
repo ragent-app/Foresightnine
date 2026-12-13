@@ -1,0 +1,144 @@
+{
+  "start": "2026-12-12T18:00:36.842424+00:00",
+  "end": "2026-12-12T18:01:48.907938+00:00",
+  "new_filings": {
+    "KO": [],
+    "MSFT": []
+  },
+  "initial": [
+    {
+      "versions": 1,
+      "goal": "valuation",
+      "comparison": "pending",
+      "sources": {
+        "KO/disclosure": "ok",
+        "KO/price": "ok",
+        "KO/dividend": "missing",
+        "MSFT/disclosure": "ok",
+        "MSFT/price": "ok",
+        "MSFT/dividend": "ok"
+      },
+      "reasons": {
+        "KO": [
+          "holding",
+          "this_topic",
+          "other_topic"
+        ],
+        "MSFT": [
+          "explicit",
+          "this_topic"
+        ]
+      }
+    },
+    {
+      "versions": 1,
+      "goal": "dividend_safety",
+      "comparison": "not_applicable",
+      "sources": {
+        "KO/disclosure": "ok",
+        "KO/dividend": "missing"
+      },
+      "reasons": {
+        "KO": [
+          "holding",
+          "this_topic",
+          "other_topic"
+        ]
+      }
+    }
+  ],
+  "final": [
+    {
+      "versions": 1,
+      "goal": "valuation",
+      "comparison": "pending",
+      "sources": {
+        "KO/disclosure": "ok",
+        "KO/price": "ok",
+        "KO/dividend": "missing",
+        "MSFT/disclosure": "ok",
+        "MSFT/price": "ok",
+        "MSFT/dividend": "ok",
+        "KO/directory": "ok",
+        "KO/filing": "ok",
+        "KO/insider": "ok",
+        "KO/ownership": "ok",
+        "KO/scale": "ok",
+        "MSFT/directory": "ok",
+        "MSFT/filing": "ok",
+        "MSFT/insider": "ok",
+        "MSFT/ownership": "ok",
+        "MSFT/scale": "ok"
+      },
+      "reasons": {
+        "KO": [
+          "holding",
+          "this_topic",
+          "other_topic"
+        ],
+        "MSFT": [
+          "explicit",
+          "this_topic"
+        ]
+      }
+    },
+    {
+      "versions": 1,
+      "goal": "dividend_safety",
+      "comparison": "not_applicable",
+      "sources": {
+        "KO/disclosure": "ok",
+        "KO/dividend": "missing",
+        "KO/directory": "ok",
+        "KO/filing": "ok",
+        "KO/insider": "ok",
+        "KO/ownership": "ok",
+        "KO/scale": "ok"
+      },
+      "reasons": {
+        "KO": [
+          "holding",
+          "this_topic",
+          "other_topic"
+        ]
+      }
+    }
+  ],
+  "checked": 2,
+  "raw_cards": 0,
+  "topic_alerts": [],
+  "subscriptions": 2,
+  "receipts": [
+    {
+      "started_at": "2026-12-12T18:01:07.133893+00:00",
+      "finished_at": "2026-12-12T18:01:46.806225+00:00",
+      "raw_created": 0,
+      "raw_updated": 0,
+      "http_429_count": 0,
+      "pacing_wait_ms": 4243,
+      "topic_delivery": {
+        "candidate_reuses": 1,
+        "candidate_fetches": 2
+      },
+      "http_429_wait_ms": 0,
+      "subscriptions_due": 2,
+      "event_scan_requests": 138
+    }
+  ],
+  "requests": {
+    "sec": 156,
+    "daily": 2
+  },
+  "by_phase": {
+    "baseline/sec/200": 2,
+    "initial/sec/200": 8,
+    "initial/daily/200": 2,
+    "scheduled/sec/200": 137,
+    "scheduled/sec/404": 7,
+    "final/sec/200": 2
+  },
+  "budget_denied": {},
+  "outside_provider_blocked": 0,
+  "model_calls": 0,
+  "billed_cost": null
+}

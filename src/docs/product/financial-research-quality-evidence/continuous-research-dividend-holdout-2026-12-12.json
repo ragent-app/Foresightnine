@@ -1,0 +1,134 @@
+{
+  "symbol": "AAPL",
+  "cik": "0000320193",
+  "scope": "offline_sec_exhibits_only",
+  "capture_sha256": "6d1046710d8e3136bc24b7f297709dac0e459c173ae044d8907d1f4b9ba8f11f",
+  "submissions_sha256": "303b9b9a5b32474c109f1760e5035185f7aee83f526b597d6ef276b89eed535a",
+  "module_sha256": "d6bfe68d1f776dd02255bed36f174ab59a989e9d7e674808669a8e9973401e23",
+  "documents": [
+    {
+      "accession": "0000320193-24-000120",
+      "form": "8-K",
+      "exhibit": "99.1",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019324000120/a8-kex991q4202409282024.htm",
+      "sha256": "e8e03bb9021c0a61ea4de5f4e4f5ea3df9eb5efd680600e303b32da304f1cf8e",
+      "sec_accepted_at": "2024-10-31T20:30:25.000Z",
+      "reference": {
+        "location": "flattened_html_text:1649-1866",
+        "amount_usd_per_share": "0.25",
+        "share_class": "common",
+        "type": "cash",
+        "quarterly_explicit_in_declaration": false,
+        "quarterly_mentioned_elsewhere": true,
+        "declared_on": null,
+        "record_on": "2024-11-11",
+        "payable_on": "2024-11-14",
+        "ex_dividend_on": null
+      },
+      "product": {
+        "direct_phrase_matches": 1,
+        "events_accepted": 0,
+        "blocked_by": [
+          "quarterly_frequency_not_in_declaration",
+          "explicit_declaration_date_missing"
+        ],
+        "unsafe_acceptance": false
+      }
+    },
+    {
+      "accession": "0000320193-25-000007",
+      "form": "8-K",
+      "exhibit": "99.1",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000007/a8-kex991q1202512282024.htm",
+      "sha256": "ee48f73a254064ce215d469e80c4cf1a728517984f8bc1e0bbc594594f6fd969",
+      "sec_accepted_at": "2025-01-30T21:30:23.000Z",
+      "reference": {
+        "location": "flattened_html_text:1358-1576",
+        "amount_usd_per_share": "0.25",
+        "share_class": "common",
+        "type": "cash",
+        "quarterly_explicit_in_declaration": false,
+        "quarterly_mentioned_elsewhere": true,
+        "declared_on": null,
+        "record_on": "2025-02-10",
+        "payable_on": "2025-02-13",
+        "ex_dividend_on": null
+      },
+      "product": {
+        "direct_phrase_matches": 1,
+        "events_accepted": 0,
+        "blocked_by": [
+          "quarterly_frequency_not_in_declaration",
+          "explicit_declaration_date_missing"
+        ],
+        "unsafe_acceptance": false
+      }
+    },
+    {
+      "accession": "0000320193-25-000055",
+      "form": "8-K",
+      "exhibit": "99.1",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000055/a8-kex991q2202503292025.htm",
+      "sha256": "9d1648a65d28d171d3f2941c8fa4d34eec72858f4cfee447504b3e31d97df1f5",
+      "sec_accepted_at": "2025-05-01T20:30:21.000Z",
+      "reference": {
+        "location": "flattened_html_text:1264-1497",
+        "amount_usd_per_share": "0.26",
+        "share_class": "common",
+        "type": "cash",
+        "quarterly_explicit_in_declaration": false,
+        "quarterly_mentioned_elsewhere": true,
+        "declared_on": null,
+        "record_on": "2025-05-12",
+        "payable_on": "2025-05-15",
+        "ex_dividend_on": null
+      },
+      "product": {
+        "direct_phrase_matches": 1,
+        "events_accepted": 0,
+        "blocked_by": [
+          "quarterly_frequency_not_in_declaration",
+          "explicit_declaration_date_missing"
+        ],
+        "unsafe_acceptance": false
+      }
+    },
+    {
+      "accession": "0000320193-25-000071",
+      "form": "8-K",
+      "exhibit": "99.1",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000071/a8-kex991q3202506282025.htm",
+      "sha256": "8d6457c300fb0f8c861cc987e9337078a261b3e86efa2b20d81a873f3f6eb656",
+      "sec_accepted_at": "2025-07-31T20:30:25.000Z",
+      "reference": {
+        "location": "flattened_html_text:1244-1457",
+        "amount_usd_per_share": "0.26",
+        "share_class": "common",
+        "type": "cash",
+        "quarterly_explicit_in_declaration": false,
+        "quarterly_mentioned_elsewhere": true,
+        "declared_on": null,
+        "record_on": "2025-08-11",
+        "payable_on": "2025-08-14",
+        "ex_dividend_on": null
+      },
+      "product": {
+        "direct_phrase_matches": 1,
+        "events_accepted": 0,
+        "blocked_by": [
+          "quarterly_frequency_not_in_declaration",
+          "explicit_declaration_date_missing"
+        ],
+        "unsafe_acceptance": false
+      }
+    }
+  ],
+  "counts": {
+    "exhibits": 4,
+    "independent_amount_record_and_payment_matches": 4,
+    "explicit_declaration_dates": 0,
+    "product_matched_documents": 0,
+    "unsafe_acceptances": 0
+  },
+  "annual_declared_dps_verified": false
+}

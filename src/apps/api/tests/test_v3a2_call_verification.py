@@ -1044,7 +1044,8 @@ def test_batch2_p1_fast_extractor_routing_regg_html_radar_health_lease_and_async
             assert r_health.status_code == 200
             ml = r_health.json().get("maintenance_lease")
             assert isinstance(ml, dict)
-            assert ml["last_duration_ms"] == 123
+            # Legacy global lease telemetry is not another account's health.
+            assert ml["last_duration_ms"] is None
             assert ml["last_error_present"] is False
             assert "last_processed_count" not in ml  # Zero cross-account count leak!
 

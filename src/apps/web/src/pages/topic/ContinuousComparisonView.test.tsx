@@ -243,13 +243,13 @@ describe("ContinuousComparisonView", () => {
     expect(screen.getByTestId("candidate-card-BAC").textContent).toBe(publicText[0]);
     view.unmount();
     view = await renderState([{symbol: "JPM", is_watchlist: false, weight_pct: null, holding_thesis: "估值仍合理"}]);
-    await waitFor(() => expect(screen.getByTestId("candidate-card-JPM").textContent).toContain("我的持有理由：估值仍合理"));
-    expect(screen.getByTestId("holding-review-JPM").textContent).toContain("持有理由保持不变");
+    await waitFor(() => expect(screen.getByTestId("candidate-card-JPM").textContent).toContain("持仓备注 · 估值仍合理"));
+    expect(screen.getByTestId("holding-review-JPM").textContent).toContain("已确认条件另行复核");
     expect(screen.getByTestId("candidate-card-JPM").textContent).toContain("#2 JPM");
     view.unmount();
     const historical = wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={t0.snapshot_id} onSelectSnapshot={vi.fn()} />);
     expect(screen.queryByTestId("holding-review-JPM")).toBeNull();
-    expect(screen.queryByText(/我的持有理由/)).toBeNull();
+    expect(screen.queryByText(/持仓备注/)).toBeNull();
     historical.unmount();
   });
   it("does not assign ranks when the comparison is unranked", () => {
@@ -272,7 +272,7 @@ describe("ContinuousComparisonView", () => {
     const snapshot = makeSnapshot({ ranking_order: ["BAC", "JPM"], ranking_groups: [["BAC", "JPM"]], ranking_scope: "partial" });
     const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "untracked", snapshots: [snapshot], latest_snapshot: snapshot };
     wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
-    expect(screen.getAllByText(/局部可比；全组待核实 BAC = JPM/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/局部可比，全组待核实 BAC = JPM/).length).toBeGreaterThan(0);
     expect(screen.getByTestId("candidate-card-BAC").textContent).toContain("并列 #1 BAC");
     expect(screen.getByTestId("candidate-card-JPM").textContent).toContain("并列 #1 JPM");
   });
@@ -316,7 +316,7 @@ describe("ContinuousComparisonView", () => {
     const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "tracked", snapshots: [prior, snapshot], latest_snapshot: snapshot };
     wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={onSelect} />);
     const diff = screen.getByTestId("snapshot-diff-banner");
-    expect(diff.textContent).toContain("排序：已变化（BAC > JPM → JPM > BAC）");
+    expect(diff.textContent).toContain("排序已变化（BAC > JPM → JPM > BAC）");
     expect(diff.textContent).toContain("ROTCE：20 → 18 %；回报下降（来源 src_1）");
     expect(diff.textContent).toContain("盈利假设需复核");
     fireEvent.click(screen.getByText("查看比较基准"));
@@ -339,8 +339,8 @@ describe("ContinuousComparisonView", () => {
       },
     });
     for (const [parent, expected] of [
-      [initial, "本次模拟和当前真实更新都以 2025-11-05 的初次研究为起点。模拟排序：已变化"],
-      [real, "本次模拟以 2025-11-05 的实际更新为起点。模拟排序：已变化"],
+      [initial, "本次模拟和当前真实更新都以 2025-11-05 的初次研究为起点。模拟排序已变化"],
+      [real, "本次模拟以 2025-11-05 的实际更新为起点。模拟排序已变化"],
     ] as const) {
       const history: ContinuousTopicHistoryView = {
         topic_id: "topic_1", tracking_status: "untracked", latest_snapshot_id: real.snapshot_id,
@@ -408,10 +408,10 @@ describe("ContinuousComparisonView", () => {
     const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "tracked", snapshots: [snapshot], latest_snapshot: snapshot };
     wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "暂缓决定" }));
-    expect(decisions).toEqual([]);
+    await waitFor(() => expect(decisions).toEqual([expect.objectContaining({ decision: "defer", request_id: expect.any(String) })]));
     expect(screen.getByText(/1 项判断修改建议待确认/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "保留原判断" }));
-    await waitFor(() => expect(decisions).toEqual([{ decision: "keep_dissent" }]));
+    await waitFor(() => expect(decisions).toEqual([expect.objectContaining({ decision: "defer" }), expect.objectContaining({ decision: "keep_dissent", request_id: expect.any(String) })]));
   });
 
   it("separates dividend evidence from price controls, inspects news and appends to the same topic", async () => {
@@ -610,8 +610,9 @@ describe("ContinuousComparisonView", () => {
     expect(screen.getByTestId("check-failed-banner").textContent).toContain("SEC upstream 503");
     expect(screen.getByTestId("candidate-card-BAC").textContent).toContain("9.63%");
     expect(screen.getByTestId("candidate-card-JPM").textContent).toContain("-3.66%");
-    // The historical snapshot's tracking status must not override the live status.
-    expect(screen.getByRole("button", { name: "开启持续跟踪" })).toBeTruthy();
+    // A historical view cannot start tracking or refresh the current version.
+    expect(screen.queryByRole("button", { name: "开启持续跟踪" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "立即检查更新" })).toBeNull();
     const filingLinks = screen.getAllByRole("link", { name: "SEC 披露目录" });
     expect(filingLinks[0]!.getAttribute("href")).toMatch(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//);
 
@@ -752,11 +753,99 @@ describe("ContinuousComparisonView", () => {
     );
 
     fireEvent.change(screen.getByLabelText("NVDA 手动参考价"), { target: { value: "138.25" } });
-    fireEvent.click(screen.getByRole("button", { name: "填入参考价并重算" }));
+    fireEvent.click(screen.getByRole("button", { name: "用手填价格试算" }));
     await waitFor(() => {
       const calls = fetchSpy.mock.calls.filter(([u]) => String(u).includes("/continuous/check-now"));
       expect(calls.length).toBeGreaterThanOrEqual(2);
       expect(String(calls[calls.length - 1]?.[1]?.body ?? "")).toContain("138.25");
     });
+  });
+});
+
+
+describe("aligned comparison publication", () => {
+  const initial = makeSnapshot({ snapshot_id: "aligned", comparison_status: "complete" });
+  const waiting = makeSnapshot({
+    snapshot_id: "awaiting-peer",
+    trigger_kind: "filing_update",
+    as_of: "2025-11-06T16:30:00-05:00",
+    parent_snapshot_id: initial.snapshot_id,
+    comparison_status: "pending",
+    comparison_issues: ["BAC 等待目标交易日的报价。"],
+    ranking_scope: "unavailable",
+    last_valid_comparison: {
+      snapshot_id: initial.snapshot_id, price_date: "2025-11-05", symbols: ["BAC", "JPM"],
+      ranking_groups: [["BAC"], ["JPM"]], horizon_months: 12, currency: "USD",
+      split_basis: "unadjusted", dividend_basis: "trailing_4q_declared_dps",
+    },
+    update_diff: {
+      parent_snapshot_id: initial.snapshot_id, trigger_kind: "filing_update",
+      conclusion_changed: true, ranking_changed: false,
+      old_ranking: [], new_ranking: [], affected_symbols: ["JPM"], reused_symbols: ["BAC"],
+      report_period_mismatch_notes: [], metric_changes: [], assumption_impacts: [],
+      dual_price_decompositions: [], explanation: "本轮缺少同日报价", check_status: "checked_changed",
+    },
+  });
+
+  function show(snapshots: ContinuousResearchSnapshot[], selectedSnapshotId: string | null = null) {
+    storeSession();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ positions: [] })));
+    const history: ContinuousTopicHistoryView = {
+      topic_id: "topic_1", tracking_status: "tracked", snapshots,
+      latest_snapshot: snapshots[snapshots.length - 1]!,
+    };
+    const onSelect = vi.fn();
+    wrap(<ContinuousComparisonView topicId="topic_1" history={history}
+      selectedSnapshotId={selectedSnapshotId} onSelectSnapshot={onSelect} />);
+    return onSelect;
+  }
+
+  it("shows the issue and a link to the previous comparison without promoting old positions or thresholds", () => {
+    const onSelect = show([initial, waiting]);
+    const coverage = screen.getByTestId("comparison-coverage");
+    expect(coverage.textContent).toContain("BAC 等待目标交易日的报价");
+    expect(coverage.textContent).toContain("上次有效比较 · 2025-11-05 · BAC > JPM");
+    expect(screen.getByTestId("snapshot-diff-banner").textContent).toContain("暂不能比较相对优劣");
+    expect(screen.queryByText(/排序维持|触发结论翻转条件/)).toBeNull();
+    expect(screen.getByTestId("candidate-card-BAC").textContent).not.toContain("#1");
+    fireEvent.click(within(coverage).getByRole("button", { name: "查看上次有效比较" }));
+    expect(onSelect).toHaveBeenCalledWith("aligned");
+  });
+
+  it("distinguishes the immediate parent from the last comparable baseline", () => {
+    const ready = makeSnapshot({
+      snapshot_id: "new-aligned", trigger_kind: "price_update", parent_snapshot_id: waiting.snapshot_id,
+      comparison_status: "complete", ranking_order: ["JPM", "BAC"],
+      update_diff: { ...waiting.update_diff!, parent_snapshot_id: waiting.snapshot_id,
+        trigger_kind: "price_update", comparison_baseline_id: initial.snapshot_id,
+        old_ranking: ["BAC", "JPM"], new_ranking: ["JPM", "BAC"], ranking_changed: true },
+    });
+    const onSelect = show([initial, waiting, ready]);
+    const banner = screen.getByTestId("snapshot-diff-banner");
+    expect(banner.textContent).toContain("排序已变化（BAC > JPM → JPM > BAC）");
+    expect(banner.textContent).toContain("排序与上次完整比较核对");
+    const lineage = within(screen.getByTestId("snapshot-lineage"));
+    fireEvent.click(lineage.getByText("查看比较基准"));
+    fireEvent.click(lineage.getByText("查看直接上一版"));
+    expect(onSelect).toHaveBeenNthCalledWith(1, "aligned");
+    expect(onSelect).toHaveBeenNthCalledWith(2, "awaiting-peer");
+  });
+
+  it("links a pinned event to the latest research without guessing a missing historical comparison", () => {
+    const latest = makeSnapshot({ snapshot_id: "newer" });
+    const onSelect = show([waiting, latest], waiting.snapshot_id);
+    expect(screen.queryByText("查看上次有效比较")).toBeNull();
+    expect(screen.getByTestId("comparison-coverage").textContent).toContain("历史版本暂不可用");
+    fireEvent.click(screen.getByRole("button", { name: "查看最新研究" }));
+    expect(onSelect).toHaveBeenCalledWith(null);
+  });
+
+  it("labels first availability independently of changes in membership", () => {
+    const ready = makeSnapshot({ comparison_status: "complete", update_diff: {
+      ...waiting.update_diff!, comparison_became_available: true, new_ranking: ["BAC", "JPM"],
+    } });
+    show([ready]);
+    expect(screen.getByTestId("snapshot-diff-banner").textContent).toContain("首次可以比较");
+    expect(screen.queryByText(/排序维持|排序已变化/)).toBeNull();
   });
 });

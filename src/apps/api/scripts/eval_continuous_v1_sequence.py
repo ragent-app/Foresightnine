@@ -39,6 +39,8 @@ def main():
     from fastapi.testclient import TestClient
     import app.main as api
 
+    # This offline, isolated in-process replay deliberately injects synthetic data.
+    api.app.dependency_overrides[api._allow_raw_continuous_test_fixtures] = lambda: True
     client = TestClient(api.app)
 
     def request(route, body=None):

@@ -113,6 +113,45 @@ def _select_ttm(snap: Any, line: str, unit: str, end: date, *, weighted: bool = 
     return None, [], None
 
 
+def revenue_ttm_history(safe: Any, period_end: date, tag: str | None) -> tuple[list[dict], list[str]]:
+    """Reconstruct same-quarter annual TTM observations without interpolating gaps.
+
+    The input has already been filtered to filings strictly before the cutoff.
+    A single accounting tag is retained, and a year is omitted when several
+    period ends compete or the required FY/YTD or contiguous quarters are absent.
+    """
+    if not tag:
+        return [], ["revenue_ttm_current_tag_unavailable"]
+    rows = (safe.facts_by_line.get('revenue', {}).get(tag, {}) or {}).get('USD', [])
+    by_year: dict[int, set[date]] = {}
+    for row in rows:
+        try:
+            end = date.fromisoformat(row['end'][:10])
+        except (KeyError, TypeError, ValueError):
+            continue
+        days = (period_end - end).days
+        if days < 0:
+            continue
+        years = round(days / 365.2425)
+        if abs(days - years * 365.2425) <= 15:
+            by_year.setdefault(years, set()).add(end)
+    by_year.setdefault(0, set()).add(period_end)
+    history, gaps = [], []
+    for year in range(max(by_year) + 1):
+        ends = by_year.get(year, set())
+        if len(ends) != 1:
+            gaps.append(f"revenue_ttm_{year}y_" + ('ambiguous_period' if ends else 'missing_period'))
+            continue
+        end = next(iter(ends))
+        value, accessions, _ = _select_ttm(safe, 'revenue', 'USD', end, tag=tag)
+        if value is None or not accessions:
+            gaps.append(f"revenue_ttm_{end.isoformat()}_incomplete")
+            continue
+        history.append({'period_end': end.isoformat(), 'value': str(value),
+                        'tag': tag, 'accessions': accessions})
+    return history, gaps
+
+
 def corporate_metrics(snap: Any, cutoff: date, period_end: date):
     """Return comparable TTM metrics and SEC accessions; absent data remains absent."""
     safe = prior_day_snapshot(snap, cutoff, period_end)
@@ -136,12 +175,13 @@ def corporate_metrics(snap: Any, cutoff: date, period_end: date):
     prior, prior_acc = (None, [])
     if len(dates) == 1:
         prior, prior_acc, _ = _select_ttm(safe, 'revenue', 'USD', next(iter(dates)), tag=rev_tag)
+    history, history_gaps = revenue_ttm_history(safe, period_end, rev_tag)
     yoy = (rev-prior)*Decimal(100)/prior if rev is not None and prior is not None and prior > 0 else None
     operating, operating_acc, _ = _select_ttm(safe, 'operating_income', 'USD', period_end)
     margin = operating*Decimal(100)/rev if operating is not None and rev is not None and rev > 0 else None
     def formatted(value):
         return str(value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)) if value is not None else None
-    accessions = list(dict.fromkeys([*ocf_acc, *capex_acc, *shares_acc, *eps_acc, *dps_acc, *rev_acc, *prior_acc, *operating_acc]))
+    accessions = list(dict.fromkeys([*ocf_acc, *capex_acc, *shares_acc, *eps_acc, *dps_acc, *rev_acc, *prior_acc, *operating_acc, *(a for item in history for a in item['accessions'])]))
     def provenance(source_acc, formula, unit):
         return {'source': 'sec_companyfacts', 'period_end': period_end.isoformat(), 'unit': unit,
                 'accessions': ','.join(dict.fromkeys(source_acc)), 'formula': formula}
@@ -157,4 +197,5 @@ def corporate_metrics(snap: Any, cutoff: date, period_end: date):
     if margin is not None:
         sources['operating_margin_pct'] = provenance([*operating_acc, *rev_acc], 'TTM operating income / TTM revenue * 100', 'percent')
     return {'fcf': formatted(fcf), 'eps': formatted(eps), 'dps': formatted(dps), 'revenue_yoy': formatted(yoy),
-            'operating_margin': formatted(margin), 'accessions': accessions, 'metric_provenance': sources}
+            'operating_margin': formatted(margin), 'accessions': accessions, 'metric_provenance': sources,
+            'revenue_ttm_history': history, 'revenue_ttm_gaps': history_gaps}

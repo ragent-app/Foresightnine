@@ -1,3 +1,4 @@
+import { SourceCoverage } from "./SourceCoverage";
 import { formatDateTimeWithOffset } from "../lib/format";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -31,7 +32,8 @@ const PILLAR_LABELS: Record<string, string> = {
 };
 
 const STATE_LABELS: Record<string, string> = {
-  unread: "待复核",
+  unread: "未读",
+  pending: "待我决定",
   read: "已读",
   accepted: "已确认升级",
   dismissed_with_note: "已保留原判断",
@@ -53,6 +55,10 @@ function InboxCard({
   const [v3aOpen, setV3aOpen] = useState(false);
   const [scOpen, setScOpen] = useState(false);
   const quotes = item.signal_envelope?.verbatim_quotes ?? [];
+  const opportunity = item.scorecard_diff?.relative_opportunity as {
+    candidate: string; alternative: string; price_date: string; horizon_months: number; advantage_pp: string;
+    driver: string; invalid_if: string;
+  } | undefined;
   const scDiff =
     item.scorecard_diff && typeof item.scorecard_diff.supply_chain_readthrough === "object" && item.scorecard_diff.supply_chain_readthrough !== null
       ? (item.scorecard_diff.supply_chain_readthrough as {
@@ -94,6 +100,7 @@ function InboxCard({
               {IMPACT_LABELS[item.impact_level] ?? item.impact_level}
             </span>
           </span>
+          {item.topic_question ? <span className="inbox-summary"><strong>{item.topic_question}</strong></span> : null}
           <span className="inbox-summary">{item.summary}</span>
           <span className="inbox-card-head">
             <span className="inbox-channel">
@@ -128,12 +135,27 @@ function InboxCard({
               : item.pending_proposal_count > 0
                 ? `有 ${item.pending_proposal_count} 项判断修改建议待决定，请在对比快照中处理。`
                 : "当前没有待决定的判断修改建议。"}
-            {" "}标为已读只改变收件箱状态；判断修改请在快照中决定。
+            {" "}标为已读只改变收件箱状态。判断修改请在快照中决定。
+            {item.topic_id ? <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}`}>查看最新研究</Link> : null}
+            {item.prior_revisions?.map(old => item.topic_id ? <div key={old.snapshot_id}>
+              <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(old.snapshot_id)}`}>
+                查看更正前版本 · {formatDateTimeWithOffset(old.updated_at)}
+              </Link>{" "}{STATE_LABELS[old.review_state]} {old.user_decision_note}
+            </div> : null)}
             {item.topic_id && item.parent_snapshot_id ? (
               <> <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.parent_snapshot_id)}`}>查看原判断与依据 →</Link></>
             ) : null}
           </div>
         ) : null}
+        {opportunity && item.topic_id && item.snapshot_id ? <div className="inbox-quotes-wrap">
+          <strong>可比较的机会 · {opportunity.candidate} 与 {opportunity.alternative}</strong>
+          <div>按 {opportunity.price_date} 的报价，在 {opportunity.horizon_months} 个月基准情景下，
+            {opportunity.candidate} 领先 {opportunity.advantage_pp} 个百分点。主要变化来自 {opportunity.driver}。</div>
+          <div>{opportunity.invalid_if} 此比较不代表推荐度上调。</div>
+          <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.snapshot_id)}`}>
+            查看本次比较</Link>{" · "}
+          <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}#topic-tracking`}>管理持续跟踪</Link>
+        </div> : null}
         {item.source_channel === "peer_relative" && typeof item.scorecard_diff?.compare_url === "string" ? (
           <div className="inbox-quotes-wrap">
             <Link className="peer-coord-link" to={String(item.scorecard_diff.compare_url)}>
@@ -348,6 +370,21 @@ function InboxCard({
   );
 }
 
+function groupDisclosures(items: ChangeInboxItem[]) {
+  const groups = new Map<string, ChangeInboxItem[]>();
+  for (const item of items) {
+    const key = item.snapshot_id && item.topic_id && item.accession && item.source_channel === "earnings_delta"
+      ? `filing-${item.cik}-${item.accession}` : item.inbox_item_id;
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return Array.from(groups, ([key, rows]) => ({
+    key, rows, section: rows.some(i => i.pending_proposal_count) ? "待我决定" :
+      rows.some(i => ["critical", "high"].includes(i.impact_level)) ? "重要变化" : "日常摘要",
+  })).sort((a,b) => ["待我决定","重要变化","日常摘要"].indexOf(a.section) - ["待我决定","重要变化","日常摘要"].indexOf(b.section));
+}
+
 export function InboxPage() {
   const navigate = useNavigate();
   const memory = useInboxMemory();
@@ -422,8 +459,12 @@ export function InboxPage() {
         if (res.operation.status === "completed") {
           setActiveSweepOp(null);
           const created = res.sweep?.inbox_items_created ?? 0;
-          const zero = res.sweep?.l1_zero_change_count ?? 0;
-          showToast(`巡检完成：新增 ${created} 条实质变化，${zero} 家公司无变化（0 Token）。`);
+          const revised = res.sweep?.inbox_items_updated ?? 0;
+          const failed = res.sweep?.topic_delivery?.failed ?? 0;
+          const degraded = (res.sweep?.degraded_count ?? 0) + (res.sweep?.error_count ?? 0);
+          const note = failed ? `，${failed} 项研究更新失败` : "";
+          const status = degraded ? `，${degraded} 家公司监控有缺口` : "";
+          showToast(`巡检结束，新增 ${created} 条，更正 ${revised} 条${note}${status}。`);
           void health.refetch();
           void subs.refetch();
           void inbox.refetch();
@@ -492,12 +533,16 @@ export function InboxPage() {
             <span>正常 {health.data.healthy_count}</span>
             {health.data.degraded_count > 0 ? <span className="health-warn">部分降级 {health.data.degraded_count}</span> : null}
             {health.data.error_count > 0 ? <span className="health-err">监控故障 {health.data.error_count}</span> : null}
-            <span>待复核 <strong>{health.data.unread_inbox_count}</strong></span>
+            <button type="button" className="link" aria-pressed={stateFilter === "pending"}
+              onClick={() => setStateFilter(stateFilter === "pending" ? "all" : "pending")}>
+              待我决定 <strong>{inbox.data?.pending_decision_count ?? health.data.pending_decision_count ?? "—"}</strong></button>
+            <span>未读 <strong>{health.data.unread_inbox_count}</strong></span>
             {health.data.last_checked_at ? <span>最近检查 {formatDateTimeWithOffset(health.data.last_checked_at)}</span> : null}
           </div>
         )}
       </section>
 
+      <SourceCoverage inbox checks={health.data?.subscriptions?.flatMap(sub => sub.enabled ? sub.source_checks ?? [] : []) ?? []} />
       {subs.isError ? <div className="inline-error" role="alert">监控列表未能加载。<button className="btn" onClick={() => void subs.refetch()}>重试</button></div> : null}
       {manage ? <div className="monitor-settings">
           <button
@@ -569,7 +614,8 @@ export function InboxPage() {
           onChange={(e) => setStateFilter(e.target.value)}
         >
           <option value="all">全部状态</option>
-          <option value="unread">仅待复核</option>
+          <option value="pending">待我决定（含已读）</option>
+          <option value="unread">仅未读</option>
           <option value="accepted">已确认升级</option>
           <option value="dismissed_with_note">已保留原判断</option>
           <option value="read">已读</option>
@@ -608,45 +654,58 @@ export function InboxPage() {
               : "目前没有需要显示的变化。"}
           </div>
         ) : null}
-        {inbox.data?.items.map((item) => (
-          <InboxCard
-            key={item.inbox_item_id}
-            item={item}
-            busy={mutations.decideInboxItem.isPending}
-            onDecide={(action, user_note) => {
-              const v3aObj =
-                item.scorecard_diff && typeof item.scorecard_diff.v3a_call_collision === "object" && item.scorecard_diff.v3a_call_collision !== null
-                  ? (item.scorecard_diff.v3a_call_collision as { call_audit_url?: string | null })
-                  : null;
-              const targetAuditUrl =
-                v3aObj?.call_audit_url ||
-                (item.topic_id && item.source_channel === "call_commitment_verify"
-                  ? `/research/${encodeURIComponent(item.topic_id)}?panel=call-audit`
-                  : null);
-              mutations.decideInboxItem.mutate(
-                { inboxItemId: item.inbox_item_id, action, ...(user_note !== undefined ? { user_note } : {}) },
-                {
-                  onSuccess: (res) => {
-                    showToast(
-                      res.new_ledger
-                        ? `已确认并将假设台账升级至 v${res.new_ledger.version}`
-                        : "已更新复核状态",
-                    );
-                    if (
-                      action === "accept" &&
-                      !item.has_confirmed_ledger &&
-                      item.source_channel === "call_commitment_verify" &&
-                      targetAuditUrl
-                    ) {
-                      navigate(targetAuditUrl);
-                    }
+        {groupDisclosures(inbox.data?.items ?? []).map(({ key, rows, section }, index, groups) => {
+          const cards = rows.map(item => (
+            <InboxCard
+              key={item.inbox_item_id}
+              item={item}
+              busy={mutations.decideInboxItem.isPending}
+              onDecide={(action, user_note) => {
+                const v3aObj =
+                  item.scorecard_diff && typeof item.scorecard_diff.v3a_call_collision === "object" && item.scorecard_diff.v3a_call_collision !== null
+                    ? (item.scorecard_diff.v3a_call_collision as { call_audit_url?: string | null })
+                    : null;
+                const targetAuditUrl =
+                  v3aObj?.call_audit_url ||
+                  (item.topic_id && item.source_channel === "call_commitment_verify"
+                    ? `/research/${encodeURIComponent(item.topic_id)}?panel=call-audit`
+                    : null);
+                mutations.decideInboxItem.mutate(
+                  {
+                    inboxItemId: item.inbox_item_id,
+                    action,
+                    ...(item.snapshot_id ? { expected_snapshot_id: item.snapshot_id } : { expected_version: item.expected_version ?? 0, expected_item_updated_at: item.updated_at }),
+                    ...(user_note !== undefined ? { user_note } : {}),
                   },
-                  onError: (err) => showToast(describeError(err), { tone: "error" }),
-                },
-              );
-            }}
-          />
-        ))}
+                  {
+                    onSuccess: (res) => {
+                      showToast(
+                        res.new_ledger
+                          ? `已确认并将假设台账升级至 v${res.new_ledger.version}`
+                          : "已更新复核状态",
+                      );
+                      if (
+                        action === "accept" &&
+                        !item.has_confirmed_ledger &&
+                        item.source_channel === "call_commitment_verify" &&
+                        targetAuditUrl
+                      ) {
+                        navigate(targetAuditUrl);
+                      }
+                    },
+                    onError: (err) => showToast(describeError(err), { tone: "error" }),
+                  },
+                );
+              }}
+            />
+          ));
+          return <div key={key}>
+            {section !== groups[index - 1]?.section ? <h2 className="inbox-headline">{section}</h2> : null}
+            {rows.length < 2 ? cards[0] : <details open className="event-detail">
+            <summary>{rows[0]?.symbol} · 同一份披露影响 {rows.length} 项研究</summary>
+            {cards}
+          </details>}</div>;
+        })}
       </section>
     </div>
   );

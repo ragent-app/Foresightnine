@@ -8,11 +8,11 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from threading import Event
-from typing import Any, Literal, Mapping
+from typing import Any, Iterable, Literal, Mapping
 
 from pydantic import BaseModel, ConfigDict
 
-from ....research_signals import ScaleAnchor
+from ....research_signals import RawEventCandidate, ScaleAnchor
 from ...policy import FinDataPolicy
 from ..base import StreamTransport, Transport
 from ..sec_edgar import STANDARD_LINES, Period, _collect, _currency, _d, _entries, _pick_unit, cik10
@@ -22,6 +22,49 @@ CONCEPT_URL = "https://data.sec.gov/api/xbrl/companyconcept/CIK{cik}/{taxonomy}/
 DEI_PUBLIC_FLOAT_TAG = "EntityPublicFloat"
 DEI_SHARES_OUTSTANDING_TAG = "EntityCommonStockSharesOutstanding"
 _SCALE_LINES = ("revenue", "net_income", "total_assets")
+
+
+def required_scale_metrics(candidates: Iterable[RawEventCandidate]) -> set[str]:
+    """Identify sizing inputs from structured event facts, never from filing prose."""
+    needed: set[str] = set()
+    for event in candidates:
+        if event.category == "insider_trade":
+            needed.add("shares_outstanding")
+            if any(isinstance(trade, Mapping) and trade.get("total_value_usd") not in (None, "")
+                   for trade in event.facts.get("aggregated_trades") or ()):
+                needed.add("public_float")
+        elif event.category == "ownership_13dg":
+            # The filer may already disclose the class percentage, including zero.
+            if event.facts.get("percent_of_class") in (None, "") and event.facts.get("aggregate_shares") not in (None, ""):
+                needed.add("shares_outstanding")
+        else:
+            # The ordinary materiality denominator is revenue. Asset transfers,
+            # debt obligations and impairments use the balance sheet instead.
+            items = set(event.items)
+            if not items or items & {"1.01", "1.02", "2.05", "8.01"}:
+                needed.add("revenue")
+            if items & {"2.01", "2.03", "2.04", "2.06"}:
+                needed.add("total_assets")
+    return needed
+
+
+def missing_scale_metrics(anchor: ScaleAnchor, required: set[str]) -> set[str]:
+    """Check usable denominators after alias selection and as-of truncation."""
+    values = {
+        "revenue": anchor.latest_ttm_revenue if anchor.currency else None,
+        "total_assets": anchor.latest_total_assets if anchor.currency else None,
+        "public_float": anchor.public_float_usd,
+        "shares_outstanding": anchor.shares_outstanding if anchor.share_unit_basis == "common_shares" else None,
+    }
+    missing = set()
+    for metric in required & values.keys():
+        try:
+            value = Decimal(values[metric] or "0")
+            if not value.is_finite() or value <= 0:
+                missing.add(metric)
+        except InvalidOperation:
+            missing.add(metric)
+    return missing
 
 
 class MaterialityCheck(BaseModel):
@@ -91,6 +134,10 @@ def _fetch_concept_nodes(
     gaps: list[str],
 ) -> dict[str, Any]:
     loaded: dict[str, Any] = {}
+    # Avoid retrying IFRS and DEI after a provider-wide refusal or exhausted throttle.
+    stop = {"cancelled", "deadline_exceeded", "forbidden", "sec_contact_unconfigured", "provider_rate_limited"}
+    if any(gap.rsplit(":", 1)[-1] in stop for gap in gaps):
+        return loaded
     for tag in tags:
         url = CONCEPT_URL.format(cik=cik, taxonomy=taxonomy, tag=tag)
         try:
@@ -111,7 +158,7 @@ def _fetch_concept_nodes(
             if err.reason == "not_found":
                 continue
             gaps.append(f"xbrl_fetch_failed:{taxonomy}:{tag}:{err.reason}")
-            if err.reason in ("cancelled", "deadline_exceeded", "forbidden", "sec_contact_unconfigured"):
+            if err.reason in stop:
                 break
             continue
         if isinstance(doc, Mapping) and isinstance(doc.get("units"), Mapping):
@@ -415,6 +462,12 @@ def build_scale_anchor(
     distinct_currencies = {c for c in (rev_cur, ni_cur, assets_cur) if c}
     if len(distinct_currencies) > 1:
         gaps.append(f"scale_anchor_mixed_currencies:{','.join(sorted(distinct_currencies))}")
+        # ScaleAnchor carries only one financial currency. Never attach an
+        # amount in another currency to that label or use it as a denominator.
+        if assets_cur != anchor_currency:
+            assets_val = None
+        if ni_cur != anchor_currency:
+            ni_val = None
 
     if rev_val is None:
         gaps.append("missing_ttm_revenue")
@@ -445,10 +498,12 @@ def build_scale_anchor(
         else:
             gaps.append("missing_dei_EntityPublicFloat")
 
-    shares_val, shares_date, _shares_unit = _extract_dei_latest(
+    shares_val, shares_date, shares_unit = _extract_dei_latest(
         dei_facts.get(DEI_SHARES_OUTSTANDING_TAG),
         preferred_units=("shares", "Shares"),
     )
+    if shares_unit and shares_unit.lower() != "shares":
+        shares_val = None
     if shares_val is None:
         gaps.append("missing_dei_EntityCommonStockSharesOutstanding")
 
@@ -576,4 +631,6 @@ __all__ = [
     "build_scale_anchor",
     "evaluate_materiality_against_anchor",
     "evaluate_share_pct_against_anchor",
+    "missing_scale_metrics",
+    "required_scale_metrics",
 ]

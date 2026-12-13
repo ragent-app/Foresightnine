@@ -1,0 +1,268 @@
+{
+  "protocol": "continuous-improvement-offline-v1",
+  "data": "fully synthetic",
+  "sample_role": "development regression; not independent holdout",
+  "controls": {
+    "network_calls": 0,
+    "model_calls": 0,
+    "human_readers": 0,
+    "fixed_cutoff": "2025-11-01T00:00:00+00:00",
+    "cases_predeclared": [
+      "maintain",
+      "flip",
+      "missing",
+      "irrelevant",
+      "correction",
+      "counterevidence"
+    ],
+    "variable": "one synthetic evidence update per isolated topic, except correction",
+    "blocked_network_attempts": 0
+  },
+  "delivery_proxy": {
+    "expected_known": 2,
+    "actual_known": 4,
+    "missed_known": 0,
+    "false_positive_known": 1,
+    "miss_rate": 0.0,
+    "false_positive_fraction": null,
+    "known_label_false_positive_fraction": 0.3333333333333333,
+    "unknown_label_deliveries": 1,
+    "unknown_delivery_for_expected": 0,
+    "unknown_excluded": 2
+  },
+  "cases": [
+    {
+      "case": "maintain",
+      "should_alert": false,
+      "delivered": true,
+      "comparison_status": "complete",
+      "ranking_changed": false,
+      "initial_ranking": [
+        "ALP",
+        "BET"
+      ],
+      "current_ranking": [
+        "ALP",
+        "BET"
+      ],
+      "proposal_count": 0,
+      "counter_evidence_present": false,
+      "report_has_candidate_evidence": true,
+      "report_has_counter_evidence": false,
+      "page_latest_matches_update": true,
+      "limitations": [
+        "Synthetic pre-labelled fixture; not independent adjudication."
+      ]
+    },
+    {
+      "case": "flip",
+      "should_alert": true,
+      "delivered": true,
+      "comparison_status": "complete",
+      "ranking_changed": true,
+      "initial_ranking": [
+        "ALP",
+        "BET"
+      ],
+      "current_ranking": [
+        "BET",
+        "ALP"
+      ],
+      "proposal_count": 1,
+      "counter_evidence_present": true,
+      "report_has_candidate_evidence": true,
+      "report_has_counter_evidence": true,
+      "page_latest_matches_update": true,
+      "limitations": [
+        "Synthetic pre-labelled fixture; not independent adjudication."
+      ]
+    },
+    {
+      "case": "missing",
+      "should_alert": null,
+      "delivered": true,
+      "comparison_status": "pending",
+      "ranking_changed": false,
+      "initial_ranking": [
+        "ALP",
+        "BET"
+      ],
+      "current_ranking": [],
+      "proposal_count": 0,
+      "counter_evidence_present": false,
+      "report_has_candidate_evidence": true,
+      "report_has_counter_evidence": false,
+      "page_latest_matches_update": true,
+      "limitations": [
+        "Synthetic pre-labelled fixture; not independent adjudication."
+      ]
+    },
+    {
+      "case": "irrelevant",
+      "should_alert": false,
+      "delivered": false,
+      "comparison_status": "complete",
+      "ranking_changed": false,
+      "initial_ranking": [
+        "ALP",
+        "BET"
+      ],
+      "current_ranking": [
+        "ALP",
+        "BET"
+      ],
+      "proposal_count": 0,
+      "counter_evidence_present": false,
+      "report_has_candidate_evidence": true,
+      "report_has_counter_evidence": false,
+      "page_latest_matches_update": true,
+      "limitations": [
+        "Synthetic pre-labelled fixture; not independent adjudication."
+      ]
+    },
+    {
+      "case": "correction",
+      "should_alert": true,
+      "delivered": true,
+      "comparison_status": "complete",
+      "ranking_changed": true,
+      "initial_ranking": [
+        "ALP",
+        "BET"
+      ],
+      "current_ranking": [
+        "ALP",
+        "BET"
+      ],
+      "proposal_count": 0,
+      "counter_evidence_present": false,
+      "report_has_candidate_evidence": true,
+      "report_has_counter_evidence": false,
+      "page_latest_matches_update": true,
+      "limitations": [
+        "Synthetic pre-labelled fixture; not independent adjudication."
+      ]
+    },
+    {
+      "case": "counterevidence",
+      "should_alert": null,
+      "delivered": false,
+      "comparison_status": "complete",
+      "ranking_changed": false,
+      "initial_ranking": [
+        "ALP",
+        "BET"
+      ],
+      "current_ranking": [
+        "ALP",
+        "BET"
+      ],
+      "proposal_count": 0,
+      "counter_evidence_present": true,
+      "report_has_candidate_evidence": true,
+      "report_has_counter_evidence": true,
+      "page_latest_matches_update": true,
+      "limitations": [
+        "Synthetic pre-labelled fixture; not independent adjudication."
+      ]
+    }
+  ],
+  "report_and_topic_page": {
+    "report_markdown": "# Continuous Research Snapshot ([redacted-id])\n\n- **Topic**: `[redacted-id]` | **As-Of**: `2025-11-01T00:00:00+00:00` | **Trigger**: `filing_update`\n- **Question**: Compare synthetic ALP and BET.\n- **Horizon**: 12m | **Currency**: USD | **Scenario ranking (complete)**: `BET > ALP`\n- **Simulated Price Control**: `False` | **Tracking**: `untracked`\n\n- **Comparison baseline**: initial research, as of 2025-11-01T00:00:00+00:00 (`[redacted-id]`)\n\n## Update Summary\n- **Status**: `checked_changed` | **Ranking Changed**: `True` (`ALP > BET` -> `BET > ALP`)\n- **Explanation**: Scenario ranking shifted from ALP > BET to BET > ALP (complete). Updated ALP; reused prior bundle(s) for BET. 1 key operating/capital metric change(s) recorded.\n- **Changed metric**: ALP FCF/Share TTM: 8 → 4 USD; source: `[redacted-id]`\n\n### 12 个月基准情景回报变化\n先在原价下更新经营资料，再以新参考价计算。下列贡献均为百分点。公司披露不能单独核实行情或解释价格变化的原因。\n\n- **BET** 参考价 `$100 → $100`，基本面贡献 0.00，股价贡献 0.00\n- **ALP** 参考价 `$100 → $100`，基本面贡献 -48.00，股价贡献 0.00\n\n### 本轮累计归因（相对完整基准 `[redacted-id]`）\nFixed order: operating inputs, growth/multiple assumptions, then price; interaction belongs to the later step.\n- 主要变化：ALP operating contribution -48.00 percentage points since the previous complete comparison.\n- ALP：经营 -48.00，假设 0.00，价格 0.00 个百分点；原因 可复算。\n- BET：经营 0.00，假设 0.00，价格 0.00 个百分点；原因 可复算。\n- ALP 相对 BET 变化 -48.00 个百分点。\n\n## Candidates\n### BET — Synthetic BET (`needs_verification`)\n- **Filing**: `10-Q` `SYN-BET` (`2025Q3`, disclosed `2025-10-01`)\n- **Metrics**: FCF/sh `$6`, EPS `$2`, Rev YoY `0%`, ROIC `n/a%`\n- **Sources**: [redacted-id]\n- **Source location** (fcf_per_share_ttm_usd): [redacted-id] · synthetic table 1\n- **Reference Price**: $100 (2025-10-31) | **12m Base Return**: `-28.00%` | **Downside**: `-45.86%`\n- **Method / basis**: corp_fcf_total_return_v1 / fcf_per_share_ttm\n- **Assumption provenance**: {'revenue_growth': 'provided_unverified', 'exit_multiple': 'illustrative_formula'}\n- **Verification gaps**: independent_method_validation_missing, assumptions_and_downside_unverified, counter_evidence_missing\n- **Next steps**: Independently validate the valuation method and its assumptions before assigning a recommendation tier.; Obtain the strongest relevant counter-evidence and check source independence.\n- **Evidence independence**: unverified\n- **Reasons**: Operating snapshot (2025Q3, 10-Q SYN-BET): FCF/sh=$6, EPS=$2, Rev YoY=0%, OpMargin=unavailable, ROIC=unavailable.; 12m base total return -28.00% at $100 (ending $72.00 + $0.00 div; downside -45.86%).; Illustrative valuation assumptions and downside require verification before assigning a recommendation tier.\n- **Counterpoint**: OpMargin unavailable / Rev YoY 0% multiple compression risk.\n- **Sensitivity**: {'growth_pct': '-3.00', 'target_multiple': '10.00', 'total_return_pct': '-41.80'}; {'growth_pct': '-3.00', 'target_multiple': '12.00', 'total_return_pct': '-30.16'}; {'growth_pct': '-3.00', 'target_multiple': '14.00', 'total_return_pct': '-18.52'}; {'growth_pct': '0.00', 'target_multiple': '10.00', 'total_return_pct': '-40.00'}; {'growth_pct': '0.00', 'target_multiple': '12.00', 'total_return_pct': '-28.00'}; {'growth_pct': '0.00', 'target_multiple': '14.00', 'total_return_pct': '-16.00'}; {'growth_pct': '3.00', 'target_multiple': '10.00', 'total_return_pct': '-38.20'}; {'growth_pct': '3.00', 'target_multiple': '12.00', 'total_return_pct': '-25.84'}; {'growth_pct': '3.00', 'target_multiple': '14.00', 'total_return_pct': '-13.48'}\n\n### ALP — Synthetic ALP (`needs_verification`)\n- **Filing**: `10-Q` `SYN-ALP` (`2025Q3`, disclosed `2025-10-01`)\n- **Metrics**: FCF/sh `$4`, EPS `$2`, Rev YoY `0%`, ROIC `n/a%`\n- **Sources**: [redacted-id]\n- **Source location** (fcf_per_share_ttm_usd): [redacted-id] · synthetic table 1\n- **Reference Price**: $100 (2025-10-31) | **12m Base Return**: `-52.00%` | **Downside**: `-63.90%`\n- **Method / basis**: corp_fcf_total_return_v1 / fcf_per_share_ttm\n- **Assumption provenance**: {'revenue_growth': 'provided_unverified', 'exit_multiple': 'illustrative_formula'}\n- **Verification gaps**: independent_method_validation_missing, assumptions_and_downside_unverified\n- **Next steps**: Independently validate the valuation method and its assumptions before assigning a recommendation tier.\n- **Evidence independence**: unverified\n- **Reasons**: Operating snapshot (2025Q3, 10-Q SYN-ALP): FCF/sh=$4, EPS=$2, Rev YoY=0%, OpMargin=unavailable, ROIC=unavailable.; 12m base total return -52.00% at $100 (ending $48.00 + $0.00 div; downside -63.90%).; Illustrative valuation assumptions and downside require verification before assigning a recommendation tier.\n- **Counterpoint**: Synthetic: weak cash conversion may undermine the hypothesis.\n- **Sensitivity**: {'growth_pct': '-3.00', 'target_multiple': '10.00', 'total_return_pct': '-61.20'}; {'growth_pct': '-3.00', 'target_multiple': '12.00', 'total_return_pct': '-53.44'}; {'growth_pct': '-3.00', 'target_multiple': '14.00', 'total_return_pct': '-45.68'}; {'growth_pct': '0.00', 'target_multiple': '10.00', 'total_return_pct': '-60.00'}; {'growth_pct': '0.00', 'target_multiple': '12.00', 'total_return_pct': '-52.00'}; {'growth_pct': '0.00', 'target_multiple': '14.00', 'total_return_pct': '-44.00'}; {'growth_pct': '3.00', 'target_multiple': '10.00', 'total_return_pct': '-58.80'}; {'growth_pct': '3.00', 'target_multiple': '12.00', 'total_return_pct': '-50.56'}; {'growth_pct': '3.00', 'target_multiple': '14.00', 'total_return_pct': '-42.32'}\n\n## Judgment proposals\n### ALP · pending\n- **Previous**: ALP free cash flow per share remains at or above 5.\n- **Proposed**: ALP free cash flow per share remains at or above 5. [Updated premises: fcf_per_share_ttm_usd $8 -> $4]\n- **Rationale**: Changed observable premise: fcf_per_share_ttm_usd.\n- **Evidence sources**: [redacted-id]\n\n## Flip Conditions\n- **BET** `reference_price_usd gte 150.02 USD_per_share`: At BET gte $150.02, its rounded 12m base return crosses ALP (-52.00%); other inputs fixed.\n- **ALP** `reference_price_usd lte 66.66 USD_per_share`: At ALP lte $66.66, its rounded 12m base return crosses BET (-28.00%); other inputs fixed.\n## 授权原文摘录\n每份资料最多展示开头 1,000 字，段落仅供核对。\n\n资料 `[redacted-id]`\n\n    Synthetic ALP free cash flow per share 4; a counterargument is weak cash conversion.\n\n资料 `[redacted-id]`\n\n    Synthetic ALP free cash flow per share 8; BET 6.\n",
+    "topic_update_page_data": {
+      "comparison_status": "complete",
+      "ranking_order": [
+        "BET",
+        "ALP"
+      ],
+      "update_diff": {
+        "ranking_changed": true,
+        "primary_driver_symbol": "ALP",
+        "primary_driver_reason": "ALP operating contribution -48.00 percentage points since the previous complete comparison.",
+        "cumulative_decompositions": [
+          {
+            "symbol": "ALP",
+            "old_price_usd": "100",
+            "new_price_usd": "100",
+            "old_base_return_pct": "-4.00",
+            "new_facts_at_old_price_return_pct": "-52.00",
+            "new_facts_at_new_price_return_pct": "-52.00",
+            "fundamental_effect_pp": "-48.00",
+            "price_effect_pp": "0.00",
+            "assumption_effect_pp": "0.00",
+            "ranking_at_old_price": [],
+            "ranking_at_new_price": [],
+            "ranking_groups_at_old_price": [],
+            "ranking_groups_at_new_price": []
+          },
+          {
+            "symbol": "BET",
+            "old_price_usd": "100",
+            "new_price_usd": "100",
+            "old_base_return_pct": "-28.00",
+            "new_facts_at_old_price_return_pct": "-28.00",
+            "new_facts_at_new_price_return_pct": "-28.00",
+            "fundamental_effect_pp": "0.00",
+            "price_effect_pp": "0.00",
+            "assumption_effect_pp": "0.00",
+            "ranking_at_old_price": [],
+            "ranking_at_new_price": [],
+            "ranking_groups_at_old_price": [],
+            "ranking_groups_at_new_price": []
+          }
+        ]
+      },
+      "candidate": {
+        "symbol": "ALP",
+        "recommendation_tier": "needs_verification",
+        "verification_reasons": [
+          "independent_method_validation_missing",
+          "assumptions_and_downside_unverified"
+        ],
+        "verification_next_steps": [
+          "Independently validate the valuation method and its assumptions before assigning a recommendation tier."
+        ],
+        "counter_evidence": [
+          "Synthetic: weak cash conversion may undermine the hypothesis."
+        ]
+      },
+      "proposals": [
+        {
+          "target_claim_id": "synthetic-cash-condition",
+          "symbol": "ALP",
+          "old_statement": "ALP free cash flow per share remains at or above 5.",
+          "proposed_statement": "ALP free cash flow per share remains at or above 5. [Updated premises: fcf_per_share_ttm_usd $8 -> $4]",
+          "rationale": "Changed observable premise: fcf_per_share_ttm_usd.",
+          "status": "pending"
+        }
+      ]
+    },
+    "page_delivery": "actual GET snapshot data; browser rendering and human comprehension not tested",
+    "synthetic_decision_check": {
+      "http_status": 200,
+      "succeeded": true,
+      "meaning": "Automated test action only; not an effective human review."
+    }
+  },
+  "measurement": {
+    "effective_review": {
+      "numerator": null,
+      "denominator": null,
+      "rate": null,
+      "reason": "No independent human reviewer or decisions."
+    },
+    "readable_latency_seconds": null,
+    "latency_reason": "No actual source publication or observed human-readable delivery time.",
+    "cost_per_company_day": null,
+    "cost_per_effective_alert": null,
+    "cost_reason": "No provider bill and no observed effective review.",
+    "unknown_duplicate_wrong_links": {
+      "unknown": 2,
+      "duplicates": null,
+      "wrong_links": null
+    },
+    "human_reading_comparison": null,
+    "proxy_readers": null
+  },
+  "interpretation": "Controlled development replay only; rates describe predeclared fixture expectations, not real-world alert quality or user outcomes."
+}

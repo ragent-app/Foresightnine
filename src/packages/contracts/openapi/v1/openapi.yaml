@@ -7835,6 +7835,22 @@
               ],
               "title": "Source Channel"
             }
+          },
+          {
+            "in": "query",
+            "name": "pending_decision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pending Decision"
+            }
           }
         ],
         "responses": {

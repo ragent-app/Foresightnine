@@ -408,7 +408,7 @@ def test_direction_b_api_end_to_end_ledger_subscription_inbox_decision(monkeypat
     r_conf = client.post(
         f"/v2/research/topics/{topic_id}/thesis-ledger/confirm",
         headers=headers,
-        json={"claims": draft["claims"], "decision_summary": "Initial Q2 baseline"},
+        json={"claims": draft["claims"], "decision_summary": "Initial Q2 baseline", "expected_version": 0, "request_id": "initial"},
     )
     assert r_conf.status_code == 200, r_conf.text
     v1 = r_conf.json()
@@ -447,7 +447,7 @@ def test_direction_b_api_end_to_end_ledger_subscription_inbox_decision(monkeypat
     r_dec = client.post(
         f"/v2/research/inbox/{inbox_item.inbox_item_id}/decide",
         headers=headers,
-        json={"action": "accept", "user_note": "Confirmed impact on cash quality"},
+        json={"action": "accept", "user_note": "Confirmed impact on cash quality", "expected_version": 1, "expected_item_updated_at": inbox_item.updated_at.isoformat(), "request_id": "accept-impact"},
     )
     assert r_dec.status_code == 200, r_dec.text
     dec = r_dec.json()

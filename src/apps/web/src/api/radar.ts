@@ -24,6 +24,7 @@ export interface WatchTrigger {
 }
 
 export interface ThesisClaim {
+  kind?: 'confirmed_thesis' | 'holding_reason';
   symbol?: string | null;
   claim_id: string;
   pillar: ThesisPillar;
@@ -102,6 +103,7 @@ export interface FilingWatchSubscription {
 }
 
 export interface SubscriptionHealthView {
+  source_checks?: import("./continuous").SourceCheck[];
   subscription_id: string;
   topic_id?: string | null;
   cik: string;
@@ -122,6 +124,8 @@ export interface RadarHealthSummary {
   degraded_count: number;
   error_count: number;
   unread_inbox_count: number;
+  pending_decision_count?: number;
+  unread_important_count?: number;
   last_checked_at?: string | null;
   subscriptions: SubscriptionHealthView[];
 }
@@ -136,6 +140,8 @@ export interface SignalQuoteView {
 }
 
 export interface ChangeInboxItem {
+  topic_question?: string | null;
+  prior_revisions?: { snapshot_id: string; review_state: InboxReviewState; updated_at: string; user_decision_note?: string | null }[];
   inbox_item_id: string;
   account_id: string;
   subscription_id?: string | null;
@@ -170,6 +176,8 @@ export interface ChangeInboxItem {
   snapshot_id?: string | null;
   parent_snapshot_id?: string | null;
   pending_proposal_count?: number | null;
+  related_symbols?: string[];
+  expected_version?: number;
   created_at: string;
   updated_at: string;
 }
@@ -177,6 +185,7 @@ export interface ChangeInboxItem {
 export interface ChangeInboxListResponse {
   items: ChangeInboxItem[];
   unread_count: number;
+  pending_decision_count?: number;
   total_count: number;
 }
 
@@ -188,6 +197,7 @@ export interface RadarSweepOperationResponse {
     l2_queued_count: number;
     inbox_items_created: number;
     inbox_items_updated: number;
+    topic_delivery?: Record<string, number>;
     degraded_count: number;
     error_count: number;
   } | null;
@@ -207,6 +217,7 @@ export function useRadarHealth(enabled = true) {
     queryKey: radarKeys.health,
     queryFn: () => apiRequest<RadarHealthSummary>("/v2/research/radar/health"),
     enabled,
+    refetchInterval: 60_000,
     staleTime: 30_000,
   });
 }
@@ -224,11 +235,13 @@ export function useChangeInbox(filters?: { symbol?: string; impact?: string; sta
   const qs = new URLSearchParams();
   if (filters?.symbol?.trim()) qs.set("symbol", filters.symbol.trim());
   if (filters?.impact && filters.impact !== "all") qs.set("impact_level", filters.impact);
-  if (filters?.state && filters.state !== "all") qs.set("review_state", filters.state);
+  if (filters?.state === "pending") qs.set("pending_decision", "true");
+  else if (filters?.state && filters.state !== "all") qs.set("review_state", filters.state);
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
   return useQuery({
     queryKey: radarKeys.inbox(filters),
     queryFn: () => apiRequest<ChangeInboxListResponse>(`/v2/research/inbox${suffix}`),
+    refetchInterval: 60_000,
     staleTime: 15_000,
   });
 }
@@ -282,16 +295,22 @@ export function useRadarMutations() {
   const decideInboxItem = useMutation({
     mutationFn: ({
       inboxItemId,
+      expected_snapshot_id,
+      expected_version,
+      expected_item_updated_at,
       action,
       user_note,
     }: {
       inboxItemId: string;
+      expected_snapshot_id?: string;
+      expected_version?: number;
+      expected_item_updated_at?: string;
       action: InboxDecisionAction;
       user_note?: string;
     }) =>
       apiRequest<{ item: ChangeInboxItem; new_ledger?: ThesisLedger | null }>(
         `/v2/research/inbox/${encodeURIComponent(inboxItemId)}/decide`,
-        { method: "POST", body: { action, user_note: user_note || undefined } },
+        { method: "POST", body: { action, expected_snapshot_id, ...(expected_item_updated_at ? { expected_version, expected_item_updated_at, request_id: newIdempotencyKey() } : {}), user_note: user_note || undefined } },
       ),
     onSuccess: invalidateRadar,
   });
@@ -309,17 +328,19 @@ export function useRadarMutations() {
     mutationFn: ({
       topicId,
       claims,
+      expected_version,
       decision_summary,
     }: {
       topicId: string;
       claims: ThesisClaim[];
+      expected_version: number;
       decision_summary?: string;
     }) =>
       apiRequest<ThesisLedger>(`/v2/research/topics/${encodeURIComponent(topicId)}/thesis-ledger/confirm`, {
         method: "POST",
-        body: { claims, decision_summary },
+        body: { claims, decision_summary, expected_version, request_id: newIdempotencyKey() },
       }),
-    onSuccess: invalidateRadar,
+    onSettled: invalidateRadar,
   });
 
   return {

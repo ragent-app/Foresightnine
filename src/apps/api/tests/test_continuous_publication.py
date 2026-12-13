@@ -91,6 +91,19 @@ if os.environ["CONTINUOUS_PHASE"] == "start":
 else:
     with open(state_path) as f: state = json.load(f)
     account, topic = state["account"], state["topic"]
+    if os.environ["CONTINUOUS_PHASE"] == "verify_delivery":
+        items = api._account_inbox_items(account)
+        assert len(items) == 2 and {i.topic_id for i in items} == set(state["topic_cards"])
+        for card in items:
+            assert card.snapshot_id == state["topic_cards"][card.topic_id]
+            previous, = card.prior_revisions
+            assert previous.review_state == ("read" if card.topic_id == topic else "unread")
+            assert previous.snapshot_id == card.parent_snapshot_id
+            event = api.CONTINUOUS_RESEARCH_SNAPSHOTS.get(card.snapshot_id)
+            assert event.account_id == account and event.topic_id == card.topic_id
+            assert event.parent_snapshot_id == previous.snapshot_id
+            assert card.review_state == "unread"
+        raise SystemExit(0)
     parent = api._resolve_parent_continuous_snapshot(account, topic, None)
     assert parent.snapshot_id == state["parent"]
     price = parent.candidates[0].reference_price.model_copy(update={"price_usd":"80", "price_date":"2026-01-04"})
@@ -103,10 +116,36 @@ else:
     try: api.research_topics.get("different-account", topic)
     except Exception: pass
     else: raise AssertionError("cross-account access")
+
+    # One filing arrives concurrently for two different topics. Both delivery
+    # records and the pre-correction decision must survive a second restart.
+    from concurrent.futures import ThreadPoolExecutor
+    peer = api.research_topics.create(account, ResearchInput(question="Review", source_ids=[]))
+    twin = build_initial_continuous_snapshot(topic_id=peer.topic_id, account_id=account, question="Review",
+        as_of="2026-01-04", candidates=[(parent.candidates[0].fact_bundle, price)])
+    api._publish_initial_continuous_snapshot(twin, note="other topic")
+    ids = (topic, peer.topic_id)
+    def file(tid):
+        bundle = parent.candidates[0].fact_bundle.model_copy(update={
+            "accession": "acc-2", "content_sha256": revision * 64, "dividends_per_share_annual_usd": revision})
+        return api._publish_continuous_update(account, tid, as_of="2026-01-05", trigger_kind="filing_update",
+            canonical_event_key="sec:acc-2", updated_bundles={"ONE": bundle})
+    revision = "3"
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(file, [*ids, *ids]))
+    assert sum(r.deduplicated for r in results) == 2
+    cards = api._account_inbox_items(account)
+    assert len(cards) == 2
+    for card in cards:
+        if card.topic_id == topic:
+            api.CHANGE_INBOX_ITEMS.put(card.inbox_item_id, card.model_copy(update={"review_state":"read"}))
+    revision = "4"
+    state["topic_cards"] = {tid: file(tid).snapshot.snapshot_id for tid in ids}
+    with open(state_path, "w") as f: json.dump(state, f)
 '''
     base = dict(os.environ, FORESIGHTNINE_STORAGE_MODE="postgres", FORESIGHTNINE_POSTGRES_DSN=dsn,
                 PYTHONDONTWRITEBYTECODE="1", CONTINUOUS_TEST_STATE=str(tmp_path / "state.json"))
-    for phase in ("start", "recover"):
+    for phase in ("start", "recover", "verify_delivery"):
         subprocess.run([sys.executable, "-c", script], env={**base, "CONTINUOUS_PHASE": phase}, check=True)
 
 

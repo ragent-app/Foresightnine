@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { hasResearchDraft, readDraft } from "../pages/research/homeDraft";
 import { Navigate, useLocation } from "react-router-dom";
 import { completeOAuthCallback } from "../auth/oauth";
 import { useSession } from "../auth/session";
@@ -12,7 +13,7 @@ function runCallbackOnce(): Promise<CallbackOutcome> {
 }
 
 function Landing({ accountId, search }: { accountId: string; search: string }) {
-  const strategy = landingStrategy(search);
+  const strategy = landingStrategy(search) === "contextual" && hasResearchDraft(readDraft()) ? "research" : landingStrategy(search);
   const [section, setSection] = useState<LandingSection | null>(strategy === "contextual" ? null : strategy);
   const [incomplete, setIncomplete] = useState(false);
   useEffect(() => {

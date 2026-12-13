@@ -79,6 +79,8 @@ def main():
             again = decide_judgment_proposal(accepted, proposal_id=pid, decision="reject")
             out["second_decision_status"] = again.pending_proposals[0].status
 
+    # This offline, isolated in-process replay deliberately injects synthetic data.
+    api.app.dependency_overrides[api._allow_raw_continuous_test_fixtures] = lambda: True
     client = TestClient(api.app)
     session = client.post("/v1/auth/local/register", json={
         "email": f"{uuid4().hex}@example.test", "password": "offline fixture password!"})
@@ -122,7 +124,7 @@ def main():
         ledger = f"/v2/research/topics/{topic}/thesis-ledger"
         draft = post(ledger + "/draft")
         out["draft_before_simulation"] = draft.get("symbol")
-        confirmed = post(ledger + "/confirm", claims=draft["claims"], symbol="AAA")
+        confirmed = post(ledger + "/confirm", claims=draft["claims"], symbol="AAA", expected_version=0, request_id="initial")
         simulated = post(path + "/reprice", as_of=following, is_simulated=True,
                          prices={"CCC": change["CCC"].model_dump()})
         out["latest_real_after_simulation"] = history()["latest_snapshot"]["ranking_order"]
@@ -139,7 +141,7 @@ def main():
             out["ledger_versions"] = [confirmed["version"]]
             out["responses"] = []
             for decision in ("accept", "accept", "reject"):
-                res = client.post(target, json={"decision": decision})
+                res = client.post(target, json={"decision": decision, "request_id": "accept" if decision == "accept" else "reject"})
                 out["responses"].append(res.status_code)
                 out["ledger_versions"].append(api._latest_confirmed_ledger(account, topic).version)
         print(json.dumps(out, ensure_ascii=False, indent=2))

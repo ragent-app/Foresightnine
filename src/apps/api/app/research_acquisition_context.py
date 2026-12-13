@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .research_evidence_verifier import claim_fingerprint, derive_verification_feedback
+from .research_continuous_task import question_plan
 from .research_provenance import derive_evidence_links, derive_question_links
 from .research_requirements import combined_requirements
 from .research_source_policy import prepare_sources
@@ -165,4 +166,5 @@ def build_acquisition_context(*, question: str, as_of: datetime | None, planned:
                            'evidence_role': 'structured_record' if source.retrieval_method == 'sec_companyconcept' else
                                             'primary_document' if source.kind == 'official' else 'unknown'})
     return {'requirements': requirements, 'feedback': feedback, 'candidates': candidates,
+            'question_plan': question_plan(question),
             'source_hashes': hashes, 'meaning': 'run_local_candidate_relations_not_semantic_coverage'}

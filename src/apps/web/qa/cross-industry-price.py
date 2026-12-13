@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reprice a frozen cross-industry T0 through the authenticated product API.
+"""Compare two hypothetical prices against a frozen cross-industry T0.
 
 Example: python cross-industry-price.py --base http://127.0.0.1:19074 \
   --session /private/session.json --t0 /private/t0.json \
@@ -7,7 +7,8 @@ Example: python cross-industry-price.py --base http://127.0.0.1:19074 \
 
 Inputs and output can contain licensed quotes and credentials. Keep them private.
 The quote JSON must contain symbol, price, as_of_date, exchange, source,
-split_basis, currency, and exportable. The fixed peer's T0 price is not updated.
+split_basis, currency, and exportable. Both prices are simulated; the fixed
+peer's T0 price and the real research baseline are not updated.
 """
 import argparse
 import copy
@@ -75,14 +76,13 @@ def main():
                   published_at=None, exchange=quote['exchange'], provider=quote['source'],
                   split_basis=quote['split_basis'], is_simulated=False, status='current_close',
                   source_ref='local:sha256:' + hashlib.sha256(quote_bytes).hexdigest(), exportable=False)
-    real_response = request(root + '/updates', {
+    reference = request(root + '/reprice', {
         'parent_snapshot_id': old['snapshot_id'], 'as_of': as_of,
-        'trigger_kind': 'price_update', 'updated_prices': {symbol: anchor},
+        'is_simulated': True, 'prices': {symbol: anchor},
     })
-    real = real_response['snapshot']
-    persist('price-real.json', real_response)
-    assert not real['is_simulated'] and real['trigger_kind'] == 'price_update'
-    assert real['update_diff']['affected_symbols'] == [symbol]
+    persist('price-reference-simulation.json', reference)
+    assert reference['is_simulated'] and reference['trigger_kind'] == 'price_control_sim'
+    assert reference['update_diff']['affected_symbols'] == [symbol]
 
     condition = next(c for c in old['flip_conditions'] if c['kind'] == 'price_threshold'
                      and c['target_symbol'] == symbol and c['operator'] == 'lte')
@@ -105,7 +105,7 @@ def main():
                          'starting_metric_per_share_usd', 'projected_ending_metric_per_share_usd',
                          'growth_assumption_pct', 'target_multiple', 'ending_price_usd',
                          'period_cash_dividends_per_share_usd')
-    for snapshot in (real, sim):
+    for snapshot in (reference, sim):
         candidates = {c['symbol']: c for c in snapshot['candidates']}
         assert set(candidates) == set(originals)
         for sym, candidate in candidates.items():
@@ -127,18 +127,21 @@ def main():
         assert snapshot['ranking_order'] == [sym for _, sym in sorted(ordered)]
         assert snapshot['update_diff']['explanation'] and snapshot['update_diff']['assumption_impacts']
     assert request(root + '/snapshots/' + old['snapshot_id']) == old
-    assert request('/v2/research/inbox') == before_inbox  # no simulated event, nor real event in this case
+    assert request('/v2/research/inbox') == before_inbox  # Neither simulation creates an inbox event.
     history = request(root + '/snapshots')
-    assert history['latest_snapshot_id'] == real['snapshot_id']
-    summary = {'t0': old['snapshot_id'], 'real': real['snapshot_id'], 'simulated': sim['snapshot_id'],
-               't0_ranking': old['ranking_order'], 'real_ranking': real['ranking_order'],
-               'simulated_ranking': sim['ranking_order'], 'real_diff': real['update_diff'],
-               'simulated_diff': sim['update_diff'], 'simulated_price_ratio_to_threshold': '0.95',
-               't0_unchanged': True, 'facts_and_assumptions_fixed': True,
-               'fixed_peer_price': 'JPM', 'simulation_inbox_unchanged': True,
-               'latest_is_real': True, 'note': 'JPM retains the T0 quote; this is not a synchronized market revaluation.'}
+    assert history['latest_snapshot_id'] == old['snapshot_id']
+    summary = {'t0': old['snapshot_id'], 'reference_simulation': reference['snapshot_id'],
+               'threshold_simulation': sim['snapshot_id'], 't0_ranking': old['ranking_order'],
+               'reference_ranking': reference['ranking_order'], 'threshold_ranking': sim['ranking_order'],
+               'reference_diff': reference['update_diff'], 'threshold_diff': sim['update_diff'],
+               'simulated_price_ratio_to_threshold': '0.95', 't0_unchanged': True,
+               'facts_and_assumptions_fixed': True, 'fixed_peer_price': 'JPM',
+               'simulation_inbox_unchanged': True, 'latest_is_t0': True,
+               'note': 'Both supplied prices are simulations; JPM retains the T0 quote.'}
     persist('price-summary.json', summary)
-    print(json.dumps({k: summary[k] for k in ('t0', 'real', 'simulated', 't0_ranking', 'real_ranking', 'simulated_ranking', 't0_unchanged', 'facts_and_assumptions_fixed', 'latest_is_real')}, indent=2))
+    print(json.dumps({k: summary[k] for k in ('t0', 'reference_simulation', 'threshold_simulation',
+        't0_ranking', 'reference_ranking', 'threshold_ranking', 't0_unchanged',
+        'facts_and_assumptions_fixed', 'latest_is_t0')}, indent=2))
 
 
 if __name__ == '__main__':

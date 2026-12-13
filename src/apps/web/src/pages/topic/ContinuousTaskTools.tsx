@@ -1,3 +1,4 @@
+import { SourceCoverage } from "../SourceCoverage";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -11,12 +12,10 @@ const reasonLabels = {
   holding: "持仓", watchlist: "关注名单", explicit: "主动关注", this_topic: "本主题", other_topic: "其他主题",
   disabled: "已手动停用", unresolved: "待建立公司订阅",
 };
-const statuses = { ok: "正常", missing: "缺失", stale: "报价过期", future: "晚于截止时间", failed: "获取失败", blocked: "未获取" };
 const attachments: Record<string, string> = {
   restricted: "权限受限", unmatched: "未找到相关段落", after_cutoff: "晚于截止时间", simulated: "模拟资料已隔离", lead: "待核实线索",
 };
 const newsResults = { lead_only: "仅作线索", duplicate: "已核查，无需重复更新", verified: "已核实披露", corrected: "更正已记录" };
-const stamp = (iso?: string) => iso ? new Date(iso).toLocaleString("zh-CN", { hour12: false }) : "暂无成功记录";
 
 interface Props {
   snapshot: ContinuousResearchSnapshot;
@@ -57,6 +56,14 @@ export function ContinuousTaskTools({ snapshot, history, current, sourceTitles, 
   const duplicate = snapshot.candidates.some(c => c.symbol === ticker);
   return (
     <div style={{ fontSize: 13, marginBottom: 12, overflowWrap: "anywhere" }}>
+      {current && history.tracking_companies?.map(c => <div key={c.symbol}>
+        {c.symbol} · {{ active: "跟踪已生效", partial: "部分数据待补查", disabled: "跟踪未启用",
+          pending_identity: "公司身份待核实，跟踪尚未生效", pending_authorization: "取数受限，覆盖尚未生效" }[c.status]}
+        {c.requested_interval_minutes ? " · 请求每 " + c.requested_interval_minutes + " 分钟检查" : ""}
+        {c.requested_lookback_days ? " · 回查 " + c.requested_lookback_days + " 天" : ""}
+        {c.recovery_gap_since ? " · 待补查起点 " + c.recovery_gap_since : ""}
+        {c.unrecoverable_gap_until ? " · " + c.unrecoverable_gap_until + " 前的缺口需另补历史资料" : ""}
+      </div>)}
       {current && Object.entries(history.tracking_reasons ?? {}).map(([ticker, reasons]) => {
         if (!reasons.length) return null;
         const labels = reasons.map(reason => reasonLabels[reason]).join("、");
@@ -76,14 +83,7 @@ export function ContinuousTaskTools({ snapshot, history, current, sourceTitles, 
         </div>)}
       </details> : null}
       {task?.stop_reason ? <div role="status">{task.stop_reason} 已保留任务，未开启自动跟踪。</div> : null}
-      {checks.length ? <details open={checks.some(c => c.status !== "ok")} data-testid="continuous-coverage">
-        <summary>查看各公司报价和披露检查结果</summary>
-        {checks.map(c => <div key={c.symbol + c.kind} style={{ marginTop: 5 }}>
-          <strong>{c.symbol} {c.kind === "price" ? "报价" : "披露"} · {statuses[c.status]}</strong>
-          {" · "}{c.provider}{c.price_date ? ` · 报价日 ${c.price_date}` : ""}
-          <div>检查于 {stamp(c.checked_at)} · 最近成功 {stamp(c.last_successful_at)}</div>
-        </div>)}
-      </details> : null}
+      <SourceCoverage checks={checks} />
       {canAppend ? <details>
         <summary>在此主题追加公司</summary>
         <form onSubmit={event => {
