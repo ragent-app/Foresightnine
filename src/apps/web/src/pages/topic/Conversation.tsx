@@ -519,7 +519,7 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
       {trailingTables.map((table) => <div className="answer-table" key={table.table_id}>{tablesById.get(table.table_id)}</div>)}
       <ClaimList claims={elevated} showRole className="claims elevated" />
       <GapCallout turn={turn} actions={actions} tone={partial ? "partial" : "completed"} />
-      {alert ? <p className="note evidence-alert">{alert}<button type="button" className="link" onClick={() => view.setEvidence(turn.turn_id, true)}>查看核查</button></p> : null}
+      {alert && !evidenceOpen ? <p className="note evidence-alert">{alert}<button type="button" className="link" onClick={() => view.setEvidence(turn.turn_id, true)}>查看核查</button></p> : null}
       <AttributionLine items={attributions} />
       {!lifecycle && partialNotes ? <PartialNotesBlock notes={partialNotes} /> : null}
       {!showOutcome && (showParts || hasLimits) ? (

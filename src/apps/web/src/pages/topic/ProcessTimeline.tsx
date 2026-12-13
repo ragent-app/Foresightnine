@@ -1,3 +1,4 @@
+import { SiteIdentity } from "../../ui/SiteIcon";
 import { useMemo, useState } from "react";
 import type {
   AcquireSourcesSummary,
@@ -60,10 +61,10 @@ function DiscoverSummaryView({ summary }: { summary: NewsSearchSummary }) {
       {open && summary.leads_preview.length > 0 ? (
         <ul className="pt-leads">
           {summary.leads_preview.map((lead, idx) => {
-            const meta = [lead.host, shortDate(lead.published_at)].filter(Boolean).join(" · ");
+            const meta = shortDate(lead.published_at);
             return (
               <li key={`${lead.host}-${idx}`} className="pt-lead">
-                <span className="pt-lead-title">{lead.title}</span>
+                <span className="pt-lead-title">{lead.host && <SiteIdentity host={lead.host} />}{lead.title || lead.host}</span>
                 {meta ? <span className="meta">{meta}</span> : null}
               </li>
             );
@@ -110,10 +111,10 @@ function AcquireSummaryView({ summary }: { summary: AcquireSourcesSummary }) {
             const status = toolStatusLabel(item.status);
             const reason = toolReasonLabel(item.reason);
             const chars = item.total_characters !== null ? `${formatInteger(item.total_characters)} 字符` : null;
-            const meta = [item.host && item.host !== item.title ? item.host : null, status, chars, reason].filter(Boolean).join(" · ");
+            const meta = [status, chars, reason].filter(Boolean).join(" · ");
             return (
               <li key={`${item.host}-${idx}`} className="pt-item">
-                <span className="pt-item-title">{item.title || item.host || status}</span>
+                <span className="pt-item-title">{item.host && <SiteIdentity host={item.host} />}{item.title || item.host || status}</span>
                 {meta ? <span className="meta">{meta}</span> : null}
               </li>
             );

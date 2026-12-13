@@ -15,6 +15,8 @@ import { ineligibility, INELIGIBLE_TEXT, isFetchableUrl } from "../../lib/source
 import { claimRole, parseTurnEvents, readCoverage, ROLE_LABEL, stepRows, type AnswerTab, type ClaimRole } from "../../lib/research";
 import { Disclosure, Segmented } from "../../ui/controls";
 import { Icon } from "../../ui/icons";
+import { SiteIdentity } from "../../ui/SiteIcon";
+import { safeExternalHref } from "../../lib/markdownSafety";
 import { Panel } from "../../ui/Panel";
 import { describeError } from "../research/errors";
 import { calculationTitle, TurnUsage } from "./Conversation";
@@ -294,10 +296,11 @@ function SourcesTab() {
               }
               const coverage = readCoverage(view.content, source.source_id);
               const reason = ineligibility(source, asOf);
+              const site = safeExternalHref(source.url);
               const canReextract = source.retrieval_method === "user_pdf" && Boolean(source.original_pdf_available) && Boolean(source.pdf_text_spacing_warning);
               return (
                 <div key={source.source_id} className="item">
-                  <span className="title">{source.title}</span>
+                  <span className="title">{site && <SiteIdentity host={site.host} />}{source.title}</span>
                   <span className="meta">{sourceSummary(source)}</span>
                   {sourceRestrictions(source) ? <span className="flag">{sourceRestrictions(source)}</span> : null}
                   {reason ? <span className="flag">下一轮不会读取：{INELIGIBLE_TEXT[reason]}</span> : null}
@@ -345,8 +348,8 @@ function SourcesTab() {
               const fetchable = !acquired && isFetchableUrl(lead.url, secAvailable, fetchOptions);
               return (
                 <div key={`${lead.url}-${index}`} className="lead">
-                  <span>{lead.title}</span>
-                  <span className="meta">{[host, lead.published ? formatDateTime(lead.published).slice(0, 10) : null, acquired ? "已获取" : "未获取"].filter(Boolean).join(" · ")}</span>
+                  <span>{web && host && <SiteIdentity host={host} />}{lead.title}</span>
+                  <span className="meta">{[lead.published ? formatDateTime(lead.published).slice(0, 10) : null, acquired ? "已获取" : "未获取"].filter(Boolean).join(" · ")}</span>
                   {!acquired && (fetchable || web) ? (
                     <span className="lead-actions">
                       {fetchable ? (

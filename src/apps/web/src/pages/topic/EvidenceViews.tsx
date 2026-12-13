@@ -1,10 +1,13 @@
-import { useMemo } from "react";
+import { Fragment, useContext, useId, useMemo, useState } from "react";
 import type { ResearchV2 } from "@foresightnine/contracts";
-import type { CoverageDocument, CoverageMapView, CoverageRow, ReconciliationRow, ReconciliationView, TurnAttributionView } from "../../api/types";
+import type { CoverageDocument, CoverageMapView, CoverageRow, ReconciliationCell, ReconciliationRow, ReconciliationView, TurnAttributionView } from "../../api/types";
 import { ATTRIBUTION_NOTE_LABEL, COVERAGE_STATUS_TONE, RECONCILIATION_BADGE_LABEL, SOURCE_CLASS_LABEL } from "../../lib/copy";
-import { formatInteger } from "../../lib/format";
+import { formatInteger, formatNumberString } from "../../lib/format";
 import { parseAttributions, parseCoverageMap, parseReconciliation } from "../../lib/research";
-import { Disclosure } from "../../ui/controls";
+import { safeExternalHref } from "../../lib/markdownSafety";
+import { SiteIcon, SourceMark } from "../../ui/SiteIcon";
+import { ChevronDown, Info } from "lucide-react";
+import { TopicContext } from "./context";
 
 const BADGE_TONE: Readonly<Record<string, string>> = {
   single_source: "neutral",
@@ -21,7 +24,7 @@ export function stalenessLabel(row: CoverageRow): { text: string; stale: boolean
     return { text: days !== null && days > 0 ? `已落后 ${formatInteger(days)} 个交易日` : "数据已过期", stale: true };
   }
   if (row.days_behind_clock !== null && row.days_behind_clock > 0) {
-    return { text: `距研究时点 ${formatInteger(row.days_behind_clock)} 天`, stale: row.days_behind_clock >= 30 };
+    return { text: `早 ${formatInteger(row.days_behind_clock)} 天`, stale: false };
   }
   return null;
 }
@@ -31,15 +34,20 @@ export function DataAsOfList({ coverage }: { coverage: CoverageMapView }) {
   if (rows.length === 0) return null;
   return (
     <section className="ev-block">
-      <h4>数据截至</h4>
+      <div className="ev-heading">
+        <h4>数据更新到哪天</h4>
+        {coverage.clock_date && <span>研究日 {coverage.clock_date}</span>}
+      </div>
       <ul className="ev-asof" aria-label="数据截至">
         {rows.map((row) => {
           const stale = stalenessLabel(row);
           return (
             <li key={row.category}>
-              <span className="ev-asof-k">{row.label.zh || row.category}</span>
+              <span className="ev-asof-k">
+                {row.label.zh || row.category}
+              </span>
               <time dateTime={row.data_as_of ?? undefined}>{row.data_as_of}</time>
-              {stale ? <span className="ev-age" data-stale={stale.stale || undefined} data-testid="staleness">{stale.text}</span> : null}
+              {stale && <span className="ev-age" data-stale={stale.stale || undefined} data-testid="staleness">{stale.text}</span>}
             </li>
           );
         })}
@@ -48,56 +56,155 @@ export function DataAsOfList({ coverage }: { coverage: CoverageMapView }) {
   );
 }
 
-function ReconRow({ row }: { row: ReconciliationRow }) {
+// Keep the source's recorded calendar day, independent of the browser's time zone.
+function sourceDate(value: string) {
+  return value.match(/^\d{4}-\d{2}-\d{2}(?=T| |$)/)?.[0] ?? value;
+}
+
+function sourceTime(value: string) {
+  // Keep the original offset and precision; do not move a publication into a different day.
+  return value.replace(/^(\d{4}-\d{2}-\d{2})T([\d:.]+)(Z|[+-]\d{2}:\d{2})$/, (_, day, time, offset) =>
+    `${day} ${time} UTC${offset === "Z" || offset === "+00:00" ? "" : offset}`);
+}
+
+function useSourceInfo(cell: ReconciliationCell) {
+  const view = useContext(TopicContext);
+  const source = view?.sources.get(cell.source_id);
+  const canDisplay = source?.permissions?.display !== false;
+  const url = canDisplay ? safeExternalHref(source?.url) : null;
+  const host = cell.host?.trim().toLowerCase() || url?.host;
+  const kind = SOURCE_CLASS_LABEL[cell.source_class] ?? cell.source_class;
+  const link = url && host && url.host.replace(/^www\./, "") === host.replace(/^www\./, "") ? url.href : null;
+  return { view, source, kind, host, link, canDisplay };
+}
+
+function SourceDetails({ cell, id, reference }: { cell: ReconciliationCell; id: string; reference: string | null | undefined }) {
+  const { view, source, kind, host, link, canDisplay } = useSourceInfo(cell);
+  return (
+    <div className="ev-origin" id={id}>
+      {canDisplay && cell.quotation_excerpt && <blockquote>{cell.quotation_excerpt}</blockquote>}
+      <div className="ev-byline">
+        <span>{[kind, host].filter(Boolean).join(" · ")}</span>
+        {reference && <span>参考值 {reference}</span>}
+        {cell.as_of && <span>数据截至 <time dateTime={cell.as_of}>{sourceTime(cell.as_of)}</time></span>}
+        {cell.published_at && <span>发布于 <time dateTime={cell.published_at}>{sourceTime(cell.published_at)}</time></span>}
+      </div>
+      {link && <a className="link" href={link} target="_blank" rel="noopener noreferrer">打开来源网页</a>}
+      {source && canDisplay && <button type="button" className="link" onClick={() => {
+        const fact = view?.content.facts?.find(f => f.fact_id === cell.fact_id && f.source_id === cell.source_id);
+        view?.openPanel({kind:"reader", sourceId:cell.source_id, range:fact ? [fact.character_start, fact.character_end] : null});
+      }}>查看原文</button>}
+    </div>
+  );
+}
+
+// Preserve the recorded decimal and scale exactly. Only a separate currency code
+// gets a secondary type style, never a multiplier or a unit from the quotation.
+function MetricValue({ value }: { value: string }) {
+  const parts = /^([+−-]?[\d,.]+)( [A-Z]{3})$/.exec(value);
+  return <b>{parts ? <>{parts[1]}<span>{parts[2]}</span></> : value || "—"}</b>;
+}
+
+// Only headline the recorded pair. A normalized difference can use a different
+// scale than a quoted value (e.g. millions), so verify the displayed decimals too.
+function differenceLabel(row: ReconciliationRow) {
+  const diff = row.difference;
+  if (row.status !== "differs" || !diff || row.cells.length !== 2 || !/[1-9]/.test(diff.abs)) return null;
+  const [a, b] = diff.between.map(id => row.cells.find(c => c.fact_id === id));
+  if (!a || !b) return null;
+  if (diff.unit === "percentage_points") return formatNumberString(diff.abs) + " 个百分点";
+  const currencyValue = /^([+-]?\d+(?:\.\d+)?) ([A-Z]{3})$/;
+  const left = currencyValue.exec(a.display_value);
+  const right = currencyValue.exec(b.display_value);
+  if (diff.unit || !left || !right || left[2] !== right[2]) return null;
+  const precision = (n: string) => n.split(".")[1]?.length ?? 0;
+  const digits = Math.max(precision(left[1]!), precision(right[1]!), precision(diff.abs));
+  const scaled = (n: string) => BigInt(n.replace(".", "") + "0".repeat(digits - precision(n)));
+  const delta = scaled(left[1]!) - scaled(right[1]!);
+  if (scaled(diff.abs) !== (delta < 0n ? -delta : delta)) return null;
+  const amount = digits === 2 && precision(diff.abs) < 2
+    ? diff.abs + (diff.abs.includes(".") ? "0" : ".00") : diff.abs;
+  return formatNumberString(amount) + " " + (left[2] === "USD" ? "美元" : left[2]);
+}
+
+function SourceValue({ cell, active, panelId, toggle }: {
+  cell: ReconciliationCell; active: boolean; panelId: string; toggle: () => void;
+}) {
+  const { host, kind } = useSourceInfo(cell);
+  const date = cell.as_of || cell.published_at;
+  return (
+    <button type="button" className="ev-source" title={host || kind} aria-expanded={active}
+      aria-controls={active ? panelId : undefined} onClick={toggle}>
+      <span className="ev-identity">
+        {host && <SourceMark host={host} />}
+        <span>{kind}{cell.is_reference && <span className="ev-ref-label"> · 参考</span>}</span>
+      </span>
+      {date && <span className="ev-when">{cell.as_of ? "截至" : "发布于"} <time dateTime={date}>{sourceDate(date)}</time></span>}
+      <MetricValue value={cell.display_value} />
+      <ChevronDown size={16} aria-hidden="true" />
+      {cell.low_ocr_confidence && <span className="role light review">OCR 置信度低</span>}
+    </button>
+  );
+}
+
+function ReconRow({ row, first }: { row: ReconciliationRow; first: boolean }) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const panelId = useId();
   const tone = BADGE_TONE[row.badge] ?? "neutral";
+  const refKind = row.reference?.source_class;
+  const reference = row.cells.find(cell => cell.is_reference);
+  const amount = differenceLabel(row);
+  const verdict = row.badge === "single_source" ? "仅单一来源，未交叉核实" : RECONCILIATION_BADGE_LABEL[row.badge] ?? row.badge;
+  const count = formatInteger(row.independent_source_count);
+  const mixedDates = row.cells.some(cell => cell.as_of) && row.cells.some(cell => !cell.as_of && cell.published_at);
   return (
     <tr>
       <th scope="row">
-        <span className="ev-title">{row.title.zh || row.title.en}</span>
-        <span className={`role light ${tone}`}>{row.badge === "single_source" ? "仅单一来源，未交叉核实" : RECONCILIATION_BADGE_LABEL[row.badge] ?? row.badge}</span>
-      </th>
-      <td>
-        <span className="ev-column" aria-hidden="true">参考值</span>
-        <div className="ev-reference">
-          {row.reference?.value ? <b>{row.reference.value}</b> : <span className="meta">无参考值</span>}
-          {row.reference?.source_class ? <span className="meta">{SOURCE_CLASS_LABEL[row.reference.source_class] ?? row.reference.source_class}</span> : null}
+        <div className="ev-metric">
+          <span className="ev-title">{row.title.zh || row.title.en}{amount && <>相差 <span className={tone}>{amount}</span></>}</span>
+          {!amount && <span className={`role light ${tone}`}>{verdict}</span>}
         </div>
-      </td>
-      <td>
-        <span className="ev-column" aria-hidden="true">各来源数值</span>
-        {row.cells.length ? <ul className="ev-cells">
+        {amount && mixedDates && <p className="ev-hint">请核实两项数据是否同期。</p>}
+        {first && <details className="ev-method">
+          <summary title="核对说明" aria-label="核对说明"><Info size={20} aria-hidden="true" /></summary>
+          <p>只对照已记录且可匹配的数值。单一来源未经交叉核实。差异可能来自口径或模型解释，请查看原文。系统不会自动改动数值。</p>
+        </details>}
+      </th>
+      <td className="ev-values">
+        {!reference && row.reference?.value && <div className="ev-reference">
+          参考值 <MetricValue value={row.reference.value} />
+          {refKind && <span> · {SOURCE_CLASS_LABEL[refKind] ?? refKind}</span>}
+        </div>}
+        {row.cells.length ? <div className="ev-cells">
           {row.cells.map((cell, idx) => (
-            <li key={`${cell.fact_id}-${idx}`}>
-              <b>{cell.display_value}</b>
-              <span className="meta">{[SOURCE_CLASS_LABEL[cell.source_class] ?? cell.source_class, cell.host, cell.as_of ?? cell.published_at].filter(Boolean).join(" · ")}</span>
-              {cell.quotation_excerpt ? <blockquote>{cell.quotation_excerpt}</blockquote> : null}
-              {cell.is_reference ? <span className="role light support">参考</span> : null}
-              {cell.low_ocr_confidence ? <span className="role light review">OCR 置信度低</span> : null}
-            </li>
+            <Fragment key={`${cell.fact_id}-${idx}`}>
+              <SourceValue cell={cell} active={selected === idx} panelId={panelId}
+                toggle={() => setSelected(selected === idx ? null : idx)} />
+              {selected === idx && <SourceDetails cell={cell} id={panelId} reference={cell.is_reference ? row.reference?.value : null} />}
+            </Fragment>
           ))}
-        </ul> : <span className="meta">未记录</span>}
-      </td>
-      <td className="ev-num">
-        <span className="ev-column" aria-hidden="true">独立来源</span>
-        <span>{formatInteger(row.independent_source_count)}</span>
+        </div> : <span className="meta">未记录来源数值</span>}
+        {row.badge !== "single_source" && <div className="ev-count">
+          {count} 个独立来源{amount && <> · {verdict}</>}
+        </div>}
       </td>
     </tr>
   );
 }
 
+const priority = { differs_material:0, differs_minor:1, single_source:2, rounding_only:3, consistent:4 };
+
 export function ReconciliationTable({ view }: { view: ReconciliationView }) {
+  const rows = [...view.rows].sort((a,b) => priority[a.badge]-priority[b.badge]);
   return (
-    <div className="ev-block">
-      <div className="gtitle">多来源口径核对</div>
-      <p className="note">只对照已记录且可匹配的数值。单一来源未经交叉核实。差异可能来自口径或模型解释，请查看原文。系统不会自动改动数值。</p>
-      <div className="ev-comparison">
-        <table className="ev-table" aria-label="多来源口径核对">
-          <thead>
-            <tr><th scope="col">指标</th><th scope="col">参考值</th><th scope="col">各来源数值</th><th scope="col">独立来源</th></tr>
-          </thead>
-          <tbody>{view.rows.map((row) => <ReconRow key={row.row_id} row={row} />)}</tbody>
-        </table>
-      </div>
+    <div className="ev-comparison">
+      <table className="ev-table" aria-label="多来源口径核对">
+        <thead className="sr-only"><tr>
+          <th scope="col">指标</th>
+          <th scope="col">各来源数值</th>
+        </tr></thead>
+        <tbody>{rows.map((row,index) => <ReconRow key={row.row_id} row={row} first={index===0} />)}</tbody>
+      </table>
     </div>
   );
 }
@@ -145,9 +252,15 @@ const PERMISSIONS: Record<string, string> = { store: "保存", model_input: "模
 
 export function CoverageMapBlock({ coverage }: { coverage: CoverageMapView }) {
   const docs = coverage.documents;
+  const gaps = coverage.rows.filter(row => row.not_established.length || COVERAGE_STATUS_TONE[row.status] === "review");
+  const issues = docs.some(doc => docPagesNote(doc).length > 0);
+  if (!docs.length && !coverage.rows.length) return null;
   return (
-    <div className="ev-block">
-      <div className="gtitle">取证覆盖与缺口</div>
+    <details className="ev-coverage" open={gaps.length > 0 || issues}>
+      <summary>
+        <strong>资料覆盖</strong>
+        <span>{gaps.length ? `${gaps.length} 类有缺口` : issues ? "资料待检查" : coverage.rows.length ? `共 ${coverage.rows.length} 类` : `${docs.length} 份资料`}</span>
+      </summary>
       <ul className="ev-cov">
         {coverage.rows.map((row) => {
           const tone = COVERAGE_STATUS_TONE[row.status] ?? "neutral";
@@ -172,8 +285,7 @@ export function CoverageMapBlock({ coverage }: { coverage: CoverageMapView }) {
           ))}
         </ul>
       ) : null}
-      <p className="note">此图由运行记录确定性生成，不是模型自述。</p>
-    </div>
+    </details>
   );
 }
 
@@ -182,12 +294,12 @@ export function AttributionLine({ items }: { items: readonly TurnAttributionView
   return (
     <p className="note ev-attribution">
       {ATTRIBUTION_NOTE_LABEL}：
-      {items.map((item, idx) => (
-        <span key={item.id}>
-          {idx > 0 ? "；" : ""}
-          {item.url ? <a className="link" href={item.url} target="_blank" rel="noopener noreferrer">{item.text}</a> : item.text}
-        </span>
-      ))}
+      {items.map(item => {
+        const url = safeExternalHref(item.url);
+        return url ? <a className="link" key={item.id} href={url.href} target="_blank" rel="noopener noreferrer">
+          <SiteIcon host={url.host} />{item.text}
+        </a> : <span key={item.id}>{item.text}</span>;
+      })}
     </p>
   );
 }
@@ -209,16 +321,19 @@ function CounterEvidenceView({ value }: { value: unknown }) {
   const external = attempts.filter((a) => a.scope === "external").length;
   const internal = attempts.filter((a) => a.scope === "document").length;
   const searched = [external ? `外部搜索 ${external} 次` : "", internal ? `文内搜索 ${internal} 次` : ""].filter(Boolean).join("、");
-  return <>
-    <section className="ev-block">
-      <h4>反证检查</h4>
-      <p>{searched ? `${searched}，` : ""}{findings.length ? `找到 ${findings.length} 条可能的反证。` : "未发现反证，但仍不能排除相反的证据。"}</p>
-      {findings.length ? <ul>{findings.map((f, index) => <li key={index}><blockquote>{String(f.quotation ?? "")}</blockquote><span className="note">来源独立性未核实</span></li>)}</ul> : null}
-    </section>
-    {attempts.length ? <Disclosure summary="查看搜索了什么">
-      <ul>{attempts.map((a, index) => <li key={index}>{String(a.hypothesis ?? a.target ?? "")}</li>)}</ul>
-    </Disclosure> : null}
-  </>;
+  return (
+    <details className="ev-counter" open={findings.length > 0}>
+      <summary>
+        <strong>相反证据</strong>
+        <span>{findings.length ? `${findings.length} 条待核实` : `搜索 ${attempts.length} 次，暂未发现`}</span>
+      </summary>
+      <div className="ev-block">
+        <p>{searched ? `${searched}，` : ""}{findings.length ? `找到 ${findings.length} 条可能的反证。` : "未发现反证，但仍不能排除相反的证据。"}</p>
+        {findings.length > 0 && <ul>{findings.map((f, index) => <li key={index}><blockquote>{String(f.quotation ?? "")}</blockquote><span className="note">来源独立性未核实</span></li>)}</ul>}
+        {attempts.length > 0 && <ul>{attempts.map((a, index) => <li key={index}>{String(a.hypothesis ?? a.target ?? "")}</li>)}</ul>}
+      </div>
+    </details>
+  );
 }
 
 /** Whether a turn has any saved check views to fold under the answer. */
@@ -243,18 +358,15 @@ export function EvidenceViews({ turn, attribution = true }: { turn: ResearchV2.R
   const reconciliation = useMemo(() => parseReconciliation(turn.reconciliation), [turn.reconciliation]);
   const coverage = useMemo(() => parseCoverageMap(turn.coverage_map), [turn.coverage_map]);
   const attributions = useMemo(() => parseAttributions(turn.attributions), [turn.attributions]);
-  const differs = reconciliation?.rows.some((row) => row.status === "differs" || row.badge === "differs_material") ?? false;
   if (!reconciliation && !coverage && !counterEvidence(turn.counter_evidence) && (!attribution || attributions.length === 0)) return null;
   return (
     <div className="ev-views">
-      {coverage ? <DataAsOfList coverage={coverage} /> : null}
-      <CounterEvidenceView value={turn.counter_evidence} />
-      {reconciliation || coverage ? (
-        <Disclosure summary="口径核对与取证覆盖" defaultOpen={differs}>
-          {reconciliation ? <ReconciliationTable view={reconciliation} /> : null}
-          {coverage ? <CoverageMapBlock coverage={coverage} /> : null}
-        </Disclosure>
-      ) : null}
+      {reconciliation && <ReconciliationTable view={reconciliation} />}
+      {coverage && <DataAsOfList coverage={coverage} />}
+      <div className="ev-checks">
+        <CounterEvidenceView value={turn.counter_evidence} />
+        {coverage && <CoverageMapBlock coverage={coverage} />}
+      </div>
       {attribution ? <AttributionLine items={attributions} /> : null}
     </div>
   );

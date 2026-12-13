@@ -709,6 +709,9 @@ export function parseReconciliation(raw: unknown): ReconciliationView | null {
         quotation_excerpt: text(cell["quotation_excerpt"], 500),
       });
     }
+    const diff = isRecord(item["difference"]) ? item["difference"] : null;
+    const pair = diff?.["between"];
+    const amount = diff?.["abs"];
     const ref = isRecord(item["reference"]) ? item["reference"] : null;
     rows.push({
       row_id: item["row_id"],
@@ -717,6 +720,10 @@ export function parseReconciliation(raw: unknown): ReconciliationView | null {
       severity: text(item["severity"], NAME_LIMIT),
       badge,
       cells,
+      difference: typeof amount === "string" && amount.length <= NAME_LIMIT && /^\d+(?:\.\d+)?$/.test(amount)
+        && Array.isArray(pair) && pair.length === 2 && pair.every(id => typeof id === "string" && id && id.length <= NAME_LIMIT)
+        && pair[0] !== pair[1]
+        ? { abs: amount, unit: text(diff?.["unit"], NAME_LIMIT), between: [pair[0], pair[1]] } : null,
       reference: ref
         ? { value: ref["value"] === null || ref["value"] === undefined ? null : String(ref["value"]).slice(0, NAME_LIMIT), source_class: text(ref["source_class"], NAME_LIMIT) }
         : null,

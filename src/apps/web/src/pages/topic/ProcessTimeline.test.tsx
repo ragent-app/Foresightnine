@@ -1,7 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render as renderUI, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CurrentActivity, ProgressEvent } from "../../api/types";
 import { ProcessTimeline } from "./ProcessTimeline";
+
+function render(node: React.ReactElement) {
+  const client = new QueryClient({defaultOptions:{queries:{enabled:false}}});
+  return renderUI(node, {wrapper: ({children}) => <QueryClientProvider client={client}>{children}</QueryClientProvider>});
+}
 
 function mockTabletMatch(matches: boolean) {
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
@@ -164,7 +170,13 @@ describe("ProcessTimeline", () => {
     expect(screen.queryByText("Market Blog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "展开线索 (2)" }));
     expect(screen.getByText("Market Blog")).toBeTruthy();
-    expect(screen.getByText("www.sec.gov · 2026-08-01")).toBeTruthy();
+    expect(screen.getByText("2026-08-01")).toBeTruthy();
+    const icons = screen.getAllByRole("button",{name:"来源网站 www.sec.gov"});
+    expect(icons).toHaveLength(2);
+    fireEvent.click(icons[0]!);
+    expect(screen.getByText("www.sec.gov")).toBeTruthy();
+    expect(icons[0]!.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(icons[0]!);
     fireEvent.click(screen.getByRole("button", { name: "收起线索" }));
     expect(screen.queryByText("Market Blog")).toBeNull();
 

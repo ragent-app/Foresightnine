@@ -4,8 +4,23 @@ const assert = require("node:assert/strict");
 // all run exactly as they do for a real, interrupted research turn.
 async function surfaces(page, root, width, snap) {
   const topic = "/research/topic_northwind_growth";
+  const favicon = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 32;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#253f75";
+    ctx.fillRect(0,0,32,32);
+    ctx.fillStyle = "white";
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText("N",7,24);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await page.route("**/v2/research/favicons/news.example.test", route => route.fulfill({
+    contentType:"image/png",body:Buffer.from(favicon,"base64")
+  }));
+  await page.route("**/v2/research/favicons/filing.example.test", route => route.fulfill({status:404}));
   await page.route("**/v2/research/topics/topic_northwind_growth", async route => {
-    const { seed } = await import("./mock-api/fixtures.mjs");
+    const { seed, S1_ID } = await import("./mock-api/fixtures.mjs");
     const model = seed(new Date()).topics.find(t => t.topic_id === "topic_northwind_growth");
     model.request.as_of = "2026-12-13T04:00:00Z";
     model.title = "最新财经新闻动态";
@@ -18,13 +33,15 @@ async function surfaces(page, root, width, snap) {
       question_parts:[{id:"result", question:"继续研究", status:"unresolved",
         reason:"A grounded answer requires independent semantic review.", references:[]}],
       gaps:[{code:"provider_error", message:"Provider stream returned an error."}],
-      reconciliation:{version:1,rows:[{row_id:"r1",title:{zh:"收盘价"},status:"consistent",
-        independent_source_count:2,reference:{value:"118.60 USD"},cells:[
-          {fact_id:"test",display_value:"118.60 USD",source_class:"other",host:"example.test"}]}]},
+      reconciliation:{version:1,rows:[{row_id:"r1",title:{zh:"收盘价"},status:"differs", badge:"differs_material",
+        independent_source_count:2,reference:{value:"118.6",source_class:"news"},difference:{abs:"0.8",between:["test","test2"],unit:null},cells:[
+          {fact_id:"test",is_reference:true,display_value:"118.60 USD",source_class:"news",host:"news.example.test",
+            published_at:"2026-12-11T00:00:00+00:00",quotation_excerpt:"示例报道给出的收盘价为 118.60 美元。"},
+          {fact_id:"test2",source_id:S1_ID,display_value:"119.40 USD",source_class:"filing",host:"filing.example.test",as_of:"2026-12-10"}]}]},
       coverage_map:{version:1, run:{status:"incomplete"}, research_clock:{utc_date:"2026-12-13"}, documents:[],
-        rows:["行情价格","新闻与网页"].map((zh,i)=>({
-          category:i ? "news_web" : "market_prices", label:{zh}, status:"obtained",status_label:{zh:"已取得"},
-          data_as_of:"2026-12-" + (11+i), days_behind_clock:2-i, is_stale:false, sources_obtained:1,not_established:[],
+        rows:["行情价格","财务报表","新闻与网页"].map((zh,i)=>({
+          category:["market_prices","filings","news_web"][i], label:{zh}, status:"obtained",status_label:{zh:"已取得"},
+          data_as_of:["2026-12-12","2026-09-30","2026-12-13"][i], days_behind_clock:[1,74,0][i], is_stale:false, sources_obtained:1,not_established:[],
         }))},
       counter_evidence:{attempts:[{scope:"external",hypothesis:"通胀数据是否发生变化"},{scope:"external",hypothesis:"最新利率决议"}]},
     });
@@ -52,26 +69,74 @@ async function surfaces(page, root, width, snap) {
   assert.ok((await action.boundingBox()).y < (await checks.boundingBox()).y);
   assert.equal(await turn.locator(".parts").evaluate(el => getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)");
   const dates = await turn.locator(".ev-asof time").evaluateAll(els => els.map(el => el.getBoundingClientRect().right));
-  assert.equal(dates.length,2);
-  assert.ok(Math.abs(dates[0]-dates[1])<1);
+  assert.equal(dates.length,3);
+  if (width < 600) assert.ok(Math.abs(dates[0]-dates[1])<1);
+  else assert.ok(dates[0] < dates[1] && dates[1] < dates[2]);
   await press(checks);
   assert.equal(await checks.getAttribute("aria-expanded"),"false");
   await press(checks);
-  await press(turn.getByText("查看搜索了什么"));
+  await press(turn.getByText("相反证据"));
   assert.ok(await turn.getByText("最新利率决议").isVisible());
-  await press(turn.getByText("口径核对与取证覆盖"));
+  await press(turn.getByText("相反证据"));
+  await press(turn.getByLabel("核对说明"));
+  assert.ok(await turn.getByText(/只对照已记录/).isVisible());
+  await press(turn.getByLabel("核对说明"));
+  await press(turn.getByText("资料覆盖"));
   await turn.locator(".ev-table").waitFor();
-  assert.ok(await turn.getByText("取证覆盖与缺口").isVisible());
-  await turn.locator(".ev-table").evaluate(el => el.scrollIntoView({block:"center",behavior:"instant"}));
+  assert.ok(await turn.locator(".ev-cov").isVisible());
+  await press(turn.getByText("资料覆盖"));
+  const source = turn.locator(".ev-source").first();
+  await source.scrollIntoViewIfNeeded();
+  await source.locator("img.site-icon").waitFor();
+  await turn.locator(".ev-source").nth(1).locator(".site-initial").waitFor();
+  const origin = turn.locator(".ev-origin");
+  assert.equal(await origin.count(),0);
+  assert.equal(await source.locator("time").innerText(),"2026-12-11");
+  assert.ok(!/example.test|T00:00/.test(await source.innerText()));
+  const centerChecks = async () => {
+    await checks.evaluate(el => el.closest(".review-section").scrollIntoView({block:"start",behavior:"instant"}));
+    await page.waitForTimeout(250);
+  };
+  await centerChecks();
   await page.waitForTimeout(250);
-  const reference = turn.locator(".ev-reference b");
-  assert.ok(await reference.evaluate(el => {
-    const value = document.createRange();
-    value.selectNodeContents(el);
-    return value.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth;
-  }), "price and currency must fit on a single line");
+  const values = turn.locator(".ev-comparison b");
+  const layout = await values.evaluateAll(els => els.map(el => {
+    const rect = el.getBoundingClientRect();
+    const unit = el.querySelector("span").getBoundingClientRect();
+    return {x:rect.right,y:rect.y,oneLine:unit.bottom<=rect.bottom+1 && unit.right<=rect.right+1 && rect.height<=parseFloat(getComputedStyle(el).lineHeight)+1};
+  }));
+  assert.ok(layout.every(el => el.oneLine),JSON.stringify(layout));
+  assert.equal(layout.length,2,"the reference price is only shown once");
+  if(width>=900) assert.equal(layout[0].y,layout[1].y,"compare values on a shared baseline");
+  else assert.equal(layout[0].x,layout[1].x,"align source amounts on mobile");
+  assert.equal(await turn.locator(".ev-metric .ev-title").innerText(),"收盘价相差 0.80 美元");
+  assert.ok(await source.getByText(/发布于/).isVisible());
+  for (const selector of [".ev-when",".ev-identity"]) {
+    assert.ok(await turn.locator(selector).evaluateAll(els => els.every(el =>
+      el.getBoundingClientRect().height <= Math.max(24, parseFloat(getComputedStyle(el).lineHeight)) + 1
+    )),selector + " should fit a single line");
+  }
+  assert.ok(await turn.locator(".ev-source").last().getByText(/截至/).isVisible());
+  assert.ok((await source.boundingBox()).y < (await turn.locator(".ev-asof").boundingBox()).y);
   assert.ok(await turn.locator(".ev-table").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   await snap("expanded-checks");
+  await press(source);
+  assert.ok(await origin.getByText(/新闻与网页 · news.example.test/).isVisible());
+  assert.ok(await origin.getByText(/示例报道给出的收盘价/).isVisible());
+  assert.equal(await origin.locator("a").count(),0,"a hostname alone is not the source URL");
+  assert.ok(await origin.getByText("2026-12-11 00:00:00 UTC").isVisible());
+  await centerChecks();
+  await snap("source-detail");
+  const filing = turn.locator(".ev-source").nth(1);
+  await press(filing);
+  assert.equal(await source.getAttribute("aria-expanded"),"false");
+  assert.equal(await origin.count(),1);
+  assert.equal(await origin.locator("blockquote").count(),0);
+  await press(origin.getByRole("button",{name:"查看原文"}));
+  await page.locator(".reader-text").waitFor();
+  await press(page.locator(".panel").getByRole("button",{name:"关闭",exact:true}));
+  await page.locator(".panel").waitFor({state:"hidden"});
+  await press(filing);
   await press(turn.getByRole("button",{name:"本轮记录"}));
   const panel = page.locator(".panel");
   await panel.getByRole("tab",{name:"过程"}).waitFor();

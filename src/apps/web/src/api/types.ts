@@ -353,6 +353,7 @@ export interface ReconciliationRow {
   severity: string | null;
   badge: ReconciliationBadge;
   cells: ReconciliationCell[];
+  difference: { abs: string; unit: string | null; between: [string, string] } | null;
   reference: { value: string | null; source_class: string | null } | null;
   independent_source_count: number;
 }

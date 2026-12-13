@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+import { safeExternalHref } from "../lib/markdownSafety";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../api/http";
 
@@ -29,9 +31,10 @@ function useSiteIcon(host: string) {
 /** A site's icon, or its initial while the icon loads or when the site has none. */
 export function SiteIcon({ host }: { host: string }) {
   const icon = useSiteIcon(host).data;
+  const [failed, setFailed] = useState<string>();
   const initial = host.replace(/^www\./, "").charAt(0).toUpperCase();
-  return icon
-    ? <img className="site-icon" src={icon} alt="" width={16} height={16} />
+  return icon && failed !== icon
+    ? <img onError={() => setFailed(icon)} className="site-icon" src={icon} alt="" width={16} height={16} />
     : <span className="site-icon site-initial" aria-hidden="true">{initial}</span>;
 }
 
@@ -43,5 +46,40 @@ export function SiteIcons({ hosts, max = 3 }: { hosts: readonly string[]; max?: 
     <span className="site-icons" title={names.join("、")} aria-label={`来源网站：${names.join("、")}`} role="img">
       {hosts.slice(0, max).map((host) => <SiteIcon key={host} host={host} />)}
     </span>
+  );
+}
+
+/** Long evidence tables can contain hundreds of cells, including closed disclosures.
+ * Only request the icon for a public hostname when it approaches the viewport. */
+export function SourceMark({ host }: { host: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(typeof IntersectionObserver === "undefined");
+  const name = host.trim().toLowerCase();
+  const valid = safeExternalHref("https://" + name)?.host === name;
+  useEffect(() => {
+    if (!valid || visible || !ref.current) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setVisible(true);
+    }, { rootMargin: "160px" });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [valid, visible]);
+  if (!valid) return <span>{host}</span>;
+  return (
+    <span className="source-mark" ref={ref} title={name} role="img" aria-label={name}>
+      {visible && <SiteIcon host={name} />}
+    </span>
+  );
+}
+
+/** In a plain title, make the site's identity available to touch and keyboard users. */
+export function SiteIdentity({ host }: { host: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <button className="site-identity" type="button" aria-label={`来源网站 ${host}`}
+      aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+      <SourceMark host={host} />
+      {expanded && <span>{host}</span>}
+    </button>
   );
 }

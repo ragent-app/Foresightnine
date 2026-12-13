@@ -1,9 +1,11 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
-import { render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { parseCoverageMap, parseReconciliation } from "../../lib/research";
 import { toolIcon } from "../../ui/icons";
-import { EvidenceViews, stalenessLabel } from "./EvidenceViews";
+import { TopicContext, type TopicView } from "./context";
+import { EvidenceViews, evidenceAlert, stalenessLabel } from "./EvidenceViews";
 import { ProcessTimeline } from "./ProcessTimeline";
 
 const reconciliation = {
@@ -47,16 +49,21 @@ describe("EvidenceViews", () => {
   });
 
   it("renders data-as-of with staleness, the reconciliation table, the coverage map and the GDELT attribution", () => {
-    render(<EvidenceViews turn={turn({ reconciliation, coverage_map: coverage, attributions: [{ id: "gdelt", text: "Source: The GDELT Project", url: "https://www.gdeltproject.org/" }] })} />);
+    render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{enabled:false}}})}><EvidenceViews turn={turn({ reconciliation: {...reconciliation,rows:[...reconciliation.rows].reverse()}, coverage_map: coverage, attributions: [{ id: "gdelt", text: "Source: The GDELT Project", url: "https://www.gdeltproject.org/" }] })} /></QueryClientProvider>);
     const asOf = screen.getByLabelText("数据截至");
     expect(within(asOf).getByText("2026-11-17")).toBeTruthy();
     expect(within(asOf).getByTestId("staleness").textContent).toBe("已落后 2 个交易日");
     const table = screen.getByRole("table");
-    expect(within(table).getByText("差异较大")).toBeTruthy();
+    expect(within(table).getAllByRole("rowheader")[0]?.textContent).toContain("差异较大");
     expect(within(table).getByText("仅四舍五入差异")).toBeTruthy();
-    expect(within(table).getByText("115.10 USD")).toBeTruthy();
-    expect(within(table).getByText("114.99 USD")).toBeTruthy();
+    expect(within(table).getByText("115.10").textContent).toBe("115.10 USD");
+    expect(within(table).getByText("114.99").textContent).toBe("114.99 USD");
+    const icon = within(table).getByRole("img",{name:"cbsnews.com"});
+    const disclosure = icon.closest("button")!;
+    expect(disclosure.textContent).not.toContain("cbsnews.com");
+    fireEvent.click(disclosure);
     expect(within(table).getByText(/新闻与网页 · cbsnews.com/)).toBeTruthy();
+    expect(within(table).queryByRole("link")).toBeNull();
     expect(screen.getByText("没有交易所行情：ANT")).toBeTruthy();
     expect(screen.getByText("未找到")).toBeTruthy();
     expect(screen.getByLabelText("来源身份与覆盖").textContent).toContain("2 页待 OCR");
@@ -69,6 +76,25 @@ describe("EvidenceViews", () => {
     expect(link.getAttribute("rel")).toContain("noopener");
   });
 
+  it("uses the recorded difference only for a matching pair and scale", () => {
+    const base = reconciliation.rows[0]!;
+    const show = (right: string, abs: string, between = ["f1","f2"], unit: string | null = null) => (
+      <EvidenceViews turn={turn({reconciliation:{rows:[{ ...base, difference:{abs,between,unit},
+        cells:[base.cells[0],{ ...base.cells[1], host:null, display_value:right }] }]}})} />
+    );
+    const {rerender} = render(show("114.99 USD", "0.11"));
+    expect(screen.getByRole("rowheader").textContent).toContain("相差 0.11 美元");
+    expect(screen.getByText("115.10").textContent).toBe("115.10 USD");
+    for (const node of [
+      show("114.99 EUR","0.11"), show("114.99 USD","110000"), show("114.99 USD","0.11",["f1","missing"]),
+      show("114.99 USD","NaN"), show("114.99 USD","0.11",["f1","f2"],"unknown"),
+    ]) {
+      rerender(node);
+      expect(screen.getByRole("rowheader").textContent).not.toContain("相差");
+      expect(screen.getByText("差异较大")).toBeTruthy();
+    }
+  });
+
   it("distinguishes search attempts, sourced findings, and a single uncorroborated observation", () => {
     const single = { version: 1, rows: [{ row_id: "single", title: { zh: "收盘价", en: "Close" }, status: "single_source", badge: "single_source", independent_source_count: 1, cells: [{ fact_id: "f", source_id: "s", source_class: "market_data", display_value: "97.17 USD", quotation_excerpt: "Close 97.17" }] }] };
     render(<EvidenceViews turn={turn({ reconciliation: single, counter_evidence: { attempts: [{ scope: "external", target: "估值", hypothesis: "需求转弱", status: "completed" }, { scope: "document", target: "估值", hypothesis: "风险", status: "completed", source_id: "s" }], linked_findings: [{ target_claim_id: "c1", source_id: "s2", quotation: "Demand weakened" }] } })} />);
@@ -76,6 +102,7 @@ describe("EvidenceViews", () => {
     expect(screen.getByText("Demand weakened")).toBeTruthy();
     expect(screen.getByText("来源独立性未核实")).toBeTruthy();
     expect(screen.getByText("仅单一来源，未交叉核实")).toBeTruthy();
+    fireEvent.click(screen.getByText("97.17"));
     expect(screen.getByText("Close 97.17")).toBeTruthy();
   });
 
@@ -88,8 +115,41 @@ describe("EvidenceViews", () => {
 
   it("staleness label falls back to distance from the research clock", () => {
     const base = parseCoverageMap(coverage)!.rows[0]!;
-    expect(stalenessLabel({ ...base, is_stale: false, days_behind_clock: 4 })?.text).toBe("距研究时点 4 天");
+    expect(stalenessLabel({ ...base, is_stale: false, days_behind_clock: 4 })?.text).toBe("早 4 天");
     expect(stalenessLabel({ ...base, is_stale: false, days_behind_clock: 0 })).toBeNull();
+  });
+
+  it("does not turn a reporting period into an expiration warning", () => {
+    const row = {...coverage.rows[0], category:"filings", is_stale:null, days_behind_clock:64};
+    expect(evidenceAlert(turn({coverage_map:{...coverage,rows:[row]}}))).toBeNull();
+    expect(evidenceAlert(turn({coverage_map:coverage}))).toBe("部分数据已过期。");
+  });
+
+  it("keeps the calendar day and value visible, and resolves the exact source on demand", () => {
+    const cell = { ...reconciliation.rows[0]!.cells[1], published_at:"2026-07-02T23:55:00+00:00", quotation_excerpt:"The reported price." };
+    const saved = turn({reconciliation:{rows:[{...reconciliation.rows[0],reference:null,cells:[cell]}]}});
+    const content = (url:string, display:boolean) => (
+      <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{enabled:false}}})}>
+        <TopicContext.Provider value={{sources:new Map([["s2",{url,permissions:{display}}]])} as unknown as TopicView}>
+          <EvidenceViews turn={saved}/>
+        </TopicContext.Provider>
+      </QueryClientProvider>
+    );
+    const {rerender} = render(content("https://www.cbsnews.com/story", true));
+    expect(screen.queryByText("参考值")).toBeNull();
+    expect(screen.getByText("2026-07-02").getAttribute("datetime")).toBe(cell.published_at);
+    const details = screen.getByText("114.99").closest("button")!;
+    expect(details.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(details);
+    expect(details.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("link").getAttribute("href")).toBe("https://www.cbsnews.com/story");
+    expect(screen.getByText("The reported price.")).toBeTruthy();
+    rerender(content("https://other.example/story",true));
+    expect(screen.queryByRole("link")).toBeNull();
+    rerender(content("https://www.cbsnews.com/story",false));
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByText("The reported price.")).toBeNull();
+    expect(screen.queryByText("查看原文")).toBeNull();
   });
 
   it("shows tool icons and the search_library and news_search summaries", () => {
