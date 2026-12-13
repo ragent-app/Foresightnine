@@ -339,6 +339,24 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
     expect(urls2.some((u) => u.includes("/call-audit/check-filings"))).toBe(false);
   });
 
+  it.each(["different quote", "ambiguous commitment", "missing unit", "different quarter"])(
+    "keeps the two source statements when there is a %s", async problem => {
+      const report = buildSampleReport();
+      const entry = report.commitments[0]!;
+      if (problem === "different quote") entry.quote = { ...entry.quote!, source_id: "another" };
+      if (problem === "ambiguous commitment") report.commitments.push({ ...entry, commitment_id: "other" });
+      if (problem === "missing unit") entry.actual_value = "68";
+      if (problem === "different quarter") entry.target_period_key = "FY2027-Q1";
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ available: true, report }));
+      render(<CallVerificationBar topicId="unpaired" sourceIds={["src_call_q3"]} initialExpanded
+        onAddSources={vi.fn()} onInspectQuote={vi.fn()} />);
+      const finding = report.collision_findings[0]!;
+      expect(await screen.findByText(finding.management_statement)).toBeTruthy();
+      expect(screen.getByText(finding.ledger_evidence)).toBeTruthy();
+      expect(screen.queryByText("≥ 75%")).toBeNull();
+    },
+  );
+
   it("renders all 3 L2 tabs, supports quote inspect, D3 collapse, D7 mute, Markdown copy, and has ZERO inline styles (CSP)", async () => {
     const onInspectQuote = vi.fn();
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -379,6 +397,15 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
     });
     expect(container.querySelectorAll("[style]").length).toBe(0);
 
+    expect(screen.queryByText("追加材料")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "更多核验操作" }));
+    expect(await screen.findByRole("menuitem", { name: "追加材料" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "重新核验" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "更正公司或财季" }));
+    fireEvent.click(await screen.findByRole("button", { name: "取消更正" }));
+    expect(screen.getByText("≥ 75%")).toBeTruthy();
+    expect(screen.getByText("68.00%")).toBeTruthy();
+    expect(screen.getByText("低于承诺下限 7 个百分点")).toBeTruthy();
     expect(screen.getByText(/Slide 4 · 14:22/)).toBeTruthy();
     fireEvent.click(screen.getByText(/We expect GAAP gross margin/));
     expect(onInspectQuote).toHaveBeenCalledWith(
@@ -399,7 +426,7 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
     fireEvent.keyDown(firstTab, {key:"ArrowRight"});
     expect(screen.getByRole("tab", {name:"问答"}).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByText(/未答：Q4 Blackwell gross margin/)).toBeTruthy();
-    expect(screen.getByText(/跨季高管个人基线漂移/)).toBeTruthy();
+    expect(screen.getByText(/高管回应的变化/)).toBeTruthy();
     // D3 confidentiality item is collapsed by default
     expect(screen.queryByText(/single-customer pricing/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /展开直接回答与合规保密轮次/ }));
@@ -410,10 +437,13 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
     // Tab 3: Commitments & 4-tier expectation isolation + D7 opt-out mute
     fireEvent.click(screen.getByRole("tab", { name: "跨季承诺" }));
     expect(screen.getByText("历史指引兑现情况 · SEC 公开披露")).toBeTruthy();
+    expect(screen.queryByText(/只读先验|gross_margin/)).toBeNull();
+    expect(screen.getByText("毛利率")).toBeTruthy();
     expect(screen.getByText("卖方研报预期 · 第三方观点")).toBeTruthy();
     expect(screen.getByText("Bernstein Equity Research")).toBeTruthy();
     expect(container.querySelectorAll("[style]").length).toBe(0);
 
+    fireEvent.click(screen.getByText("承诺详情"));
     fireEvent.click(screen.getByRole("button", { name: "忽略" }));
     await waitFor(() => {
       expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/call-audit/commitments/cmt_gm_q4"))).toBe(true);

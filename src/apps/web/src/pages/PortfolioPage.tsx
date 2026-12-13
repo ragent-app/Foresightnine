@@ -419,7 +419,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
         ) : null}
         {exp?.has_snapshot ? (
           <span className="meta">
-            风险数据截至 {formatDateTimeWithOffset(exp.as_of)} · 版本 {exp.portfolio_version}
+            风险数据截至 {formatDateTimeWithOffset(exp.as_of)}
           </span>
         ) : null}
       </section></details> : null}
@@ -431,7 +431,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
         <h2>共同客户带来的集中风险</h2>
         {!exp || exp.factor_exposures.length === 0 ? (
           <p className="meta">
-            当前时点暂无影响所持有标的的已核验供应链支出因子。未完成双端原文核验的持仓自动归入「未核验 / 缺口」。
+            还没有足够的披露来确认哪些持仓依赖同一客户。
           </p>
         ) : (
           <div className="exposure-list">

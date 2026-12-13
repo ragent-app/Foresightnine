@@ -2,6 +2,8 @@ import { Icon } from "../ui/icons";
 import { createPortal } from "react-dom";
 import { useMedia } from "../ui/media";
 import { SourceCoverage } from "./SourceCoverage";
+import { safeExternalHref } from "../lib/markdownSafety";
+import { SourceMark } from "../ui/SiteIcon";
 import { formatDateTimeWithOffset } from "../lib/format";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -47,11 +49,17 @@ const CHANNEL_LABELS: Record<string, string> = {
   peer_relative: "同业估值偏离",
   governance_audit: "治理与资本配置",
   call_commitment_verify: "电话会承诺核验",
-  supply_chain_readthrough: "供应链读穿",
+  supply_chain_readthrough: "供应链影响",
+  earnings_delta: "财报变化",
 };
 
 function eventDate(item: ChangeInboxItem) {
-  return (item.disclosed_at || formatDateTimeWithOffset(item.created_at)).slice(0, 10);
+  return eventTime(item).slice(0, 10);
+}
+
+function eventTime(item: ChangeInboxItem) {
+  const value = item.disclosed_at || item.created_at;
+  return value.length === 10 ? value : formatDateTimeWithOffset(value) || value;
 }
 
 function InboxCard({
@@ -163,9 +171,10 @@ function InboxCard({
         {reader && item.summary !== item.headline && <p className="event-lead">{item.summary}</p>}
         <div className="event-context">
           <div className="inbox-card-head event-byline">
-            <span className="inbox-channel">{CHANNEL_LABELS[item.source_channel] ?? "财报增量复核"}</span>
-            {item.disclosed_at ? <time className="inbox-date" dateTime={item.disclosed_at}>披露 {item.disclosed_at}</time>
-            : <time className="inbox-date" dateTime={item.created_at}>收录 {formatDateTimeWithOffset(item.created_at)}</time>}
+            {CHANNEL_LABELS[item.source_channel] && <span className="inbox-channel">{CHANNEL_LABELS[item.source_channel]}</span>}
+            <time className="inbox-date" dateTime={item.disclosed_at || item.created_at}>
+              {item.disclosed_at ? "披露" : "收录"} {reader ? eventTime(item) : eventTime(item).slice(10).trim() || eventDate(item)}
+            </time>
           </div>
           <div className="event-tools">
             {item.review_state === "unread" ? (
@@ -199,7 +208,7 @@ function InboxCard({
         </div>
         {item.snapshot_id ? (
           <div className="revision-links">
-            {item.pending_proposal_count == null && <span>待确认数量未知，请查看对比快照。</span>}
+            {item.pending_proposal_count == null && <span>待确认数量未知，请查看对应版本。</span>}
             {item.topic_id ? <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}`}>查看最新研究</Link> : null}
             {item.prior_revisions?.map(old => item.topic_id ? <div key={old.snapshot_id}>
               <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(old.snapshot_id)}`}>
@@ -291,15 +300,16 @@ function InboxCard({
             ) : null}
             {scOpen && scDiff.evidence_quotes && scDiff.evidence_quotes.length > 0 ? (
               <ul className="inbox-quotes-list">
-                {scDiff.evidence_quotes.map((q, idx) => (
-                  <li key={`sc-q-${idx}`} className="inbox-quote-item">
-                    <details><summary>引文位置</summary>{[q.role, q.accession, `字符 ${q.start}–${q.end}`].filter(Boolean).join(" · ")}</details>
-                    <a href={q.source_url} target="_blank" rel="noreferrer">
-                      SEC 原文 <Icon name="outbound" size={15} />
-                    </a>
+                {scDiff.evidence_quotes.map((q, idx) => {
+                  const link = safeExternalHref(q.source_url);
+                  return <li key={`sc-q-${idx}`} className="inbox-quote-item">
                     <blockquote>“{q.quote}”</blockquote>
-                  </li>
-                ))}
+                    {link && <a className="document-link" href={link.href} target="_blank" rel="noreferrer">
+                      <SourceMark host={link.host} />{/(^|\.)sec\.gov$/.test(link.host) ? "SEC 原文" : link.host}
+                    </a>}
+                    <details><summary>引文位置</summary>{[q.role, q.accession, `字符 ${q.start}–${q.end}`].filter(Boolean).join(" · ")}</details>
+                  </li>;
+                })}
               </ul>
             ) : null}
           </div>
@@ -579,7 +589,7 @@ export function InboxPage() {
       {
         onSuccess: (created) => {
           setNewSymbol("");
-          showToast(`已开启 ${created.symbol ?? created.cik} 的 SEC 变化雷达监控`);
+          showToast(`已开启 ${created.symbol ?? created.cik} 的 SEC 披露跟踪`);
         },
         onError: (err) => showToast(describeError(err), { tone: "error" }),
       },
@@ -614,7 +624,7 @@ export function InboxPage() {
       </header>
       <section className={`radar-health-bar${hasErrors ? " has-warning" : ""}`} aria-label="监控健康状态">
         {health.isError ? (
-          <div className="inline-error" role="alert">暂时无法读取监控状态，待复核数量未知。暂时无法确认是否有更新。
+          <div className="inline-error" role="alert">暂时无法确认是否有更新，待复核数量未知。
             <button className="btn" onClick={() => void health.refetch()}>重试</button>
           </div>
         ) : !health.data ? <span role="status">正在检查监控状态…</span> : (

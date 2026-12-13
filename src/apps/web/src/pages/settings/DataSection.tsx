@@ -46,7 +46,7 @@ function keyStatus(provider: MarketProviderSummary): string {
 function fmpKeyStatus(fmp: EarningsProviderSummary): string {
   if (fmp.personal_key_configured) return `个人密钥 ${fmp.key_hint ?? ""}`.trim();
   if (fmp.platform_available && fmp.platform_key_allowed) return "平台密钥可用，可改用个人密钥";
-  return "未设置个人密钥，将使用 SEC 8-K 99.1 和上传资料。";
+  return "未设置个人密钥，使用 SEC 披露和上传资料。";
 }
 
 function usable(provider: MarketProviderSummary): boolean {
@@ -215,7 +215,7 @@ export function DataSection() {
               {providers.length > 1 && <span className="order" aria-hidden="true">{index + 1}</span>}
               <div className="grow">
                 <b>{provider.display_name}</b>
-                <div className="meta">{provider.enabled ? keyStatus(provider) : "已停用"}</div>
+                {provider.enabled && provider.requires_key && <div className="meta">{keyStatus(provider)}</div>}
                 {provider.enabled && <TestStatus state={tests[provider.provider_id] ?? null} />}
               </div>
               {(provider.requires_key || provider.enabled && (providers.length > 1 || usable(provider))) &&
@@ -247,7 +247,7 @@ export function DataSection() {
       </section>
 
       <section aria-label="FMP 财报数据">
-        <div className="gtitle">财报增强数据源（可选）</div>
+        <div className="gtitle">一致预期与电话会</div>
         <div className="group-box">
           {query.isLoading ? <div className="prow"><div className="skeleton line grow" /></div> : null}
           {query.isError ? <div className="prow"><span className="meta">财报数据源设置暂时无法加载。</span></div> : null}
@@ -256,7 +256,7 @@ export function DataSection() {
               <div className="grow">
                 <b>FMP 财报数据</b>
                 <div className="meta">
-                  {fmpKeyStatus(fmp)}{fmp.enabled ? "" : " · 已停用"}
+                  {(fmp.enabled || fmp.personal_key_configured) && fmpKeyStatus(fmp)}
                 </div>
               </div>
               <span className="prow-actions">
@@ -289,9 +289,10 @@ export function DataSection() {
             </div>
           ) : null}
         </div>
-        <p className="note inset">
-          个人密钥可补充美股一致预期和电话会纪要。受限数据仅供本人研究与模型分析，默认不随 Markdown、CSV 或 Excel 导出。
-        </p>
+        <details className="reader-hash inset">
+          <summary>使用与导出限制</summary>
+          <p>个人密钥可补充美股一致预期和电话会纪要。受限数据仅供本人研究与模型分析，默认不随 Markdown、CSV 或 Excel 导出。</p>
+        </details>
         {save.isError && keyFor === null && !fmpPanelOpen ? <p className="inline-error" role="alert">{dataErrorText(save.error)}</p> : null}
       </section>
 

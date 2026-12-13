@@ -273,10 +273,11 @@ describe("ContinuousComparisonView", () => {
     expect(panel.textContent).toContain("推荐度待核实");
     expect(panel.textContent).toContain("反证：现金流下降");
     expect(panel.textContent).toContain("待核实：缺少分部数据");
+    fireEvent.click(within(panel).getByText("判断依据与版本"));
     expect(panel.textContent).toContain("证据：src_1");
     fireEvent.click(within(panel).getByRole("button", { name: "查看上一版" }));
     expect(onSelect).toHaveBeenCalledWith("prior");
-    expect(screen.getByText(/情景回报的相对次序只反映/)).toBeTruthy();
+    expect(screen.getByText(/排序取决于假设，不构成投资建议/)).toBeTruthy();
     expect(screen.getByText("风险提示（证据待核实）")).toBeTruthy();
   });
 
@@ -345,7 +346,11 @@ describe("ContinuousComparisonView", () => {
     wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={onSelect} />);
     const diff = screen.getByTestId("snapshot-diff-banner");
     expect(diff.textContent).toContain("情景次序已变化（BAC > JPM → JPM > BAC）");
-    expect(diff.textContent).toContain("ROTCE：20 → 18 %；回报下降（来源 src_1）");
+    expect(diff.textContent).toContain("ROTCE：20 → 18 %；回报下降");
+    const reference = within(diff).getByText("资料编号").closest("details")!;
+    expect(reference.open).toBe(false);
+    fireEvent.click(within(reference).getByText("资料编号"));
+    expect(reference.textContent).toContain("src_1");
     expect(diff.textContent).toContain("盈利假设需复核");
     fireEvent.click(screen.getByText("查看比较基准"));
     expect(onSelect).toHaveBeenCalledWith("prior");
@@ -523,7 +528,7 @@ describe("ContinuousComparisonView", () => {
     const history: ContinuousTopicHistoryView = { topic_id: "topic_1", tracking_status: "untracked", snapshots: [snapshot], latest_snapshot: snapshot };
     wrap(<ContinuousComparisonView topicId="topic_1" history={history} selectedSnapshotId={null} onSelectSnapshot={vi.fn()} />);
     const card = within(screen.getByTestId("candidate-card-BAC"));
-    expect(card.getByText(/营业利润率 30.00%/)).toBeTruthy();
+    expect(card.getByText("营业利润率", { selector: "dt" }).nextElementSibling?.textContent).toBe("30.00%");
     fireEvent.click(card.getByText("查看依据"));
     expect(card.getByText("公式：(operating cash flow - capex) / diluted shares")).toBeTruthy();
     expect(card.getByText("公式：operating income / revenue * 100")).toBeTruthy();
@@ -678,7 +683,8 @@ describe("ContinuousComparisonView", () => {
         expect.anything(),
       ),
     );
-    fireEvent.click(screen.getByRole("button", { name: "开启持续跟踪" }));
+    fireEvent.click(screen.getByRole("button", { name: "更多对比操作" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "开启持续跟踪" }));
     await waitFor(() =>
       expect(fetchSpy).toHaveBeenCalledWith(
         expect.stringContaining("/continuous/tracking"),
@@ -762,7 +768,8 @@ describe("ContinuousComparisonView", () => {
     expect(card.textContent).toContain("营收同比 78.40%");
     expect(card.textContent).toContain("ROIC 64.20%");
 
-    fireEvent.click(screen.getByRole("button", { name: "立即检查更新" }));
+    fireEvent.click(screen.getByRole("button", { name: "更多对比操作" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "立即检查更新" }));
     await waitFor(() =>
       expect(fetchSpy).toHaveBeenCalledWith(
         expect.stringContaining("/continuous/check-now"),
@@ -770,9 +777,10 @@ describe("ContinuousComparisonView", () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "模拟调价试算" }));
-    fireEvent.change(screen.getByLabelText("模拟目标价（USD）"), { target: { value: "145.50" } });
-    fireEvent.click(screen.getByRole("button", { name: "生成模拟对照" }));
+    fireEvent.click(screen.getByRole("button", { name: "更多对比操作" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "模拟调价试算" }));
+    fireEvent.change(await screen.findByLabelText("模拟目标价（USD）"), { target: { value: "145.50" } });
+    fireEvent.click(screen.getByRole("button", { name: "试算" }));
     await waitFor(() =>
       expect(fetchSpy).toHaveBeenCalledWith(
         expect.stringContaining("/continuous/reprice"),

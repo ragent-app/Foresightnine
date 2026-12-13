@@ -41,9 +41,8 @@
 .panel[data-panel=sheet] { inset:auto 0 0; max-height:90%; border-radius:32px 32px 0 0; }
 .panel[data-panel=sheet].medium { height:60%; }
 .panel[data-panel=sheet].large,.panel[data-panel=sheet]:has(.source-reader) { height:96%; max-height:96%; }
-.panel > header { flex:none; }
-.panel header { display:flex; align-items:center; gap:12px; padding:14px 14px 14px 20px; position:relative; }
-.panel header h2 { flex:1; min-width:0; font:var(--navigation-title); margin:0; overflow-wrap:anywhere; }
+.panel > header { flex:none; display:flex; align-items:center; gap:12px; padding:14px 14px 14px 20px; position:relative; }
+.panel > header h2 { flex:1; min-width:0; font:var(--navigation-title); margin:0; overflow-wrap:anywhere; }
 .panel[data-panel=sheet] > header {
   display:grid; grid-template-columns:44px minmax(0,1fr) 44px;
   padding:14px 16px; gap:8px;

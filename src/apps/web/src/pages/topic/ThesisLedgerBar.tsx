@@ -45,7 +45,7 @@ export function ThesisLedgerBar({
         setBaseVersion(confirmed?.version ?? 0);
         setDraftEdits(d.claims);
         setExpanded(true);
-        showToast(`已从锁定底稿提炼 ${d.claims.length} 条核心假设草案`);
+        showToast(`已从报告提炼 ${d.claims.length} 条核心假设草案`);
       },
       onError: (err) => showToast(describeError(err), { tone: "error" }),
     });
@@ -59,7 +59,7 @@ export function ThesisLedgerBar({
         onSuccess: (saved) => {
           setDraftEdits(null);
           setBaseVersion(null);
-          showToast(`已确认假设台账 v${saved.version}`);
+          showToast(`已确认第 ${saved.version} 版研究假设`);
         },
         onError: (err) => showToast(describeError(err), { tone: "error" }),
       },
@@ -96,43 +96,41 @@ export function ThesisLedgerBar({
     <section className="ledger-bar" aria-label="假设台账与持续跟踪">
       <div className="ledger-bar-row">
         <div className="ledger-bar-title">
-          <strong>假设台账 & SEC 变化雷达</strong>
-          {confirmed ? (
-            <span className="ledger-ver-pill">已确认 v{confirmed.version} · {confirmed.claims.length} 条支柱</span>
-          ) : draft ? (
-            <span className="ledger-ver-pill draft">草案待确认</span>
-          ) : (
-            <span className="ledger-muted">保存核心假设和失效条件</span>
-          )}
+          <strong>研究假设</strong>
+          {draft || draftEdits ? <span className="ledger-ver-pill draft">{draftEdits ? "修改未保存" : "待确认"}</span>
+            : confirmed && <span className="ledger-muted">{confirmed.claims.length} 条</span>}
         </div>
         <div className="ledger-bar-actions">
           {!confirmed && !draft ? (
             <button
               type="button"
-              className="btn primary"
+              className="link"
               disabled={mutations.generateLedgerDraft.isPending}
               onClick={handleGenerateDraft}
             >
-              {mutations.generateLedgerDraft.isPending ? "提炼中…" : "一键生成假设草案"}
+              {mutations.generateLedgerDraft.isPending ? "提炼中…" : "提炼假设"}
             </button>
           ) : (
-            <button type="button" className="btn" onClick={() => setExpanded((v) => !v)}>
-              {expanded ? "收起台账" : "查看 / 编辑假设"}
+            <button type="button" className="link" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+              {expanded ? "收起" : "查看假设"}
             </button>
           )}
+        </div>
+      </div>
+      <div className="ledger-bar-row">
+        <strong>披露更新</strong>
+        <div className="ledger-bar-actions">
           {cik || symbol ? (
             <button
               type="button"
-              className={`btn${matchedSub?.enabled ? "" : " primary"}`}
+              className="link"
               disabled={mutations.createSubscription.isPending || mutations.patchSubscription.isPending}
               onClick={handleToggleWatch}
             >
-              {matchedSub?.enabled ? "雷达监控中" : "开启 SEC 雷达"}
+              {matchedSub?.enabled ? "暂停跟踪" : "跟踪 SEC 披露"}
             </button>
           ) : null}
-          <Link className="inbox-link-btn" to="/inbox">
-            变化收件箱 →
-          </Link>
+          {matchedSub && <Link className="inbox-link-btn" to="/inbox">查看更新</Link>}
         </div>
       </div>
 
@@ -141,8 +139,9 @@ export function ThesisLedgerBar({
           {activeClaims.map((claim, idx) => (
             <div key={claim.claim_id} className="ledger-claim-card">
               <div className="ledger-claim-meta">
-                <span className="inbox-pillar-chip">{claim.symbol ? `${claim.symbol} · ` : ""}{claim.pillar}</span>
-                <span className="ledger-claim-status">{claim.stance} · {claim.status}</span>
+                <span className="inbox-pillar-chip">{claim.symbol ? `${claim.symbol} · ` : ""}{{growth:"增长",margin:"利润率",cash_quality:"现金流质量",capital_allocation:"资本配置",valuation:"估值",risk:"风险"}[claim.pillar]}</span>
+                <span className="ledger-claim-status">{{bull:"看好",bear:"看淡",neutral:"中性",cautious:"谨慎"}[claim.stance]}
+                  {claim.status !== "active" && " · " + {strengthened:"增强",weakened:"减弱",invalidated:"已失效",superseded:"已替换"}[claim.status]}</span>
               </div>
               <textarea
                 className="ledger-textarea"
@@ -175,8 +174,8 @@ export function ThesisLedgerBar({
               {mutations.confirmLedger.isPending
                 ? "保存中…"
                 : confirmed
-                  ? `确认并升级至 v${confirmed.version + 1}`
-                  : "确认假设台账 v1"}
+                  ? "确认修改"
+                  : "确认假设"}
             </button>
           </div>
         </div>

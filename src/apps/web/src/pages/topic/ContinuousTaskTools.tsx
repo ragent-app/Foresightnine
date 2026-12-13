@@ -56,23 +56,28 @@ export function ContinuousTaskTools({ snapshot, history, current, sourceTitles, 
   const duplicate = snapshot.candidates.some(c => c.symbol === ticker);
   return (
     <div className="task-tools">
-      {current && history.tracking_companies?.map(c => <div key={c.symbol}>
-        {c.symbol} · {{ active: "跟踪已生效", partial: "部分数据待补查", disabled: "跟踪未启用",
-          pending_identity: "公司身份待核实，跟踪尚未生效", pending_authorization: "取数受限，覆盖尚未生效" }[c.status]}
-        {c.requested_interval_minutes ? " · 请求每 " + c.requested_interval_minutes + " 分钟检查" : ""}
-        {c.requested_lookback_days ? " · 回查 " + c.requested_lookback_days + " 天" : ""}
-        {c.recovery_gap_since ? " · 待补查起点 " + c.recovery_gap_since : ""}
-        {c.unrecoverable_gap_until ? " · " + c.unrecoverable_gap_until + " 前的缺口需另补历史资料" : ""}
-      </div>)}
-      {current && Object.entries(history.tracking_reasons ?? {}).map(([ticker, reasons]) => {
-        if (!reasons.length) return null;
-        const labels = reasons.map(reason => reasonLabels[reason]).join("、");
-        const stopped = reasons.includes("disabled") || reasons.includes("unresolved");
-        return <div key={ticker}>{ticker} · {stopped ? labels : history.tracking_status === "tracked"
-          ? `跟踪来源为${labels}` : `仍因${labels}跟踪`}</div>;
-      })}
+      {current && (history.tracking_companies?.length || Object.values(history.tracking_reasons ?? {}).some(items => items.length)) ? (
+        <details open={Object.values(history.tracking_reasons ?? {}).some(items => items.includes("unresolved")) || history.tracking_companies?.some(c => (c.status !== "active" && c.status !== "disabled") || !!c.recovery_gap_since || !!c.unrecoverable_gap_until)}>
+          <summary>跟踪范围</summary>
+          {history.tracking_companies?.map(c => <div key={c.symbol}>
+            {c.symbol} · {{ active: "跟踪已生效", partial: "部分数据待补查", disabled: "跟踪未启用",
+              pending_identity: "公司身份待核实，跟踪尚未生效", pending_authorization: "取数受限，覆盖尚未生效" }[c.status]}
+            {c.requested_interval_minutes ? " · 请求每 " + c.requested_interval_minutes + " 分钟检查" : ""}
+            {c.requested_lookback_days ? " · 回查 " + c.requested_lookback_days + " 天" : ""}
+            {c.recovery_gap_since ? " · 待补查起点 " + c.recovery_gap_since : ""}
+            {c.unrecoverable_gap_until ? " · " + c.unrecoverable_gap_until + " 前的缺口需另补历史资料" : ""}
+          </div>)}
+          {current && Object.entries(history.tracking_reasons ?? {}).map(([ticker, reasons]) => {
+            if (!reasons.length) return null;
+            const labels = reasons.map(reason => reasonLabels[reason]).join("、");
+            const stopped = reasons.includes("disabled") || reasons.includes("unresolved");
+            return <div key={ticker}>{ticker} · {stopped ? labels : history.tracking_status === "tracked"
+              ? `跟踪来源为${labels}` : `仍因${labels}跟踪`}</div>;
+          })}
+        </details>
+      ) : null}
       {task ? <details>
-        <summary>研究范围与取数记录</summary>
+        <summary>研究范围与资料记录</summary>
         <div>{task.scope || snapshot.question} · {task.evidence_required.join("、")}</div>
         <div>首次取数请求 {task.requested_symbols.join("、") || "无"} · 模型调用 {task.model_calls} 次 · 搜索 {task.search_calls} 次{task.cache_only ? " · 仅查缓存" : ""}</div>
         {task.attachments.map(a => <div key={a.source_id}>

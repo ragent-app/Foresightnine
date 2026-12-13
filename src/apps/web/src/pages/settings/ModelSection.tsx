@@ -95,8 +95,8 @@ function modelErrorText(error: unknown): string {
     if (error.status === 503) return "密钥存储暂时不可用，请稍后重试。";
     if (error.status === 422 && /origin or protocol/i.test(error.message)) return "更换服务地址的域名或协议时，需要重新输入 API Key。";
     if (error.status === 422 && /incomplete/i.test(error.message)) return "配置不完整：服务地址、模型名称和 API Key 都需要填写。";
-    if (error.status === 422 && /raw credentials|credential_ref/i.test(error.message)) return "槽位配置不能包含明文 API Key，请只填协议、服务地址、模型名称或非密钥引用。";
-    if (error.status === 422 && /public https/i.test(error.message)) return "槽位服务地址只支持公网 HTTPS 地址（443 端口）。";
+    if (error.status === 422 && /raw credentials|credential_ref/i.test(error.message)) return "请填写凭据名称，不要输入 API Key。";
+    if (error.status === 422 && /public https/i.test(error.message)) return "请使用公网 HTTPS 地址（443 端口）。";
     if (error.status === 422 && error.details.length === 0) return "服务地址无法使用：只支持可以从公网访问的 HTTPS 地址（443 端口）。";
   }
   return describeError(error);
@@ -324,8 +324,8 @@ function SlotPanel({
         {isPending ? "正在保存…" : "保存配置"}
       </button>}
     >
-      <form className="add-source" onSubmit={(event) => { event.preventDefault(); submit(); }} noValidate>
-        <p className="note">{meta.note}</p>
+      <form className="add-source model-form" onSubmit={(event) => { event.preventDefault(); submit(); }} noValidate>
+        <div className="model-group">
         <div className="field protocol-row">
           <label htmlFor={`${ids}-protocol`}>协议</label>
           <select id={`${ids}-protocol`} value={protocol} onChange={(event) => setProtocol(event.target.value as ModelProtocol)}>
@@ -347,7 +347,7 @@ function SlotPanel({
             spellCheck={false}
             aria-invalid={show(problems.baseUrl) ? true : undefined}
           />
-          {show(problems.baseUrl) ? <span className="err">{problems.baseUrl}</span> : <span className="help">只支持可以从公网访问的 HTTPS 地址（443 端口）。</span>}
+          {show(problems.baseUrl) ? <span className="err">{problems.baseUrl}</span> : null}
         </div>
         <div className="field">
           <label htmlFor={`${ids}-model`}>模型名称</label>
@@ -362,7 +362,10 @@ function SlotPanel({
           />
           {show(problems.model) ? <span className="err">{problems.model}</span> : null}
         </div>
-        <div className="field">
+        </div>
+        <details className="more" open={Boolean(show(problems.credentialRef) || existing?.credential_ref)}>
+          <summary>指定其他凭据</summary>
+          <div className="field">
           <label htmlFor={`${ids}-cred-ref`}>非密钥凭据引用（可选）</label>
           <input
             id={`${ids}-cred-ref`}
@@ -377,9 +380,10 @@ function SlotPanel({
           {show(problems.credentialRef) ? (
             <span className="err">{problems.credentialRef}</span>
           ) : (
-            <span className="help">仅填非密钥引用标识（同域服务地址留空即可复用主模型凭据），切勿填写明文 API Key。</span>
+            <span className="help">同一域名可留空，沿用主模型凭据。请勿填写 API Key。</span>
           )}
-        </div>
+          </div>
+        </details>
         {isFastExtractor ? (
           <div className="field">
             <label className="check-row" htmlFor={`${ids}-tools-verified`}>
@@ -623,7 +627,7 @@ export function ModelSection() {
           ) : null}
           {data && slotsOpen ? (
             <>
-              {SLOT_META.map(({ slot, role }) => {
+              {SLOT_META.map(({ slot, role, note }) => {
                 const binding = configuredSlots[slot];
                 const itemSummary = slotSummary?.slots?.[slot];
                 const isBearCrossFamily = slot === "bear_reviewer" && Boolean(slotSummary?.cross_family_bear_review);
@@ -631,7 +635,7 @@ export function ModelSection() {
                 const validationErrors = itemSummary?.validation_errors ?? [];
                 return (
                   <div key={slot} className="role-row" data-slot={slot}>
-                    <button type="button" className="role-destination"
+                    <button type="button" className="role-destination" title={note}
                       aria-label={`${binding ? "修改" : "配置"} ${role}`}
                       aria-description={binding ? binding.model ?? binding.deployment_ref ?? undefined : `沿用主模型 ${fallbackHint ?? ""}`}
                       onClick={() => openSlotPanel(slot)} disabled={save.isPending}>

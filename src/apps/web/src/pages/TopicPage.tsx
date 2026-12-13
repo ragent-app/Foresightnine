@@ -196,7 +196,7 @@ const SQUAD_ERROR_RULES: readonly SquadErrorRule[] = [
   },
   {
     pattern: /cancel|stopped|已停止|已取消/i,
-    title: "投研小组已停止",
+    title: "财报研究已停止",
     summary: SQUAD_CANCELLED_SUMMARY,
     preferCleanChinese: true,
     isCancelled: true,
@@ -210,14 +210,14 @@ function describeSquadError(rawError: string | null, status: OrgRunStatus): Frie
 
   if (status === "cancelled") {
     return {
-      title: "投研小组已停止",
+      title: "财报研究已停止",
       summary: cleanChinese ? trimmed : SQUAD_CANCELLED_SUMMARY,
       technicalDetail,
       isCancelled: true,
     };
   }
 
-  const title = status === "failed" ? "投研小组执行失败" : "本次操作未能完成";
+  const title = status === "failed" ? "财报研究未完成" : "本次操作未能完成";
   if (!trimmed) {
     return {
       title,
@@ -1646,7 +1646,7 @@ export function TopicPage() {
                     </button>
                   ) : null}
                   {!pinnedSnapshotId && supplementOpen && !squadDossier ? (
-                    <>
+                    <section className="research-extras" aria-label="延伸研究">
                       <ThesisLedgerBar
                         topicId={topicId}
                         symbol={derivedSymbol}
@@ -1656,7 +1656,7 @@ export function TopicPage() {
                       />
                       <PeerCoordinateBar symbol={derivedSymbol} />
                       <GovernanceAuditBar symbol={derivedSymbol} cik={derivedCik} />
-                    </>
+                    </section>
                   ) : null}
                 </>
               ) : null}
@@ -1817,7 +1817,7 @@ export function TopicPage() {
                     key={squadRunId ?? "default"}
                     state={orgGraphState}
                     runStatus={effectiveSquadStatus}
-                    title="投研小组组织图"
+                    title="财报研究进度"
                     onSelectNode={(node) => {
                       const open = node !== null;
                       setOrgDrawerOpen(open);
@@ -1826,26 +1826,28 @@ export function TopicPage() {
                   />
                   {squadDossier ? (
                     <>
-                      <ThesisLedgerBar
-                        topicId={topicId}
-                        symbol={squadDossier.symbol ?? null}
-                        cik={squadDossier.cik ?? null}
-                        companyName={squadDossier.company_name ?? null}
-                        hasLockedDossier={Boolean(squadDossier.locked)}
-                      />
-                      <PeerCoordinateBar symbol={squadDossier.symbol ?? null} />
-                      <GovernanceAuditBar symbol={squadDossier.symbol ?? null} cik={squadDossier.cik ?? null} />
                       <EarningsDossierView
-                      dossier={squadDossier}
-                      topicId={topicId}
-                      reportMode={reportMode}
-                      onReportModeChange={setReportMode}
-                      onRequestDeepReport={handleRequestDeepReport}
-                      deepReportLoading={deepReportLoading}
-                      deepReportError={deepReportError}
-                      onInspectSource={handleInspectSource}
-                      slotRoutingSummary={squadSlotRouting}
-                    />
+                        dossier={squadDossier}
+                        topicId={topicId}
+                        reportMode={reportMode}
+                        onReportModeChange={setReportMode}
+                        onRequestDeepReport={handleRequestDeepReport}
+                        deepReportLoading={deepReportLoading}
+                        deepReportError={deepReportError}
+                        onInspectSource={handleInspectSource}
+                        slotRoutingSummary={squadSlotRouting}
+                      />
+                      <section className="research-extras" aria-label="延伸研究">
+                        <ThesisLedgerBar
+                          topicId={topicId}
+                          symbol={squadDossier.symbol ?? null}
+                          cik={squadDossier.cik ?? null}
+                          companyName={squadDossier.company_name ?? null}
+                          hasLockedDossier={Boolean(squadDossier.locked)}
+                        />
+                        <PeerCoordinateBar symbol={squadDossier.symbol ?? null} />
+                        <GovernanceAuditBar symbol={squadDossier.symbol ?? null} cik={squadDossier.cik ?? null} />
+                      </section>
                     </>
                   ) : null}
                 </div>

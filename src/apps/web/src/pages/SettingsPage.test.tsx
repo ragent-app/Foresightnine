@@ -229,7 +229,7 @@ describe("SettingsPage", () => {
     expect(body.fallback_order).toEqual(["alpha_vantage", "market_data", "twelve_data", "finnhub", "yahoo", "tushare"]);
     expect((body.providers as unknown[]).every((item) => !("api_key" in (item as object)))).toBe(true);
     const yahoo = screen.getByRole("switch", { name: "启用 Yahoo Finance" });
-    expect(within(yahoo.closest(".prow") as HTMLElement).getByText("无需密钥")).toBeTruthy();
+    expect(within(yahoo.closest(".prow") as HTMLElement).queryByText("无需密钥")).toBeNull();
     expect(screen.getAllByText("未设置密钥，暂不可用").length).toBe(5);
   });
 
@@ -480,10 +480,11 @@ describe("SettingsPage", () => {
 
     // Disable FMP and then clear the FMP key.
     fireEvent.click(screen.getByRole("switch", { name: "启用 FMP（一致预期与电话会纪要）" }));
-    await screen.findByText(/个人密钥 ••••9876 · 已停用/);
+    await waitFor(() => expect((screen.getByRole("switch", { name: "启用 FMP（一致预期与电话会纪要）" }) as HTMLInputElement).checked).toBe(false));
+    expect(screen.queryByText(/已停用/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "清除 FMP 密钥" }));
-    await screen.findByText(/未设置个人密钥/);
+    await screen.findByRole("button", { name: "设置 FMP 密钥" });
 
     const puts = fetchMock.mock.calls
       .filter(([input, init]) => new URL(String(input)).pathname === "/v1/account/market-data-config" && init?.method === "PUT")

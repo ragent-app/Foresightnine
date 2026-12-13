@@ -25,6 +25,8 @@ export interface CallVerificationPanelProps {
   onOverrideAndRerun: (override: { symbol?: string; fiscal_year?: number; fiscal_quarter?: number }) => void;
   onMergeEntityAlias: (targetEntityKey: string, aliasLabel?: string) => Promise<void>;
   onCopyMarkdown: () => void;
+  showCorrection: boolean;
+  setShowCorrection: (open: boolean) => void;
 }
 
 const SEVERITY_META: Record<CollisionSeverity, { label: string; cls: string }> = {
@@ -51,7 +53,7 @@ const BASIS_LABEL: Record<CallDefaultBasis, string> = {
 };
 
 const COLLISION_KIND_LABEL: Record<string, string> = {
-  direct_contradiction: "账本冲突",
+  direct_contradiction: "与披露不符",
   ceo_cfo_divergence: "高管口径分歧",
   internal_walkback: "内部回撤",
   basis_divergence_nongaap_gap: "Non-GAAP/GAAP 调节差",
@@ -59,7 +61,7 @@ const COLLISION_KIND_LABEL: Record<string, string> = {
   currency_mismatch: "币种差异",
   filing_10q_omission: "10-Q 新增风险遗漏",
   awaiting_10q: "待 10-Q 核验",
-  corroborated: "账本印证",
+  corroborated: "与披露一致",
   observation_only_insufficient_evidence: "观察线索（证据不足）",
   not_applicable: "不适用",
 };
@@ -80,7 +82,7 @@ const EVASION_SUBTYPE_LABEL: Record<QaEvasionFinding["behavior_subtype"], string
 };
 
 const COMMITMENT_STATUS_META: Record<CommitmentStatus, { label: string; cls: string }> = {
-  missed: { label: "违背承诺", cls: "peer-light peer-light-red" },
+  missed: { label: "未兑现", cls: "peer-light peer-light-red" },
   silent_drop_high_risk: { label: "重要承诺未再提及（高风险）", cls: "peer-light peer-light-red" },
   manual_nongaap_review: { label: "待人工核对 Non-GAAP", cls: "peer-light peer-light-yellow" },
   pending_10q: { label: "待 10-Q 验证", cls: "peer-light peer-light-yellow" },
@@ -92,9 +94,9 @@ const COMMITMENT_STATUS_META: Record<CommitmentStatus, { label: string; cls: str
 
 const EXPECTATION_TIER_META: Record<ExpectationComparisonItem["tier"], { label: string; badgeCls: string }> = {
   v25_historical_credibility: { label: "历史指引兑现情况 · SEC 公开披露", badgeCls: "v3a-tier-badge v3a-tier-sec" },
-  analyst_cluster_hotspot: { label: "分析师集群热区 · 电话会 Q&A 信号", badgeCls: "v3a-tier-badge v3a-tier-qa" },
+  analyst_cluster_hotspot: { label: "多位分析师关注 · 电话会问答", badgeCls: "v3a-tier-badge v3a-tier-qa" },
   sellside_third_party: { label: "卖方研报预期 · 第三方观点", badgeCls: "v3a-tier-badge v3a-tier-sellside" },
-  v3b_byok_consensus: { label: "BYOK 一致预期", badgeCls: "v3a-tier-badge v3a-tier-byok" },
+  v3b_byok_consensus: { label: "个人数据源的一致预期", badgeCls: "v3a-tier-badge v3a-tier-byok" },
 };
 
 function QuoteButton({
@@ -116,10 +118,8 @@ function QuoteButton({
         title="点击在原文阅读器中定位该引文"
       >
         <span className="v3a-quote-head">
-          {label ? <span className="v3a-quote-role">{label}</span> : null}
-          <span className={quote.verified ? "quote-verify ok" : "quote-verify warn"}>
-            {quote.verified ? "原文已核验" : "待核验"}
-          </span>
+          <span className="v3a-quote-role">{label || "原文"}</span>
+          {!quote.verified && <span className="quote-verify warn">待核验</span>}
           {loc ? <span className="v3a-loc-pill">{loc}</span> : null}
         </span>
         <span className="v3a-quote-text">“{quote.quotation}”</span>
@@ -131,53 +131,108 @@ function QuoteButton({
   );
 }
 
+// Localize generated headings only. Quotes, report fields and exports stay verbatim.
+const metricNames: Record<string, string> = {
+  gross_margin: "毛利率", operating_margin: "营业利润率", net_margin: "净利率",
+  revenue: "营收", revenue_growth: "营收增速", free_cash_flow: "自由现金流",
+  operating_income: "营业利润", net_income: "净利润", capex: "资本支出", eps: "每股收益",
+};
+export function callHeading(text: string) {
+  return text.replace(/\b[a-z][a-z_]*\b/g, key => Object.hasOwn(metricNames, key) ? metricNames[key]! : key);
+}
+
+// There is no commitment ID on a finding. Never pair rows by position or ticker.
+function linkedCommitment(finding: CollisionFinding, records: VerbalCommitmentRecord[]) {
+  if (finding.track !== "track_6_commitments" || !finding.period_badge) return;
+  const matches = records.filter(c => c.status === "missed" && c.target_period_key === finding.period_badge &&
+    finding.title.split(/[^a-zA-Z0-9_]+/).includes(c.metric_canonical) && c.quote?.verified &&
+    finding.quotes.some(q => q.verified && q.source_id === c.quote!.source_id && q.raw_char_start === c.quote!.raw_char_start &&
+      q.raw_char_end === c.quote!.raw_char_end && q.quotation === c.quote!.quotation));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+// Keep the reported figures verbatim. Only use a numeric pair with explicit, matching units.
+function percentageTarget(item: VerbalCommitmentRecord) {
+  if (item.unit !== "%" || !item.actual_value?.match(/^[+-]?\d+(?:\.\d+)?%$/) ||
+      (item.scale && item.scale !== "percent") || item.effective_basis === "unknown") return;
+  const value = item.operator === "le" ? item.value_high ?? item.value_low : item.value_low;
+  if (!value || !/^[+-]?\d+(?:\.\d+)?$/.test(value)) return;
+  const number = value.replace(/\.0+$/, "") + "%";
+  if (item.operator === "ge") return "≥ " + number;
+  if (item.operator === "le") return "≤ " + number;
+  if (item.operator === "approx") return "约 " + number;
+}
+
+function CommitmentResult({ item }: { item: VerbalCommitmentRecord }) {
+  const state = COMMITMENT_STATUS_META[item.status] ?? COMMITMENT_STATUS_META.pending_10q;
+  const basis = { gaap: "GAAP", non_gaap: "Non-GAAP", operating_kpi: "经营指标", unknown: "口径待核实" }[item.effective_basis];
+  const target = percentageTarget(item);
+  const note = item.delta_note?.replace(/(低于承诺下限|高于承诺上限)\s*(\d+)\s*bps\b/gi,
+    (_, label, bps) => label + " " + Number(bps) / 100 + " 个百分点");
+  return <>
+    <header className="pledge-heading">
+      <h3>{callHeading(item.kpi_key || item.metric_canonical)}</h3>
+      <span className={state.cls}>{state.label}</span>
+    </header>
+    <div className="v3a-meta-pill">{[item.target_period_key, basis].filter(Boolean).join(" · ")}</div>
+    {target ? (
+      <dl className="pledge-values">
+        <div><dt>承诺</dt><dd>{target}</dd></div>
+        <div><dt>实际</dt><dd>{item.actual_value}</dd></div>
+      </dl>
+    ) : <>
+      <p className="v3a-body-text">{item.commitment_text}</p>
+      {item.actual_value && <p className="v3a-body-text">实际值 {item.actual_value}</p>}
+    </>}
+    {note && !note.startsWith("actual=") && <p className="pledge-delta">{note}</p>}
+    {item.range_drift_note && <p className="v3a-restatement-note">区间变化 {item.range_drift_note}</p>}
+  </>;
+}
+
 function CollisionCard({
-  finding,
-  onInspectQuote,
+  finding, commitment, onInspectQuote,
 }: {
   finding: CollisionFinding;
+  commitment: VerbalCommitmentRecord | undefined;
   onInspectQuote: (quote: GroundedQuoteRef) => void;
 }) {
   const sev = SEVERITY_META[finding.severity] ?? SEVERITY_META.info;
+  const pair = commitment && percentageTarget(commitment) && finding.severity === "red" ? commitment : null;
+  const evidence = <div className="v3a-split-grid">
+    <div className="v3a-col-mgmt">
+      <div className="v3a-col-label">管理层表述</div>
+      <p className="v3a-body-text">{finding.management_statement}</p>
+    </div>
+    <div className="v3a-col-ledger">
+      <div className="v3a-col-label">核对依据</div>
+      <p className="v3a-body-text">{finding.ledger_evidence}</p>
+    </div>
+  </div>;
   return (
     <article className={`v3a-collision-card v3a-sev-${finding.severity}`}>
-      <header className="v3a-card-head">
-        <span className={sev.cls}>{sev.label}</span>
-        <span className="v3a-kind-pill">{COLLISION_KIND_LABEL[finding.collision_kind] ?? finding.collision_kind}</span>
-        {finding.basis_badge ? <span className="v3a-meta-pill">{finding.basis_badge}</span> : null}
-        {finding.period_badge ? <span className="v3a-meta-pill">{finding.period_badge}</span> : null}
-        <h4 className="v3a-card-title">{finding.title}</h4>
-      </header>
-
-      <div className="v3a-split-grid">
-        <div className="v3a-col-mgmt">
-          <div className="v3a-col-label">管理层表述</div>
-          <p className="v3a-body-text">{finding.management_statement}</p>
-          {finding.quotes.length > 0 ? (
-            <div className="v3a-quote-list">
-              {finding.quotes.map((q, idx) => (
-                <QuoteButton key={`${finding.finding_id}-q-${idx}`} quote={q} onInspect={onInspectQuote} />
-              ))}
-            </div>
-          ) : null}
-        </div>
-        <div className="v3a-col-ledger">
-          <div className="v3a-col-label">SEC 披露与核验依据</div>
-          <p className="v3a-body-text">{finding.ledger_evidence}</p>
-          {finding.formula_note ? (
-            <div className="v3a-formula-note">计算与口径：{finding.formula_note}</div>
-          ) : null}
-          {finding.restated_later && finding.restatement_note ? (
-            <div className="v3a-restatement-note">历史重述提示：{finding.restatement_note}</div>
-          ) : null}
-          {finding.skeptic_note ? (
-            <div className="skeptic-callout v3a-compact-skeptic">
-              <strong>反方核验：</strong>
-              <span>{finding.skeptic_note}</span>
-            </div>
-          ) : null}
-        </div>
-      </div>
+      {pair ? <CommitmentResult item={pair} /> : <>
+        <header className="v3a-card-head">
+          <h4 className="v3a-card-title">{callHeading(finding.title)}</h4>
+          <span className={sev.cls}>{COLLISION_KIND_LABEL[finding.collision_kind] ?? sev.label}</span>
+        </header>
+        {(finding.basis_badge || finding.period_badge) && <div className="v3a-meta-pill">
+          {[finding.basis_badge, finding.period_badge && !finding.title.includes(finding.period_badge) && finding.period_badge].filter(Boolean).join(" · ")}
+        </div>}
+        {evidence}
+      </>}
+      {finding.restated_later && <div className="v3a-restatement-note">
+        {finding.restatement_note?.includes("首次归档口径") ? "后续披露有调整，此处采用首次披露值。" : finding.restatement_note || "披露数据后来有过重述。"}
+      </div>}
+      {finding.skeptic_note && <p className="v3a-compact-skeptic">{finding.skeptic_note}</p>}
+      {finding.quotes.map((q, idx) => (
+        <QuoteButton key={`${finding.finding_id}-q-${idx}`} quote={q} onInspect={onInspectQuote} />
+      ))}
+      {(pair || finding.formula_note || finding.restatement_note) && <details className="call-record">
+        <summary>核对详情</summary>
+        {pair && evidence}
+        {finding.restatement_note?.includes("首次归档口径") && <p>{finding.restatement_note}</p>}
+        {finding.formula_note && <div className="v3a-formula-note">{finding.formula_note}</div>}
+      </details>}
     </article>
   );
 }
@@ -206,7 +261,7 @@ function EvasionCard({
           <span className="v3a-meta-pill v3a-warn-pill">追问 {item.followup_count} 次</span>
         ) : null}
         {item.legitimate_confidentiality ? (
-          <span className="v3a-meta-pill">合规保密豁免</span>
+          <span className="v3a-meta-pill">因保密未答</span>
         ) : null}
       </header>
 
@@ -245,46 +300,25 @@ function CommitmentRow({
   onInspectQuote: (quote: GroundedQuoteRef) => void;
   onToggleMute: (commitmentId: string, muted: boolean) => Promise<void>;
 }) {
-  const st = COMMITMENT_STATUS_META[item.status] ?? COMMITMENT_STATUS_META.pending_10q;
   const isBusy = mutingId === item.commitment_id;
   return (
     <article className={`v3a-commitment-card${item.muted ? " is-muted" : ""}`}>
-      <header className="v3a-card-head">
-        <span className={st.cls}>{st.label}</span>
-        <strong className="v3a-metric-key">{item.kpi_key || item.metric_canonical}</strong>
-        {item.target_period_key ? <span className="v3a-meta-pill">目标期 {item.target_period_key}</span> : null}
-        {item.source_fiscal_period ? <span className="v3a-meta-pill">承诺于 {item.source_fiscal_period}</span> : null}
-        <span className="v3a-meta-pill">{item.effective_basis}</span>
-        <span className="grow" />
-        <button
-          type="button"
-          className="btn plain peer-coord-btn"
-          disabled={isBusy}
-          onClick={() => void onToggleMute(item.commitment_id, !item.muted)}
-        >
+      <CommitmentResult item={item} />
+      {item.quote && <QuoteButton quote={item.quote} onInspect={onInspectQuote} />}
+      <details className="call-record">
+        <summary>承诺详情</summary>
+          {item.source_fiscal_period && <p>提出于 {item.source_fiscal_period}</p>}
+          {item.verified_against_accession && <p>申报编号 {item.verified_against_accession}</p>}
+          {percentageTarget(item) && <p>{item.commitment_text}</p>}
+          {item.delta_note && <p>{item.delta_note}</p>}
+        <button type="button" className="link" disabled={isBusy} onClick={() => onToggleMute(item.commitment_id, !item.muted)}>
           {isBusy ? "更新中…" : item.muted ? "恢复跟踪" : "忽略"}
         </button>
-      </header>
-      <p className="v3a-body-text">{item.commitment_text}</p>
-      {item.actual_value || item.delta_note ? (
-        <div className="v3a-formula-note">
-          {item.actual_value ? `实际值：${item.actual_value}` : ""}
-          {item.actual_value && item.delta_note ? " · " : ""}
-          {item.delta_note ?? ""}
-        </div>
-      ) : null}
-      {item.range_drift_note ? (
-        <div className="v3a-restatement-note">区间漂移：{item.range_drift_note}</div>
-      ) : null}
-      {item.quote ? <QuoteButton quote={item.quote} onInspect={onInspectQuote} /> : null}
+      </details>
     </article>
   );
 }
 
-/**
- * Compare statements, answers and commitments for one call.
- * Strictly zero inline style attributes to satisfy Vite CSP `style-src 'self'`.
- */
 export function CallVerificationPanel({
   report,
   markdown,
@@ -294,10 +328,11 @@ export function CallVerificationPanel({
   onOverrideAndRerun,
   onMergeEntityAlias,
   onCopyMarkdown,
+  showCorrection,
+  setShowCorrection,
 }: CallVerificationPanelProps) {
   const [activeTab, setActiveTab] = useState<CallAuditTab>("collisions");
   const [showCollapsedEvasions, setShowCollapsedEvasions] = useState(false);
-  const [showCorrection, setShowCorrection] = useState(false);
   const [overrideSymbol, setOverrideSymbol] = useState(report.symbol ?? "");
   const [overrideFy, setOverrideFy] = useState("");
   const [overrideFq, setOverrideFq] = useState("");
@@ -384,37 +419,11 @@ export function CallVerificationPanel({
 
   return (
     <div className="v3a-panel" data-testid="call-verification-panel">
-      <div className="v3a-panel-top">
-        <div className="v3a-status-chips">
-          <span className="v3a-meta-pill">{LEDGER_STATUS_LABEL[report.ledger_status]}</span>
-          <span className="v3a-meta-pill">{BASIS_LABEL[report.call_default_basis]}</span>
-          {report.fiscal_period_key ? <span className="v3a-meta-pill">{report.fiscal_period_key}</span> : null}
-          {report.call_date ? <span className="v3a-meta-pill">会议日 {report.call_date}</span> : null}
-        </div>
-        <div className="v3a-panel-tools">
-          <button
-            type="button"
-            className="btn plain peer-coord-btn"
-            aria-expanded={showCorrection}
-            onClick={() => setShowCorrection((v) => !v)}
-          >
-            {showCorrection ? "收起校准" : "校准公司与财季"}
-          </button>
-          <button
-            type="button"
-            className="btn peer-coord-btn"
-            aria-label="复制 Markdown 审计简报"
-            title="复制 Markdown 审计简报"
-            disabled={!markdown}
-            onClick={onCopyMarkdown}
-          >
-            复制简报
-          </button>
-        </div>
-      </div>
-
       {showCorrection ? (
-        <div className="v3a-correction-box">
+        <div className="v3a-correction-box" ref={node => {
+          if (node && !node.contains(document.activeElement)) node.scrollIntoView?.({ block: "nearest" });
+        }}>
+          <button type="button" className="link" onClick={() => setShowCorrection(false)}>取消更正</button>
           <div className="v3a-correction-row v3a-period">
             <label className="v3a-field">
               <span>股票代码</span>
@@ -470,7 +479,7 @@ export function CallVerificationPanel({
                 disabled={merging || !mergeTargetKey.trim()}
                 onClick={() => void handleApplyMerge()}
               >
-                {merging ? "合并中…" : "合并跨季台账"}
+                {merging ? "合并中…" : "合并历史记录"}
               </button>
             </div>
           ) : null}
@@ -485,15 +494,15 @@ export function CallVerificationPanel({
         ]}
       />
 
+      {report.ledger_status !== "same_period_10q_matched" && <div className="reading-warning">{LEDGER_STATUS_LABEL[report.ledger_status]}</div>}
       {activeTab === "collisions" ? (
         <div className="v3a-tab-body" role="tabpanel" aria-label="言行核对">
-          <h3 className="v3a-section-title">言行核对 · {report.collision_findings.length} 项</h3>
           {report.collision_findings.length === 0 ? (
-            <p className="v3a-empty">本轮未发现显著账本冲突或未核验主张。</p>
+            <p className="v3a-empty">未发现明显冲突或待核实的表述。</p>
           ) : (
             <div className="v3a-card-stack">
               {report.collision_findings.map((finding) => (
-                <CollisionCard key={finding.finding_id} finding={finding} onInspectQuote={onInspectQuote} />
+                <CollisionCard key={finding.finding_id} finding={finding} commitment={linkedCommitment(finding, report.commitments)} onInspectQuote={onInspectQuote} />
               ))}
             </div>
           )}
@@ -505,7 +514,6 @@ export function CallVerificationPanel({
           <h3 className="v3a-section-title">需留意的问答 · {report.evasion_red_yellow_count} / {report.evasion_total_exchanges} 轮</h3>
           <div className="v3a-dist-card">
             <div className="v3a-dist-head">
-              <strong>响应分布（共 {distSegments.total} 轮 Q&amp;A）</strong>
               <span className="peer-coord-muted">
                 直接回答 {distSegments.direct} · 部分回应 {distSegments.intermediate} · 明显回避 {distSegments.evasive}
                 {report.confidentiality_whitelisted_count > 0
@@ -534,7 +542,7 @@ export function CallVerificationPanel({
 
           {report.speaker_baseline_shifts.length > 0 ? (
             <div className="v3a-shift-box">
-              <div className="v3a-section-label">跨季高管个人基线漂移（≥2 季历史对照）</div>
+              <div className="v3a-section-label">高管回应的变化（对照至少两个季度）</div>
               {report.speaker_baseline_shifts.map((shift, idx) => (
                 <div key={`${shift.executive_name}-${idx}`} className="v3a-shift-row">
                   <span className={(SEVERITY_META[shift.severity] ?? SEVERITY_META.info).cls}>
@@ -548,7 +556,7 @@ export function CallVerificationPanel({
           ) : null}
 
           {visibleEvasions.length === 0 ? (
-            <p className="v3a-empty">未检出明显回避或选择性遗漏子问题的 Q&amp;A 轮次。</p>
+            <p className="v3a-empty">未发现明显回避或遗漏的提问。</p>
           ) : (
             <div className="v3a-card-stack">
               {visibleEvasions.map((ev) => (
@@ -582,60 +590,14 @@ export function CallVerificationPanel({
 
       {activeTab === "commitments" ? (
         <div className="v3a-tab-body" role="tabpanel" aria-label="跨季承诺">
-          <h3 className="v3a-section-title">跨季承诺与预期差 · {report.commitments.length} 项承诺</h3>
-          {groupedCommitments.flagged.length > 0 ? (
-            <section className="v3a-group">
-              <h4 className="v3a-section-label">未兑现、不再提及或待核对（{groupedCommitments.flagged.length}）</h4>
-              <div className="v3a-card-stack">
-                {groupedCommitments.flagged.map((c) => (
-                  <CommitmentRow
-                    key={c.commitment_id}
-                    item={c}
-                    mutingId={mutingId}
-                    onInspectQuote={onInspectQuote}
-                    onToggleMute={handleMute}
-                  />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {groupedCommitments.pending.length > 0 ? (
-            <section className="v3a-group">
-              <h4 className="v3a-section-label">跟踪中的未来承诺（{groupedCommitments.pending.length}）</h4>
-              <div className="v3a-card-stack">
-                {groupedCommitments.pending.map((c) => (
-                  <CommitmentRow
-                    key={c.commitment_id}
-                    item={c}
-                    mutingId={mutingId}
-                    onInspectQuote={onInspectQuote}
-                    onToggleMute={handleMute}
-                  />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {groupedCommitments.closed.length > 0 ? (
-            <section className="v3a-group">
-              <h4 className="v3a-section-label">已兑现 / 已归档 / 已忽略（{groupedCommitments.closed.length}）</h4>
-              <div className="v3a-card-stack">
-                {groupedCommitments.closed.map((c) => (
-                  <CommitmentRow
-                    key={c.commitment_id}
-                    item={c}
-                    mutingId={mutingId}
-                    onInspectQuote={onInspectQuote}
-                    onToggleMute={handleMute}
-                  />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
+          <div className="v3a-card-stack">
+            {[...groupedCommitments.flagged, ...groupedCommitments.pending, ...groupedCommitments.closed].map(item => (
+              <CommitmentRow key={item.commitment_id} item={item} mutingId={mutingId}
+                onInspectQuote={onInspectQuote} onToggleMute={handleMute} />
+            ))}
+          </div>
           {report.commitments.length === 0 ? (
-            <p className="v3a-empty">本账号下该公司暂无可追踪的量化或里程碑口头承诺。</p>
+            <p className="v3a-empty">还没有可跟踪的承诺。</p>
           ) : null}
 
           {report.expectation_benchmarks.length > 0 ? (
@@ -654,7 +616,7 @@ export function CallVerificationPanel({
                         ) : eb.sellside_timing === "post_earnings_review" ? (
                           <span className="v3a-meta-pill">绩后点评</span>
                         ) : null}
-                        <h4 className="v3a-card-title">{eb.title}</h4>
+                        {eb.tier !== "v25_historical_credibility" && <h4 className="v3a-card-title">{eb.title}</h4>}
                       </header>
                       <p className="v3a-body-text">{eb.summary}</p>
                       {eb.quote ? <QuoteButton quote={eb.quote} onInspect={onInspectQuote} /> : null}
@@ -678,7 +640,7 @@ export function CallVerificationPanel({
 
           {report.open_gaps.length > 0 ? (
             <div className="v3a-gaps-box">
-              <strong>数据缺口与未覆写项：</strong>
+              <strong>尚待核实</strong>
               <ul className="v3a-bullet-list">
                 {report.open_gaps.map((gap, idx) => (
                   <li key={`gap-${idx}`}>{gap}</li>
@@ -690,12 +652,21 @@ export function CallVerificationPanel({
       ) : null}
 
       <footer className="v3a-footer">
-        <dl className="usage-facts">
-          <div><dt>已核验引文</dt><dd>{report.verified_quote_count} / {report.total_quote_count}</dd></div>
+        <span>已核验引文 {report.verified_quote_count} / {report.total_quote_count}</span>
+        {markdown && <button type="button" className="link" aria-label="复制 Markdown 审计简报" onClick={onCopyMarkdown}>复制简报</button>}
+        <details className="call-record">
+          <summary>会议与核验记录</summary>
+          <dl className="usage-facts">
+          <div><dt>核验摘要</dt><dd>{callHeading(report.headline)}</dd></div>
+          <div><dt>会议口径</dt><dd>{BASIS_LABEL[report.call_default_basis]}</dd></div>
+          {report.ledger_status === "same_period_10q_matched" && <div><dt>核对依据</dt><dd>{LEDGER_STATUS_LABEL[report.ledger_status]}</dd></div>}
+          {report.fiscal_period_key && <div><dt>财季</dt><dd>{report.fiscal_period_key}</dd></div>}
+          {report.call_date && <div><dt>会议日</dt><dd>{report.call_date}</dd></div>}
           <div><dt>规则版本</dt><dd>{report.evaluation_rules_version} ({report.rules_sha256.slice(0, 8)})</dd></div>
           {report.model_id ? <div><dt>模型</dt><dd>{report.model_id}</dd></div> : null}
           {report.total_tokens > 0 ? <div><dt>用量</dt><dd>{report.total_tokens.toLocaleString("zh-CN")} Token</dd></div> : null}
-        </dl>
+          </dl>
+        </details>
         <span className="v3a-disclaimer">{report.text_only_evasion_disclaimer}</span>
       </footer>
     </div>

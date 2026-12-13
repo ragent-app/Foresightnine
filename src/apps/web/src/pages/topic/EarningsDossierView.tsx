@@ -116,6 +116,11 @@ function formatQuantityDisplay(
   const str = String(rawValue).trim();
   const formatted = isFiniteSignedNumericString(str) ? formatNumberString(str) : str;
   const u = (unit ?? "").trim();
+  if (!currency || currency === "USD") {
+    if (u === "USD millions") return `${formatted} 百万美元`;
+    if (u === "USD billions") return `${formatted} 十亿美元`;
+    if (u === "USD/share") return `${formatted} 美元/股`;
+  }
   if (u === "percent" || u === "%") return `${formatted}%`;
   if (u === "multiple" || u === "ratio") return `${formatted}x`;
   if (u === "bps") {
@@ -677,7 +682,7 @@ export function EarningsDossierView({
   return (
     <section
       className={`ed-dossier${className ? ` ${className}` : ""}`}
-      aria-label="买方财报研究底稿视图"
+      aria-label="财报研究"
       data-testid="earnings-dossier-view"
     >
       {/* Top Bar: Company/Period Header, Sector Gate Badge, Dual-Mode Switcher, Export Controls */}
@@ -723,8 +728,8 @@ export function EarningsDossierView({
         ) : null}
       </header>
 
-      {/* Section 1: 业绩速览、预期差与估值条 */}
-      <section className="chart-card ed-section" aria-label="业绩速览、预期差与估值条">
+      {/* Section 1: 业绩与估值 */}
+      <section className="chart-card ed-section" aria-label="业绩与估值">
         <div className="chart-head">
           <div className="chart-title-wrap">
             <h3 className="chart-title">业绩与估值</h3>
@@ -1022,8 +1027,8 @@ export function EarningsDossierView({
         ) : null}
       </section>
 
-      {/* Section 2: 盈利质量排雷区 */}
-      <section className="chart-card ed-section" aria-label="盈利质量排雷区">
+      {/* Section 2: 盈利质量 */}
+      <section className="chart-card ed-section" aria-label="盈利质量">
         <div className="chart-head">
           <div className="chart-title-wrap">
             <h3 className="chart-title">盈利质量</h3>
@@ -1383,7 +1388,7 @@ export function EarningsDossierView({
         ) : null}
 
         {otherCards.length > 0 ? (
-          <Disclosure summary={`其他已核验取证卡片（${otherCards.length} 条）`}>
+          <Disclosure summary={`更多依据（${otherCards.length} 条）`}>
             <ul className="list">
               {otherCards.map((card) => (
                 <li className="item" key={card.card_id} id={`ed-card-${card.card_id}`}>
@@ -1418,8 +1423,8 @@ export function EarningsDossierView({
         ) : null}
       </section>
 
-      {/* Section 4: 跨期披露 Redline 变动区 */}
-      <section className="chart-card ed-section" aria-label="跨期披露 Redline 变动区">
+      {/* Section 4: 披露变化 */}
+      <section className="chart-card ed-section" aria-label="披露变化">
         <div className="chart-head">
           <div className="chart-title-wrap">
             <h3 className="chart-title">披露变化</h3>
@@ -1516,8 +1521,8 @@ export function EarningsDossierView({
         )}
       </section>
 
-      {/* Section 5: 证据锚定空头反证（Bear Case） */}
-      <section className="chart-card ed-section" aria-label="证据锚定空头反证">
+      {/* Section 5: 反方观点与证据（Bear Case） */}
+      <section className="chart-card ed-section" aria-label="反方观点与证据">
         <div className="chart-head">
           <div className="chart-title-wrap">
             <h3 className="chart-title">反方观点与证据</h3>
@@ -1627,8 +1632,8 @@ export function EarningsDossierView({
           </div>
         ) : null}
 
-        <div className="ed-provenance">
-          <h4 className="gtitle">底稿与行业口径</h4>
+        <details className="ed-provenance reader-hash">
+          <summary>行业分类与报告编号</summary>
           <div className="chips">
               <span
                 className={`role light ${sector.is_gated ? "review" : "support"}`}
@@ -1652,42 +1657,35 @@ export function EarningsDossierView({
                 .filter(Boolean)
                 .join(" · ")}
             </p>
-        </div>
+        </details>
       </section>
 
-      {/* Section 7: 正文报告渲染区 */}
-      <section ref={reportSection} tabIndex={-1} className="chart-card ed-section ed-report-body" aria-label="正文报告渲染区" data-testid="dossier-report-body">
-          <div className="chart-tools ed-mode-controls">
-            <div className="seg inline" role="tablist" aria-label="研究交付档位切换">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeMode === "memo"}
-                onClick={() => void handleModeSwitch("memo")}
-              >
-                买方备忘录
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeMode === "deep_report"}
-                disabled={Boolean(correction)}
-                onClick={() => void handleModeSwitch("deep_report")}
-              >
-                完整深研报告
-              </button>
-            </div>
+      {/* Section 7: 研究报告正文 */}
+      <section ref={reportSection} tabIndex={-1} className="chart-card ed-section ed-report-body" aria-label="研究报告正文" data-testid="dossier-report-body">
+        <div className="chart-tools ed-mode-controls">
+          <div className="seg inline" role="tablist" aria-label="报告类型">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMode === "memo"}
+              onClick={() => void handleModeSwitch("memo")}
+            >
+              买方备忘录
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMode === "deep_report"}
+              disabled={Boolean(correction)}
+              onClick={() => void handleModeSwitch("deep_report")}
+            >
+              完整深研报告
+            </button>
           </div>
-        <div className="chart-head">
-          <div className="chart-title-wrap">
-            <h3 className="chart-title">
-              {activeMode === "deep_report" ? "完整深研报告" : "买方备忘录"}
-            </h3>
-            {!effectiveDeepReport && onRequestDeepReport && !isDeepLoading && !correction &&
-              <p className="chart-subtitle">完整报告将依据锁定底稿生成，不重新检索资料。</p>}
-          </div>
-          {activeNarrative && dossier.created_at && <span className="meta">底稿 <time dateTime={dossier.created_at}>{dossier.created_at.slice(0, 10)}</time></span>}
         </div>
+        {!effectiveDeepReport && onRequestDeepReport && !isDeepLoading && !correction &&
+          <p className="chart-subtitle">完整报告仅使用已有资料。</p>}
+        {activeNarrative && dossier.created_at && <span className="meta">报告生成于 <time dateTime={dossier.created_at}>{dossier.created_at.slice(0, 10)}</time></span>}
 
         {activeMode === "deep_report" && isDeepLoading ? (
           <div role="status" aria-live="polite" data-testid="deep-report-loading">
@@ -1717,7 +1715,7 @@ export function EarningsDossierView({
           <p className="empty-note">
             {activeMode === "deep_report"
               ? "尚未生成完整报告。"
-              : "暂无 Memo 正文内容。"}
+              : "暂无备忘录。"}
           </p>
         )}
       </section>

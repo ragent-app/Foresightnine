@@ -43,12 +43,12 @@ export function PeerCoordinateBar({ symbol }: PeerCoordinateBarProps) {
   return (
     <div className="peer-coord-bar" role="region" aria-label="同业相对坐标">
       <div className="peer-coord-left">
-        <span className="peer-coord-tag">同业坐标</span>
+        <span className="peer-coord-tag">同行对比</span>
         {matrix && matrix.companies.length >= 2 ? (
           <span className="peer-coord-summary">{matrix.primary_coordinate_summary}</span>
         ) : (
           <span className="peer-coord-muted">
-            {compare.isPending ? "正在计算同业坐标…" : `对比组：${allSymbols.join(" / ") || sym}`}
+            {compare.isError ? "暂时无法获取同行数据" : allSymbols.length > 1 ? allSymbols.join(" · ") : null}
           </span>
         )}
       </div>
@@ -56,7 +56,7 @@ export function PeerCoordinateBar({ symbol }: PeerCoordinateBarProps) {
         {(!matrix || matrix.companies.length < 2) && allSymbols.length >= 2 ? (
           <button
             type="button"
-            className="btn peer-coord-btn"
+            className="link"
             disabled={compare.isPending}
             onClick={() =>
               compare.mutate(
@@ -65,11 +65,11 @@ export function PeerCoordinateBar({ symbol }: PeerCoordinateBarProps) {
               )
             }
           >
-            {compare.isPending ? "加载中…" : "加载同业坐标"}
+            {compare.isPending ? "对比中…" : "快速对比"}
           </button>
         ) : null}
         <Link className="peer-coord-link" to={compareHref}>
-          展开完整同业矩阵 →
+          查看全部指标
         </Link>
       </div>
     </div>

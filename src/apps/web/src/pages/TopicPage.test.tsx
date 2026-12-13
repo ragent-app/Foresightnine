@@ -2895,7 +2895,7 @@ describe("research turn instructions", () => {
 
     // Collapsed OrgGraph summary bar + EarningsDossierView should hydrate cleanly.
     const orgSummary = await screen.findByTestId("org-graph-summary-bar");
-    expect(within(orgSummary).getByText("投研小组执行摘要条")).toBeTruthy();
+    expect(within(orgSummary).getByText("研究过程")).toBeTruthy();
     expect(within(orgSummary).getByText(/已完成/)).toBeTruthy();
     const dossierView = await screen.findByTestId("earnings-dossier-view");
     expect(within(dossierView).getByRole("heading", { level: 2, name: "NVIDIA Corp." })).toBeTruthy();
@@ -3092,7 +3092,7 @@ describe("research turn instructions", () => {
     expect(within(dossierView).getByText("AAPL")).toBeTruthy();
     expect(await screen.findByText(/服务毛利率创新高/)).toBeTruthy();
     const orgSummary = await screen.findByTestId("org-graph-summary-bar");
-    expect(within(orgSummary).getByText("投研小组执行摘要条")).toBeTruthy();
+    expect(within(orgSummary).getByText("研究过程")).toBeTruthy();
     expect(within(orgSummary).getByText(/已完成/)).toBeTruthy();
   });
 
@@ -3265,7 +3265,7 @@ describe("research turn instructions", () => {
 
     // Friendly Chinese error callout renders without legacy <InterruptedTurn> collision.
     const errorCallout = await screen.findByTestId("squad-error-callout");
-    expect(within(errorCallout).getByText("投研小组执行失败")).toBeTruthy();
+    expect(within(errorCallout).getByText("财报研究未完成")).toBeTruthy();
     expect(within(errorCallout).getByText(/模型返回的研究计划或结果格式不正确/)).toBeTruthy();
     expect(within(errorCallout).getByText(/已保存进度：预热取证/)).toBeTruthy();
     expect(screen.queryByText("运行中断")).toBeNull();
@@ -3347,7 +3347,7 @@ describe("research turn instructions", () => {
     const { container } = renderTopic();
 
     const errorCallout = await screen.findByTestId("squad-error-callout");
-    expect(within(errorCallout).getByText("投研小组执行失败")).toBeTruthy();
+    expect(within(errorCallout).getByText("财报研究未完成")).toBeTruthy();
     expect(within(errorCallout).getByRole("button", { name: "重新运行" })).toBeTruthy();
     expect(screen.queryByText("运行中断")).toBeNull();
     expect(container.querySelector(".org-ragent-stage-pill")?.textContent).toBe("执行失败");

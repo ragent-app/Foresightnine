@@ -1,8 +1,12 @@
+import { Panel } from "../../ui/Panel";
+import { Icon } from "../../ui/icons";
+import { Menu } from "../../ui/Menu";
+import { SourceMark } from "../../ui/SiteIcon";
 import { DocumentLink } from "./DocumentLink";
 import { AskBubble } from "./Conversation";
 import { extent, MetricBar } from "../../ui/MetricBar";
 import { HoldingCondition } from "./HoldingCondition";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { DeclarationEvidence } from "./DeclarationEvidence";
 import { ContinuousTaskTools } from "./ContinuousTaskTools";
 import {
@@ -158,7 +162,16 @@ export function ContinuousComparisonView({
   sourceTitles,
   onOpenEvidence,
 }: ContinuousComparisonViewProps) {
+  function evidenceLinks(ids: string[]) {
+    const unknown = ids.filter(id => !sourceTitles?.get(id));
+    return <>
+      {ids.map(id => sourceTitles?.get(id) ?
+        <DocumentLink key={id} id={id} title={sourceTitles.get(id)!} onOpen={onOpenEvidence && (() => onOpenEvidence(id))} /> : null)}
+      {unknown.length > 0 && <details className="reading-note"><summary>资料编号</summary>{unknown.join("、")}</details>}
+    </>;
+  }
   const [exporting, setExporting] = useState(false);
+  const formId = useId();
   const [simOpen, setSimOpen] = useState(false);
   const [simSymbol, setSimSymbol] = useState("");
   const [simPrice, setSimPrice] = useState("");
@@ -217,7 +230,7 @@ export function ContinuousComparisonView({
   const judgments = active.judgments ?? [];
   const triggers = active.flip_conditions.filter(f => f.kind !== "price_threshold"
     || (showRanks && !partial(active) && !active.is_simulated));
-  const activeSimSymbol = simSymbol || active.candidates[0]?.symbol || "";
+  const activeSimSymbol = active.candidates.some(c => c.symbol === simSymbol) ? simSymbol : active.candidates[0]?.symbol || "";
 
   const handleCheckNow = () => {
     checkNow.mutate(
@@ -229,7 +242,7 @@ export function ContinuousComparisonView({
           } else if (res.check_status === "checked_unchanged") {
             showToast("已完成核查：暂未发现新披露或排序变化");
           } else {
-            showToast(`已更新至新快照 ${res.snapshot.snapshot_id}`);
+            showToast("研究已更新");
             onSelectSnapshot(null);
           }
         },
@@ -237,6 +250,16 @@ export function ContinuousComparisonView({
       },
     );
   };
+
+  const handleTracking = () => toggleTracking.mutate(!isTracked, {
+    onSuccess: (res) =>
+      showToast(
+        res.companies?.some(c => c.status !== "active" && c.status !== "disabled") ? "已记录跟踪要求，部分覆盖待核实" : res.tracking_status === "tracked"
+          ? `已开启持续跟踪（${res.subscription_ids.length} 家公司）`
+          : "已暂停持续跟踪",
+      ),
+    onError: (err) => showToast(describeError(err), { tone: "error" }),
+  });
 
   const handleSimulatedReprice = (e: React.FormEvent) => {
     e.preventDefault();
@@ -274,6 +297,7 @@ export function ContinuousComparisonView({
       {
         onSuccess: (repriced) => {
           showToast(`已完成 ${activeSimSymbol} 模拟调价试算（与真实证据隔离）`);
+          setSimOpen(false);
           onSelectSnapshot(repriced.snapshot_id);
         },
         onError: (err) => showToast(describeError(err), { tone: "error" }),
@@ -315,14 +339,48 @@ export function ContinuousComparisonView({
         </div>
       ) : null}
 
+      {isHistoricalPinned ? (
+        <div
+          className="callout history-callout"
+          role="status"
+          data-testid="pinned-snapshot-banner"
+        >
+          <span>
+            {active.is_simulated && "模拟对照 · "}锁定至 {active.as_of.slice(0, 10)} · 不引用后续披露
+          </span>
+          {currentReal ? <button type="button" className="btn" onClick={() => onSelectSnapshot(null)}>查看最新研究</button> : null}
+        </div>
+      ) : null}
+
       <div
         className="snapshot-header"
       >
         <div className="decision-head">
-          <strong>{valuation ? active.candidates.length === 1 ? "公司投资价值研究" : "投资价值对比" : active.task?.goal === "facts" ? "披露事实核查" : "分红安全性研究"}</strong>
+          <div className="decision-heading" id="topic-tracking">
+            <strong>{valuation ? active.candidates.length === 1 ? "公司投资价值研究" : "投资价值对比" : active.task?.goal === "facts" ? "披露事实核查" : "分红安全性研究"}</strong>
+            <Menu label="更多对比操作" triggerClassName="icon-btn tool" trigger={<Icon name="more" />} items={[
+              ...(!isHistoricalPinned && !active.is_simulated ? [
+                { key: "check", label: checkNow.isPending ? "检查中…" : "立即检查更新",
+                  disabled: checkNow.isPending || Boolean(active.task?.stop_reason), onSelect: handleCheckNow },
+                { key: "tracking", label: isTracked ? trackingLimited ? "暂停跟踪（覆盖不完整）" : "暂停跟踪" : "开启持续跟踪",
+                  disabled: toggleTracking.isPending || (!isTracked && Boolean(active.task?.stop_reason)), onSelect: handleTracking },
+              ] : []),
+              ...(valuation && !active.task?.stop_reason ? [{
+                key: "simulate", label: "模拟调价试算", afterClose: true,
+                onSelect: () => {
+                  repriceMutation.reset();
+                  setSimPrice("");
+                  setSimSymbol(active.candidates[0]?.symbol ?? "");
+                  setSimOpen(true);
+                },
+              }] : []),
+              { key: "export", label: exporting ? "导出中…" : active.exportable ? "导出本版研究" : "部分资料限制导出",
+                disabled: exporting || !active.exportable, onSelect: () => void handleExport() },
+            ]} />
+          </div>
           <span>
-            {valuation ? `期限 ${active.horizon_months} 个月 · 计价 ${active.currency}` : null}
-            {multiCompany ? failed ? " · 本轮核查未完成" : ` · 情景排序 ${snapshotRanking(active)}` : null}
+            {valuation ? `${active.horizon_months} 个月 · ${active.currency}` : null}
+            {multiCompany && <span className="decision-order">{failed ? "本轮核查未完成" : `情景排序 ${snapshotRanking(active)}`}</span>}
           </span>
           {active.is_simulated ? (
             <span
@@ -338,6 +396,58 @@ export function ContinuousComparisonView({
             </span>
           ) : null}
         </div>
+          <label className="snapshot-choice" hidden={newestFirst.length < 2}>
+            <span>研究版本</span>
+            <select
+              aria-label="切换快照版本"
+              value={active.snapshot_id}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                onSelectSnapshot(nextId === latest.snapshot_id ? null : nextId);
+              }}
+            >
+              {newestFirst.map((snap) => {
+                const isLatest = snap.snapshot_id === latest.snapshot_id;
+                const trig = TRIGGER_LABELS[snap.trigger_kind] ?? snap.trigger_kind;
+                return (
+                  <option key={snap.snapshot_id} value={snap.snapshot_id}>
+                    {isLatest ? `最新 · ` : `历史 · `}
+                    {snapshotLabel(snap, `${trig} (${snap.as_of.slice(0, 10)})`)}
+                    {snap.is_simulated ? " [模拟]" : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+        {valuation && active.candidates.length > 0 ? (
+          <div className="decision-summary">
+            {active.comparability_warnings.length > 0 && <p className="basis-alert">公司间存在口径差异，请核对比较依据。</p>}
+            <table aria-label="持有期情景回报对比">
+              <thead><tr><th>公司</th><th>参考价</th><th>基准回报</th><th>下行回报</th></tr></thead>
+              <tbody>
+                {active.candidates.map(candidate => {
+                  const anchor = candidate.reference_price;
+                  const stale = !isHistoricalPinned && history.source_checks?.some(row =>
+                    row.kind === "price" && row.symbol === candidate.symbol && row.status !== "ok");
+                  return <tr key={candidate.symbol}>
+                    <th>{candidate.symbol}<small>{TIER_LABELS[candidate.recommendation_tier].label}</small></th>
+                    <td><span className="scenario-label" aria-hidden="true">参考价 </span>{metric(anchor?.price_usd, "$")}
+                      <small>{anchor?.is_simulated ? "模拟 " : stale ? "上次有效 " : ""}{anchor?.price_date}</small>
+                    </td>
+                    {[baseScenario(candidate), downsideScenario(candidate)].map((scenario, i) => (
+                      <td key={i}>
+                        <span className="scenario-label" aria-hidden="true">{i ? "下行回报" : "基准回报"}</span>
+                        <b>{metric(scenario?.total_return_pct, "", "%")}</b>
+                        <MetricBar raw={scenario?.total_return_pct} scale={returnScale} tone="signed" />
+                      </td>
+                    ))}
+                  </tr>;
+                })}
+              </tbody>
+            </table>
+            <p>回报为情景估算，实际表现可能不同。排序取决于假设，不构成投资建议。</p>
+          </div>
+        ) : null}
         {valuation && !active.is_simulated && active.update_diff?.signal_assessment ?
           <SignalReview signal={active.update_diff.signal_assessment} /> : null}
         {active.update_diff?.cumulative_decompositions?.length ? (
@@ -393,7 +503,7 @@ export function ContinuousComparisonView({
                   {active.update_diff.metric_changes.map((change, idx) => (
                     <li key={`${change.symbol}-${change.metric_name}-${idx}`}>
                       {change.symbol} · {change.metric_name}：{metric(change.old_value)} → {metric(change.new_value)} {change.unit}
-                      {change.impact_note ? `；${change.impact_note}` : ""}{change.source_ids?.length ? `（来源 ${change.source_ids.join("、")}）` : change.source_id ? `（来源 ${change.source_id}）` : ""}
+                      {change.impact_note ? `；${change.impact_note}` : ""}{evidenceLinks(change.source_ids?.length ? change.source_ids : change.source_id ? [change.source_id] : [])}
                     </li>
                   ))}
                 </ul>
@@ -439,15 +549,17 @@ export function ContinuousComparisonView({
               {active.candidates.length > 1 ? judgment.comparison_scope === "complete" ? " · 全组可比" :
                 judgment.comparison_scope === "partial" ? " · 仅部分可比" : " · 未纳入比较" : ""} · 推荐度待核实
             </div> : null}
-            {judgment.prior_statement && judgment.prior_statement !== judgment.statement ? <div>上一版：{judgment.prior_statement}</div> : null}
-            <div>本版：{judgment.statement}</div>
+            <p className="judgment-text">{judgment.statement}</p>
             {judgment.review_required ? <div>需要复核</div> : null}
             {judgment.assumptions?.length ? <div>相关假设：{judgment.assumptions.join("；")}</div> : null}
-            <div>原因：{judgment.reason || "尚未提供"}</div>
+            {judgment.reason && judgment.reason !== judgment.statement && <div>{judgment.reason}</div>}
             <div>反证：{judgment.counter_evidence.length ? judgment.counter_evidence.join("；") : "本判断尚未列出反证证据"}</div>
-            <div>待核实：{judgment.gaps.length ? judgment.gaps.join("；") : "未列出"}</div>
-            <div>观察条件：{judgment.watch_conditions.length ? judgment.watch_conditions.join("；") : "未列出"}</div>
-            <div>证据：{judgment.evidence_refs.length ? judgment.evidence_refs.map((id, index) => <span key={id}>
+            {judgment.gaps.length > 0 && <div className="reading-warning">待核实：{judgment.gaps.join("；")}</div>}
+            {judgment.watch_conditions.length > 0 && <div>观察条件：{judgment.watch_conditions.join("；")}</div>}
+            <details className="judgment-evidence">
+              <summary>判断依据与版本</summary>
+              {judgment.prior_statement && judgment.prior_statement !== judgment.statement && <div>上一版：{judgment.prior_statement}</div>}
+              <div>证据：{judgment.evidence_refs.length ? judgment.evidence_refs.map((id, index) => <span key={id}>
               {index ? "、" : ""}{onOpenEvidence && sourceTitles?.has(id)
                 ? <DocumentLink id={id} title={sourceTitles.get(id)!} onOpen={() => onOpenEvidence(id)} /> : id}
             </span>) : "未提供引用"}</div>
@@ -455,166 +567,43 @@ export function ContinuousComparisonView({
               history.snapshots.some(s => s.snapshot_id === judgment.operating_version_id) ?
               <button type="button" className="btn plain" onClick={() => onSelectSnapshot(judgment.operating_version_id ?? null)}>查看经营依据的原版</button> : null}
             <div className="meta">版本 {judgment.version_id}{judgment.previous_version_id ? <> · 上一版 {judgment.previous_version_id}{history.snapshots.some(s => s.snapshot_id === judgment.previous_version_id) ?
-              <button className="btn" type="button" onClick={() => onSelectSnapshot(judgment.previous_version_id ?? null)}>查看上一版</button> : "（不可用）"}</> : " · 无上一版"}</div>
+              <button className="btn" type="button" onClick={() => onSelectSnapshot(judgment.previous_version_id ?? null)}>查看上一版</button> : "（不可用）"}</> : null}</div>
+            </details>
           </article>)}
         </section> : null}
-        {valuation && active.candidates.length > 0 ? (
-          <div className="decision-summary">
-            {active.comparability_warnings.length > 0 && <p className="basis-alert">公司间存在口径差异，请核对比较依据。</p>}
-            <table aria-label="持有期情景回报对比">
-              <thead><tr><th>公司</th><th>参考价</th><th>基准回报</th><th>下行回报</th></tr></thead>
-              <tbody>
-                {active.candidates.map(candidate => {
-                  const anchor = candidate.reference_price;
-                  const stale = !isHistoricalPinned && history.source_checks?.some(row =>
-                    row.kind === "price" && row.symbol === candidate.symbol && row.status !== "ok");
-                  return <tr key={candidate.symbol}>
-                    <th>{candidate.symbol}<small>{TIER_LABELS[candidate.recommendation_tier].label}</small></th>
-                    <td>{metric(anchor?.price_usd, "$")}
-                      <small>{anchor?.is_simulated ? "模拟 " : stale ? "上次有效 " : ""}{anchor?.price_date}</small>
-                    </td>
-                    {[baseScenario(candidate), downsideScenario(candidate)].map((scenario, i) => (
-                      <td key={i}>
-                        <b>{metric(scenario?.total_return_pct, "", "%")}</b>
-                        <MetricBar raw={scenario?.total_return_pct} scale={returnScale} tone="signed" />
-                      </td>
-                    ))}
-                  </tr>;
-                })}
-              </tbody>
-            </table>
-            <p>回报按持有期情景估算，可能与实际表现不同。情景回报的相对次序只反映所用假设，不代表投资推荐或已验证的投资优势。</p>
-          </div>
-        ) : null}
         {active.candidates.some(c => c.strongest_counterpoint) ? <details className="decision-risks" open>
           <summary>风险提示（证据待核实）</summary>
           {active.candidates.map(c => c.strongest_counterpoint ?
             <p key={c.symbol}><strong>{c.symbol}</strong>　{c.strongest_counterpoint}</p> : null)}
         </details> : null}
-        <div className="snapshot-actions">
-          <label className="snapshot-choice">
-            <span>快照版本</span>
-            <select
-
-              aria-label="切换快照版本"
-              value={active.snapshot_id}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                onSelectSnapshot(nextId === latest.snapshot_id ? null : nextId);
-              }}
-            >
-              {newestFirst.map((snap) => {
-                const isLatest = snap.snapshot_id === latest.snapshot_id;
-                const trig = TRIGGER_LABELS[snap.trigger_kind] ?? snap.trigger_kind;
-                return (
-                  <option key={snap.snapshot_id} value={snap.snapshot_id}>
-                    {isLatest ? `最新 · ` : `历史 · `}
-                    {snapshotLabel(snap, `${trig} (${snap.as_of.slice(0, 10)})`)}
-                    {snap.is_simulated ? " [模拟]" : ""}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="btn primary"
-            hidden={isHistoricalPinned || active.is_simulated}
-            disabled={checkNow.isPending || Boolean(active.task?.stop_reason)}
-            onClick={handleCheckNow}
-          >
-            {checkNow.isPending ? "检查中…" : "立即检查更新"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            hidden={!valuation || Boolean(active.task?.stop_reason)}
-            onClick={() => setSimOpen((v) => !v)}
-          >
-            {simOpen ? "收起模拟试算" : "模拟调价试算"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            id="topic-tracking"
-            hidden={isHistoricalPinned || active.is_simulated}
-            disabled={toggleTracking.isPending || (!isTracked && Boolean(active.task?.stop_reason))}
-            onClick={() =>
-              toggleTracking.mutate(!isTracked, {
-                onSuccess: (res) =>
-                  showToast(
-                    res.companies?.some(c => c.status !== "active" && c.status !== "disabled") ? "已记录跟踪要求，部分覆盖待核实" : res.tracking_status === "tracked"
-                      ? `已开启持续跟踪（${res.subscription_ids.length} 家公司）`
-                      : "已暂停持续跟踪",
-                  ),
-                onError: (err) => showToast(describeError(err), { tone: "error" }),
-              })
-            }
-          >
-            {isTracked ? trackingLimited ? "暂停跟踪（覆盖不完整）" : "已开启持续跟踪" : "开启持续跟踪"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={exporting || !active.exportable}
-            title={active.exportable ? "导出当前快照" : "含不可导出受限来源"}
-            onClick={() => void handleExport()}
-          >
-            {exporting ? "导出中…" : active.exportable ? "导出快照" : "来源禁止导出"}
-          </button>
-        </div>
       </div>
 
-      {simOpen ? (
-        <form
-          onSubmit={handleSimulatedReprice}
-          data-testid="simulated-reprice-form"
-          className="reprice-form"
-        >
-          <strong>模拟调价试算（与真实证据隔离）：</strong>
-          <select
-            aria-label="模拟调价标的"
-            value={activeSimSymbol}
-            onChange={(e) => setSimSymbol(e.target.value)}
-          >
-            {active.candidates.map((c) => (
-              <option key={c.symbol} value={c.symbol}>
-                {c.symbol}
-              </option>
-            ))}
-          </select>
-          <input
-            type="number"
-            step="0.01"
-            min="0.01"
-            aria-label="模拟目标价（USD）"
-            placeholder="输入目标价如 265.00"
-            value={simPrice}
-            onChange={(e) => setSimPrice(e.target.value)}
-            className="compact-amount"
-          />
-          <button type="submit" className="btn primary" disabled={repriceMutation.isPending}>
-            {repriceMutation.isPending ? "计算中…" : "生成模拟对照"}
-          </button>
-        </form>
-      ) : null}
+      {simOpen && (
+        <Panel title="模拟调价" onClose={() => setSimOpen(false)}
+          commit={<button type="submit" form={formId} className="btn primary"
+            disabled={repriceMutation.isPending || !activeSimSymbol || !(Number(simPrice) > 0)}>
+            {repriceMutation.isPending ? "计算中…" : "试算"}
+          </button>}>
+          <form id={formId} onSubmit={handleSimulatedReprice} data-testid="simulated-reprice-form" className="model-form">
+            <div className="model-group">
+              <div className="field">
+                <label htmlFor={formId+"-company"}>公司</label>
+                <select id={formId+"-company"} aria-label="模拟调价标的" value={activeSimSymbol}
+                  onChange={e => { setSimSymbol(e.target.value); setSimPrice(""); }}>
+                  {active.candidates.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor={formId+"-target"}>目标价（USD）</label>
+                <input id={formId+"-target"} type="number" inputMode="decimal" required step="0.01" min="0.01"
+                  aria-label="模拟目标价（USD）" placeholder="输入价格" value={simPrice} onChange={e => setSimPrice(e.target.value)} />
+              </div>
+            </div>
+            {repriceMutation.error && <p className="err" role="alert">{describeError(repriceMutation.error)}</p>}
+          </form>
+        </Panel>
+      )}
 
-      {isHistoricalPinned ? (
-        <div
-          className="callout history-callout"
-          role="status"
-          data-testid="pinned-snapshot-banner"
-        >
-          <span>
-            {active.is_simulated && "模拟对照 · "}锁定至 {active.as_of.slice(0, 10)} · 不引用后续披露
-          </span>
-          {currentReal ? <button type="button" className="btn" onClick={() => onSelectSnapshot(null)}>查看最新研究</button> : null}
-        </div>
-      ) : null}
-
-      <ContinuousTaskTools key={active.snapshot_id} snapshot={active} history={history}
-        current={!isHistoricalPinned && !active.is_simulated} sourceTitles={sourceTitles} onOpenEvidence={onOpenEvidence}
-        onReturn={() => onSelectSnapshot(null)} />
       {active.goal_results?.some(row => row.goal !== "valuation" || row.citations.length || active.task?.source_ids.length) ?
         <section aria-label="逐项研究结果" className="review-group">
           {active.goal_results.map(row => <details key={row.symbol + row.goal}
@@ -635,32 +624,6 @@ export function ContinuousComparisonView({
       {pendingCount > 0 && <div className="proposal-count">
         <a href="#snapshot-proposals">有 {pendingCount} 项待确认，查看建议</a>
       </div>}
-
-      <details key={"lineage-" + active.snapshot_id} className="lineage" data-testid="snapshot-lineage">
-        <summary>版本与比较基准</summary>
-        {!snapshotLabel(active).endsWith(` · ${active.snapshot_id}`) && <div className="meta">快照编号 <code>{active.snapshot_id}</code></div>}
-        <div><strong>当前查看：</strong>{snapshotLabel(active)}</div>
-        <div>
-          <strong>比较基准：</strong>
-          {parent ? <>{snapshotLabel(parent)} <button type="button" className="btn" onClick={() => onSelectSnapshot(parent.snapshot_id)}>查看比较基准</button></>
-            : parentId ? <>版本 {parentId} 当前不可用</>
-            : active.trigger_kind === "initial_t0" ? "初次研究，无比较基准" : "未提供比较基准"}
-        </div>
-        {skippedPrior && priorId && history.snapshots.some(s => s.snapshot_id === priorId) ? (
-          <button type="button" className="btn" onClick={() => onSelectSnapshot(priorId)}>查看直接上一版</button>
-        ) : null}
-        <div>
-          <strong>当前真实判断：</strong>
-          {currentReal ? <>{snapshotLabel(currentReal)}{valuation && currentReal.candidates.length > 1
-            ? history.latest_check_status === "check_failed" ? " · 核查未完成" : ` · 情景次序 ${snapshotRanking(currentReal)}` : ""}
-            {currentReal.snapshot_id !== active.snapshot_id ? (
-              <button type="button" className="btn" onClick={() => onSelectSnapshot(null)}>
-                查看当前真实判断
-              </button>
-            ) : null}</>
-            : "暂无可用的真实研究"}
-        </div>
-      </details>
 
       {active.comparability_warnings.length > 0 ? (
         <div className="reading-warning">
@@ -726,22 +689,17 @@ export function ContinuousComparisonView({
                 </div>
               ) : null}
               <div className="reading-note">
-                披露 {cand.fact_bundle.period_label} · {cand.fact_bundle.form_type} ({cand.fact_bundle.accession})
+                {cand.fact_bundle.period_label} · {cand.fact_bundle.form_type}
                 {filingIndexUrl(cand.cik, cand.fact_bundle.accession) ? (
-                  <> · <a href={filingIndexUrl(cand.cik, cand.fact_bundle.accession)!} target="_blank" rel="noopener noreferrer">SEC 披露目录</a></>
+                  <> · <a className="document-link" aria-label="SEC 披露目录" href={filingIndexUrl(cand.cik, cand.fact_bundle.accession)!} target="_blank" rel="noopener noreferrer"><SourceMark host="www.sec.gov" />SEC 披露目录</a></>
                 ) : null}
                 {cand.reused_from_snapshot_id ? (
                   <span className="candidate-link">
-                    [沿用 {cand.reused_from_snapshot_id.slice(0, 10)}]
+                    沿用此前披露
                   </span>
                 ) : null}
               </div>
-              <div className="meta">实际取数完成 · {cand.fact_bundle.obtained_at}
-                {cand.fact_bundle.source_cached_at ? ` · 部分底稿缓存于 ${cand.fact_bundle.source_cached_at}` : ""}
-                {cand.fact_bundle.historical_reconstruction ? " · 历史回放：按截止时间筛选，不证明当时已取得" : " · 报告截止时间与实际取数时间分别记录"}
-              </div>
-              {onOpenEvidence && (cand.fact_bundle.source_ids ?? []).map(id => sourceTitles?.has(id) ?
-                <DocumentLink key={id} id={id} title={sourceTitles.get(id)!} onOpen={() => onOpenEvidence(id)} /> : null)}
+              {cand.fact_bundle.historical_reconstruction && <div className="reading-warning">历史回放按截止日筛选，无法确认当时是否已取得资料。</div>}
               {valuation ? <div className="candidate-value">
                 {!isHistoricalPinned && history.source_checks?.some(row => row.kind === "price" && row.symbol === cand.symbol && row.status !== "ok") && cand.reference_price?.price_usd
                   ? "上次有效价格（本次不可用）" : "参考价："}
@@ -760,19 +718,29 @@ export function ContinuousComparisonView({
               </details> : null}
               {cand.fact_bundle.valuation_model === "unknown" ? <div>尚无法确定行业及适用的估值方法。</div> :
                 cand.fact_bundle.valuation_model === "corp_fcf_total_return_v1" ? (
-                <div className="candidate-value">
-                  关键指标：FCF/股 {metric(cand.fact_bundle.fcf_per_share_ttm_usd, "$")} · EPS{" "}
-                  {metric(cand.fact_bundle.eps_ttm_usd, "$")} · 营收同比{" "}
-                  {metric(cand.fact_bundle.revenue_yoy_pct, "", "%")} · 营业利润率{" "}
-                  {metric(cand.fact_bundle.operating_margin_pct, "", "%")} · ROIC{" "}
-                  {metric(cand.fact_bundle.roic_pct, "", "%")}
-                </div>
+                <CompanyFigures rows={[
+                  ["FCF/股", metric(cand.fact_bundle.fcf_per_share_ttm_usd, "$")],
+                  ["EPS", metric(cand.fact_bundle.eps_ttm_usd, "$")],
+                  ["营收同比", metric(cand.fact_bundle.revenue_yoy_pct, "", "%")],
+                  ["营业利润率", metric(cand.fact_bundle.operating_margin_pct, "", "%")],
+                  ["ROIC", metric(cand.fact_bundle.roic_pct, "", "%")],
+                ]} />
               ) : (
-                <div className="candidate-value">
-                  关键指标：TBVPS {metric(cand.fact_bundle.tbvps_reported_usd ?? cand.fact_bundle.tbvps_xbrl_std_usd, "$")} ·
-                  ROTCE {metric(cand.fact_bundle.rotce_pct, "", "%")} · CET1 {metric(cand.fact_bundle.cet1_pct, "", "%")}
-                </div>
+                <CompanyFigures rows={[
+                  ["TBVPS", metric(cand.fact_bundle.tbvps_reported_usd ?? cand.fact_bundle.tbvps_xbrl_std_usd, "$")],
+                  ["ROTCE", metric(cand.fact_bundle.rotce_pct, "", "%")],
+                  ["CET1", metric(cand.fact_bundle.cet1_pct, "", "%")],
+                ]} />
               )}
+              {onOpenEvidence && (cand.fact_bundle.source_ids ?? []).map(id => sourceTitles?.has(id) ?
+                <DocumentLink key={id} id={id} title={sourceTitles.get(id)!} onOpen={() => onOpenEvidence(id)} /> : null)}
+              <details className="candidate-detail">
+                <summary>披露与获取记录</summary>
+                {cand.fact_bundle.accession && <div>披露编号 {cand.fact_bundle.accession}</div>}
+                <div>获取于 {cand.fact_bundle.obtained_at}</div>
+                {cand.fact_bundle.source_cached_at && <div>部分资料缓存于 {cand.fact_bundle.source_cached_at}</div>}
+                {cand.reused_from_snapshot_id && <div>沿用版本 {cand.reused_from_snapshot_id}</div>}
+              </details>
               <DeclarationEvidence bundle={cand.fact_bundle} />
               {Object.entries(cand.fact_bundle.metric_provenance ?? {}).some(([key]) => EVIDENCE_LABELS[key] && cand.fact_bundle[key as keyof typeof cand.fact_bundle] != null) ? (
                 <details className="candidate-detail">
@@ -791,7 +759,7 @@ export function ContinuousComparisonView({
                       {accessions.map((accession, index) => {
                         const url = filingIndexUrl(cand.cik, accession);
                         return <div key={`${accession}-${index}`}>
-                          {url ? <a href={url} target="_blank" rel="noopener noreferrer">SEC 申报目录 {accession}</a> : <span>申报编号未核实：{accession}</span>}
+                          {url ? <a className="document-link" aria-label={`SEC 申报目录 ${accession}`} href={url} target="_blank" rel="noopener noreferrer"><SourceMark host="www.sec.gov" />SEC 申报目录 {accession}</a> : <span>申报编号未核实：{accession}</span>}
                         </div>;
                       })}
                       {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer">打开 SEC 原始披露</a> : !accessions.length && !evidence.events_json ? <span>原文链接未核实；请使用上方 SEC 披露目录。</span> : null}
@@ -855,13 +823,14 @@ export function ContinuousComparisonView({
               {cand.decisive_reasons.length > 0 ? (
                 <div className="candidate-reason">判断依据：{cand.decisive_reasons.join("；")}</div>
               ) : <div className="candidate-reason">未提供判断依据。</div>}
-              {cand.strongest_counterpoint ? (
-                <div className="candidate-risk">风险提示（证据待核实）：{cand.strongest_counterpoint}</div>
-              ) : null}
             </article>
           );
         })}
       </div>
+
+      <ContinuousTaskTools key={active.snapshot_id} snapshot={active} history={history}
+        current={!isHistoricalPinned && !active.is_simulated} sourceTitles={sourceTitles} onOpenEvidence={onOpenEvidence}
+        onReturn={() => onSelectSnapshot(null)} />
 
       {triggers.length > 0 ? (
         <div className="review-group">
@@ -896,7 +865,7 @@ export function ContinuousComparisonView({
                 <button type="button" className="btn" onClick={() => onSelectSnapshot(prop.prior_decision_snapshot_id!)}>
                   查看原决定 · {PROPOSAL_STATUS_LABELS[prop.prior_decision]}</button>
               </div> : null}
-              {prop.evidence_refs.length > 0 ? <div className="reading-note">证据引用：{prop.evidence_refs.join("、")}</div> : <div className="reading-note">未提供证据引用。</div>}
+              {prop.evidence_refs.length > 0 ? evidenceLinks(prop.evidence_refs) : <div className="reading-note">未提供证据引用。</div>}
               {decideProposal.error ? <div role="alert">{describeError(decideProposal.error)}</div> : null}
               {prop.status === "superseded" || (isHistoricalPinned && prop.status === "pending") ?
                 <button className="btn" onClick={() => onSelectSnapshot(null)}>查看当前判断及有效待办</button> : null}
@@ -953,10 +922,42 @@ export function ContinuousComparisonView({
           ))}
         </div>
       ) : null}
+      <details key={"lineage-" + active.snapshot_id} className="lineage" data-testid="snapshot-lineage">
+        <summary>版本与比较基准</summary>
+        {!snapshotLabel(active).endsWith(` · ${active.snapshot_id}`) && <div className="meta">快照编号 <code>{active.snapshot_id}</code></div>}
+        <div><strong>当前查看：</strong>{snapshotLabel(active)}</div>
+        <div>
+          <strong>比较基准：</strong>
+          {parent ? <>{snapshotLabel(parent)} <button type="button" className="btn" onClick={() => onSelectSnapshot(parent.snapshot_id)}>查看比较基准</button></>
+            : parentId ? <>版本 {parentId} 当前不可用</>
+            : active.trigger_kind === "initial_t0" ? "初次研究，无比较基准" : "未提供比较基准"}
+        </div>
+        {skippedPrior && priorId && history.snapshots.some(s => s.snapshot_id === priorId) ? (
+          <button type="button" className="btn" onClick={() => onSelectSnapshot(priorId)}>查看直接上一版</button>
+        ) : null}
+        <div>
+          <strong>当前真实判断：</strong>
+          {currentReal ? <>{snapshotLabel(currentReal)}{valuation && currentReal.candidates.length > 1
+            ? history.latest_check_status === "check_failed" ? " · 核查未完成" : ` · 情景次序 ${snapshotRanking(currentReal)}` : ""}
+            {currentReal.snapshot_id !== active.snapshot_id ? (
+              <button type="button" className="btn" onClick={() => onSelectSnapshot(null)}>
+                查看当前真实判断
+              </button>
+            ) : null}</>
+            : "暂无可用的真实研究"}
+        </div>
+      </details>
+
     </section>
   );
 }
 
+
+function CompanyFigures({rows}: {rows: [string, string][]}) {
+  return <dl className="company-figures">
+    {rows.map(([name,value]) => <div key={name}><dt>{name}</dt>{" "}<dd>{value}</dd></div>)}
+  </dl>;
+}
 
 function verificationReason(reason: string) {
   const labels: Record<string, string> = {

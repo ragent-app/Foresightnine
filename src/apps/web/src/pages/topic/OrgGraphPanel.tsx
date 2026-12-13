@@ -436,19 +436,7 @@ export function OrgGraphPanel({
       {!expanded ? (
         <div className="org-ragent-summary-bar" data-testid="org-graph-summary-bar">
           <div className="org-ragent-summary-left">
-            <span className="org-ragent-dot-strip" aria-hidden="true">
-              {displayNodes.map((node) => {
-                const vis = orbVisualFor(node);
-                const muted = node.runtimeState === "idle" || node.runtimeState === "skipped";
-                return (
-                  <span
-                    key={node.nodeId}
-                    className={`org-ragent-orb-dot is-${vis.family}${muted ? " is-muted" : ""}`}
-                  />
-                );
-              })}
-            </span>
-            <span className="org-ragent-summary-title">投研小组执行摘要条</span>
+            <span className="org-ragent-summary-title">研究过程</span>
             <span className="org-ragent-summary-meta">
               {completedCount}/{displayNodes.length} 已完成
               {effectiveRunStatus === "failed"
@@ -703,7 +691,7 @@ export function OrgGraphPanel({
 
             <div className="org-ragent-drawer-section">
               <span className="org-ragent-drawer-kicker">
-                简洁过程日志（{selectedNode.activityLog.length} 条）
+                活动记录（{selectedNode.activityLog.length} 条）
               </span>
               {selectedNode.activityLog.length === 0 ? (
                 <p className="org-ragent-drawer-text">暂无过程日志。</p>

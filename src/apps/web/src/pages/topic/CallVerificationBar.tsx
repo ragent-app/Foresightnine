@@ -13,9 +13,11 @@ import {
   type CollisionSeverity,
   type GroundedQuoteRef,
 } from "../../api/callVerification";
+import { Icon } from "../../ui/icons";
+import { Menu } from "../../ui/Menu";
 import { Panel } from "../../ui/Panel";
 import { showToast } from "../../ui/toast";
-import { CallVerificationPanel } from "./CallVerificationPanel";
+import { callHeading, CallVerificationPanel } from "./CallVerificationPanel";
 
 export interface AttachedSourceTrigger {
   sourceIds: string[];
@@ -90,6 +92,7 @@ export function CallVerificationBar({
   const [report, setReport] = useState<CallVerificationReport | null>(null);
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [loadingCached, setLoadingCached] = useState<boolean>(false);
+  const [showCorrection, setShowCorrection] = useState(false);
   const [expanded, setExpanded] = useState<boolean>(initialExpanded);
   const [runningOpId, setRunningOpId] = useState<string | null>(null);
   const [stageText, setStageText] = useState<string | null>(null);
@@ -436,19 +439,26 @@ export function CallVerificationBar({
   // generic research question should never inherit an empty audit invitation.
   if (!onClosePanel && !initialExpanded && !report && !isBusy && !errorMsg) return null;
 
+  const tools = report && !isBusy ? (
+    <Menu label="更多核验操作" triggerClassName="icon-btn tool" trigger={<Icon name="more" />} items={[
+      ...(!locked ? [{ key: "append", label: "追加材料", afterClose: true, onSelect: onAddSources }] : []),
+      ...(safeSourceIds.length ? [{ key: "rerun", label: "重新核验", onSelect: () => void startVerification({expandOnComplete: true}) }] : []),
+      { key: "correct", label: "更正公司或财季", afterClose: true, onSelect: () => setShowCorrection(true) },
+    ]} />
+  ) : null;
   const content = (
     <section className="v3a-wrap" aria-label="电话会 Q&A 核验与预期差" data-testid="call-verification-bar">
-      <div className="peer-coord-bar v3a-bar">
+      {(!onClosePanel || !report || isBusy) && <div className="peer-coord-bar v3a-bar">
         <div className="peer-coord-left">
           {!onClosePanel && <strong>电话会核验</strong>}
           {report && light ? (
             <>
               <span className={light.cls}>{light.label}</span>
-              <span className="peer-coord-summary">{report.headline}</span>
-              {report.awaiting_current_10q ? <span className="v3a-meta-pill">待 10-Q 自动跟踪</span> : null}
+              {!expanded && !onClosePanel && <span className="peer-coord-summary">{callHeading(report.headline)}</span>}
+              {!expanded && !onClosePanel && report.awaiting_current_10q ? <span className="v3a-meta-pill">待 10-Q 自动跟踪</span> : null}
             </>
           ) : isBusy ? (
-            <span className="v3a-progress-pill" role="status">{stageText ?? "正在执行电话会核验…"}</span>
+            <span className="v3a-progress-pill" role="status">{stageText ?? "正在核对电话会内容…"}</span>
           ) : (
             <span className="peer-coord-muted">
               {safeSourceIds.length > 0
@@ -474,17 +484,18 @@ export function CallVerificationBar({
             </>
           ) : (
             <>
-              {!locked && (onClosePanel || expanded || !report) && (
+              {!report && !locked && (
                 <button type="button" className="link" onClick={onAddSources}>
                   {safeSourceIds.length ? "追加材料" : "添加核验材料"}
                 </button>
               )}
-              {safeSourceIds.length > 0 && (onClosePanel || expanded || !report) && (
-                <button type="button" className={report ? "link" : "btn primary"}
+              {!report && safeSourceIds.length > 0 && (
+                <button type="button" className="btn primary"
                   onClick={() => void startVerification({ expandOnComplete: true })}>
-                  {report ? "重新核验" : "开始核验"}
+                  开始核验
                 </button>
               )}
+              {expanded && !onClosePanel && tools}
               {report && !onClosePanel ? (
                 <button
                   type="button"
@@ -492,13 +503,13 @@ export function CallVerificationBar({
                   aria-expanded={expanded}
                   onClick={() => setExpanded((v) => !v)}
                 >
-                  {expanded ? "收起核验面板" : "展开核验面板"}
+                  {expanded ? "收起" : "查看结果"}
                 </button>
               ) : null}
             </>
           )}
         </div>
-      </div>
+      </div>}
 
       {autoBanner && isBusy ? (
         <div className="v3a-auto-banner" role="status">
@@ -537,11 +548,10 @@ export function CallVerificationBar({
               });
             })()}
           </div>
-            <div>阶段 {liveStage?.stage}{liveStage?.ledgerStatus && ` · 财报状态 ${liveStage.ledgerStatus}`}</div>
+            {liveStage?.entityKey && <div>公司编号 {liveStage.entityKey}</div>}
           </details>
-          {liveStage?.entityKey || liveStage?.fiscalPeriod || typeof liveStage?.qaCount === "number" ? (
+          {liveStage?.fiscalPeriod || typeof liveStage?.qaCount === "number" ? (
             <div className="v3a-status-chips">
-              {liveStage.entityKey ? <span className="v3a-meta-pill">{liveStage.entityKey}</span> : null}
               {liveStage.fiscalPeriod ? <span className="v3a-meta-pill">{liveStage.fiscalPeriod}</span> : null}
               {typeof liveStage.qaCount === "number" ? <span className="v3a-meta-pill">已识别 Q&amp;A {liveStage.qaCount} 轮</span> : null}
             </div>
@@ -571,11 +581,13 @@ export function CallVerificationBar({
           }
           onMergeEntityAlias={handleMergeEntityAlias}
           onCopyMarkdown={handleCopyMarkdown}
+          showCorrection={showCorrection}
+          setShowCorrection={setShowCorrection}
         />
       ) : null}
     </section>
   );
   return onClosePanel
-    ? <Panel title="电话会核验" onClose={onClosePanel}>{content}</Panel>
+    ? <Panel title="电话会核验" onClose={onClosePanel} headerAction={tools}>{content}</Panel>
     : content;
 }

@@ -85,11 +85,7 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
               </span>
               <span className="peer-coord-summary">{report.headline_anchor_summary}</span>
             </>
-          ) : (
-            <span className="peer-coord-muted">
-              {auditMut.isPending ? "正在拉取 SEC 资本配置与 DEF 14A 体检…" : `${sym} 资本配置 / 高管激励 / 指引信用尚未加载`}
-            </span>
-          )}
+          ) : null}
         </div>
         <div className="peer-coord-actions">
           {!report ? (
@@ -107,12 +103,12 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
                         setExpanded(true);
                       }
                     },
-                    onError: (err) => showToast(`治理体检加载失败：${err.message}`, { tone: "error" }),
+                    onError: (err) => showToast(`暂时无法核对治理情况：${err.message}`, { tone: "error" }),
                   },
                 )
               }
             >
-              {auditMut.isPending ? "加载中…" : "加载治理体检"}
+              {auditMut.isPending ? "正在核对…" : "开始核对"}
             </button>
           ) : (
             <button
@@ -120,7 +116,7 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
               className="btn peer-coord-btn"
               onClick={() => setExpanded((v) => !v)}
             >
-              {expanded ? "收起体检面板" : "展开 3 支柱详情"}
+              {expanded ? "收起" : "查看详情"}
             </button>
           )}
         </div>
@@ -140,9 +136,9 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
                 <div><dt>回购 / SBC 倍数</dt><dd>{cap.buyback_to_sbc_ratio ? `${cap.buyback_to_sbc_ratio}x` : "—"}</dd></div>
                 <div><dt>真实净股东回报率</dt><dd>{cap.true_net_shareholder_yield_pct ? `${cap.true_net_shareholder_yield_pct}%` : "—"}</dd></div>
                 <div><dt>最新年回购 / SBC</dt><dd>{fmtUsdB(cap.buybacks_ttm_usd)} / {fmtUsdB(cap.sbc_ttm_usd)}</dd></div>
-                <div><dt>未确认 SBC 悬顶</dt><dd>{fmtUsdB(cap.unrecognized_sbc_usd)}{cap.unrecognized_sbc_pct_of_mcap ? ` (${cap.unrecognized_sbc_pct_of_mcap}%)` : ""}</dd></div>
+                <div><dt>尚未确认的股权激励费用</dt><dd>{fmtUsdB(cap.unrecognized_sbc_usd)}{cap.unrecognized_sbc_pct_of_mcap ? ` (${cap.unrecognized_sbc_pct_of_mcap}%)` : ""}</dd></div>
               </dl>
-              {cap.fake_buyback_flag ? <div className="peer-warning peer-warning-error">触发「假回购真稀释」红灯</div> : null}
+              {cap.fake_buyback_flag ? <div className="peer-warning peer-warning-error">回购后仍有股本稀释风险。</div> : null}
               {cap.notes.length > 0 ? <p className="gov-note">{cap.notes.slice(0, 2).join(" ")}</p> : null}
             </article>
 
@@ -154,8 +150,8 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
               <dl className="gov-kv">
                 <div><dt>公司选定核心指标</dt><dd>{inc.company_selected_measure || "—"}</dd></div>
                 <div><dt>最高考核档位</dt><dd>{inc.highest_anchor_label}</dd></div>
-                <div><dt>年度考核降级</dt><dd>{inc.anchor_downgraded_yoy ? "是（红灯）" : "否"}</dd></div>
-                <div><dt>MNPI 时点重叠</dt><dd>{inc.mnpi_red_flag ? "是（红灯）" : "未触发"}</dd></div>
+                <div><dt>考核标准是否降低</dt><dd>{inc.anchor_downgraded_yoy ? "是，需留意" : "否"}</dd></div>
+                <div><dt>MNPI 时点重叠</dt><dd>{inc.mnpi_red_flag ? "是，需留意" : "未触发"}</dd></div>
                 <div><dt>CEO 账面 / 实得薪酬</dt><dd>{fmtUsdB(inc.latest_peo_total_comp_usd)} / {fmtUsdB(inc.latest_peo_cap_usd)}</dd></div>
                 <div><dt>披露口径 / 归档日</dt><dd>{inc.disclosure_regime} {inc.latest_filed_at ? `(${inc.latest_filed_at})` : ""}</dd></div>
               </dl>
@@ -198,9 +194,11 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
           </div>
 
           <div className="gov-l2-bar">
-            <span className="peer-coord-muted">
-              规则版本 {report.rules_version} ({report.rules_sha256}) · 耗时 {report.elapsed_ms}ms
-            </span>
+            <details className="reader-hash">
+              <summary>核对记录</summary>
+              规则版本 {report.rules_version} · 耗时 {report.elapsed_ms} ms
+              <code>{report.rules_sha256}</code>
+            </details>
             <button
               type="button"
               className="btn primary peer-coord-btn"
@@ -212,7 +210,7 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
                 )
               }
             >
-              {cdaMut.isPending ? "生成 CD&A 深度归因中…" : "生成 CD&A 深度归因简评 · 将调用模型 1 次"}
+              {cdaMut.isPending ? "正在分析薪酬披露…" : "分析高管薪酬 · 调用模型 1 次"}
             </button>
           </div>
 
@@ -231,7 +229,7 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
               <p className="peer-brief-text"><strong>激励对齐：</strong>{cdaMut.data.incentive_alignment_assessment}</p>
               <p className="peer-brief-text"><strong>资本配置：</strong>{cdaMut.data.capital_allocation_verdict}</p>
               <div className="skeptic-callout">
-                <strong>反方视角（Skeptic）：</strong>
+                <strong>反方意见：</strong>
                 <span>{cdaMut.data.skeptic_counterview}</span>
               </div>
             </div>
