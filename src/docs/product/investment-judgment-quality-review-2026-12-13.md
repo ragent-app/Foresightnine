@@ -2,7 +2,7 @@
 
 2026 年 12 月 13 日 · 仓库 master `bdb041e4` · 后端对应已发布的 `738196a2` · 以下评估基于实施前版本
 
-**实施进度**　第一、二阶段已在工作区实施，第三阶段同步准备独立评估。最新证据见[分阶段验收](financial-research-quality-evidence/judgment-upgrade-acceptance-2026-12-13.md)。本报告中的行号、诊断及历史样本以评估时的基线为准。
+**实施进度**　[第一、二阶段](financial-research-quality-evidence/judgment-upgrade-acceptance-2026-12-13.md)已上线。[第三阶段首轮方法验证](financial-research-quality-evidence/judgment-methods-v1/README.md)已完成离线对照，尚未达到开放推荐的条件。本报告中的行号、诊断及历史样本以评估时的基线为准。
 
 ## 决策摘要
 

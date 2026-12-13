@@ -1,0 +1,1298 @@
+{
+  "input_sha256": {
+    "cases.json": "e1f57e37c08cb74a66777547b92a403da63973b796df403c524cde0c46832746",
+    "controls.json": "cd2c7736d568fd807a654cbf468f78f89b0d5005838b8c1c0e44c7f44bd49692",
+    "manifest.json": "a467714dd38b5d7a1940758369123790d76a0b179a5ea643840bc2b2067bedda",
+    "sec-metadata/additional-cases.json": "756095914b782a8406bcd11602ecc5feb36426edd2f0dba9ad6f14cb9d56e4b8",
+    "sec-metadata/additional-index.json": "ca1299c2bfa88d9254cabc586c8e22dce7e020f8a44056212ad2ba2479f14d12",
+    "sec-metadata/fact-cases.json": "2a6a9f452237be124acdb1f886d09038d95b95b0914772401f01ebeb2f3c7e01",
+    "sec-metadata/index.json": "7603d79362102013552bd58a26d96664b70ba64ceae2a25dc5785325704f9ffe"
+  },
+  "model_calls": 0,
+  "network_calls": 0,
+  "protocol": "stage3-mechanical-v1",
+  "real_answers": [
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H03-M1-A",
+      "cik": "0000097745",
+      "facts": [
+        {
+          "accession": "0000097745-24-000007",
+          "category": "assets",
+          "end": "2023-12-31",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 98726000000
+        }
+      ],
+      "pair_id": "H03",
+      "source_file": "sec-metadata/facts-01.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H03-M1-B",
+      "cik": "0000313616",
+      "facts": [
+        {
+          "accession": "0000313616-24-000052",
+          "category": "assets",
+          "end": "2023-12-31",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 84488000000
+        }
+      ],
+      "pair_id": "H03",
+      "source_file": "sec-metadata/facts-02.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H03-M2-A",
+      "cik": "0000097745",
+      "facts": [
+        {
+          "accession": "0000097745-24-000023",
+          "category": "assets",
+          "end": "2024-03-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 97095000000
+        }
+      ],
+      "pair_id": "H03",
+      "source_file": "sec-metadata/facts-01.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H03-M2-B",
+      "cik": "0000313616",
+      "facts": [
+        {
+          "accession": "0000313616-24-000102",
+          "category": "assets",
+          "end": "2024-03-29",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 83402000000
+        }
+      ],
+      "pair_id": "H03",
+      "source_file": "sec-metadata/facts-02.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H03-M3-A",
+      "cik": "0000097745",
+      "facts": [
+        {
+          "accession": "0000097745-24-000040",
+          "category": "assets",
+          "end": "2024-06-29",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 98496000000
+        }
+      ],
+      "pair_id": "H03",
+      "source_file": "sec-metadata/facts-01.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H03-M3-B",
+      "cik": "0000313616",
+      "facts": [
+        {
+          "accession": "0000313616-24-000186",
+          "category": "assets",
+          "end": "2024-06-28",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 78555000000
+        }
+      ],
+      "pair_id": "H03",
+      "source_file": "sec-metadata/facts-02.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H07-F1-A",
+      "cik": "0000277135",
+      "facts": [
+        {
+          "accession": "0000277135-24-000059",
+          "category": "revenue",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": 4235000000
+        },
+        {
+          "accession": "0000277135-24-000059",
+          "category": "operating_cash_flow",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 661000000
+        },
+        {
+          "accession": "0000277135-24-000059",
+          "category": "net_income",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 478000000
+        }
+      ],
+      "pair_id": "H07",
+      "source_file": "sec-metadata/additional-01-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H07-F2-A",
+      "cik": "0000277135",
+      "facts": [
+        {
+          "accession": "0000277135-24-000133",
+          "category": "revenue",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": 4312000000
+        },
+        {
+          "accession": "0000277135-24-000133",
+          "category": "operating_cash_flow",
+          "end": "2024-06-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 1072000000
+        },
+        {
+          "accession": "0000277135-24-000133",
+          "category": "net_income",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 470000000
+        }
+      ],
+      "pair_id": "H07",
+      "source_file": "sec-metadata/additional-01-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H07-F3-A",
+      "cik": "0000277135",
+      "facts": [
+        {
+          "accession": "0000277135-24-000173",
+          "category": "revenue",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": 4388000000
+        },
+        {
+          "accession": "0000277135-24-000173",
+          "category": "operating_cash_flow",
+          "end": "2024-09-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 1683000000
+        },
+        {
+          "accession": "0000277135-24-000173",
+          "category": "net_income",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 486000000
+        }
+      ],
+      "pair_id": "H07",
+      "source_file": "sec-metadata/additional-01-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H07-F1-B",
+      "cik": "0000815556",
+      "facts": [
+        {
+          "accession": "0000815556-24-000019",
+          "category": "revenue",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": 1895100000
+        },
+        {
+          "accession": "0000815556-24-000019",
+          "category": "operating_cash_flow",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 335600000
+        },
+        {
+          "accession": "0000815556-24-000019",
+          "category": "net_income",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 297700000
+        }
+      ],
+      "pair_id": "H07",
+      "source_file": "sec-metadata/additional-02-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H07-F2-B",
+      "cik": "0000815556",
+      "facts": [
+        {
+          "accession": "0000815556-24-000031",
+          "category": "revenue",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": 1916200000
+        },
+        {
+          "accession": "0000815556-24-000031",
+          "category": "operating_cash_flow",
+          "end": "2024-06-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 593600000
+        },
+        {
+          "accession": "0000815556-24-000031",
+          "category": "net_income",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 292700000
+        }
+      ],
+      "pair_id": "H07",
+      "source_file": "sec-metadata/additional-02-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H07-F3-B",
+      "cik": "0000815556",
+      "facts": [
+        {
+          "accession": "0000815556-24-000037",
+          "category": "revenue",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": 1910200000
+        },
+        {
+          "accession": "0000815556-24-000037",
+          "category": "operating_cash_flow",
+          "end": "2024-09-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 890500000
+        },
+        {
+          "accession": "0000815556-24-000037",
+          "category": "net_income",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 298100000
+        }
+      ],
+      "pair_id": "H07",
+      "source_file": "sec-metadata/additional-02-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H08-F1-A",
+      "cik": "0000813672",
+      "facts": [
+        {
+          "accession": "0000813672-24-000092",
+          "category": "revenue",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": null
+        },
+        {
+          "accession": "0000813672-24-000092",
+          "category": "operating_cash_flow",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": null
+        },
+        {
+          "accession": "0000813672-24-000092",
+          "category": "net_income",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": null
+        }
+      ],
+      "pair_id": "H08",
+      "source_file": "sec-metadata/additional-03-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H08-F2-A",
+      "cik": "0000813672",
+      "facts": [
+        {
+          "accession": "0000813672-24-000155",
+          "category": "revenue",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": null
+        },
+        {
+          "accession": "0000813672-24-000155",
+          "category": "operating_cash_flow",
+          "end": "2024-06-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": null
+        },
+        {
+          "accession": "0000813672-24-000155",
+          "category": "net_income",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": null
+        }
+      ],
+      "pair_id": "H08",
+      "source_file": "sec-metadata/additional-03-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H08-F3-A",
+      "cik": "0000813672",
+      "facts": [
+        {
+          "accession": "0000813672-24-000192",
+          "category": "revenue",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": null
+        },
+        {
+          "accession": "0000813672-24-000192",
+          "category": "operating_cash_flow",
+          "end": "2024-09-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": null
+        },
+        {
+          "accession": "0000813672-24-000192",
+          "category": "net_income",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": null
+        }
+      ],
+      "pair_id": "H08",
+      "source_file": "sec-metadata/additional-03-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H08-F1-B",
+      "cik": "0000883241",
+      "facts": [
+        {
+          "accession": "0000883241-24-000013",
+          "category": "revenue",
+          "end": "2024-01-31",
+          "start": "2023-11-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": 1649230000
+        },
+        {
+          "accession": "0000883241-24-000013",
+          "category": "operating_cash_flow",
+          "end": "2024-01-31",
+          "start": "2023-11-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": -87790000
+        },
+        {
+          "accession": "0000883241-24-000013",
+          "category": "net_income",
+          "end": "2024-01-31",
+          "start": "2023-11-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 449112000
+        }
+      ],
+      "pair_id": "H08",
+      "source_file": "sec-metadata/additional-04-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H08-F2-B",
+      "cik": "0000883241",
+      "facts": [
+        {
+          "accession": "0000883241-24-000016",
+          "category": "revenue",
+          "end": "2024-04-30",
+          "start": "2024-02-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": 1454712000
+        },
+        {
+          "accession": "0000883241-24-000016",
+          "category": "operating_cash_flow",
+          "end": "2024-04-30",
+          "start": "2023-11-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 388800000
+        },
+        {
+          "accession": "0000883241-24-000016",
+          "category": "net_income",
+          "end": "2024-04-30",
+          "start": "2024-02-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 292107000
+        }
+      ],
+      "pair_id": "H08",
+      "source_file": "sec-metadata/additional-04-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H08-F3-B",
+      "cik": "0000883241",
+      "facts": [
+        {
+          "accession": "0000883241-24-000021",
+          "category": "revenue",
+          "end": "2024-07-31",
+          "start": "2024-05-01",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "unit": "USD",
+          "value": 1525749000
+        },
+        {
+          "accession": "0000883241-24-000021",
+          "category": "operating_cash_flow",
+          "end": "2024-07-31",
+          "start": "2023-11-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 844211000
+        },
+        {
+          "accession": "0000883241-24-000021",
+          "category": "net_income",
+          "end": "2024-07-31",
+          "start": "2024-05-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 408055000
+        }
+      ],
+      "pair_id": "H08",
+      "source_file": "sec-metadata/additional-04-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H09-F1-A",
+      "cik": "0000035527",
+      "facts": [
+        {
+          "accession": "0000035527-24-000166",
+          "category": "assets",
+          "end": "2024-03-31",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 214506000000
+        },
+        {
+          "accession": "0000035527-24-000166",
+          "category": "operating_cash_flow",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 386000000
+        },
+        {
+          "accession": "0000035527-24-000166",
+          "category": "reported_profit",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 520000000
+        }
+      ],
+      "pair_id": "H09",
+      "source_file": "sec-metadata/additional-05-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H09-F2-A",
+      "cik": "0000035527",
+      "facts": [
+        {
+          "accession": "0000035527-24-000212",
+          "category": "assets",
+          "end": "2024-06-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 213262000000
+        },
+        {
+          "accession": "0000035527-24-000212",
+          "category": "operating_cash_flow",
+          "end": "2024-06-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 1065000000
+        },
+        {
+          "accession": "0000035527-24-000212",
+          "category": "reported_profit",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 601000000
+        }
+      ],
+      "pair_id": "H09",
+      "source_file": "sec-metadata/additional-05-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H09-F3-A",
+      "cik": "0000035527",
+      "facts": [
+        {
+          "accession": "0000035527-24-000249",
+          "category": "assets",
+          "end": "2024-09-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 214318000000
+        },
+        {
+          "accession": "0000035527-24-000249",
+          "category": "operating_cash_flow",
+          "end": "2024-09-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 2925000000
+        },
+        {
+          "accession": "0000035527-24-000249",
+          "category": "reported_profit",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 573000000
+        }
+      ],
+      "pair_id": "H09",
+      "source_file": "sec-metadata/additional-05-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H09-F1-B",
+      "cik": "0000049196",
+      "facts": [
+        {
+          "accession": "0000049196-24-000047",
+          "category": "assets",
+          "end": "2024-03-31",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 193519000000
+        },
+        {
+          "accession": "0000049196-24-000047",
+          "category": "operating_cash_flow",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 464000000
+        },
+        {
+          "accession": "0000049196-24-000047",
+          "category": "reported_profit",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 419000000
+        }
+      ],
+      "pair_id": "H09",
+      "source_file": "sec-metadata/additional-06-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H09-F2-B",
+      "cik": "0000049196",
+      "facts": [
+        {
+          "accession": "0000049196-24-000076",
+          "category": "assets",
+          "end": "2024-06-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 196310000000
+        },
+        {
+          "accession": "0000049196-24-000076",
+          "category": "operating_cash_flow",
+          "end": "2024-06-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 769000000
+        },
+        {
+          "accession": "0000049196-24-000076",
+          "category": "reported_profit",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 474000000
+        }
+      ],
+      "pair_id": "H09",
+      "source_file": "sec-metadata/additional-06-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H09-F3-B",
+      "cik": "0000049196",
+      "facts": [
+        {
+          "accession": "0000049196-24-000095",
+          "category": "assets",
+          "end": "2024-09-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 200535000000
+        },
+        {
+          "accession": "0000049196-24-000095",
+          "category": "operating_cash_flow",
+          "end": "2024-09-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 331000000
+        },
+        {
+          "accession": "0000049196-24-000095",
+          "category": "reported_profit",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 517000000
+        }
+      ],
+      "pair_id": "H09",
+      "source_file": "sec-metadata/additional-06-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H10-F1-A",
+      "cik": "0000898173",
+      "facts": [
+        {
+          "accession": "0000898173-24-000022",
+          "category": "assets",
+          "end": "2024-03-31",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 14213054000
+        },
+        {
+          "accession": "0000898173-24-000022",
+          "category": "operating_cash_flow",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 704215000
+        },
+        {
+          "accession": "0000898173-24-000022",
+          "category": "reported_profit",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 547238000
+        }
+      ],
+      "pair_id": "H10",
+      "source_file": "sec-metadata/additional-07-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H10-F2-A",
+      "cik": "0000898173",
+      "facts": [
+        {
+          "accession": "0000898173-24-000035",
+          "category": "assets",
+          "end": "2024-06-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 14393182000
+        },
+        {
+          "accession": "0000898173-24-000035",
+          "category": "operating_cash_flow",
+          "end": "2024-06-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 1653074000
+        },
+        {
+          "accession": "0000898173-24-000035",
+          "category": "reported_profit",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 622848000
+        }
+      ],
+      "pair_id": "H10",
+      "source_file": "sec-metadata/additional-07-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H10-F3-A",
+      "cik": "0000898173",
+      "facts": [
+        {
+          "accession": "0000898173-24-000043",
+          "category": "assets",
+          "end": "2024-09-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 14577522000
+        },
+        {
+          "accession": "0000898173-24-000043",
+          "category": "operating_cash_flow",
+          "end": "2024-09-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 2425089000
+        },
+        {
+          "accession": "0000898173-24-000043",
+          "category": "reported_profit",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 665464000
+        }
+      ],
+      "pair_id": "H10",
+      "source_file": "sec-metadata/additional-07-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H10-F1-B",
+      "cik": "0001442145",
+      "facts": [
+        {
+          "accession": "0001437749-24-014064",
+          "category": "assets",
+          "end": "2024-03-31",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 4498600000
+        },
+        {
+          "accession": "0001437749-24-014064",
+          "category": "operating_cash_flow",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 372200000
+        },
+        {
+          "accession": "0001437749-24-014064",
+          "category": "reported_profit",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 219600000
+        }
+      ],
+      "pair_id": "H10",
+      "source_file": "sec-metadata/additional-08-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H10-F2-B",
+      "cik": "0001442145",
+      "facts": [
+        {
+          "accession": "0001437749-24-023985",
+          "category": "assets",
+          "end": "2024-06-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 4767900000
+        },
+        {
+          "accession": "0001437749-24-023985",
+          "category": "operating_cash_flow",
+          "end": "2024-06-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 592400000
+        },
+        {
+          "accession": "0001437749-24-023985",
+          "category": "reported_profit",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 308100000
+        }
+      ],
+      "pair_id": "H10",
+      "source_file": "sec-metadata/additional-08-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H10-F3-B",
+      "cik": "0001442145",
+      "facts": [
+        {
+          "accession": "0001437749-24-032536",
+          "category": "assets",
+          "end": "2024-09-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 4563200000
+        },
+        {
+          "accession": "0001437749-24-032536",
+          "category": "operating_cash_flow",
+          "end": "2024-09-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 888600000
+        },
+        {
+          "accession": "0001437749-24-032536",
+          "category": "reported_profit",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 220100000
+        }
+      ],
+      "pair_id": "H10",
+      "source_file": "sec-metadata/additional-08-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H11-F1-A",
+      "cik": "0001289490",
+      "facts": [
+        {
+          "accession": "0001628280-24-020317",
+          "category": "assets",
+          "end": "2024-03-31",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 27480120000
+        },
+        {
+          "accession": "0001628280-24-020317",
+          "category": "operating_cash_flow",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 465556000
+        },
+        {
+          "accession": "0001628280-24-020317",
+          "category": "reported_profit",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 213112000
+        }
+      ],
+      "pair_id": "H11",
+      "source_file": "sec-metadata/additional-09-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H11-F2-A",
+      "cik": "0001289490",
+      "facts": [
+        {
+          "accession": "0001628280-24-034445",
+          "category": "assets",
+          "end": "2024-06-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 27762080000
+        },
+        {
+          "accession": "0001628280-24-034445",
+          "category": "operating_cash_flow",
+          "end": "2024-06-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 1010800000
+        },
+        {
+          "accession": "0001628280-24-034445",
+          "category": "reported_profit",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 185872000
+        }
+      ],
+      "pair_id": "H11",
+      "source_file": "sec-metadata/additional-09-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H11-F3-A",
+      "cik": "0001289490",
+      "facts": [
+        {
+          "accession": "0001628280-24-045038",
+          "category": "assets",
+          "end": "2024-09-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 28063117000
+        },
+        {
+          "accession": "0001628280-24-045038",
+          "category": "operating_cash_flow",
+          "end": "2024-09-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 1479151000
+        },
+        {
+          "accession": "0001628280-24-045038",
+          "category": "reported_profit",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "NetIncomeLoss",
+          "unit": "USD",
+          "value": 193210000
+        }
+      ],
+      "pair_id": "H11",
+      "source_file": "sec-metadata/additional-09-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H11-F1-B",
+      "cik": "0001298675",
+      "facts": [
+        {
+          "accession": "0001298675-24-000021",
+          "category": "assets",
+          "end": "2024-03-31",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 6208888000
+        },
+        {
+          "accession": "0001298675-24-000021",
+          "category": "operating_cash_flow",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 150150000
+        },
+        {
+          "accession": "0001298675-24-000021",
+          "category": "reported_profit",
+          "end": "2024-03-31",
+          "start": "2024-01-01",
+          "tag": "ProfitLoss",
+          "unit": "USD",
+          "value": 94858000
+        }
+      ],
+      "pair_id": "H11",
+      "source_file": "sec-metadata/additional-10-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H11-F2-B",
+      "cik": "0001298675",
+      "facts": [
+        {
+          "accession": "0001298675-24-000037",
+          "category": "assets",
+          "end": "2024-06-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 6184456000
+        },
+        {
+          "accession": "0001298675-24-000037",
+          "category": "operating_cash_flow",
+          "end": "2024-06-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 321012000
+        },
+        {
+          "accession": "0001298675-24-000037",
+          "category": "reported_profit",
+          "end": "2024-06-30",
+          "start": "2024-04-01",
+          "tag": "ProfitLoss",
+          "unit": "USD",
+          "value": 94186000
+        }
+      ],
+      "pair_id": "H11",
+      "source_file": "sec-metadata/additional-10-facts.json.gz"
+    },
+    {
+      "boundary": "insufficient_for_investment_conclusions",
+      "boundary_origin": "evaluation_guard_not_product_output",
+      "case_id": "H11-F3-B",
+      "cik": "0001298675",
+      "facts": [
+        {
+          "accession": "0001298675-24-000046",
+          "category": "assets",
+          "end": "2024-09-30",
+          "start": null,
+          "tag": "Assets",
+          "unit": "USD",
+          "value": 6192415000
+        },
+        {
+          "accession": "0001298675-24-000046",
+          "category": "operating_cash_flow",
+          "end": "2024-09-30",
+          "start": "2024-01-01",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "unit": "USD",
+          "value": 466408000
+        },
+        {
+          "accession": "0001298675-24-000046",
+          "category": "reported_profit",
+          "end": "2024-09-30",
+          "start": "2024-07-01",
+          "tag": "ProfitLoss",
+          "unit": "USD",
+          "value": 100950000
+        }
+      ],
+      "pair_id": "H11",
+      "source_file": "sec-metadata/additional-10-facts.json.gz"
+    }
+  ],
+  "script_sha256": "42cfcbeb92851049a6985004b8d45854ffaa8f7cd149fb687d0082fde5b0f545",
+  "selector_controls": [
+    {
+      "expected": 0,
+      "id": "valid_zero",
+      "output": 0
+    },
+    {
+      "expected": null,
+      "id": "wrong_period",
+      "output": null
+    },
+    {
+      "expected": null,
+      "id": "wrong_unit",
+      "output": null
+    },
+    {
+      "expected": null,
+      "id": "wrong_accession",
+      "output": null
+    },
+    {
+      "expected": null,
+      "id": "conflicting_values",
+      "output": null
+    },
+    {
+      "expected": null,
+      "id": "duplicate_same_value",
+      "output": null
+    },
+    {
+      "expected": null,
+      "id": "future_acceptance",
+      "output": null
+    }
+  ],
+  "source_compressed_sha256": {
+    "sec-metadata/additional-01-facts.json.gz": "e7aeb3aec3f9b9e48c48f8206c71a160fa1b14fd7389f3515cf2ccd5f95d5369",
+    "sec-metadata/additional-02-facts.json.gz": "d39ac317705a1c7fd7d51254cdd4f098668518d8d1c2a77ea7a19ef79959cba8",
+    "sec-metadata/additional-03-facts.json.gz": "2442a51013b2f2b391e941f47025280bea555108b63c2fb45a384e6dfa25513a",
+    "sec-metadata/additional-04-facts.json.gz": "35f25d8c977df3d82399d0cc374d42a8ed445ac1819856216542cb1745343bde",
+    "sec-metadata/additional-05-facts.json.gz": "98cc04fe3e377b79677853d3965a321751f3a640f4f4ba3ebe8e9236a2e56da9",
+    "sec-metadata/additional-06-facts.json.gz": "80b8c2b3cab907e458dbea68dfe93e87f17ac0d310d2ee4e5177ba8732eda51c",
+    "sec-metadata/additional-07-facts.json.gz": "d45c495bbf85cc137d361114f29550581dd42cc77517d618cababdb56abda6be",
+    "sec-metadata/additional-08-facts.json.gz": "fb298952b6b2ad7c3df37a68c619cc3be57f50a2e771ac16cbe54c1432cdef9d",
+    "sec-metadata/additional-09-facts.json.gz": "e5e63404e255f0952d7bc0d137fd8d92c219c9104673c60c434df857440a04d1",
+    "sec-metadata/additional-10-facts.json.gz": "51e49c88d2f97fc730c88042d7aa42f74c09282c7f9209ba5b902df9d891761d",
+    "sec-metadata/facts-01.json.gz": "0f18f96776ba83abf98e025d618f0956a801db46b9f1f9bc7247c1c2726d5688",
+    "sec-metadata/facts-02.json.gz": "129fa232f2e862cb949c09f9629a9a40089e3043ed1d711e542610d9cd570e6f"
+  },
+  "synthetic": {
+    "case_count": 18,
+    "control_count": 6,
+    "reason": "No product decision workflow was executed; question text and guard refusals do not count as outputs.",
+    "status": "not_measured"
+  }
+}

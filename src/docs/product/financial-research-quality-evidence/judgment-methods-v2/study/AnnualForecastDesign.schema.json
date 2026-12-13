@@ -1,0 +1,131 @@
+{
+  "additionalProperties": false,
+  "description": "Annual operating task, separate from the market-date return experiment.\n\nNo field for realized values is accepted. Unknown/missing phases keep their\nopportunity and reason in the evaluator, rather than imputing a forecast.",
+  "properties": {
+    "schema_version": {
+      "const": "annual_operating_v1",
+      "default": "annual_operating_v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "opportunity_id": {
+      "minLength": 1,
+      "title": "Opportunity Id",
+      "type": "string"
+    },
+    "evidence_hash": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Evidence Hash",
+      "type": "string"
+    },
+    "origin_filing": {
+      "minLength": 1,
+      "title": "Origin Filing",
+      "type": "string"
+    },
+    "origin_end": {
+      "format": "date",
+      "title": "Origin End",
+      "type": "string"
+    },
+    "cutoff": {
+      "format": "date-time",
+      "title": "Cutoff",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "captured",
+        "reconstructed"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "family": {
+      "enum": [
+        "corporate_cash_v1",
+        "bank_capital_v1"
+      ],
+      "title": "Family",
+      "type": "string"
+    },
+    "target": {
+      "const": "next_original_10k",
+      "default": "next_original_10k",
+      "title": "Target",
+      "type": "string"
+    },
+    "metric": {
+      "enum": [
+        "fcf_per_share",
+        "tbvps",
+        "rotce",
+        "cet1_buffer"
+      ],
+      "title": "Metric",
+      "type": "string"
+    },
+    "unit": {
+      "enum": [
+        "USD/share",
+        "percent",
+        "bps"
+      ],
+      "title": "Unit",
+      "type": "string"
+    },
+    "route": {
+      "enum": [
+        "production_proxy",
+        "flat",
+        "fixed6",
+        "own_trend",
+        "peer_median",
+        "revenue_mix",
+        "working_capital",
+        "capex",
+        "dilution",
+        "capital_bridge"
+      ],
+      "title": "Route",
+      "type": "string"
+    },
+    "reference_periods": {
+      "items": {
+        "format": "date",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Reference Periods",
+      "type": "array"
+    },
+    "peer_pool_hash": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Peer Pool Hash"
+    }
+  },
+  "required": [
+    "opportunity_id",
+    "evidence_hash",
+    "origin_filing",
+    "origin_end",
+    "cutoff",
+    "mode",
+    "family",
+    "metric",
+    "unit",
+    "route",
+    "reference_periods"
+  ],
+  "title": "AnnualForecastDesign",
+  "type": "object"
+}

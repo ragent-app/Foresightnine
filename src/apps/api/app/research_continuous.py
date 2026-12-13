@@ -8,10 +8,11 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .research_judgments import ContinuousJudgment, LABELS, metric_sources, publish_judgments
 from .research_clock import us_equity_instant
+from .research_operating_types import OperatingReview
 from .research_continuous_coverage import SourceCheck, price_state
 from .research_continuous_task import ContinuousTask, Goal, GoalResult, goal_for
 
@@ -91,6 +92,7 @@ class CompanyFactBundleRef(_FrozenContinuousModel):
     revised_at: str | None = Field(default=None, max_length=64)
     source_ids: list[str] = Field(default_factory=list)
     content_sha256: str = Field(min_length=8, max_length=128)
+    operating_review: OperatingReview | None = None
     operating_metrics: list[MetricDatum] = Field(default_factory=list)
     metric_provenance: dict[str, dict[str, str]] = Field(default_factory=dict)
     counter_evidence: list[str] = Field(default_factory=list)
@@ -112,6 +114,25 @@ class CompanyFactBundleRef(_FrozenContinuousModel):
     operating_margin_pct: str | None = None
     roic_pct: str | None = None
     exportable: bool = True
+
+    @model_validator(mode="after")
+    def check_operating_scope(self) -> "CompanyFactBundleRef":
+        review = self.operating_review
+        if review:
+            method = {"corp_fcf_total_return_v1": "corporate_cash_v1",
+                      "bank_total_return_v1": "bank_capital_v1"}.get(self.valuation_model)
+            if review.period_end != self.period_end_date or review.method != method:
+                raise ValueError("Operating review does not match the method or period")
+            if not set(review.source_ids).issubset(self.source_ids) or any(
+                sid.startswith("sec:") and not sid.startswith(f"sec:{self.cik}:") for sid in review.source_ids
+            ):
+                raise ValueError("Operating evidence outside this bundle")
+            if method == "corporate_cash_v1" and any(
+                ref.partition("#")[0] not in review.source_ids
+                for component in review.components for ref in component.sources
+            ):
+                raise ValueError("Cash component missing its underlying filing")
+        return self
 
     def material(self) -> dict[str, Any]:
         """Collection metadata alone must not create an investment event."""
@@ -360,6 +381,14 @@ class ContinuousTopicHistoryView(_FrozenContinuousModel):
     latest_snapshot: ContinuousResearchSnapshot | None = None
 
 
+@dataclass(frozen=True)
+class ScenarioFactors:
+    """Unrounded 3C control inputs. Return only after the full scenario passes validation."""
+    metric_per_share: Decimal
+    multiple: Decimal
+    dividend: Decimal
+
+
 def compute_bank_holding_period_scenarios(
     bundle: CompanyFactBundleRef,
     price_anchor: ReferencePriceAnchor | None,
@@ -369,6 +398,7 @@ def compute_bank_holding_period_scenarios(
     coe_pct: str = "10.0",
     terminal_g_pct: str = "3.0",
     _raw_base_return: list[Decimal] | None = None,
+    _base_factors: list[ScenarioFactors] | None = None,
 ) -> tuple[list[HoldingPeriodScenario], list[SensitivityPoint], list[str]]:
     """Deterministically compute 1Y total return scenarios: (Ending Price - Ref Price + Dividends) / Ref Price."""
     missing: list[str] = []
@@ -466,6 +496,7 @@ def compute_bank_holding_period_scenarios(
         raw_returns.append(tot_ret)
         if name == "base":
             raw_base = tot_ret
+            factors = ScenarioFactors(ending_tbvps, ptbv, raw_period_div)
         scenarios.append(
             HoldingPeriodScenario(
                 scenario_name=name,
@@ -519,6 +550,8 @@ def compute_bank_holding_period_scenarios(
             )
     if _raw_base_return is not None and raw_base is not None:
         _raw_base_return.append(raw_base)
+    if _base_factors is not None and raw_base is not None:
+        _base_factors.append(factors)
     return scenarios, grid, []
 
 
@@ -529,6 +562,7 @@ def compute_corp_holding_period_scenarios(
     horizon_months: int = 12,
     currency: str = "USD",
     _raw_base_return: list[Decimal] | None = None,
+    _base_factors: list[ScenarioFactors] | None = None,
 ) -> tuple[list[HoldingPeriodScenario], list[SensitivityPoint], list[str]]:
     """Deterministically compute 1Y total return scenarios for non-financial corporates (FCF/EPS * exit multiple + DPS)."""
     missing: list[str] = []
@@ -608,6 +642,7 @@ def compute_corp_holding_period_scenarios(
         tot_ret = (ending_px - ref_price + raw_period_div) / ref_price * Decimal("100")
         if name == "base":
             raw_base = tot_ret
+            factors = ScenarioFactors(ending_metric, mult, raw_period_div)
         scenarios.append(
             HoldingPeriodScenario(
                 scenario_name=name,
@@ -647,6 +682,8 @@ def compute_corp_holding_period_scenarios(
             )
     if _raw_base_return is not None and raw_base is not None:
         _raw_base_return.append(raw_base)
+    if _base_factors is not None and raw_base is not None:
+        _base_factors.append(factors)
     return scenarios, grid, []
 
 
@@ -1827,6 +1864,14 @@ def render_continuous_snapshot_markdown(
                       *[f"- 假设 · {v}" for v in j.assumptions], *[f"- 反证 · {v}" for v in j.counter_evidence],
                       *[f"- 待核实 · {v}" for v in j.gaps], *[f"- 观察 · {v}" for v in j.watch_conditions],
                       "依据 · " + ("、".join(j.evidence_refs) or "缺失"), ""])
+        if j.operating_review:
+            review = j.operating_review
+            lines.extend(f"- 其他可能解释 · {note}" for note in review.alternatives)
+            if review.components:
+                lines.append(f"### {j.symbol} · 经营拆解依据（{review.period_end}）")
+                for part in review.components:
+                    lines.append(f"- {part.label} · {part.value} {part.unit} · {part.formula} · "
+                                 + "、".join(part.sources))
         if j.operating_version_id and j.operating_version_id != j.version_id:
             lines.append(f"经营依据沿用 `{j.operating_version_id}`")
     if snapshot.task:

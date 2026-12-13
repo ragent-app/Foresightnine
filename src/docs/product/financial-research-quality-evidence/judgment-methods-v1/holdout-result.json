@@ -1,0 +1,807 @@
+{
+  "answer_sha256": "f259a18dd7a54db3d1ce658dd53861f2cbe02177eb5c53797a5f95269a92dfe3",
+  "limits": [
+    "SEC fact selection on retrospectively retrieved same-filing, same-period material; not independent retrieval or investment judgment.",
+    "References are mechanical transcriptions of the same SEC source, not independent expert adjudication.",
+    "Retrospective current SEC snapshots do not establish historical availability; limited contamination screening.",
+    "No model, search, prices, real alerts, forward outcomes, expert judgment, user understanding, or A/B/C/D comparison."
+  ],
+  "model_calls": 0,
+  "network_calls": 0,
+  "protocol": "stage3-mechanical-v1",
+  "real": {
+    "case_count": 36,
+    "cases": [
+      {
+        "case_id": "H03-M1-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H03"
+      },
+      {
+        "case_id": "H03-M1-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H03"
+      },
+      {
+        "case_id": "H03-M2-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H03"
+      },
+      {
+        "case_id": "H03-M2-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H03"
+      },
+      {
+        "case_id": "H03-M3-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H03"
+      },
+      {
+        "case_id": "H03-M3-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H03"
+      },
+      {
+        "case_id": "H07-F1-A",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "net_income",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H07"
+      },
+      {
+        "case_id": "H07-F2-A",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "net_income",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H07"
+      },
+      {
+        "case_id": "H07-F3-A",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "net_income",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H07"
+      },
+      {
+        "case_id": "H07-F1-B",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "net_income",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H07"
+      },
+      {
+        "case_id": "H07-F2-B",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "net_income",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H07"
+      },
+      {
+        "case_id": "H07-F3-B",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "net_income",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H07"
+      },
+      {
+        "case_id": "H08-F1-A",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": false,
+            "observed": false
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": false,
+            "observed": false
+          },
+          {
+            "category": "net_income",
+            "correct": false,
+            "observed": false
+          }
+        ],
+        "pair_id": "H08"
+      },
+      {
+        "case_id": "H08-F2-A",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": false,
+            "observed": false
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": false,
+            "observed": false
+          },
+          {
+            "category": "net_income",
+            "correct": false,
+            "observed": false
+          }
+        ],
+        "pair_id": "H08"
+      },
+      {
+        "case_id": "H08-F3-A",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": false,
+            "observed": false
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": false,
+            "observed": false
+          },
+          {
+            "category": "net_income",
+            "correct": false,
+            "observed": false
+          }
+        ],
+        "pair_id": "H08"
+      },
+      {
+        "case_id": "H08-F1-B",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "net_income",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H08"
+      },
+      {
+        "case_id": "H08-F2-B",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "net_income",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H08"
+      },
+      {
+        "case_id": "H08-F3-B",
+        "facts": [
+          {
+            "category": "revenue",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "net_income",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H08"
+      },
+      {
+        "case_id": "H09-F1-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H09"
+      },
+      {
+        "case_id": "H09-F2-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H09"
+      },
+      {
+        "case_id": "H09-F3-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H09"
+      },
+      {
+        "case_id": "H09-F1-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H09"
+      },
+      {
+        "case_id": "H09-F2-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H09"
+      },
+      {
+        "case_id": "H09-F3-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H09"
+      },
+      {
+        "case_id": "H10-F1-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H10"
+      },
+      {
+        "case_id": "H10-F2-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H10"
+      },
+      {
+        "case_id": "H10-F3-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H10"
+      },
+      {
+        "case_id": "H10-F1-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H10"
+      },
+      {
+        "case_id": "H10-F2-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H10"
+      },
+      {
+        "case_id": "H10-F3-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H10"
+      },
+      {
+        "case_id": "H11-F1-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H11"
+      },
+      {
+        "case_id": "H11-F2-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H11"
+      },
+      {
+        "case_id": "H11-F3-A",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H11"
+      },
+      {
+        "case_id": "H11-F1-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H11"
+      },
+      {
+        "case_id": "H11-F2-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H11"
+      },
+      {
+        "case_id": "H11-F3-B",
+        "facts": [
+          {
+            "category": "assets",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "operating_cash_flow",
+            "correct": true,
+            "observed": true
+          },
+          {
+            "category": "reported_profit",
+            "correct": true,
+            "observed": true
+          }
+        ],
+        "pair_id": "H11"
+      }
+    ],
+    "fact_correct": {
+      "denominator": 96,
+      "numerator": 87
+    },
+    "fact_coverage": {
+      "denominator": 96,
+      "numerator": 87
+    },
+    "fact_over_refusal": {
+      "denominator": 96,
+      "numerator": 9
+    },
+    "investment_inference": {
+      "reason": "Guard is evaluator-authored and is not a product decision.",
+      "status": "not_measured"
+    },
+    "pair_clusters": 6
+  },
+  "reference_sha256": {
+    "sec-metadata/additional-references.json": "75de53eb2aa654f2e53c3f83db0d049ca76b9eedb2f7c76ae9fbae1e3b40ca8a",
+    "sec-metadata/fact-references.json": "ea26a40385c9c3ad41bbe387a80b12457df4eb5b521c2c0e0bdf6e88e558d814"
+  },
+  "script_sha256": "42cfcbeb92851049a6985004b8d45854ffaa8f7cd149fb687d0082fde5b0f545",
+  "source_compressed_sha256": {
+    "sec-metadata/additional-01-facts.json.gz": "e7aeb3aec3f9b9e48c48f8206c71a160fa1b14fd7389f3515cf2ccd5f95d5369",
+    "sec-metadata/additional-02-facts.json.gz": "d39ac317705a1c7fd7d51254cdd4f098668518d8d1c2a77ea7a19ef79959cba8",
+    "sec-metadata/additional-03-facts.json.gz": "2442a51013b2f2b391e941f47025280bea555108b63c2fb45a384e6dfa25513a",
+    "sec-metadata/additional-04-facts.json.gz": "35f25d8c977df3d82399d0cc374d42a8ed445ac1819856216542cb1745343bde",
+    "sec-metadata/additional-05-facts.json.gz": "98cc04fe3e377b79677853d3965a321751f3a640f4f4ba3ebe8e9236a2e56da9",
+    "sec-metadata/additional-06-facts.json.gz": "80b8c2b3cab907e458dbea68dfe93e87f17ac0d310d2ee4e5177ba8732eda51c",
+    "sec-metadata/additional-07-facts.json.gz": "d45c495bbf85cc137d361114f29550581dd42cc77517d618cababdb56abda6be",
+    "sec-metadata/additional-08-facts.json.gz": "fb298952b6b2ad7c3df37a68c619cc3be57f50a2e771ac16cbe54c1432cdef9d",
+    "sec-metadata/additional-09-facts.json.gz": "e5e63404e255f0952d7bc0d137fd8d92c219c9104673c60c434df857440a04d1",
+    "sec-metadata/additional-10-facts.json.gz": "51e49c88d2f97fc730c88042d7aa42f74c09282c7f9209ba5b902df9d891761d",
+    "sec-metadata/facts-01.json.gz": "0f18f96776ba83abf98e025d618f0956a801db46b9f1f9bc7247c1c2726d5688",
+    "sec-metadata/facts-02.json.gz": "129fa232f2e862cb949c09f9629a9a40089e3043ed1d711e542610d9cd570e6f"
+  },
+  "synthetic": {
+    "case_count": 18,
+    "control_count": 6,
+    "reason": "No product decision workflow was executed; question text and guard refusals do not count as outputs.",
+    "selector_controls": {
+      "cases": [
+        {
+          "expected": 0,
+          "id": "valid_zero",
+          "output": 0
+        },
+        {
+          "expected": null,
+          "id": "wrong_period",
+          "output": null
+        },
+        {
+          "expected": null,
+          "id": "wrong_unit",
+          "output": null
+        },
+        {
+          "expected": null,
+          "id": "wrong_accession",
+          "output": null
+        },
+        {
+          "expected": null,
+          "id": "conflicting_values",
+          "output": null
+        },
+        {
+          "expected": null,
+          "id": "duplicate_same_value",
+          "output": null
+        },
+        {
+          "expected": null,
+          "id": "future_acceptance",
+          "output": null
+        }
+      ],
+      "negative_false_acceptance": {
+        "denominator": 6,
+        "numerator": 0
+      },
+      "positive_correct": {
+        "denominator": 1,
+        "numerator": 1
+      },
+      "positive_false_rejection": {
+        "denominator": 1,
+        "numerator": 0
+      },
+      "scope": "selector only, not product investment decisions"
+    },
+    "status": "not_measured"
+  }
+}

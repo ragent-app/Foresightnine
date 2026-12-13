@@ -1,0 +1,25 @@
+{
+  "commit": "8cd097f2927c022c215e29909555bcbbed45f31c",
+  "previous_api": "738196a2",
+  "api_image": "sha256:340e3ed4e4ff35325e990972a857d3d52eece4d594cb79a99f3e949aec7a73f5",
+  "api_files_verified": 255,
+  "web_assets_verified": 224,
+  "entry": "/assets/index-1my67t8Z.js",
+  "public_entry_sha256": "52e6ff3902a7805011e25c17eade51d76574937c5f4649eae4da1278e02e19d3",
+  "public_schema_matches": true,
+  "public_ready": true,
+  "auth_status": 401,
+  "started": "2026-12-13T06:29:16Z",
+  "origin_verified": "2026-12-13T06:29:51Z",
+  "subscription_states_unchanged": 3,
+  "radar_scans_utc": [
+    "2026-12-13 06:30:02.872268+00",
+    "2026-12-13 06:30:32.906204+00"
+  ],
+  "interval_s": 30.033936,
+  "initial_log_observation": {
+    "http_5xx": 0,
+    "error": 0
+  },
+  "positive_delivery_event_observed": false
+}

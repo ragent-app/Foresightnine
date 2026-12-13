@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-13 投资判断 3A、3B 与 3C 准备
+
+[工作区验收](product/financial-research-quality-evidence/judgment-methods-v2/README.md)已记录 24 家候选、48 个年度机会、36 个组时点。正式时间准入为 0，未评分。经营判断已接入现金流拆解、资本要求核对、复核条件和版本追溯。下一步按登记规则补充可核验时点，独立验证估值和经营假设。未部署或改动真实订阅。
+
+## 2026-12-13 投资判断方法验证规划
+
+[首轮离线验证](product/financial-research-quality-evidence/judgment-methods-v1/README.md)未发现稳定的预测优势。[下一轮实施方案](product/investment-judgment-stage3-implementation-2026-12-13.md)已按证据、经营解释、估值、反方与分档、产品接入拆分。此次只更新方案，尚未运行新实验或发布新方法。
+
 ## 首版持续研究的四批改进
 
 [工程验收与证据](product/financial-research-quality-evidence/continuous-improvement-acceptance.md)记录保护判断、修订追踪、复合任务与服务观察。本轮在隔离 PostgreSQL 核实了并发提交、事务回滚和逐订阅租约恢复。两个公司的两轮自然检查没有观察到新披露。下一项质量证据是有新增披露的独立观察，未进入真实个人配置服务。

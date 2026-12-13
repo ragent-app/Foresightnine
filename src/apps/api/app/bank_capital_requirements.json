@@ -1,0 +1,15 @@
+{
+  "description": "Manually verified historical development records; absence means unavailable. Not a complete regulatory feed.",
+  "records": [
+    {
+      "cik": "1390777",
+      "basis": "standardized",
+      "effective_from": "2025-09-30",
+      "effective_to": "2025-09-30",
+      "published_at": "2025-10-31",
+      "total_pct": "8.5",
+      "components_pct": {"minimum": "4.5", "scb": "2.5", "gsib": "1.5", "countercyclical": "0"},
+      "source": "https://www.federalreserve.gov/publications/files/large-bank-capital-requirements-20240828.pdf#page=4 Table 1, The Bank of New York Mellon Corporation; https://www.sec.gov/Archives/edgar/data/1390777/000139077725000159/bk-20250930.htm accession 0001390777-25-000159 Capital ratios table and note (a), September 30 2025"
+    }
+  ]
+}

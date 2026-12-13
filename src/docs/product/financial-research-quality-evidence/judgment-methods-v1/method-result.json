@@ -1,0 +1,1582 @@
+{
+  "protocol": "synthetic-development-v1",
+  "scope": "offline, fixed synthetic development controls; not independent validation",
+  "tools": {
+    "network": false,
+    "model_calls": 0,
+    "market_data": false
+  },
+  "baseline_scope": "classify_tier; current source assigns needs_verification, deployment not verified here",
+  "parameters": "4 and 2 percentage points are synthetic boundary inputs, not financial thresholds",
+  "limitations": [
+    "Evidence flags are stipulated, not independently verified.",
+    "No unseen-company or investment-outcome validation.",
+    "The candidate remains offline; no industry or tier is approved for use.",
+    "Scenario stress and expected labels are synthetic, not calibrated probabilities.",
+    "The two baselines do not inspect the same information; current production behavior is source inspection only."
+  ],
+  "metrics": {
+    "offline_baseline": {
+      "answerable_issued": 6,
+      "answerable_total": 6,
+      "answerable_refused": 0,
+      "unanswerable_issued": 12,
+      "unanswerable_total": 19,
+      "weak_group_false_prefer": 1,
+      "matches_predefined_expected": 12,
+      "total": 25
+    },
+    "candidate": {
+      "answerable_issued": 6,
+      "answerable_total": 6,
+      "answerable_refused": 0,
+      "unanswerable_issued": 0,
+      "unanswerable_total": 19,
+      "weak_group_false_prefer": 0,
+      "matches_predefined_expected": 25,
+      "total": 25
+    },
+    "current_code_production": {
+      "answerable_issued": 0,
+      "answerable_total": 6,
+      "answerable_refused": 6,
+      "unanswerable_issued": 0,
+      "unanswerable_total": 19,
+      "weak_group_false_prefer": 0,
+      "matches_predefined_expected": 19,
+      "total": 25
+    }
+  },
+  "cases": [
+    {
+      "id": "supported_prefer",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "prefer",
+      "answerable": true,
+      "offline_baseline": "prefer",
+      "candidate": "prefer",
+      "reasons": [],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "supported_low_appeal",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "-10"
+          ],
+          [
+            "stress",
+            "-20"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "10"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "low_appeal",
+      "answerable": true,
+      "offline_baseline": "low_appeal",
+      "candidate": "low_appeal",
+      "reasons": [],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "supported_conditional",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "11"
+          ],
+          [
+            "stress",
+            "6"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "conditional",
+      "answerable": true,
+      "offline_baseline": "conditional",
+      "candidate": "conditional",
+      "reasons": [],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "historical_weak_group",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "-10"
+          ],
+          [
+            "stress",
+            "-20"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "-30"
+          ],
+          [
+            "stress",
+            "-40"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": false,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "actionable_condition"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "unknown_industry",
+      "snapshot": {
+        "industry": "unknown",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "industry"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "industry_unverified",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": false,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "industry"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "method_missing",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": false,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "needs_verification",
+      "candidate": "needs_verification",
+      "reasons": [
+        "method"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "forecast_missing",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": false,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "needs_verification",
+      "candidate": "needs_verification",
+      "reasons": [
+        "forecast"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "multiple_missing",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": false,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "multiple_or_second_method"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "bank_capital_missing",
+      "snapshot": {
+        "industry": "bank",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": false,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "capital_constraint"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "bank_capital_supported",
+      "snapshot": {
+        "industry": "bank",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "prefer",
+      "answerable": true,
+      "offline_baseline": "prefer",
+      "candidate": "prefer",
+      "reasons": [],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "evidence_missing",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": false,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "evidence"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "counter_missing",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": false,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "needs_verification",
+      "candidate": "needs_verification",
+      "reasons": [
+        "counterevidence"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "basis_mismatch",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": false,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "needs_verification",
+      "candidate": "needs_verification",
+      "reasons": [
+        "comparable"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "uncovered_peer",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": false,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "complete_alternatives"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "cash_missing",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": null,
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "numeric_inputs"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "stress_reversal",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "21"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "stress_direction"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "stress_mismatch",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "other",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "common_scenarios"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "stress_tie_boundary",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "6"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "conditional",
+      "answerable": true,
+      "offline_baseline": "prefer",
+      "candidate": "conditional",
+      "reasons": [],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "base_tie_boundary",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "11"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "conditional",
+      "answerable": true,
+      "offline_baseline": "conditional",
+      "candidate": "conditional",
+      "reasons": [],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "no_actionable_condition",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "11"
+          ],
+          [
+            "stress",
+            "6"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": false
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "conditional",
+      "candidate": "needs_verification",
+      "reasons": [
+        "actionable_condition"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "unsupported_downside",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": false,
+        "condition_observable": false,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "needs_verification",
+      "candidate": "needs_verification",
+      "reasons": [
+        "actionable_condition"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "negative_margin",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "-1",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "needs_verification",
+      "candidate": "needs_verification",
+      "reasons": [
+        "numeric_inputs"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "nonfinite_margin",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "NaN",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "needs_verification",
+      "candidate": "needs_verification",
+      "reasons": [
+        "numeric_inputs"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    },
+    {
+      "id": "duplicate_scenario",
+      "snapshot": {
+        "industry": "corporate",
+        "industry_verified": true,
+        "method_validated": true,
+        "prediction_supported": true,
+        "multiple_or_second_method_supported": true,
+        "capital_constraint_checked": true,
+        "evidence_checked": true,
+        "counterevidence_checked": true,
+        "comparison_basis_matched": true,
+        "peers_complete": true,
+        "cash_return": "2",
+        "subject": [
+          [
+            "base",
+            "20"
+          ],
+          [
+            "base",
+            "21"
+          ],
+          [
+            "stress",
+            "10"
+          ]
+        ],
+        "alternative": [
+          [
+            "base",
+            "5"
+          ],
+          [
+            "stress",
+            "0"
+          ]
+        ],
+        "uncertainty": "4",
+        "minimum_advantage": "2",
+        "downside_acceptable": true,
+        "condition_observable": true,
+        "condition_complete": true
+      },
+      "expected": "needs_verification",
+      "answerable": false,
+      "offline_baseline": "prefer",
+      "candidate": "needs_verification",
+      "reasons": [
+        "common_scenarios"
+      ],
+      "current_code_production": "needs_verification",
+      "passed": true
+    }
+  ],
+  "historical_formula_controls": [
+    {
+      "id": "bank_default",
+      "inputs": {},
+      "scenarios": [],
+      "missing": [
+        "positive_rotce_model_applicability"
+      ]
+    },
+    {
+      "id": "bank_zero_growth",
+      "inputs": {
+        "terminal_g_pct": "0"
+      },
+      "scenarios": [],
+      "missing": [
+        "positive_rotce_model_applicability"
+      ]
+    },
+    {
+      "id": "bank_zero_coe",
+      "inputs": {
+        "coe_pct": "0"
+      },
+      "scenarios": [],
+      "missing": [
+        "valid_cost_of_equity",
+        "positive_rotce_model_applicability"
+      ]
+    },
+    {
+      "id": "bank_denominator",
+      "inputs": {
+        "coe_pct": "0.5",
+        "terminal_g_pct": "0.25"
+      },
+      "scenarios": [],
+      "missing": [
+        "positive_rotce_model_applicability"
+      ]
+    },
+    {
+      "id": "corporate_growth_5",
+      "growth": "5",
+      "scenarios": [
+        {
+          "scenario_name": "base",
+          "horizon_months": 12,
+          "currency": "USD",
+          "tbvps_basis": null,
+          "starting_tbvps_usd": null,
+          "rotce_assumption_pct": null,
+          "coe_pct": null,
+          "terminal_g_pct": null,
+          "projected_ending_tbvps_usd": null,
+          "target_ptbv_multiple": null,
+          "valuation_basis": "fcf_per_share_ttm",
+          "starting_metric_per_share_usd": "5.00",
+          "projected_ending_metric_per_share_usd": "5.25",
+          "growth_assumption_pct": "5.00",
+          "target_multiple": "15.00",
+          "multiple_rationale": "Base fcf_per_share_ttm growth 5.00% at 15.00x exit multiple",
+          "ending_price_usd": "78.75",
+          "period_cash_dividends_per_share_usd": "0.00",
+          "dividend_rationale": "Trailing annual dividends ($0.00/yr) prorated for 12m.",
+          "price_return_pct": "-21.25",
+          "dividend_yield_pct": "0.00",
+          "total_return_pct": "-21.25",
+          "formula_version": "corp_fcf_total_return_v2"
+        },
+        {
+          "scenario_name": "downside",
+          "horizon_months": 12,
+          "currency": "USD",
+          "tbvps_basis": null,
+          "starting_tbvps_usd": null,
+          "rotce_assumption_pct": null,
+          "coe_pct": null,
+          "terminal_g_pct": null,
+          "projected_ending_tbvps_usd": null,
+          "target_ptbv_multiple": null,
+          "valuation_basis": "fcf_per_share_ttm",
+          "starting_metric_per_share_usd": "5.00",
+          "projected_ending_metric_per_share_usd": "4.95",
+          "growth_assumption_pct": "-1.00",
+          "target_multiple": "12.00",
+          "multiple_rationale": "Downside compression (-600 bps growth, -20% multiple)",
+          "ending_price_usd": "59.40",
+          "period_cash_dividends_per_share_usd": "0.00",
+          "dividend_rationale": "Trailing annual dividends ($0.00/yr) prorated for 12m.",
+          "price_return_pct": "-40.60",
+          "dividend_yield_pct": "0.00",
+          "total_return_pct": "-40.60",
+          "formula_version": "corp_fcf_total_return_v2"
+        },
+        {
+          "scenario_name": "upside",
+          "horizon_months": 12,
+          "currency": "USD",
+          "tbvps_basis": null,
+          "starting_tbvps_usd": null,
+          "rotce_assumption_pct": null,
+          "coe_pct": null,
+          "terminal_g_pct": null,
+          "projected_ending_tbvps_usd": null,
+          "target_ptbv_multiple": null,
+          "valuation_basis": "fcf_per_share_ttm",
+          "starting_metric_per_share_usd": "5.00",
+          "projected_ending_metric_per_share_usd": "5.45",
+          "growth_assumption_pct": "9.00",
+          "target_multiple": "17.25",
+          "multiple_rationale": "Upside expansion (+400 bps growth, +15% multiple)",
+          "ending_price_usd": "94.01",
+          "period_cash_dividends_per_share_usd": "0.00",
+          "dividend_rationale": "Trailing annual dividends ($0.00/yr) prorated for 12m.",
+          "price_return_pct": "-5.99",
+          "dividend_yield_pct": "0.00",
+          "total_return_pct": "-5.99",
+          "formula_version": "corp_fcf_total_return_v2"
+        }
+      ],
+      "missing": []
+    },
+    {
+      "id": "corporate_growth_10",
+      "growth": "10",
+      "scenarios": [
+        {
+          "scenario_name": "base",
+          "horizon_months": 12,
+          "currency": "USD",
+          "tbvps_basis": null,
+          "starting_tbvps_usd": null,
+          "rotce_assumption_pct": null,
+          "coe_pct": null,
+          "terminal_g_pct": null,
+          "projected_ending_tbvps_usd": null,
+          "target_ptbv_multiple": null,
+          "valuation_basis": "fcf_per_share_ttm",
+          "starting_metric_per_share_usd": "5.00",
+          "projected_ending_metric_per_share_usd": "5.50",
+          "growth_assumption_pct": "10.00",
+          "target_multiple": "18.00",
+          "multiple_rationale": "Base fcf_per_share_ttm growth 10.00% at 18.00x exit multiple",
+          "ending_price_usd": "99.00",
+          "period_cash_dividends_per_share_usd": "0.00",
+          "dividend_rationale": "Trailing annual dividends ($0.00/yr) prorated for 12m.",
+          "price_return_pct": "-1.00",
+          "dividend_yield_pct": "0.00",
+          "total_return_pct": "-1.00",
+          "formula_version": "corp_fcf_total_return_v2"
+        },
+        {
+          "scenario_name": "downside",
+          "horizon_months": 12,
+          "currency": "USD",
+          "tbvps_basis": null,
+          "starting_tbvps_usd": null,
+          "rotce_assumption_pct": null,
+          "coe_pct": null,
+          "terminal_g_pct": null,
+          "projected_ending_tbvps_usd": null,
+          "target_ptbv_multiple": null,
+          "valuation_basis": "fcf_per_share_ttm",
+          "starting_metric_per_share_usd": "5.00",
+          "projected_ending_metric_per_share_usd": "5.20",
+          "growth_assumption_pct": "4.00",
+          "target_multiple": "14.40",
+          "multiple_rationale": "Downside compression (-600 bps growth, -20% multiple)",
+          "ending_price_usd": "74.88",
+          "period_cash_dividends_per_share_usd": "0.00",
+          "dividend_rationale": "Trailing annual dividends ($0.00/yr) prorated for 12m.",
+          "price_return_pct": "-25.12",
+          "dividend_yield_pct": "0.00",
+          "total_return_pct": "-25.12",
+          "formula_version": "corp_fcf_total_return_v2"
+        },
+        {
+          "scenario_name": "upside",
+          "horizon_months": 12,
+          "currency": "USD",
+          "tbvps_basis": null,
+          "starting_tbvps_usd": null,
+          "rotce_assumption_pct": null,
+          "coe_pct": null,
+          "terminal_g_pct": null,
+          "projected_ending_tbvps_usd": null,
+          "target_ptbv_multiple": null,
+          "valuation_basis": "fcf_per_share_ttm",
+          "starting_metric_per_share_usd": "5.00",
+          "projected_ending_metric_per_share_usd": "5.70",
+          "growth_assumption_pct": "14.00",
+          "target_multiple": "20.70",
+          "multiple_rationale": "Upside expansion (+400 bps growth, +15% multiple)",
+          "ending_price_usd": "117.99",
+          "period_cash_dividends_per_share_usd": "0.00",
+          "dividend_rationale": "Trailing annual dividends ($0.00/yr) prorated for 12m.",
+          "price_return_pct": "17.99",
+          "dividend_yield_pct": "0.00",
+          "total_return_pct": "17.99",
+          "formula_version": "corp_fcf_total_return_v2"
+        }
+      ],
+      "missing": []
+    },
+    {
+      "id": "corporate_growth_None",
+      "growth": null,
+      "scenarios": [
+        {
+          "scenario_name": "base",
+          "horizon_months": 12,
+          "currency": "USD",
+          "tbvps_basis": null,
+          "starting_tbvps_usd": null,
+          "rotce_assumption_pct": null,
+          "coe_pct": null,
+          "terminal_g_pct": null,
+          "projected_ending_tbvps_usd": null,
+          "target_ptbv_multiple": null,
+          "valuation_basis": "fcf_per_share_ttm",
+          "starting_metric_per_share_usd": "5.00",
+          "projected_ending_metric_per_share_usd": "5.30",
+          "growth_assumption_pct": "6.00",
+          "target_multiple": "15.60",
+          "multiple_rationale": "Base fcf_per_share_ttm growth 6.00% at 15.60x exit multiple",
+          "ending_price_usd": "82.68",
+          "period_cash_dividends_per_share_usd": "0.00",
+          "dividend_rationale": "Trailing annual dividends ($0.00/yr) prorated for 12m.",
+          "price_return_pct": "-17.32",
+          "dividend_yield_pct": "0.00",
+          "total_return_pct": "-17.32",
+          "formula_version": "corp_fcf_total_return_v2"
+        },
+        {
+          "scenario_name": "downside",
+          "horizon_months": 12,
+          "currency": "USD",
+          "tbvps_basis": null,
+          "starting_tbvps_usd": null,
+          "rotce_assumption_pct": null,
+          "coe_pct": null,
+          "terminal_g_pct": null,
+          "projected_ending_tbvps_usd": null,
+          "target_ptbv_multiple": null,
+          "valuation_basis": "fcf_per_share_ttm",
+          "starting_metric_per_share_usd": "5.00",
+          "projected_ending_metric_per_share_usd": "5.00",
+          "growth_assumption_pct": "0.00",
+          "target_multiple": "12.48",
+          "multiple_rationale": "Downside compression (-600 bps growth, -20% multiple)",
+          "ending_price_usd": "62.40",
+          "period_cash_dividends_per_share_usd": "0.00",
+          "dividend_rationale": "Trailing annual dividends ($0.00/yr) prorated for 12m.",
+          "price_return_pct": "-37.60",
+          "dividend_yield_pct": "0.00",
+          "total_return_pct": "-37.60",
+          "formula_version": "corp_fcf_total_return_v2"
+        },
+        {
+          "scenario_name": "upside",
+          "horizon_months": 12,
+          "currency": "USD",
+          "tbvps_basis": null,
+          "starting_tbvps_usd": null,
+          "rotce_assumption_pct": null,
+          "coe_pct": null,
+          "terminal_g_pct": null,
+          "projected_ending_tbvps_usd": null,
+          "target_ptbv_multiple": null,
+          "valuation_basis": "fcf_per_share_ttm",
+          "starting_metric_per_share_usd": "5.00",
+          "projected_ending_metric_per_share_usd": "5.50",
+          "growth_assumption_pct": "10.00",
+          "target_multiple": "17.94",
+          "multiple_rationale": "Upside expansion (+400 bps growth, +15% multiple)",
+          "ending_price_usd": "98.67",
+          "period_cash_dividends_per_share_usd": "0.00",
+          "dividend_rationale": "Trailing annual dividends ($0.00/yr) prorated for 12m.",
+          "price_return_pct": "-1.33",
+          "dividend_yield_pct": "0.00",
+          "total_return_pct": "-1.33",
+          "formula_version": "corp_fcf_total_return_v2"
+        }
+      ],
+      "missing": []
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "annual_sha256": "1f73ff58c7650e7eec2529a483c1bc7dd6c844b246d9e63a2925466639a49233",
+  "analysis": "post hoc descriptive sensitivity, not a new score or confidence interval",
+  "coverage": {
+    "opportunities": 36,
+    "predictions": 21,
+    "flagged": 11,
+    "scored": 18,
+    "retained": 10,
+    "flagged_unscored": 3
+  },
+  "driver_minus_proxy_scaled_pp": "2.448329259990222579202693135",
+  "leave_one_issuer_out_pp": {
+    "I01": "2.422775801976176848757558629",
+    "I02": "2.819816702490469575563587137",
+    "I03": "2.007509788151368927823411987",
+    "I04": "3.862058014098847470600103959",
+    "I05": "4.862493463323675013147043411",
+    "I06": "1.114943806297066660894647584",
+    "I09": "-0.5754257785631419454815581214",
+    "I10": "3.072462282147318082316750494"
+  }
+}

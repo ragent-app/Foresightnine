@@ -16112,7 +16112,7 @@ def _fetch_continuous_candidate_inputs(
             user_agent=user_agent,
             limiter=limiter,
             snapshot_cache=snap_cache,
-            min_projection_version=7,
+            min_projection_version=8,
             cache_only=cache_only,
             force_refresh=refresh_disclosure and not cache_only,
             transport=transport,
@@ -16243,7 +16243,25 @@ def _fetch_continuous_candidate_inputs(
                     exportable=True,
                 )
             release_bundle = bundle_from_verified_release(base_bundle, disc.verified_newer_earnings_release, as_of_iso)
-            return release_bundle or base_bundle, price_anchor
+            from .research_bank_capital import bank_review_from_disclosure
+
+            # A newer 8-K must not borrow an older period's capital clearance.
+            bank = release_bundle or base_bundle
+            review = bank_review_from_disclosure(bank, disc, as_of_date or lifecycle_clock.now().date())
+            verified = {row.key: row for row in review.components}
+            provenance = dict(bank.metric_provenance)
+            for key, part in verified.items():
+                if key in ("cet1_pct", "cet1_requirement_pct", "cet1_buffer_bps"):
+                    field = "cet1_reg_min_pct" if key == "cet1_requirement_pct" else key
+                    provenance[field] = {"accession": bank.accession, "period_end": bank.period_end_date,
+                                         "formula": part.formula, "unit": part.unit, "location": " | ".join(part.sources)}
+            return bank.model_copy(update={
+                "operating_review": review, "metric_provenance": provenance,
+                "source_ids": list(dict.fromkeys([*bank.source_ids, *review.source_ids])),
+                "cet1_buffer_bps": verified["cet1_buffer_bps"].value if "cet1_buffer_bps" in verified else None,
+                "cet1_reg_min_pct": verified["cet1_requirement_pct"].value if "cet1_requirement_pct" in verified else None,
+                "content_sha256": content_hash({"base": bank.content_sha256, "review": review.model_dump(mode="json")}),
+            }), price_anchor
 
         # A known bank with unavailable disclosure must not silently receive
         # the industrial-company FCF valuation model.
@@ -16301,7 +16319,10 @@ def _fetch_continuous_candidate_inputs(
 
     from .research_declaration_evidence import supplement_declared_dividends
 
+    from .research_operating_cash import operating_cash_review
+
     values = corporate_metrics(snap, cutoff_dt.date(), filing.period_of_report)
+    review = operating_cash_review(snap, cutoff_dt.date(), filing.period_of_report)
     values = supplement_declared_dividends(
         values, snap, filing.period_of_report, cutoff_dt,
         account_id=account_id, evidence=hooks.get("dividend_evidence"),
@@ -16311,7 +16332,7 @@ def _fetch_continuous_candidate_inputs(
     p_lbl = f"TTM {p_end}"
     source_ids = list(dict.fromkeys([
         *(f"sec:{snap.cik}:{a}" for a in [acc, *values['accessions']]),
-        *values.get("declaration_source_ids", []),
+        *values.get("declaration_source_ids", []), *review.source_ids,
     ]))
     digest = content_hash({
         "cik": snap.cik, "accession": acc, "period": p_lbl,
@@ -16319,6 +16340,7 @@ def _fetch_continuous_candidate_inputs(
         "op_margin": values['operating_margin'], "sources": source_ids, "metric_provenance": values['metric_provenance'],
         "declaration_gaps": values.get("declaration_gaps", []),
         "declaration_exportable": values.get("declaration_exportable", True),
+        "operating_review": review.model_dump(mode="json"),
         "revenue_ttm_history": values.get("revenue_ttm_history", []),
         "revenue_ttm_gaps": values.get("revenue_ttm_gaps", []),
     })
@@ -16339,7 +16361,7 @@ def _fetch_continuous_candidate_inputs(
             source_ids=source_ids,
             content_sha256=digest,
             valuation_model="corp_fcf_total_return_v1",
-            metric_provenance=values['metric_provenance'],
+            metric_provenance=values['metric_provenance'], operating_review=review,
             operating_metrics=[MetricDatum(name="revenue_ttm_usd", value=row["value"], unit="USD", currency="USD",
                 period_label=row["period_end"], definition=f"TTM revenue from SEC {row['tag']}; FY/YTD or four contiguous quarters",
                 source_id=f"sec:{snap.cik}:{accession}")

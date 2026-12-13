@@ -4,7 +4,9 @@ ForesightNine 帮助自主投资者持续判断公司发生了什么变化、以
 
 ## 当前首版从哪里继续
 
-[投资判断质量评估与架构升级方案](investment-judgment-quality-review-2026-12-13.md)核查了研究主张、估值、推荐度和用户确认的衔接，补充六个公司年度的基线对照及银行压力情景反例。第一、二阶段已完成本地工程验收，第三阶段已开始准备独立评估集。见[实现边界和分阶段验收](financial-research-quality-evidence/judgment-upgrade-acceptance-2026-12-13.md)。
+[投资判断第三阶段](investment-judgment-stage3-implementation-2026-12-13.md)已完成[3A 评估流程、3B 本地接入及 3C 契约准备](financial-research-quality-evidence/judgment-methods-v2/README.md)。先补齐历史公开时间和独立样本的证据，再做正式方法对照。目前不切换线上算法，推荐度维持“待核实”。
+
+[投资判断质量评估与架构升级方案](investment-judgment-quality-review-2026-12-13.md)核查了研究主张、估值、推荐度和用户确认的衔接，补充六个公司年度的基线对照及银行压力情景反例。[第一、二阶段](financial-research-quality-evidence/judgment-upgrade-acceptance-2026-12-13.md)已上线。[第三阶段首轮离线验证](financial-research-quality-evidence/judgment-methods-v1/README.md)发现现金流驱动法在其他公司上没有稳定优势，推荐度保持“待核实”。
 
 2026 年 12 月 13 日的[三线阶段验收](financial-research-quality-evidence/parallel-stage-2026-12-13.md)记录了三条真实订阅的第二轮检查、ADP 与 PAYX 的独立复算和历史情景偏差。阶段 D 已启动[投资画像、账户与资金目标](personal-capital-data-architecture-2026-12-13.md)的数据接口，本批尚未接入网页或开放个人调仓。
 

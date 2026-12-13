@@ -1,0 +1,15 @@
+{
+  "registered_at": "2026-12-13T06:29:02Z",
+  "base": "8cd097f2927c022c215e29909555bcbbed45f31c",
+  "sha256": {
+    "preregistration.md": "1420bf8b161f1a2810db82f319ab2d84651eb87607f3b50518366e64b1a3a1b7",
+    "driver-preregistration.md": "669a0b0eb9c5f3b9b3a3e4029f50b829369e434714f9fb514c36e5d609fb3142",
+    "test_cash_drivers.py": "38ddce41de54ef490d47d603ddda18751a7bf8dc8fe9853ea3b7a8fac4cbf4a2",
+    "validate_cash_drivers.py": "479728a63fcb6b3e03b0cca994149d6effe5c769c2b95b003f914ffbc5a430af",
+    "judgment_stage3_eval.py": "42cfcbeb92851049a6985004b8d45854ffaa8f7cd149fb687d0082fde5b0f545",
+    "test_judgment_stage3_eval.py": "fb4691905f494558f5bd83c45e38f8ca5c43110009c0f92eeb31198e0024ceef",
+    "research_method_validation.py": "ec7b915f5cfc3855c907065e6810497baf0da1d77ba91d036787a7725efef2eb",
+    "test_investment_methods.py": "947bab53e29c2348130fa458721e9a8a293aea229074a230902a0fb8742af9f4",
+    "validate_investment_methods.py": "b6cb902c8534fe2636b044e80d57f0228dc02f2325ca9b9b7729e7f488b0fb64"
+  }
+}

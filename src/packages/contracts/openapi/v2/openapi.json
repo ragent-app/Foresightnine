@@ -5887,6 +5887,16 @@
             "title": "Operating Metrics",
             "type": "array"
           },
+          "operating_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "period_end_date": {
             "maxLength": 32,
             "minLength": 4,
@@ -6686,6 +6696,26 @@
             },
             "title": "Observed Metrics",
             "type": "object"
+          },
+          "operating_expectation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingExpectation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "operating_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperatingReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "operating_version_id": {
             "anyOf": [
@@ -13898,6 +13928,229 @@
           "period"
         ],
         "title": "NumericFact",
+        "type": "object"
+      },
+      "OperatingComponent": {
+        "additionalProperties": false,
+        "properties": {
+          "formula": {
+            "minLength": 1,
+            "title": "Formula",
+            "type": "string"
+          },
+          "key": {
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Sources",
+            "type": "array"
+          },
+          "unit": {
+            "minLength": 1,
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value",
+          "unit",
+          "formula",
+          "sources"
+        ],
+        "title": "OperatingComponent",
+        "type": "object"
+      },
+      "OperatingExpectation": {
+        "additionalProperties": false,
+        "description": "Falsifiable next-filing test, stored at origin. No investment outcome is inferred.",
+        "properties": {
+          "deadline": {
+            "const": "next_comparable_periodic_disclosure",
+            "default": "next_comparable_periodic_disclosure",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "corporate_cash_v1",
+              "bank_capital_v1"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "metric": {
+            "enum": [
+              "fcf_per_share_current",
+              "cet1_buffer_bps"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "origin_period_end": {
+            "title": "Origin Period End",
+            "type": "string"
+          },
+          "origin_value": {
+            "title": "Origin Value",
+            "type": "string"
+          },
+          "origin_version_id": {
+            "title": "Origin Version Id",
+            "type": "string"
+          },
+          "registered_at": {
+            "title": "Registered At",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "test": {
+            "title": "Test",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "USD/share",
+              "bps"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "origin_version_id",
+          "registered_at",
+          "origin_period_end",
+          "method",
+          "metric",
+          "unit",
+          "origin_value",
+          "sources",
+          "test"
+        ],
+        "title": "OperatingExpectation",
+        "type": "object"
+      },
+      "OperatingReview": {
+        "additionalProperties": false,
+        "properties": {
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/OperatingComponent"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "interpretation": {
+            "default": "unresolved",
+            "enum": [
+              "temporary",
+              "persistent",
+              "mixed",
+              "unresolved",
+              "capital_constraint",
+              "capital_headroom"
+            ],
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "corporate_cash_v1",
+              "bank_capital_v1"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "period_end": {
+            "title": "Period End",
+            "type": "string"
+          },
+          "prior_period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Period End"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "observed",
+              "partial",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
+          },
+          "watch": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Watch",
+            "type": "array"
+          }
+        },
+        "required": [
+          "method",
+          "period_end",
+          "status",
+          "summary"
+        ],
+        "title": "OperatingReview",
         "type": "object"
       },
       "Operation": {

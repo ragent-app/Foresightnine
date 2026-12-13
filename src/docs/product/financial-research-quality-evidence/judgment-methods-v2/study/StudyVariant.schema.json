@@ -1,0 +1,71 @@
+{
+  "additionalProperties": false,
+  "description": "Change exactly one estimated ending metric or one exit multiple.",
+  "properties": {
+    "control_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Control Sha256",
+      "type": "string"
+    },
+    "arm": {
+      "enum": [
+        "forecast",
+        "multiple"
+      ],
+      "title": "Arm",
+      "type": "string"
+    },
+    "method_id": {
+      "minLength": 1,
+      "title": "Method Id",
+      "type": "string"
+    },
+    "value": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Value"
+    },
+    "evidence": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Evidence",
+      "type": "array"
+    },
+    "evidence_available_at": {
+      "format": "date-time",
+      "title": "Evidence Available At",
+      "type": "string"
+    },
+    "provenance": {
+      "enum": [
+        "historical",
+        "peer",
+        "hypothesis",
+        "illustration"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    }
+  },
+  "required": [
+    "control_sha256",
+    "arm",
+    "method_id",
+    "value",
+    "evidence",
+    "evidence_available_at",
+    "provenance"
+  ],
+  "title": "StudyVariant",
+  "type": "object"
+}

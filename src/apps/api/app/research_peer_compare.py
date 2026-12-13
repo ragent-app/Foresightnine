@@ -111,7 +111,7 @@ def resolve_ticker_to_cik(
         raise SecPacingError("ticker_not_found", f"Ticker {symbol!r} not found in SEC company_tickers.json.", retryable=False)
     return hit
 
-_CURRENT_PROJECTION_VERSION = 7
+_CURRENT_PROJECTION_VERSION = 8
 
 _V2_PROJECTION_LINES: tuple[str, ...] = (
     "revenue",
@@ -145,6 +145,11 @@ _V2_PROJECTION_LINES: tuple[str, ...] = (
     "total_operating_costs",
     "depreciation_amortization",
     "operating_cash_flow",
+    "cash_change_receivables",
+    "cash_change_inventory",
+    "cash_change_payables",
+    "cash_change_contract_liabilities",
+    "cash_change_taxes",
     "capex",
     "stock_based_compensation",
     "share_repurchases",

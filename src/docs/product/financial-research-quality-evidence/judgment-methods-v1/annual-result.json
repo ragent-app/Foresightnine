@@ -1,0 +1,2917 @@
+{
+  "as_run": "2026-12-13T06:32:44.458628+00:00",
+  "model_calls": 0,
+  "network_calls": 0,
+  "inputs": [
+    {
+      "file": "validate_annual_holdout.py",
+      "sha256": "8517a425e22f48c787143bdacf8e2b4cf44a033e7288d7bc085f57c5f5a8636f"
+    },
+    {
+      "file": "preregistration.md",
+      "sha256": "1420bf8b161f1a2810db82f319ab2d84651eb87607f3b50518366e64b1a3a1b7"
+    },
+    {
+      "file": "recalculate_continuous_timeline.py",
+      "sha256": "07b00105e95b87d54283ebd85f3633cad0382088c2c1bb2b9416e1459cc6e5b5"
+    }
+  ],
+  "summary": {
+    "total": 36,
+    "predictions": 21,
+    "scored": 18,
+    "gaps": {
+      "changed_share_basis": 2,
+      "ambiguous_filing": 2,
+      "tag_change": 2,
+      "sic_out_of_scope": 12
+    },
+    "issuers": 8,
+    "models": {
+      "production_proxy": {
+        "mean_scaled_error": "0.1870584303740497105367429669",
+        "issuer_wins": 0,
+        "issuer_losses": 0,
+        "ties": 8
+      },
+      "flat": {
+        "mean_scaled_error": "0.1976149204736134563458720559",
+        "issuer_wins": 4,
+        "issuer_losses": 4,
+        "ties": 0
+      },
+      "fixed6": {
+        "mean_scaled_error": "0.2008767607959811207706653208",
+        "issuer_wins": 3,
+        "issuer_losses": 5,
+        "ties": 0
+      },
+      "conversion_only": {
+        "mean_scaled_error": "0.2050992530472181531021799082",
+        "issuer_wins": 2,
+        "issuer_losses": 5,
+        "ties": 1
+      },
+      "conversion_and_shares": {
+        "mean_scaled_error": "0.2115417229739519363287698982",
+        "issuer_wins": 4,
+        "issuer_losses": 4,
+        "ties": 0
+      }
+    },
+    "flagged": {
+      "worse": 6,
+      "better": 2
+    },
+    "retained": {
+      "worse": 5,
+      "better": 5
+    },
+    "by_issuer": {
+      "I01": {
+        "n": 3,
+        "mae": {
+          "production_proxy": "2.17",
+          "flat": "1.25",
+          "fixed6": "1.416666666666666666666666667",
+          "conversion_only": "2.58",
+          "conversion_and_shares": "2.626666666666666666666666667"
+        },
+        "scaled_mae": {
+          "production_proxy": "0.1197228788934537232693173932",
+          "flat": "0.06756026436256117371669078207",
+          "fixed6": "0.0757814356519970484662386958",
+          "conversion_only": "0.1435924641880128788597609018",
+          "conversion_and_shares": "0.1459949135543391501925037400"
+        }
+      },
+      "I02": {
+        "n": 3,
+        "mae": {
+          "production_proxy": "1.09",
+          "flat": "0.9933333333333333333333333333",
+          "fixed6": "1.38",
+          "conversion_only": "1.09",
+          "conversion_and_shares": "1.086666666666666666666666667"
+        },
+        "scaled_mae": {
+          "production_proxy": "0.1132715286537679637256592334",
+          "flat": "0.1073029855730060504571239505",
+          "fixed6": "0.1516280380653702450866579901",
+          "conversion_only": "0.1118710621794530197476049337",
+          "conversion_and_shares": "0.1117507002786528997724235846"
+        }
+      },
+      "I03": {
+        "n": 3,
+        "mae": {
+          "production_proxy": "4.96",
+          "flat": "5.09",
+          "fixed6": "5.69",
+          "conversion_only": "6.353333333333333333333333333",
+          "conversion_and_shares": "6.26"
+        },
+        "scaled_mae": {
+          "production_proxy": "0.1930218956202532220167321441",
+          "flat": "0.2161682835291047631255702880",
+          "fixed6": "0.2282190123225708423880809381",
+          "conversion_only": "0.2538395667880055236834754150",
+          "conversion_and_shares": "0.2483625512488752034053087558"
+        }
+      },
+      "I04": {
+        "n": 2,
+        "mae": {
+          "production_proxy": "0.665",
+          "flat": "0.71",
+          "fixed6": "0.735",
+          "conversion_only": "0.48",
+          "conversion_and_shares": "0.485"
+        },
+        "scaled_mae": {
+          "production_proxy": "0.3999555880282531485152710450",
+          "flat": "0.4514478337756635848666672571",
+          "fixed6": "0.4509985152259185457640554587",
+          "conversion_only": "0.3232038436799039614594435016",
+          "conversion_and_shares": "0.3254778678405516319094792187"
+        }
+      },
+      "I05": {
+        "n": 1,
+        "mae": {
+          "production_proxy": "1.18",
+          "flat": "1.73",
+          "fixed6": "1.49",
+          "conversion_only": "0.57",
+          "conversion_and_shares": "0.59"
+        },
+        "scaled_mae": {
+          "production_proxy": "0.2890164032668788891681551759",
+          "flat": "0.4237274386878817612380580121",
+          "fixed6": "0.3649444414132623261530095017",
+          "conversion_only": "0.1396096185272211583269902121",
+          "conversion_and_shares": "0.1445082016334394445840775879"
+        }
+      },
+      "I06": {
+        "n": 1,
+        "mae": {
+          "production_proxy": "0.49",
+          "flat": "0.09",
+          "fixed6": "0.58",
+          "conversion_only": "1.51",
+          "conversion_and_shares": "1.46"
+        },
+        "scaled_mae": {
+          "production_proxy": "0.05951745818105911199593727704",
+          "flat": "0.01093177803325575526455990803",
+          "fixed6": "0.07044923621431486726049718507",
+          "conversion_only": "0.1834109425579576716609495680",
+          "conversion_and_shares": "0.1773377325394822520695273969"
+        }
+      },
+      "I09": {
+        "n": 2,
+        "mae": {
+          "production_proxy": "5.87",
+          "flat": "3.91",
+          "fixed6": "4.83",
+          "conversion_only": "11.19",
+          "conversion_and_shares": "14.27"
+        },
+        "scaled_mae": {
+          "production_proxy": "0.1523708383744206029178622114",
+          "flat": "0.1014060505608466393462988490",
+          "fixed6": "0.1231657492965797307438983950",
+          "conversion_only": "0.3040846664929464630273537958",
+          "conversion_and_shares": "0.3885169836730583454377867308"
+        }
+      },
+      "I10": {
+        "n": 3,
+        "mae": {
+          "production_proxy": "0.9766666666666666666666666667",
+          "flat": "1.193333333333333333333333333",
+          "fixed6": "0.85",
+          "conversion_only": "1.04",
+          "conversion_and_shares": "0.8633333333333333333333333333"
+        },
+        "scaled_mae": {
+          "production_proxy": "0.1695908519743110226850092551",
+          "flat": "0.2023747292665879227520073998",
+          "fixed6": "0.1418276581778353603028844016",
+          "conversion_only": "0.1811818599642445480518609385",
+          "conversion_and_shares": "0.1503848330232165632590521713"
+        }
+      }
+    }
+  },
+  "companies": [
+    {
+      "issuer": "I01",
+      "sic": "3829",
+      "source_files": [
+        "sec-metadata/issuer-05.json.gz",
+        "sec-metadata/facts-01.json.gz"
+      ],
+      "source_sha256": [
+        "641277daca67d5922f6a4916196edba7bb147202f57088602d9c9cd664f4e4f9",
+        "c1702c20855e7f135eaea324dd0f46468bcd51f5a4f6846cc3f62e36cc71cf69"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "prior": {
+            "accession": "0000097745-22-000011",
+            "end": "2021-12-31",
+            "filed": "2022-02-24",
+            "accepted": "2022-02-24T17:58:37+00:00",
+            "start": "2021-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "39211000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "9312000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "2523000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2021-01-01",
+                "value": "397000000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000097745-23-000008",
+            "end": "2022-12-31",
+            "filed": "2023-02-23",
+            "accepted": "2023-02-23T17:54:52+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "44915000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "9154000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "2243000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "394000000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "20.09",
+            "flat": "17.54",
+            "fixed6": "18.59",
+            "conversion_only": "21.35",
+            "conversion_and_shares": "21.51"
+          },
+          "origin_fcf": "17.54060913705583756345177665",
+          "counter_flag": true,
+          "target": {
+            "accession": "0000097745-24-000007",
+            "end": "2023-12-31",
+            "filed": "2024-02-22",
+            "accepted": "2024-02-22T18:06:42+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "42857000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "8406000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1479000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "388000000"
+              }
+            }
+          },
+          "actual": "17.85",
+          "errors": {
+            "production_proxy": "2.24",
+            "flat": "0.31",
+            "fixed6": "0.74",
+            "conversion_only": "3.50",
+            "conversion_and_shares": "3.66"
+          }
+        },
+        {
+          "origin_year": 2023,
+          "prior": {
+            "accession": "0000097745-23-000008",
+            "end": "2022-12-31",
+            "filed": "2023-02-23",
+            "accepted": "2023-02-23T17:54:52+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "44915000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "9154000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "2243000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "394000000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000097745-24-000007",
+            "end": "2023-12-31",
+            "filed": "2024-02-22",
+            "accepted": "2024-02-22T18:06:42+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "42857000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "8406000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1479000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "388000000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "17.03",
+            "flat": "17.85",
+            "fixed6": "18.92",
+            "conversion_only": "16.62",
+            "conversion_and_shares": "16.88"
+          },
+          "origin_fcf": "17.85309278350515463917525773",
+          "counter_flag": false,
+          "target": {
+            "accession": "0000097745-25-000010",
+            "end": "2024-12-31",
+            "filed": "2025-02-20",
+            "accepted": "2025-02-20T18:33:52+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "42879000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "8667000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1400000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "383000000"
+              }
+            }
+          },
+          "actual": "18.97",
+          "errors": {
+            "production_proxy": "1.94",
+            "flat": "1.12",
+            "fixed6": "0.05",
+            "conversion_only": "2.35",
+            "conversion_and_shares": "2.09"
+          }
+        },
+        {
+          "origin_year": 2024,
+          "prior": {
+            "accession": "0000097745-24-000007",
+            "end": "2023-12-31",
+            "filed": "2024-02-22",
+            "accepted": "2024-02-22T18:06:42+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "42857000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "8406000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1479000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "388000000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000097745-25-000010",
+            "end": "2024-12-31",
+            "filed": "2025-02-20",
+            "accepted": "2025-02-20T18:33:52+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "42879000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "8667000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1400000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "383000000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "18.98",
+            "flat": "18.97",
+            "fixed6": "20.11",
+            "conversion_only": "18.54",
+            "conversion_and_shares": "18.78"
+          },
+          "origin_fcf": "18.97389033942558746736292428",
+          "counter_flag": false,
+          "target": {
+            "accession": "0000097745-26-000018",
+            "end": "2025-12-31",
+            "filed": "2026-02-26",
+            "accepted": "2026-02-26T17:11:49+00:00",
+            "start": "2025-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "44556000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "7818000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "1525000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2025-01-01",
+                "value": "378000000"
+              }
+            }
+          },
+          "actual": "16.65",
+          "errors": {
+            "production_proxy": "2.33",
+            "flat": "2.32",
+            "fixed6": "3.46",
+            "conversion_only": "1.89",
+            "conversion_and_shares": "2.13"
+          }
+        }
+      ]
+    },
+    {
+      "issuer": "I02",
+      "sic": "3823",
+      "source_files": [
+        "sec-metadata/issuer-06.json.gz",
+        "sec-metadata/facts-02.json.gz"
+      ],
+      "source_sha256": [
+        "15d92dc9b475e52176eb1fd945683d0f8e99c1da6d5c758d5140574ca539fb68",
+        "490c60712f8b9aafe5ad232e8d053a26205b5517f8f4679432503f7768574efb"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "prior": {
+            "accession": "0000313616-22-000061",
+            "end": "2021-12-31",
+            "filed": "2022-02-23",
+            "accepted": "2022-02-23T21:49:10+00:00",
+            "start": "2021-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "29453000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "8358000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "1294000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2021-01-01",
+                "value": "736800000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000313616-23-000087",
+            "end": "2022-12-31",
+            "filed": "2023-02-22",
+            "accepted": "2023-02-22T21:40:48+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "31471000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "8519000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "1152000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "737100000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "10.67",
+            "flat": "9.99",
+            "fixed6": "10.59",
+            "conversion_only": "10.81",
+            "conversion_and_shares": "10.80"
+          },
+          "origin_fcf": "9.994573327906661239994573328",
+          "counter_flag": true,
+          "target": {
+            "accession": "0000313616-24-000052",
+            "end": "2023-12-31",
+            "filed": "2024-02-21",
+            "accepted": "2024-02-21T21:38:09+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "23890000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "7164000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1383000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "743100000"
+              }
+            }
+          },
+          "actual": "7.78",
+          "errors": {
+            "production_proxy": "2.89",
+            "flat": "2.21",
+            "fixed6": "2.81",
+            "conversion_only": "3.03",
+            "conversion_and_shares": "3.02"
+          }
+        },
+        {
+          "origin_year": 2023,
+          "prior": {
+            "accession": "0000313616-23-000087",
+            "end": "2022-12-31",
+            "filed": "2023-02-22",
+            "accepted": "2023-02-22T21:40:48+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "31471000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "8519000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "1152000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "737100000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000313616-24-000052",
+            "end": "2023-12-31",
+            "filed": "2024-02-21",
+            "accepted": "2024-02-21T21:38:09+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "23890000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "7164000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1383000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "743100000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "7.39",
+            "flat": "7.78",
+            "fixed6": "8.25",
+            "conversion_only": "7.27",
+            "conversion_and_shares": "7.21"
+          },
+          "origin_fcf": "7.779572062979410577311263625",
+          "counter_flag": false,
+          "target": {
+            "accession": "0000313616-25-000043",
+            "end": "2024-12-31",
+            "filed": "2025-02-20",
+            "accepted": "2025-02-20T21:18:06+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "23875000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "6688000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1392000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "737200000"
+              }
+            }
+          },
+          "actual": "7.18",
+          "errors": {
+            "production_proxy": "0.21",
+            "flat": "0.60",
+            "fixed6": "1.07",
+            "conversion_only": "0.09",
+            "conversion_and_shares": "0.03"
+          }
+        },
+        {
+          "origin_year": 2024,
+          "prior": {
+            "accession": "0000313616-24-000052",
+            "end": "2023-12-31",
+            "filed": "2024-02-21",
+            "accepted": "2024-02-21T21:38:09+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "23890000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "7164000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1383000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "743100000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000313616-25-000043",
+            "end": "2024-12-31",
+            "filed": "2025-02-20",
+            "accepted": "2025-02-20T21:18:06+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "23875000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "6688000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1392000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "737200000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "7.18",
+            "flat": "7.18",
+            "fixed6": "7.61",
+            "conversion_only": "7.50",
+            "conversion_and_shares": "7.56"
+          },
+          "origin_fcf": "7.183939229517091698317959848",
+          "counter_flag": false,
+          "target": {
+            "accession": "0000313616-26-000062",
+            "end": "2025-12-31",
+            "filed": "2026-02-24",
+            "accepted": "2026-02-24T21:36:41+00:00",
+            "start": "2025-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "24568000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "6416000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "1156000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2025-01-01",
+                "value": "716100000"
+              }
+            }
+          },
+          "actual": "7.35",
+          "errors": {
+            "production_proxy": "0.17",
+            "flat": "0.17",
+            "fixed6": "0.26",
+            "conversion_only": "0.15",
+            "conversion_and_shares": "0.21"
+          }
+        }
+      ]
+    },
+    {
+      "issuer": "I03",
+      "sic": "5000",
+      "source_files": [
+        "sec-metadata/additional-01-submissions.json.gz",
+        "sec-metadata/additional-01-facts.json.gz"
+      ],
+      "source_sha256": [
+        "c1d7b3de08a72a26214412fd6371366b2ed83b14cf264eb7f44f8301d2c84a17",
+        "782706ee47b27a93f356d229fb32c963543e3a12ae9dab9203e68c2ed8da510c"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "prior": {
+            "accession": "0000277135-22-000012",
+            "end": "2021-12-31",
+            "filed": "2022-02-23",
+            "accepted": "2022-02-23T22:11:12+00:00",
+            "start": "2021-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "13022000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "937000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "255000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2021-01-01",
+                "value": "52200000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000277135-23-000014",
+            "end": "2022-12-31",
+            "filed": "2023-02-21",
+            "accepted": "2023-02-21T21:52:21+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "15228000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "1333000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "256000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "51100000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "24.65",
+            "flat": "21.08",
+            "fixed6": "22.34",
+            "conversion_only": "21.45",
+            "conversion_and_shares": "21.91"
+          },
+          "origin_fcf": "21.07632093933463796477495108",
+          "counter_flag": false,
+          "target": {
+            "accession": "0000277135-24-000011",
+            "end": "2023-12-31",
+            "filed": "2024-02-22",
+            "accepted": "2024-02-22T21:42:01+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "16478000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "2031000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "445000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "50100000"
+              }
+            }
+          },
+          "actual": "31.66",
+          "errors": {
+            "production_proxy": "7.01",
+            "flat": "10.58",
+            "fixed6": "9.32",
+            "conversion_only": "10.21",
+            "conversion_and_shares": "9.75"
+          }
+        },
+        {
+          "origin_year": 2023,
+          "prior": {
+            "accession": "0000277135-23-000014",
+            "end": "2022-12-31",
+            "filed": "2023-02-21",
+            "accepted": "2023-02-21T21:52:21+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "15228000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "1333000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "256000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "51100000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000277135-24-000011",
+            "end": "2023-12-31",
+            "filed": "2024-02-22",
+            "accepted": "2024-02-22T21:42:01+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "16478000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "2031000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "445000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "50100000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "34.26",
+            "flat": "31.66",
+            "fixed6": "33.56",
+            "conversion_only": "29.72",
+            "conversion_and_shares": "30.31"
+          },
+          "origin_fcf": "31.65668662674650698602794411",
+          "counter_flag": false,
+          "target": {
+            "accession": "0000277135-25-000010",
+            "end": "2024-12-31",
+            "filed": "2025-02-20",
+            "accepted": "2025-02-20T21:44:48+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "17168000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "2111000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "541000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "49000000"
+              }
+            }
+          },
+          "actual": "32.04",
+          "errors": {
+            "production_proxy": "2.22",
+            "flat": "0.38",
+            "fixed6": "1.52",
+            "conversion_only": "2.32",
+            "conversion_and_shares": "1.73"
+          }
+        },
+        {
+          "origin_year": 2024,
+          "prior": {
+            "accession": "0000277135-24-000011",
+            "end": "2023-12-31",
+            "filed": "2024-02-22",
+            "accepted": "2024-02-22T21:42:01+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "16478000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "2031000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "445000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "50100000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000277135-25-000010",
+            "end": "2024-12-31",
+            "filed": "2025-02-20",
+            "accepted": "2025-02-20T21:44:48+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "17168000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "2111000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "541000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "49000000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "33.38",
+            "flat": "32.04",
+            "fixed6": "33.96",
+            "conversion_only": "34.26",
+            "conversion_and_shares": "35.03"
+          },
+          "origin_fcf": "32.04081632653061224489795918",
+          "counter_flag": true,
+          "target": {
+            "accession": "0000277135-26-000011",
+            "end": "2025-12-31",
+            "filed": "2026-02-19",
+            "accepted": "2026-02-19T21:13:40+00:00",
+            "start": "2025-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "17942000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "2015000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "684000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2025-01-01",
+                "value": "48000000"
+              }
+            }
+          },
+          "actual": "27.73",
+          "errors": {
+            "production_proxy": "5.65",
+            "flat": "4.31",
+            "fixed6": "6.23",
+            "conversion_only": "6.53",
+            "conversion_and_shares": "7.30"
+          }
+        }
+      ]
+    },
+    {
+      "issuer": "I04",
+      "sic": "5200",
+      "source_files": [
+        "sec-metadata/additional-02-submissions.json.gz",
+        "sec-metadata/additional-02-facts.json.gz"
+      ],
+      "source_sha256": [
+        "a272bbb7dcf35dbe4f3fde5bd922d33cfc898e8f8997a297d1bbea3573d22f23",
+        "4b49d6f2199b5a4a558d808ddd14e97773606885631f81e1b6a5c8c93d9f75da"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "prior": {
+            "accession": "0000815556-22-000009",
+            "end": "2021-12-31",
+            "filed": "2022-02-07",
+            "accepted": "2022-02-07T18:45:51+00:00",
+            "start": "2021-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "6010900000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "770100000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "156600000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2021-01-01",
+                "value": "577117056"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000815556-23-000009",
+            "end": "2022-12-31",
+            "filed": "2023-02-07",
+            "accepted": "2023-02-07T17:15:41+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "6980600000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "941000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "173800000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "575623114"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "1.54",
+            "flat": "1.33",
+            "fixed6": "1.41",
+            "conversion_only": "1.49",
+            "conversion_and_shares": "1.49"
+          },
+          "origin_fcf": "1.332816527586486042323866793",
+          "counter_flag": false,
+          "target": {
+            "accession": "0000815556-24-000009",
+            "end": "2023-12-31",
+            "filed": "2024-02-06",
+            "accepted": "2024-02-06T17:35:41+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "7346700000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1432700000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "172800000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "573008608"
+              }
+            }
+          },
+          "actual": "2.20",
+          "errors": {
+            "production_proxy": "0.66",
+            "flat": "0.87",
+            "fixed6": "0.79",
+            "conversion_only": "0.71",
+            "conversion_and_shares": "0.71"
+          }
+        },
+        {
+          "origin_year": 2023,
+          "prior": {
+            "accession": "0000815556-23-000009",
+            "end": "2022-12-31",
+            "filed": "2023-02-07",
+            "accepted": "2023-02-07T17:15:41+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "6980600000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "941000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "173800000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "575623114"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000815556-24-000009",
+            "end": "2023-12-31",
+            "filed": "2024-02-06",
+            "accepted": "2024-02-06T17:35:41+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "7346700000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1432700000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "172800000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "573008608"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "2.32",
+            "flat": "2.20",
+            "fixed6": "2.33",
+            "conversion_only": "1.90",
+            "conversion_and_shares": "1.91"
+          },
+          "origin_fcf": "2.198745328447142630010891564",
+          "counter_flag": false,
+          "target": {
+            "accession": "0000815556-25-000065",
+            "end": "2024-12-31",
+            "filed": "2025-02-06",
+            "accepted": "2025-02-06T17:30:33+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "7546000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1173300000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "226500000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "574282211"
+              }
+            }
+          },
+          "actual": "1.65",
+          "errors": {
+            "production_proxy": "0.67",
+            "flat": "0.55",
+            "fixed6": "0.68",
+            "conversion_only": "0.25",
+            "conversion_and_shares": "0.26"
+          }
+        },
+        {
+          "origin_year": 2024,
+          "prior": {
+            "accession": "0000815556-24-000009",
+            "end": "2023-12-31",
+            "filed": "2024-02-06",
+            "accepted": "2024-02-06T17:35:41+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "7346700000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1432700000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "172800000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "573008608"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000815556-25-000065",
+            "end": "2024-12-31",
+            "filed": "2025-02-06",
+            "accepted": "2025-02-06T17:30:33+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "7546000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1173300000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "226500000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "574282211"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "1.69",
+            "flat": "1.65",
+            "fixed6": "1.75",
+            "conversion_only": "2.01",
+            "conversion_and_shares": "2.00"
+          },
+          "origin_fcf": "1.648666773695346102231956476",
+          "counter_flag": true,
+          "target": {
+            "accession": "0000815556-26-000009",
+            "end": "2025-12-31",
+            "filed": "2026-02-05",
+            "accepted": "2026-02-05T17:01:20+00:00",
+            "start": "2025-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "8200500000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "1295900000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "245300000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2025-01-01",
+                "value": "1150334204"
+              }
+            }
+          },
+          "gap": "changed_share_basis"
+        }
+      ]
+    },
+    {
+      "issuer": "I05",
+      "sic": "7372",
+      "source_files": [
+        "sec-metadata/additional-03-submissions.json.gz",
+        "sec-metadata/additional-03-facts.json.gz"
+      ],
+      "source_sha256": [
+        "b5367525611af8dd5f468ed67ab0b2c6a4123a2d9d75a11b781af8f3db4e77d0",
+        "977d8d6f1e734ae36782942fe5dcd7a2428633ae81589c7777d1ea88af5b44da"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "gap": "ambiguous_filing"
+        },
+        {
+          "origin_year": 2023,
+          "gap": "ambiguous_filing"
+        },
+        {
+          "origin_year": 2024,
+          "prior": {
+            "accession": "0000813672-24-000034",
+            "end": "2023-12-31",
+            "filed": "2024-02-14",
+            "accepted": "2024-02-13T23:14:58+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "4089986000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1349176000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "102337000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "272748000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000813672-25-000024",
+            "end": "2024-12-31",
+            "filed": "2025-02-21",
+            "accepted": "2025-02-20T22:44:49+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "4641264000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1260551000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "142542000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "273833000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "4.63",
+            "flat": "4.08",
+            "fixed6": "4.32",
+            "conversion_only": "5.24",
+            "conversion_and_shares": "5.22"
+          },
+          "origin_fcf": "4.082813247490258661300865856",
+          "counter_flag": true,
+          "target": {
+            "accession": "0000813672-26-000016",
+            "end": "2025-12-31",
+            "filed": "2026-02-19",
+            "accepted": "2026-02-18T22:45:19+00:00",
+            "start": "2025-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "5296759000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "1728781000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "141871000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2025-01-01",
+                "value": "273312000"
+              }
+            }
+          },
+          "actual": "5.81",
+          "errors": {
+            "production_proxy": "1.18",
+            "flat": "1.73",
+            "fixed6": "1.49",
+            "conversion_only": "0.57",
+            "conversion_and_shares": "0.59"
+          }
+        }
+      ]
+    },
+    {
+      "issuer": "I06",
+      "sic": "7372",
+      "source_files": [
+        "sec-metadata/additional-04-submissions.json.gz",
+        "sec-metadata/additional-04-facts.json.gz"
+      ],
+      "source_sha256": [
+        "7367a5111b058a14aaf1c1c7035c1933e177c25f24210e31b52ec2b612a85319",
+        "7e9b6e13ac2481586b56f1db93af14b9b014a1b7f92af2a09075d7cbd51526d4"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "prior": {
+            "accession": "0000883241-21-000022",
+            "end": "2021-10-31",
+            "filed": "2021-12-13",
+            "accepted": "2021-12-13T22:22:49+00:00",
+            "start": "2020-11-01",
+            "facts": {
+              "revenue": {
+                "tag": "Revenues",
+                "unit": "USD",
+                "start": "2020-11-01",
+                "value": "4204193000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2020-11-01",
+                "value": "1492622000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2020-11-01",
+                "value": "93764000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2020-11-01",
+                "value": "157340000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000883241-22-000017",
+            "end": "2022-10-31",
+            "filed": "2022-12-12",
+            "accepted": "2022-12-12T22:28:23+00:00",
+            "start": "2021-11-01",
+            "facts": {
+              "revenue": {
+                "tag": "Revenues",
+                "unit": "USD",
+                "start": "2021-11-01",
+                "value": "5081542000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2021-11-01",
+                "value": "1738900000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2021-11-01",
+                "value": "136589000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2021-11-01",
+                "value": "156485000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "12.29",
+            "flat": "10.24",
+            "fixed6": "10.85",
+            "conversion_only": "12.63",
+            "conversion_and_shares": "12.70"
+          },
+          "origin_fcf": "10.23939035690321756078857398",
+          "counter_flag": true,
+          "target": {
+            "accession": "0000883241-23-000019",
+            "end": "2023-10-31",
+            "filed": "2023-12-12",
+            "accepted": "2023-12-12T22:22:32+00:00",
+            "start": "2022-11-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-11-01",
+                "value": "5842619000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-11-01",
+                "value": "1703274000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-11-01",
+                "value": "189618000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-11-01",
+                "value": "155195000"
+              }
+            }
+          },
+          "gap": "tag_change"
+        },
+        {
+          "origin_year": 2023,
+          "gap": "tag_change"
+        },
+        {
+          "origin_year": 2024,
+          "prior": {
+            "accession": "0000883241-23-000019",
+            "end": "2023-10-31",
+            "filed": "2023-12-12",
+            "accepted": "2023-12-12T22:22:32+00:00",
+            "start": "2022-11-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-11-01",
+                "value": "5842619000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-11-01",
+                "value": "1703274000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-11-01",
+                "value": "189618000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-11-01",
+                "value": "155195000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000883241-24-000024",
+            "end": "2024-10-31",
+            "filed": "2024-12-19",
+            "accepted": "2024-12-19T02:23:35+00:00",
+            "start": "2023-11-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-11-01",
+                "value": "6127436000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-11-01",
+                "value": "1407029000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-11-01",
+                "value": "123161000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-11-01",
+                "value": "155944000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "8.63",
+            "flat": "8.23",
+            "fixed6": "8.72",
+            "conversion_only": "9.65",
+            "conversion_and_shares": "9.60"
+          },
+          "origin_fcf": "8.232878469194069666033960909",
+          "counter_flag": true,
+          "target": {
+            "accession": "0000883241-25-000028",
+            "end": "2025-10-31",
+            "filed": "2025-12-22",
+            "accepted": "2025-12-20T02:37:00+00:00",
+            "start": "2024-11-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-11-01",
+                "value": "7054178000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-11-01",
+                "value": "1518608000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-11-01",
+                "value": "169454000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-11-01",
+                "value": "165656000"
+              }
+            }
+          },
+          "actual": "8.14",
+          "errors": {
+            "production_proxy": "0.49",
+            "flat": "0.09",
+            "fixed6": "0.58",
+            "conversion_only": "1.51",
+            "conversion_and_shares": "1.46"
+          }
+        }
+      ]
+    },
+    {
+      "issuer": "I07",
+      "sic": "6022",
+      "source_files": [
+        "sec-metadata/additional-05-submissions.json.gz",
+        "sec-metadata/additional-05-facts.json.gz"
+      ],
+      "source_sha256": [
+        "ae3381924069ca4ccdf71b126b8793b4f1430b8d5c491190ac07a909cd9a1df8",
+        "787381ab6f1dbedc72ce929344c5294105f8dc763d2d2a1de9ca33fb666566c3"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "gap": "sic_out_of_scope"
+        },
+        {
+          "origin_year": 2023,
+          "gap": "sic_out_of_scope"
+        },
+        {
+          "origin_year": 2024,
+          "gap": "sic_out_of_scope"
+        }
+      ]
+    },
+    {
+      "issuer": "I08",
+      "sic": "6021",
+      "source_files": [
+        "sec-metadata/additional-06-submissions.json.gz",
+        "sec-metadata/additional-06-facts.json.gz"
+      ],
+      "source_sha256": [
+        "a98eb0b43d9f226ee0cc64dd105afb04ed5c2bfebee7d274cff7551c65694d53",
+        "67d0c435fd385a098e353981e7d68f77e1ce47e291381f2bc90d7627ca9fecb3"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "gap": "sic_out_of_scope"
+        },
+        {
+          "origin_year": 2023,
+          "gap": "sic_out_of_scope"
+        },
+        {
+          "origin_year": 2024,
+          "gap": "sic_out_of_scope"
+        }
+      ]
+    },
+    {
+      "issuer": "I09",
+      "sic": "5531",
+      "source_files": [
+        "sec-metadata/additional-07-submissions.json.gz",
+        "sec-metadata/additional-07-facts.json.gz"
+      ],
+      "source_sha256": [
+        "edfe08aa8c6440ecb59e9fe3376429be0c6663758952d8a9b88ee7ca2d2fc04d",
+        "d8455ae8b64585f733c464df366495c4dd2a4ba99e323437a357fe1ce2e1e69e"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "prior": {
+            "accession": "0000898173-22-000012",
+            "end": "2021-12-31",
+            "filed": "2022-02-28",
+            "accepted": "2022-02-28T21:36:38+00:00",
+            "start": "2021-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "13327563000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "3207310000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "442853000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2021-01-01",
+                "value": "69611000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000898173-23-000011",
+            "end": "2022-12-31",
+            "filed": "2023-02-28",
+            "accepted": "2023-02-28T21:31:13+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "14409860000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "3148250000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "563342000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "64962000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "43.02",
+            "flat": "39.79",
+            "fixed6": "42.18",
+            "conversion_only": "46.38",
+            "conversion_and_shares": "49.70"
+          },
+          "origin_fcf": "39.79107786090329731227486838",
+          "counter_flag": true,
+          "target": {
+            "accession": "0000898173-24-000009",
+            "end": "2023-12-31",
+            "filed": "2024-02-28",
+            "accepted": "2024-02-28T21:30:59+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "15812250000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "3034084000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1006264000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "60998000"
+              }
+            }
+          },
+          "actual": "33.24",
+          "errors": {
+            "production_proxy": "9.78",
+            "flat": "6.55",
+            "fixed6": "8.94",
+            "conversion_only": "13.14",
+            "conversion_and_shares": "16.46"
+          }
+        },
+        {
+          "origin_year": 2023,
+          "prior": {
+            "accession": "0000898173-23-000011",
+            "end": "2022-12-31",
+            "filed": "2023-02-28",
+            "accepted": "2023-02-28T21:31:13+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "14409860000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "3148250000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "563342000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "64962000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000898173-24-000009",
+            "end": "2023-12-31",
+            "filed": "2024-02-28",
+            "accepted": "2024-02-28T21:30:59+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "15812250000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "3034084000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1006264000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "60998000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "36.47",
+            "flat": "33.24",
+            "fixed6": "35.23",
+            "conversion_only": "43.75",
+            "conversion_and_shares": "46.59"
+          },
+          "origin_fcf": "33.24404078822256467425161481",
+          "counter_flag": true,
+          "target": {
+            "accession": "0000898173-25-000008",
+            "end": "2024-12-31",
+            "filed": "2025-02-28",
+            "accepted": "2025-02-28T21:27:19+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "16708479000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "3049576000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1023387000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "58705000"
+              }
+            }
+          },
+          "actual": "34.51",
+          "errors": {
+            "production_proxy": "1.96",
+            "flat": "1.27",
+            "fixed6": "0.72",
+            "conversion_only": "9.24",
+            "conversion_and_shares": "12.08"
+          }
+        },
+        {
+          "origin_year": 2024,
+          "prior": {
+            "accession": "0000898173-24-000009",
+            "end": "2023-12-31",
+            "filed": "2024-02-28",
+            "accepted": "2024-02-28T21:30:59+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "15812250000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "3034084000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1006264000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "60998000"
+              }
+            }
+          },
+          "current": {
+            "accession": "0000898173-25-000008",
+            "end": "2024-12-31",
+            "filed": "2025-02-28",
+            "accepted": "2025-02-28T21:27:19+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "16708479000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "3049576000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1023387000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "58705000"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "36.47",
+            "flat": "34.51",
+            "fixed6": "36.58",
+            "conversion_only": "37.52",
+            "conversion_and_shares": "38.98"
+          },
+          "origin_fcf": "34.51476024188740311728132186",
+          "counter_flag": true,
+          "target": {
+            "accession": "0000898173-26-000009",
+            "end": "2025-12-31",
+            "filed": "2026-02-27",
+            "accepted": "2026-02-27T21:04:13+00:00",
+            "start": "2025-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "17781992000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "2761993000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "1168815000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2025-01-01",
+                "value": "855919000"
+              }
+            }
+          },
+          "gap": "changed_share_basis"
+        }
+      ]
+    },
+    {
+      "issuer": "I10",
+      "sic": "7374",
+      "source_files": [
+        "sec-metadata/additional-08-submissions.json.gz",
+        "sec-metadata/additional-08-facts.json.gz"
+      ],
+      "source_sha256": [
+        "c7aaff58898b0a8ee05d0262c32a7b8bcff36c3f69080b9e243a6a9e0f017cb9",
+        "0d742f95fa1dc7bc670e899eaa682eda2550dea9be39c5a822af934f2b32ab39"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "prior": {
+            "accession": "0001437749-22-004083",
+            "end": "2021-12-31",
+            "filed": "2022-02-22",
+            "accepted": "2022-02-22T21:56:55+00:00",
+            "start": "2021-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "2998600000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "1155700000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2021-01-01",
+                "value": "268400000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2021-01-01",
+                "value": "163338909"
+              }
+            }
+          },
+          "current": {
+            "accession": "0001437749-23-004945",
+            "end": "2022-12-31",
+            "filed": "2023-02-28",
+            "accepted": "2023-02-28T22:14:35+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "2497000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "1059000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "274700000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "158928942"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "4.68",
+            "flat": "4.93",
+            "fixed6": "5.23",
+            "conversion_only": "4.55",
+            "conversion_and_shares": "4.67"
+          },
+          "origin_fcf": "4.934909841657411901729012957",
+          "counter_flag": false,
+          "target": {
+            "accession": "0001437749-24-004939",
+            "end": "2023-12-31",
+            "filed": "2024-02-21",
+            "accepted": "2024-02-21T12:19:22+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "2681400000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1060700000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "230000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "147336159"
+              }
+            }
+          },
+          "actual": "5.64",
+          "errors": {
+            "production_proxy": "0.96",
+            "flat": "0.71",
+            "fixed6": "0.41",
+            "conversion_only": "1.09",
+            "conversion_and_shares": "0.97"
+          }
+        },
+        {
+          "origin_year": 2023,
+          "prior": {
+            "accession": "0001437749-23-004945",
+            "end": "2022-12-31",
+            "filed": "2023-02-28",
+            "accepted": "2023-02-28T22:14:35+00:00",
+            "start": "2022-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "2497000000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "1059000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2022-01-01",
+                "value": "274700000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2022-01-01",
+                "value": "158928942"
+              }
+            }
+          },
+          "current": {
+            "accession": "0001437749-24-004939",
+            "end": "2023-12-31",
+            "filed": "2024-02-21",
+            "accepted": "2024-02-21T12:19:22+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "2681400000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1060700000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "230000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "147336159"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "6.06",
+            "flat": "5.64",
+            "fixed6": "5.98",
+            "conversion_only": "6.10",
+            "conversion_and_shares": "6.58"
+          },
+          "origin_fcf": "5.638127161982008774913156247",
+          "counter_flag": true,
+          "target": {
+            "accession": "0001437749-25-005160",
+            "end": "2024-12-31",
+            "filed": "2025-02-26",
+            "accepted": "2025-02-26T12:23:11+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "2881700000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1144000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "223900000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "142842261"
+              }
+            }
+          },
+          "actual": "6.44",
+          "errors": {
+            "production_proxy": "0.38",
+            "flat": "0.80",
+            "fixed6": "0.46",
+            "conversion_only": "0.34",
+            "conversion_and_shares": "0.14"
+          }
+        },
+        {
+          "origin_year": 2024,
+          "prior": {
+            "accession": "0001437749-24-004939",
+            "end": "2023-12-31",
+            "filed": "2024-02-21",
+            "accepted": "2024-02-21T12:19:22+00:00",
+            "start": "2023-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "2681400000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "1060700000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2023-01-01",
+                "value": "230000000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2023-01-01",
+                "value": "147336159"
+              }
+            }
+          },
+          "current": {
+            "accession": "0001437749-25-005160",
+            "end": "2024-12-31",
+            "filed": "2025-02-26",
+            "accepted": "2025-02-26T12:23:11+00:00",
+            "start": "2024-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "2881700000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "1144000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2024-01-01",
+                "value": "223900000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2024-01-01",
+                "value": "142842261"
+              }
+            }
+          },
+          "forecasts": {
+            "production_proxy": "6.92",
+            "flat": "6.44",
+            "fixed6": "6.83",
+            "conversion_only": "6.82",
+            "conversion_and_shares": "7.03"
+          },
+          "origin_fcf": "6.441371016942947997721766670",
+          "counter_flag": false,
+          "target": {
+            "accession": "0001437749-26-004452",
+            "end": "2025-12-31",
+            "filed": "2026-02-18",
+            "accepted": "2026-02-18T12:18:39+00:00",
+            "start": "2025-01-01",
+            "facts": {
+              "revenue": {
+                "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "3072700000"
+              },
+              "ocf": {
+                "tag": "NetCashProvidedByUsedInOperatingActivities",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "1436000000"
+              },
+              "capex": {
+                "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+                "unit": "USD",
+                "start": "2025-01-01",
+                "value": "244100000"
+              },
+              "shares": {
+                "tag": "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "unit": "shares",
+                "start": "2025-01-01",
+                "value": "140082773"
+              }
+            }
+          },
+          "actual": "8.51",
+          "errors": {
+            "production_proxy": "1.59",
+            "flat": "2.07",
+            "fixed6": "1.68",
+            "conversion_only": "1.69",
+            "conversion_and_shares": "1.48"
+          }
+        }
+      ]
+    },
+    {
+      "issuer": "I11",
+      "sic": "6798",
+      "source_files": [
+        "sec-metadata/additional-09-submissions.json.gz",
+        "sec-metadata/additional-09-facts.json.gz"
+      ],
+      "source_sha256": [
+        "852c629985461cc3a14f8185c2e186bcf9fdd2f12a6b7c52a1bcc4aa2656e2e1",
+        "19875bc639a878eae88467df920bf2d4c2f6a230926294874830769fa3d3128a"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "gap": "sic_out_of_scope"
+        },
+        {
+          "origin_year": 2023,
+          "gap": "sic_out_of_scope"
+        },
+        {
+          "origin_year": 2024,
+          "gap": "sic_out_of_scope"
+        }
+      ]
+    },
+    {
+      "issuer": "I12",
+      "sic": "6798",
+      "source_files": [
+        "sec-metadata/additional-10-submissions.json.gz",
+        "sec-metadata/additional-10-facts.json.gz"
+      ],
+      "source_sha256": [
+        "79c9b5170604556916253d9a48b9ca5f2766888998334b69a63abc7981f5cce8",
+        "2af6c9ff1f0469048deeea81b23b54ff533bb78590837e5df39e647303ba7165"
+      ],
+      "cases": [
+        {
+          "origin_year": 2022,
+          "gap": "sic_out_of_scope"
+        },
+        {
+          "origin_year": 2023,
+          "gap": "sic_out_of_scope"
+        },
+        {
+          "origin_year": 2024,
+          "gap": "sic_out_of_scope"
+        }
+      ]
+    }
+  ]
+}

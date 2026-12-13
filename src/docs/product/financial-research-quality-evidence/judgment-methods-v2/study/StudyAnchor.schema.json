@@ -1,0 +1,213 @@
+{
+  "additionalProperties": false,
+  "description": "Immutable inputs for one 12-month USD valuation. Never a future FY label.",
+  "properties": {
+    "schema_version": {
+      "const": "valuation_study_v1",
+      "default": "valuation_study_v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "issuer": {
+      "minLength": 1,
+      "title": "Issuer",
+      "type": "string"
+    },
+    "symbol": {
+      "minLength": 1,
+      "title": "Symbol",
+      "type": "string"
+    },
+    "origin_version": {
+      "minLength": 1,
+      "title": "Origin Version",
+      "type": "string"
+    },
+    "cutoff": {
+      "format": "date-time",
+      "title": "Cutoff",
+      "type": "string"
+    },
+    "evidence_hash": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Evidence Hash",
+      "type": "string"
+    },
+    "source_ids": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Source Ids",
+      "type": "array"
+    },
+    "mode": {
+      "enum": [
+        "captured",
+        "reconstructed"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "formula": {
+      "enum": [
+        "corp_fcf_total_return_v2",
+        "bank_total_return_v2"
+      ],
+      "title": "Formula",
+      "type": "string"
+    },
+    "basis": {
+      "enum": [
+        "fcf_per_share_ttm",
+        "eps_ttm",
+        "tbvps"
+      ],
+      "title": "Basis",
+      "type": "string"
+    },
+    "metric": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Metric"
+    },
+    "exit_multiple": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Exit Multiple"
+    },
+    "dividend": {
+      "anyOf": [
+        {
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Dividend"
+    },
+    "price": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Price"
+    },
+    "price_date": {
+      "format": "date",
+      "title": "Price Date",
+      "type": "string"
+    },
+    "price_ref": {
+      "minLength": 1,
+      "title": "Price Ref",
+      "type": "string"
+    },
+    "license_scope": {
+      "minLength": 1,
+      "title": "License Scope",
+      "type": "string"
+    },
+    "exportable": {
+      "title": "Exportable",
+      "type": "boolean"
+    },
+    "price_disclosure_order": {
+      "title": "Price Disclosure Order",
+      "type": "string"
+    },
+    "split_basis": {
+      "minLength": 1,
+      "title": "Split Basis",
+      "type": "string"
+    },
+    "dividend_basis": {
+      "minLength": 1,
+      "title": "Dividend Basis",
+      "type": "string"
+    },
+    "horizon_months": {
+      "const": 12,
+      "default": 12,
+      "title": "Horizon Months",
+      "type": "integer"
+    },
+    "currency": {
+      "const": "USD",
+      "default": "USD",
+      "title": "Currency",
+      "type": "string"
+    },
+    "assumptions": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "production_return_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Production Return Pct"
+    }
+  },
+  "required": [
+    "issuer",
+    "symbol",
+    "origin_version",
+    "cutoff",
+    "evidence_hash",
+    "source_ids",
+    "mode",
+    "formula",
+    "basis",
+    "metric",
+    "exit_multiple",
+    "dividend",
+    "price",
+    "price_date",
+    "price_ref",
+    "license_scope",
+    "exportable",
+    "price_disclosure_order",
+    "split_basis",
+    "dividend_basis",
+    "assumptions",
+    "production_return_pct"
+  ],
+  "title": "StudyAnchor",
+  "type": "object"
+}

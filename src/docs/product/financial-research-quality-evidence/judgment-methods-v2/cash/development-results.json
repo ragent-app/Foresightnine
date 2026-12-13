@@ -1,0 +1,633 @@
+{
+  "method": "corporate_cash_v1",
+  "cutoff": "2026-12-11",
+  "scope": "offline development evidence; no held-out sample",
+  "companies": {
+    "ADP": {
+      "sha256": "07750ac1435f5c4569011de779d0c4e42bd293b9355eba6b28d62fac77c68a6d",
+      "review": {
+        "method": "corporate_cash_v1",
+        "period_end": "2026-09-30",
+        "prior_period_end": "2025-09-30",
+        "status": "observed",
+        "interpretation": "unresolved",
+        "summary": "研究口径每股现金流由 11.2785 变为 13.0837 美元，变化 +1.8052 美元；最大绝对贡献为经营现金流 +1.6970 美元/股。方向本身不能证明原因。",
+        "components": [
+          {
+            "key": "operating_cash_flow_earlier",
+            "label": "经营现金流（2024-09-30）",
+            "value": "4655500000",
+            "unit": "USD",
+            "formula": "同标签 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-25-000047#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-24-000030#NetCashProvidedByUsedInOperatingActivities"
+            ]
+          },
+          {
+            "key": "revenue_prior",
+            "label": "营收（上期）",
+            "value": "20903400000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#RevenueFromContractWithCustomerExcludingAssessedTax",
+              "sec:0000008670:0000008670-26-000044#RevenueFromContractWithCustomerExcludingAssessedTax",
+              "sec:0000008670:0000008670-25-000047#RevenueFromContractWithCustomerExcludingAssessedTax"
+            ]
+          },
+          {
+            "key": "revenue_current",
+            "label": "营收（本期）",
+            "value": "22262900000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#RevenueFromContractWithCustomerExcludingAssessedTax",
+              "sec:0000008670:0000008670-26-000044#RevenueFromContractWithCustomerExcludingAssessedTax"
+            ]
+          },
+          {
+            "key": "operating_cash_flow_prior",
+            "label": "经营现金流（上期）",
+            "value": "4757600000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000044#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-25-000047#NetCashProvidedByUsedInOperatingActivities"
+            ]
+          },
+          {
+            "key": "operating_cash_flow_current",
+            "label": "经营现金流（本期）",
+            "value": "5449900000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000044#NetCashProvidedByUsedInOperatingActivities"
+            ]
+          },
+          {
+            "key": "capex_prior",
+            "label": "现金资本开支（上期）",
+            "value": "156600000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000044#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-25-000047#PaymentsToAcquireOtherPropertyPlantAndEquipment"
+            ]
+          },
+          {
+            "key": "capex_current",
+            "label": "现金资本开支（本期）",
+            "value": "202600000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000044#PaymentsToAcquireOtherPropertyPlantAndEquipment"
+            ]
+          },
+          {
+            "key": "shares_diluted_prior",
+            "label": "稀释加权平均股数（上期）",
+            "value": "407943835.6164383561643835616",
+            "unit": "shares",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-26-000044#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-25-000047#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "shares_diluted_current",
+            "label": "稀释加权平均股数（本期）",
+            "value": "401056712.3287671232876712329",
+            "unit": "shares",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-26-000044#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "net_income_prior",
+            "label": "净利润（上期）",
+            "value": "4136400000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0001308179-26-000409#NetIncomeLoss",
+              "sec:0000008670:0000008670-26-000044#NetIncomeLoss",
+              "sec:0000008670:0000008670-25-000047#NetIncomeLoss"
+            ]
+          },
+          {
+            "key": "net_income_current",
+            "label": "净利润（本期）",
+            "value": "4525700000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000008670:0001308179-26-000409#NetIncomeLoss",
+              "sec:0000008670:0000008670-26-000044#NetIncomeLoss"
+            ]
+          },
+          {
+            "key": "fcf_prior",
+            "label": "研究口径自由现金流（上期）",
+            "value": "4601000000",
+            "unit": "USD",
+            "formula": "经营现金流 - 现金资本开支",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000044#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-25-000047#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000030#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000044#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-25-000047#PaymentsToAcquireOtherPropertyPlantAndEquipment"
+            ]
+          },
+          {
+            "key": "fcf_current",
+            "label": "研究口径自由现金流（本期）",
+            "value": "5247300000",
+            "unit": "USD",
+            "formula": "经营现金流 - 现金资本开支",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000044#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000030#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000044#PaymentsToAcquireOtherPropertyPlantAndEquipment"
+            ]
+          },
+          {
+            "key": "fcf_per_share_prior",
+            "label": "每股研究口径自由现金流（上期）",
+            "value": "11.27851335968220175353174457",
+            "unit": "USD/share",
+            "formula": "(经营现金流 - 现金资本开支) / 稀释加权平均股数",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000044#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-25-000047#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000030#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000044#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-25-000047#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000030#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-26-000044#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-25-000047#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "fcf_per_share_current",
+            "label": "每股研究口径自由现金流（本期）",
+            "value": "13.08368576985320287432447295",
+            "unit": "USD/share",
+            "formula": "(经营现金流 - 现金资本开支) / 稀释加权平均股数",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000044#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000030#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000044#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000030#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-26-000044#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "ocf_per_share_effect",
+            "label": "经营现金流变化贡献",
+            "value": "1.697047337297976151699636332",
+            "unit": "USD/share",
+            "formula": "(本期经营现金流 - 上期经营现金流) / 上期股数",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000044#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-25-000047#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000030#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-26-000044#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-25-000047#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "capex_per_share_effect",
+            "label": "资本开支变化贡献",
+            "value": "-0.1127606204184701761926668659",
+            "unit": "USD/share",
+            "formula": "-(本期资本开支 - 上期资本开支) / 上期股数",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000044#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-25-000047#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000030#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-26-000044#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-25-000047#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "shares_per_share_effect",
+            "label": "股数变化贡献",
+            "value": "0.2208856932914951452857589190",
+            "unit": "USD/share",
+            "formula": "本期自由现金流 × (1 / 本期股数 - 1 / 上期股数)",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000044#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-25-000047#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000030#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000044#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-25-000047#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000030#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-26-000044#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-25-000047#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "residual_per_share",
+            "label": "拆解未解释余额",
+            "value": "-5.1E-27",
+            "unit": "USD/share",
+            "formula": "每股变化减三项贡献；有限精度舍入余额",
+            "sources": [
+              "sec:0000008670:0000008670-26-000030#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000044#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-25-000047#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000008670:0000008670-26-000030#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000044#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-25-000047#PaymentsToAcquireOtherPropertyPlantAndEquipment",
+              "sec:0000008670:0000008670-26-000030#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-26-000044#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000008670:0000008670-25-000047#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          }
+        ],
+        "source_ids": [
+          "sec:0000008670:0000008670-24-000030",
+          "sec:0000008670:0000008670-25-000047",
+          "sec:0000008670:0000008670-26-000030",
+          "sec:0000008670:0000008670-26-000044",
+          "sec:0000008670:0001308179-26-000409"
+        ],
+        "alternatives": [
+          "现金资本开支由 156600000 变为 202600000 美元；可能反映阶段性项目，也可能持续，需核实项目披露。",
+          "稀释加权股数由 407943835.6164383561643835616 变为 401056712.3287671232876712329；回购、股权支付和股本调整均可能影响股数，尚不能归因。"
+        ],
+        "gaps": [
+          "未核验管理层对变化的解释及其兑现记录，不能断定临时错位或持续恶化。",
+          "未核验公司披露的自由现金流定义、股本调整及拆并股；研究口径不等同可分配现金。",
+          "部分营运资本现金流项目未披露或不可比，剩余变化不得归因。"
+        ],
+        "watch": [
+          "下一次同口径披露核对现金资本开支是否从 202600000 美元回落或继续上升，并核对项目进度。",
+          "下一次同口径披露核对稀释加权股数相对 401056712.3287671232876712329 股的变化及回购、股权支付和拆并股。"
+        ]
+      }
+    },
+    "PAYX": {
+      "sha256": "c14cf3666260c537a546e8e471039bf0b28c1cf9200eb2a1365668647b8c8328",
+      "review": {
+        "method": "corporate_cash_v1",
+        "period_end": "2026-08-31",
+        "prior_period_end": "2025-08-31",
+        "status": "observed",
+        "interpretation": "unresolved",
+        "summary": "研究口径每股现金流由 5.1412 变为 5.6228 美元，变化 +0.4816 美元；最大绝对贡献为经营现金流 +0.4934 美元/股。方向本身不能证明原因。",
+        "components": [
+          {
+            "key": "operating_cash_flow_earlier",
+            "label": "经营现金流（2024-08-31）",
+            "value": "1750800000",
+            "unit": "USD",
+            "formula": "同标签 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-25-224997#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000950170-24-110834#NetCashProvidedByUsedInOperatingActivities"
+            ]
+          },
+          {
+            "key": "revenue_prior",
+            "label": "营收（上期）",
+            "value": "5793200000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#Revenues",
+              "sec:0000723531:0000723531-26-000006#Revenues",
+              "sec:0000723531:0001193125-25-224997#Revenues"
+            ]
+          },
+          {
+            "key": "revenue_current",
+            "label": "营收（本期）",
+            "value": "6602500000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#Revenues",
+              "sec:0000723531:0000723531-26-000006#Revenues"
+            ]
+          },
+          {
+            "key": "operating_cash_flow_prior",
+            "label": "经营现金流（上期）",
+            "value": "2073200000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000723531-26-000006#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-25-224997#NetCashProvidedByUsedInOperatingActivities"
+            ]
+          },
+          {
+            "key": "operating_cash_flow_current",
+            "label": "经营现金流（本期）",
+            "value": "2251800000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000723531-26-000006#NetCashProvidedByUsedInOperatingActivities"
+            ]
+          },
+          {
+            "key": "capex_prior",
+            "label": "现金资本开支（上期）",
+            "value": "212100000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0000723531-26-000006#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-25-224997#PaymentsToAcquirePropertyPlantAndEquipment"
+            ]
+          },
+          {
+            "key": "capex_current",
+            "label": "现金资本开支（本期）",
+            "value": "235100000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0000723531-26-000006#PaymentsToAcquirePropertyPlantAndEquipment"
+            ]
+          },
+          {
+            "key": "shares_diluted_prior",
+            "label": "稀释加权平均股数（上期）",
+            "value": "362000000",
+            "unit": "shares",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0000723531-26-000006#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0001193125-25-224997#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "shares_diluted_current",
+            "label": "稀释加权平均股数（本期）",
+            "value": "358664109.5890410958904109589",
+            "unit": "shares",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0000723531-26-000006#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "net_income_prior",
+            "label": "净利润（上期）",
+            "value": "1613400000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-382805#NetIncomeLoss",
+              "sec:0000723531:0000723531-26-000006#NetIncomeLoss",
+              "sec:0000723531:0001193125-25-224997#NetIncomeLoss"
+            ]
+          },
+          {
+            "key": "net_income_current",
+            "label": "净利润（本期）",
+            "value": "1805900000",
+            "unit": "USD",
+            "formula": "同口径 TTM 报告值",
+            "sources": [
+              "sec:0000723531:0001193125-26-382805#NetIncomeLoss",
+              "sec:0000723531:0000723531-26-000006#NetIncomeLoss"
+            ]
+          },
+          {
+            "key": "fcf_prior",
+            "label": "研究口径自由现金流（上期）",
+            "value": "1861100000",
+            "unit": "USD",
+            "formula": "经营现金流 - 现金资本开支",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000723531-26-000006#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-25-224997#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-26-307785#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0000723531-26-000006#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-25-224997#PaymentsToAcquirePropertyPlantAndEquipment"
+            ]
+          },
+          {
+            "key": "fcf_current",
+            "label": "研究口径自由现金流（本期）",
+            "value": "2016700000",
+            "unit": "USD",
+            "formula": "经营现金流 - 现金资本开支",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000723531-26-000006#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-26-307785#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0000723531-26-000006#PaymentsToAcquirePropertyPlantAndEquipment"
+            ]
+          },
+          {
+            "key": "fcf_per_share_prior",
+            "label": "每股研究口径自由现金流（上期）",
+            "value": "5.141160220994475138121546961",
+            "unit": "USD/share",
+            "formula": "(经营现金流 - 现金资本开支) / 稀释加权平均股数",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000723531-26-000006#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-25-224997#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-26-307785#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0000723531-26-000006#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-25-224997#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-26-307785#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0000723531-26-000006#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0001193125-25-224997#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "fcf_per_share_current",
+            "label": "每股研究口径自由现金流（本期）",
+            "value": "5.622809603979454963777304518",
+            "unit": "USD/share",
+            "formula": "(经营现金流 - 现金资本开支) / 稀释加权平均股数",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000723531-26-000006#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-26-307785#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0000723531-26-000006#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-26-307785#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0000723531-26-000006#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "ocf_per_share_effect",
+            "label": "经营现金流变化贡献",
+            "value": "0.4933701657458563535911602210",
+            "unit": "USD/share",
+            "formula": "(本期经营现金流 - 上期经营现金流) / 上期股数",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000723531-26-000006#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-25-224997#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-26-307785#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0000723531-26-000006#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0001193125-25-224997#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "capex_per_share_effect",
+            "label": "资本开支变化贡献",
+            "value": "-0.06353591160220994475138121547",
+            "unit": "USD/share",
+            "formula": "-(本期资本开支 - 上期资本开支) / 上期股数",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0000723531-26-000006#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-25-224997#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-26-307785#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0000723531-26-000006#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0001193125-25-224997#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "shares_per_share_effect",
+            "label": "股数变化贡献",
+            "value": "0.05181512884133341681597855121",
+            "unit": "USD/share",
+            "formula": "本期自由现金流 × (1 / 本期股数 - 1 / 上期股数)",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000723531-26-000006#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-25-224997#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-26-307785#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0000723531-26-000006#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-25-224997#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-26-307785#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0000723531-26-000006#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0001193125-25-224997#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "residual_per_share",
+            "label": "拆解未解释余额",
+            "value": "2.6E-28",
+            "unit": "USD/share",
+            "formula": "每股变化减三项贡献；有限精度舍入余额",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000723531-26-000006#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-25-224997#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-26-307785#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0000723531-26-000006#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-25-224997#PaymentsToAcquirePropertyPlantAndEquipment",
+              "sec:0000723531:0001193125-26-307785#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0000723531-26-000006#WeightedAverageNumberOfDilutedSharesOutstanding",
+              "sec:0000723531:0001193125-25-224997#WeightedAverageNumberOfDilutedSharesOutstanding"
+            ]
+          },
+          {
+            "key": "cash_change_receivables_prior",
+            "label": "应收账款现金贡献（上期）",
+            "value": "-113200000",
+            "unit": "USD",
+            "formula": "报告资产增加额取反；负债增加额保留符号",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#IncreaseDecreaseInAccountsReceivable",
+              "sec:0000723531:0000723531-26-000006#IncreaseDecreaseInAccountsReceivable",
+              "sec:0000723531:0001193125-25-224997#IncreaseDecreaseInAccountsReceivable"
+            ]
+          },
+          {
+            "key": "cash_change_receivables_current",
+            "label": "应收账款现金贡献（本期）",
+            "value": "-160200000",
+            "unit": "USD",
+            "formula": "报告资产增加额取反；负债增加额保留符号",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#IncreaseDecreaseInAccountsReceivable",
+              "sec:0000723531:0000723531-26-000006#IncreaseDecreaseInAccountsReceivable"
+            ]
+          },
+          {
+            "key": "cash_change_receivables_delta",
+            "label": "应收账款现金贡献变化",
+            "value": "-47000000",
+            "unit": "USD",
+            "formula": "本期带符号现金贡献 - 上期带符号现金贡献；已包含在经营现金流中",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#IncreaseDecreaseInAccountsReceivable",
+              "sec:0000723531:0000723531-26-000006#IncreaseDecreaseInAccountsReceivable",
+              "sec:0000723531:0001193125-25-224997#IncreaseDecreaseInAccountsReceivable"
+            ]
+          },
+          {
+            "key": "ocf_unexplained_change",
+            "label": "其他及未披露经营现金变化",
+            "value": "225600000",
+            "unit": "USD",
+            "formula": "经营现金流变化 - 已列营运资本贡献变化；包括利润、非现金项目及其他项目",
+            "sources": [
+              "sec:0000723531:0001193125-26-307785#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0000723531-26-000006#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-25-224997#NetCashProvidedByUsedInOperatingActivities",
+              "sec:0000723531:0001193125-26-307785#IncreaseDecreaseInAccountsReceivable",
+              "sec:0000723531:0000723531-26-000006#IncreaseDecreaseInAccountsReceivable",
+              "sec:0000723531:0001193125-25-224997#IncreaseDecreaseInAccountsReceivable"
+            ]
+          }
+        ],
+        "source_ids": [
+          "sec:0000723531:0000723531-26-000006",
+          "sec:0000723531:0000950170-24-110834",
+          "sec:0000723531:0001193125-25-224997",
+          "sec:0000723531:0001193125-26-307785",
+          "sec:0000723531:0001193125-26-382805"
+        ],
+        "alternatives": [
+          "应收账款现金贡献变化 -47000000 美元，可能反映回款时点或客户付款放缓；现金流方向本身不能确定原因。",
+          "现金资本开支由 212100000 变为 235100000 美元；可能反映阶段性项目，也可能持续，需核实项目披露。",
+          "稀释加权股数由 362000000 变为 358664109.5890410958904109589；回购、股权支付和股本调整均可能影响股数，尚不能归因。"
+        ],
+        "gaps": [
+          "未核验管理层对变化的解释及其兑现记录，不能断定临时错位或持续恶化。",
+          "未核验公司披露的自由现金流定义、股本调整及拆并股；研究口径不等同可分配现金。",
+          "部分营运资本现金流项目未披露或不可比，剩余变化不得归因。"
+        ],
+        "watch": [
+          "下一次同口径披露核对应收账款现金贡献（当前 TTM -160200000 美元），比较回款恢复与应收持续占用现金；同时核对公司原文。",
+          "下一次同口径披露核对现金资本开支是否从 235100000 美元回落或继续上升，并核对项目进度。",
+          "下一次同口径披露核对稀释加权股数相对 358664109.5890410958904109589 股的变化及回购、股权支付和拆并股。"
+        ]
+      }
+    }
+  }
+}

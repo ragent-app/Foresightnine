@@ -171,6 +171,12 @@ STANDARD_LINES: dict[str, LineSpec] = {s.line: s for s in (
     _spec("operating_cash_flow", "cashflow", True, "money",
           ["NetCashProvidedByUsedInOperatingActivities",
            "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"], ["CashFlowsFromUsedInOperatingActivities"]),
+    # Separate cash-flow movements; the analysis layer applies each tag's sign.
+    _spec("cash_change_receivables", "cashflow", True, "money", ["IncreaseDecreaseInAccountsReceivable"], []),
+    _spec("cash_change_inventory", "cashflow", True, "money", ["IncreaseDecreaseInInventories"], []),
+    _spec("cash_change_payables", "cashflow", True, "money", ["IncreaseDecreaseInAccountsPayable"], []),
+    _spec("cash_change_contract_liabilities", "cashflow", True, "money", ["IncreaseDecreaseInContractWithCustomerLiability"], []),
+    _spec("cash_change_taxes", "cashflow", True, "money", ["IncreaseDecreaseInIncomeTaxesPayable"], []),
     _spec("capex", "cashflow", True, "money",
           ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
            "PaymentsToAcquireOtherPropertyPlantAndEquipment"],
