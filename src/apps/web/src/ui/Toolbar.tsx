@@ -12,9 +12,9 @@ export function Toolbar({ title, scrolled, children, onNew, showNew = true, deta
   const location = useLocation();
   const leading = (
     <>
-      {detail && <button type="button" className="icon-btn" aria-label="返回" onClick={() => {
-        if (location.state?.fromInbox) navigate(-1);
-        else navigate("/research");
+      {detail && <button type="button" className="icon-btn" aria-label="返回" title="返回" onClick={() => {
+        if (location.state?.fromInbox || location.state?.fromWorkspace) navigate(-1);
+        else navigate("/research", { replace: true });
       }}><ChevronLeft size={24} /></button>}
       <button type="button" className="icon-btn when-collapsed" onClick={toggleSide} aria-label="展开侧栏" title="研究历史">
         <Menu size={20} />
@@ -64,10 +64,9 @@ export function NetworkBanner() {
 
 /** Tool pages share the workbench navigation but own their scrolling surface. */
 export function ToolPage({ children }: { children: ReactNode }) {
-  const { collapsed } = useLayout();
   const wide = useMedia(MEDIA.wide);
   return <>
-    {wide && collapsed ? <Toolbar scrolled={false} showNew={false} /> : null}
+    {wide ? <Toolbar scrolled={false} showNew={false} /> : null}
     <NetworkBanner />
     <div className="scroll tool-scroll">{children}</div>
   </>;

@@ -100,7 +100,7 @@ export function HomePage() {
     saveDraft(null);
     const trial = result.snapshot?.is_simulated ? "?snapshot=" + encodeURIComponent(result.snapshot.snapshot_id) : "";
     navigate('/research/' + encodeURIComponent(result.topic.topic_id) + trial, {
-      state: { composerBottom: homeRef.current?.querySelector(".composer")?.getBoundingClientRect().bottom },
+      state: { fromWorkspace: true, composerBottom: homeRef.current?.querySelector(".composer")?.getBoundingClientRect().bottom },
     });
   };
 

@@ -284,7 +284,7 @@ const PROVIDER_ERROR_MESSAGE_LABEL: Readonly<Record<string, string>> = {
   "Provider transport failed without a usable result.": "与模型服务的连接中断。",
   "Provider stream ended unexpectedly.": "模型流式连接意外中断。",
   "Provider stream ended before [DONE].": "模型流式响应未完整结束。",
-  "Provider stream returned an error.": "模型流式服务返回错误。",
+  "Provider stream returned an error.": "模型服务出错，回答生成中断。",
   "Provider returned no usable result.": "模型服务未返回可用结果。",
   "Provider returned no usable structured result.": "模型服务未返回可用结构化结果。",
   "Provider returned an invalid response.": "模型服务返回了格式无效的响应。",
@@ -347,7 +347,7 @@ export const GAP_LABEL: Readonly<Record<string, string>> = {
 
 /** Internal English review reasons, in the words the reader needs. */
 const REVIEW_REASON_LABEL: Readonly<Record<string, string>> = {
-  "A grounded answer requires independent semantic review.": "还没有经过独立核验的回答。",
+  "A grounded answer requires independent semantic review.": "本轮回答尚未通过独立核验。",
   "This planned deliverable requires independent review.": "这一项还没有经过独立核验的回答。",
   "Evidence contradicts a candidate answer.": "资料与候选回答相矛盾。",
   "The user instruction has no linked answer.": "这条补充要求还没有对应的回答。",

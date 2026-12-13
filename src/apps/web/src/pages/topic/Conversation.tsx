@@ -35,7 +35,6 @@ export interface TurnActions {
   onContinue: () => void;
   onDeliver: () => void;
   onAskAgain: () => void;
-  onFillGap: (() => void) | null;
   onAddSources: () => void;
   /**
    * False when the turn already ends with the model's own submission: re-delivering it
@@ -60,24 +59,6 @@ export function calculationTitle(calc: ResearchV2.ResearchCalculation): string {
   const dated = periods.every((period) => /^\d{4}-\d{2}-\d{2}$/.test(period));
   if (periods.length === 0) return name;
   return dated ? `${name} · ${[...periods].sort().join(" → ")}` : `${name} · ${periods.join(" 对 ")}`;
-}
-
-export function usageMeta(turn: ResearchV2.ResearchTurn): string {
-  const parts = [`${turn.usage.model_calls} 次模型调用`];
-  if (turn.usage.search_calls > 0) parts.push(`${turn.usage.search_calls} 次搜索`);
-  // partial_unknown: some call reported no usage, so the total includes reserved estimates for those calls.
-  if (turn.usage.reported_tokens != null) {
-    parts.push(`已回执 ${formatInteger(turn.usage.reported_tokens)} Token`);
-    if (turn.usage.unknown_usage_calls) {
-      parts.push(`${turn.usage.unknown_usage_calls} 次用量未知`);
-      if (turn.usage.reserved_estimate_tokens != null) parts.push(`预留估算 ${formatInteger(turn.usage.reserved_estimate_tokens)} Token`);
-    }
-  } else parts.push(turn.usage.usage_status === "partial_unknown"
-    ? `约 ${formatInteger(turn.usage.total_tokens)} Token（部分调用用量未知，已按预留额度计入）`
-    : `${formatInteger(turn.usage.total_tokens)} Token`);
-  const ms = turnDurationMs(turn);
-  if (ms !== null && ms >= 0) parts.push(formatDuration(ms));
-  return parts.join(" · ");
 }
 
 function PartialNotesBlock({ notes }: { notes: string }) {
@@ -165,6 +146,17 @@ function missingParts(turn: ResearchV2.ResearchTurn): string[] {
     });
 }
 
+function RecoveryActions({ actions }: { actions: TurnActions }) {
+  return (
+    <div className="actions">
+      <button type="button" className="btn" disabled={actions.locked} onClick={actions.onAskAgain}>重新提问</button>
+      <Menu label="更多" trigger="更多" triggerClassName="btn" items={[
+        { key: "add", label: "添加资料", icon: "plus", onSelect: actions.onAddSources, disabled: actions.locked },
+      ]} />
+    </div>
+  );
+}
+
 /**
  * What is still missing comes first, in plain words; the technical stop reason only shows when the
  * run was cut short (a model that submitted its result is not a reason the user can act on).
@@ -211,8 +203,7 @@ export function GapCallout({ turn, actions, tone }: { turn: ResearchV2.ResearchT
       ) : null}
       {stopReason ? <span className="why">{stopReason}</span> : null}
       {recoveryReason ? <span className="why">{recoveryReason}</span> : null}
-      {tone === "partial" && actions ? <div className="actions"><button type="button" className="btn" disabled={actions.locked} onClick={actions.onAskAgain}>重新提问</button><Menu label="更多" trigger="更多" triggerClassName="btn" items={[{ key: "add", label: "添加资料", icon: "plus", onSelect: actions.onAddSources, disabled: actions.locked }]} /></div> : null}
-
+      {tone === "partial" && actions ? <RecoveryActions actions={actions} /> : null}
     </div>
   );
 }
@@ -242,25 +233,44 @@ function StatLine({ calculations, turnId }: { calculations: readonly ResearchV2.
 
 /** Usage and per-attempt accounting; shown in the record panel, not under the answer. */
 export function TurnUsage({ turn }: { turn: ResearchV2.ResearchTurn }) {
+  const usage = turn.usage;
+  const duration = turnDurationMs(turn);
+  const estimated = usage.reported_tokens == null && usage.usage_status === "partial_unknown";
   return (
-    <div className="turn-usage">
-      <p className="meta">{usageMeta(turn)}</p>
+    <section className="turn-usage" aria-label="本轮用量">
+      <dl className="usage-facts">
+        <div><dt>模型调用</dt><dd>{formatInteger(usage.model_calls)} 次</dd></div>
+        {usage.search_calls > 0 ? <div><dt>搜索</dt><dd>{formatInteger(usage.search_calls)} 次</dd></div> : null}
+        {duration != null && duration >= 0 ? <div><dt>用时</dt><dd>{formatDuration(duration)}</dd></div> : null}
+        <div>
+          <dt>{usage.reported_tokens != null ? "已回执用量" : "总用量"}</dt>
+          <dd>{estimated && "约 "}{formatInteger(usage.reported_tokens ?? usage.total_tokens)} Token</dd>
+        </div>
+        {usage.reported_tokens != null && Boolean(usage.unknown_usage_calls) ? <>
+          <div><dt>用量未知</dt><dd>{usage.unknown_usage_calls} 次</dd></div>
+          {usage.reserved_estimate_tokens != null ?
+            <div><dt>预留估算</dt><dd>{formatInteger(usage.reserved_estimate_tokens)} Token</dd></div> : null}
+        </> : null}
+      </dl>
+      {estimated && <p className="note">部分调用用量未知，已按预留额度计入。</p>}
       {turn.attempts?.length ? (
         <Disclosure summary="每次执行的用量和成果">
           <ol>{turn.attempts.map((attempt, index) => (
             <li key={attempt.operation_id}>
-              {index === 0 ? "首次执行" : `续跑 ${index}`} · {attempt.model_calls} 次模型调用 · {attempt.search_calls} 次搜索
+              <strong>{index === 0 ? "首次执行" : `续跑 ${index}`}</strong>
+              <p>{attempt.model_calls} 次模型调用 · {attempt.search_calls} 次搜索
               {attempt.elapsed_seconds != null && ` · ${formatDuration(attempt.elapsed_seconds * 1000)}`}
               {attempt.reported_tokens != null && ` · 已回执 ${formatInteger(attempt.reported_tokens)} Token`}
               {Boolean(attempt.unknown_usage_calls) && ` · ${attempt.unknown_usage_calls} 次用量未知`}
               {attempt.reserved_estimate_tokens != null && attempt.reserved_estimate_tokens > 0 && ` · 预留估算 ${formatInteger(attempt.reserved_estimate_tokens)} Token`}
+              </p>
               <div>新增事实 {attempt.new_facts} 条、计算 {attempt.new_calculations} 项、主张 {attempt.new_claims} 条，新回答 {attempt.answered_parts} 项。{turnReasonLabel(attempt.reason)}</div>
             </li>
           ))}</ol>
           <p className="note">实际费用未取得供应商账单。</p>
         </Disclosure>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -336,20 +346,27 @@ function reportOpening(lead: string): string | null {
 
 const CONCLUSION_MARK = /^\s*(?:\*\*|__)?\s*(?:核心判断|结论|总结|核心结论|一句话结论|Bottom line|Conclusion|Summary)\s*(?:\*\*|__)?\s*[:：]/i;
 
-function FootToggle({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+function ReviewSection({ label, open, onToggle, children }: {
+  label: string; open: boolean; onToggle: () => void; children: ReactNode;
+}) {
+  const id = useId();
   return (
-    <button type="button" className="foot-btn" aria-expanded={open} onClick={onToggle}>
-      {label}
-      <Icon name={open ? "up" : "down"} size={14} />
-    </button>
+    <section className="review-section">
+      <h3>
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+          {label}<Icon name="chev" size={18} />
+        </button>
+      </h3>
+      <div id={id} className="review-content" hidden={!open}>{children}</div>
+    </section>
   );
 }
 
 /**
  * Spec v6 answer order: what is missing (partial), the answer's lead, key numbers, the report,
- * counter-evidence, then one quiet row for evidence, parts, process and record links.
+ * counter-evidence, then the expandable records and answer actions.
  */
-export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: ResearchV2.ResearchTurn; actions: TurnActions | null; tools?: AnswerTools | undefined; waiting?: boolean }) {
+export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }: { followUps?: ReactNode; turn: ResearchV2.ResearchTurn; actions: TurnActions | null; tools?: AnswerTools | undefined; waiting?: boolean }) {
   const view = useTopicView();
   const items = turnContent(view.content, turn);
   const partial = turn.status === "partial";
@@ -364,7 +381,7 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
   const partialNotes = partial && !isDraft ? (turn.partial_notes ?? "").trim() : "";
   const events = useMemo(() => parseTurnEvents(turn.events), [turn.events]);
   const parts = turn.question_parts ?? [];
-  const [partsOpen, setPartsOpen] = useState(partial && !reportText);
+  const [partsOpen, setPartsOpen] = useState(!reportText);
   const checks = hasEvidenceViews(turn);
   const hosts = useMemo(() => sourceHosts(events), [events]);
   const alert = useMemo(() => evidenceAlert(turn), [turn]);
@@ -417,6 +434,18 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
   const missing = parts.filter((part) => part.status !== "answered").length;
   const limits = limitLines(turn);
   const hasLimits = limits.lines.length > 0 || Boolean(limits.notes);
+  const showParts = body ? missing > 0 : parts.length > 0;
+  const showOutcome = partial && !body && !waiting && (lifecycle === "completed" || lifecycle === "stopped")
+    && (missing > 0 || turn.gaps?.some(gap => gap.code === "provider_error"));
+  const groundedParts = parts.filter(part => part.answer?.trim() && part.references?.length).length;
+  const hasResults = groundedParts + items.facts.length + items.calculations.length + items.claims.length > 0;
+  const summary = !body && partial && !items.claims.length && (!showOutcome || hasResults)
+    ? partialSummary({ facts: items.facts.length, calculations: items.calculations.length, claims: 0, groundedParts })
+    : null;
+  const progress = <>
+    <TurnLimits {...limits} />
+    {showParts ? <QuestionParts turn={turn} onlyMissing={Boolean(body)} /> : null}
+  </>;
   // The record opens where this answer's material is: its numbers, else its sources, else its steps.
   const recordTab = answerSummary(turn, view.content).find((part) => part.tab === "numbers" || part.tab === "sources")?.tab ?? "steps";
   const [copied, setCopied] = useState(false);
@@ -440,7 +469,14 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
 
   return (
     <div className="answer">
-      <AnswerStatus turn={turn} waiting={waiting} draft={isDraft} />
+      {showOutcome ? (
+        <section className="turn-outcome" aria-label="本轮结果">
+          <h3>{lifecycle === "stopped" ? "已停止" : hasResults ? "研究部分完成" : "研究未完成"}</h3>
+          {summary ? <p>{summary}</p> : null}
+          {progress}
+          {followUps}
+        </section>
+      ) : <AnswerStatus turn={turn} waiting={waiting} draft={isDraft} />}
       {isDraft ? <p className="draft-note" role="note">{draftNote(items.claims.length > 0)}</p> : null}
       <ClaimRefContext.Provider value={claimRefs}>
         <div className="answer-overview">
@@ -472,10 +508,7 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
           </div>
         ) : null}
       </ClaimRefContext.Provider>
-      {!reportText && partial && items.claims.length === 0 ? (
-        <p>{partialSummary({ facts: items.facts.length, calculations: items.calculations.length, claims: items.claims.length,
-          groundedParts: parts.filter((part) => Boolean(part.answer?.trim()) && (part.references?.length ?? 0) > 0).length })}</p>
-      ) : null}
+      {summary && !showOutcome ? <p>{summary}</p> : null}
       {trailingCharts.length > 0 ? (
         <div className="turn-charts">
           {trailingCharts.map((chart) => (
@@ -489,13 +522,25 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
       {alert ? <p className="note evidence-alert">{alert}<button type="button" className="link" onClick={() => view.setEvidence(turn.turn_id, true)}>查看核查</button></p> : null}
       <AttributionLine items={attributions} />
       {!lifecycle && partialNotes ? <PartialNotesBlock notes={partialNotes} /> : null}
+      {!showOutcome && (showParts || hasLimits) ? (
+        <ReviewSection label={missing ? `还差 ${missing} 项` : showParts ? "问题进展" : "限制"}
+          open={partsOpen} onToggle={() => setPartsOpen(open => !open)}>
+          {progress}
+        </ReviewSection>
+      ) : null}
+      {hasEvidence ? (
+        <ReviewSection label={evidenceLabel} open={evidenceOpen} onToggle={() => view.setEvidence(turn.turn_id, !evidenceOpen)}>
+          {supporting.length > 0 ? (
+            <>
+              <h4>支持</h4>
+              <ClaimList claims={supporting} showRole={false} />
+              <p className="note">{VERIFY_NOTE}</p>
+            </>
+          ) : null}
+          {checks && evidenceOpen ? <EvidenceViews turn={turn} attribution={false} /> : null}
+        </ReviewSection>
+      ) : items.claims.length > 0 ? <p className="note">{VERIFY_NOTE}</p> : null}
       <div className="answer-foot">
-        {hasEvidence ? (
-          <FootToggle label={evidenceLabel} open={evidenceOpen} onToggle={() => view.setEvidence(turn.turn_id, !evidenceOpen)} />
-        ) : null}
-        {missing > 0 || hasLimits ? (
-          <FootToggle label={missing > 0 ? `还差 ${missing} 项` : "限制"} open={partsOpen} onToggle={() => setPartsOpen((open) => !open)} />
-        ) : null}
         <button type="button" className="foot-btn" onClick={openRecord}>
           {hosts.length > 0 ? <SiteIcons hosts={hosts} /> : null}
           本轮记录
@@ -510,25 +555,7 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
           <Menu label="更多回答操作" trigger={<Icon name="more" size={16} />} triggerClassName="icon-btn tool" items={copyMenu} />
         </div>
       </div>
-      {hasEvidence ? (
-        <div className="evidence" hidden={!evidenceOpen}>
-          {supporting.length > 0 ? (
-            <>
-              <div className="gtitle"><span className="role support">支持</span>{supporting.length}</div>
-              <ClaimList claims={supporting} showRole={false} />
-              <p className="note">{VERIFY_NOTE}</p>
-            </>
-          ) : null}
-          {checks && evidenceOpen ? <EvidenceViews turn={turn} attribution={false} /> : null}
-        </div>
-      ) : items.claims.length > 0 ? <p className="note">{VERIFY_NOTE}</p> : null}
-      {partsOpen ? (
-        <div className="parts-fold">
-          {/* Without a report, the answered parts are the answer, so they stay. */}
-          {missing > 0 ? <QuestionParts turn={turn} onlyMissing={Boolean(body)} /> : null}
-          <TurnLimits turn={turn} />
-        </div>
-            ) : null}
+      {!showOutcome ? followUps : null}
     </div>
   );
 }
@@ -547,14 +574,12 @@ function limitLines(turn: ResearchV2.ResearchTurn): { lines: string[]; notes: st
   return { lines, notes: notes.startsWith("部分结果已保留") ? "" : notes };
 }
 
-/** Limits recorded for a turn that ended, listed under its missing parts rather than beside the answer. */
-function TurnLimits({ turn }: { turn: ResearchV2.ResearchTurn }) {
-  const { lines, notes } = limitLines(turn);
+/** Limits recorded for a turn that ended, listed alongside its missing parts rather than beside the answer. */
+function TurnLimits({ lines, notes }: ReturnType<typeof limitLines>) {
   if (lines.length === 0 && !notes) return null;
   return (
     <div className="turn-limits">
-      <div className="gtitle">限制</div>
-      {lines.length > 0 ? <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul> : null}
+      {lines.length === 1 ? <p>{lines[0]}</p> : lines.length > 1 ? <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul> : null}
       {notes ? <PartialNotesBlock notes={notes} /> : null}
     </div>
   );
@@ -594,7 +619,8 @@ function ResearchTableView({ table }: { table: ResearchV2.ResearchTable }) {
   );
 }
 
-export function TurnView({ turn, actions, first = false, tools, askTools, editing = false, onEditDone, waiting = false }: {
+export function TurnView({ turn, actions, first = false, tools, askTools, editing = false, onEditDone, followUps, waiting = false }: {
+  followUps?: ReactNode;
   turn: ResearchV2.ResearchTurn; actions: TurnActions | null; first?: boolean;
   tools?: AnswerTools | undefined; askTools?: ReactNode; editing?: boolean; onEditDone?: (question: string | null) => void; waiting?: boolean;
 }) {
@@ -619,7 +645,7 @@ export function TurnView({ turn, actions, first = false, tools, askTools, editin
       {(turn.user_instructions ?? []).map((instruction) => (
         <div className="instruction" key={instruction.instruction_id}><AskBubble text={instruction.text} /><span className="meta">{instructionReceiptLabel(instruction.status)}</span><InstructionDelivery instruction={instruction} /></div>
       ))}
-      <AnswerBlock turn={turn} actions={actions} tools={tools} waiting={waiting} />
+      <AnswerBlock turn={turn} actions={actions} tools={tools} waiting={waiting} followUps={followUps} />
     </section>
   );
 }
@@ -667,8 +693,7 @@ export function InterruptedTurn({ number, startedAt, question, status, actions, 
           <span className="h">{status === "cancelled" ? "已停止" : "运行中断"}</span>
           <span>{status === "cancelled" ? "研究已停止。以下显示已保存的进度。" : "这一轮没有完成，也没有保存新的版本。"}</span>
           {reason ? <span className="why">{reason}</span> : null}
-          <div className="actions"><button type="button" className="btn" disabled={actions.locked} onClick={actions.onAskAgain}>重新提问</button><Menu label="更多" trigger="更多" triggerClassName="btn" items={[{ key: "add", label: "添加资料", icon: "plus", onSelect: actions.onAddSources, disabled: actions.locked }]} /></div>
-
+          <RecoveryActions actions={actions} />
         </div>
         {events.length > 0 ? <ProcessTimeline events={events} initialTailLimit={3} /> : null}
       </div>

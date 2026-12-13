@@ -118,6 +118,7 @@ export function ReviewPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <Panel
+      bodyClassName="record-content"
       title="复核与版本"
       onClose={onClose}
       footerClassName="split"

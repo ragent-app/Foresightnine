@@ -659,9 +659,12 @@ export function topicTitle(topic: ResearchTopic): string {
 export function suggestionsFor(content: ResearchContent): { key: "gap" | "counter"; label: string; prefill: string }[] {
   const result: { key: "gap" | "counter"; label: string; prefill: string }[] = [];
   const turns = content.turns ?? [];
-  const lastGaps = turns[turns.length - 1]?.gaps ?? [];
-  const firstGap = lastGaps[0];
-  if (firstGap) {
+  const last = turns.at(-1);
+  const firstGap = last?.gaps?.[0];
+  if (firstGap?.code === "provider_error" && last?.question.trim() && !last.report?.trim() && !last.draft_report?.trim()) {
+    // A transport error is not a research question. Restore the request for editing.
+    result.push({ key: "gap", label: "重新编辑问题", prefill: last.question });
+  } else if (firstGap) {
     result.push({ key: "gap", label: "补充上一轮的缺口", prefill: `请继续补充上一轮的缺口：${gapText(firstGap)}` });
   }
   if ((content.claims ?? []).some((claim) => claimRole(claim) === "support")) {

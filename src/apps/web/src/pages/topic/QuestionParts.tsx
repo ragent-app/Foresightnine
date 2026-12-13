@@ -62,11 +62,15 @@ function EvidenceLink({ reference, turnId }: { reference: ResearchV2.QuestionPar
 export function QuestionParts({ turn, onlyMissing = false }: { turn: ResearchV2.ResearchTurn; onlyMissing?: boolean }) {
   const parts = (turn.question_parts ?? []).filter((part) => !onlyMissing || part.status !== "answered");
   if (!parts.length) return null;
+  // When the only open part repeats the question bubble, the section title
+  // already states its status. Keep its explanation, answer and evidence.
+  const single = parts.length === 1 && parts[0]?.status === "unresolved"
+    && !onlyMissing && parts[0].question.trim() === turn.question.trim();
   return (
     <section className="parts" aria-label="问题各部分的进展">
       <ol>{parts.map((part, index) => (
         <li key={part.id ?? `${index}-${part.question}`} className={`part ${part.status}`}>
-          <div className="part-head"><b>{part.question}</b><span className="part-status">{PART_STATUS[part.status]}</span></div>
+          {!single ? <div className="part-head"><b>{part.question}</b><span className="part-status">{PART_STATUS[part.status]}</span></div> : null}
           {part.answer ? <p>{part.answer}</p> : null}
           {reviewReasonText(part.reason, part.status) ? <p className="part-reason">{reviewReasonText(part.reason, part.status)}</p> : null}
           {(part.references ?? []).map((ref, i) => (

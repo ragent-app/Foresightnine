@@ -8,6 +8,7 @@ import { useSession } from "../auth/session";
 import { rememberSection } from "../app/landing";
 import { InspectorContext, keyboardInset, MEDIA, useMedia } from "./media";
 import { WorkspaceNav } from "./WorkspaceNav";
+import { Icon } from "./icons";
 import { Sidebar } from "./Sidebar";
 import { Toasts } from "./toast";
 
@@ -21,8 +22,6 @@ export function useInboxMemory() {
 }
 
 interface LayoutState {
-  /** Sidebar collapsed on wide screens. */
-  collapsed: boolean;
   toggleSide: () => void;
   homeAction?: React.MutableRefObject<(() => void) | null>;
   requestNew?: () => void;
@@ -31,7 +30,7 @@ interface LayoutState {
   setPanelOpen: (open: boolean) => void;
 }
 
-const LayoutContext = createContext<LayoutState>({ collapsed: false, toggleSide: () => undefined, setPanelOpen: () => undefined });
+const LayoutContext = createContext<LayoutState>({ toggleSide: () => undefined, setPanelOpen: () => undefined });
 
 export function useLayout(): LayoutState {
   return useContext(LayoutContext);
@@ -100,19 +99,17 @@ function Workspace({ children }: { children: ReactNode }) {
   }, [settings, location.pathname, location.search]);
   const settingsReturn = lastWorkspace.current;
   const spacious = useMedia(MEDIA.history);
-  const [showHistory, setShowHistory] = useState<boolean | null>(null);
-  const [editingCollapsed, setEditingCollapsed] = useState<boolean | null>(null);
+  // An overlay never borrows space from the reading column or overwrites the
+  // preferred desktop split. Keep the column stable while a draft has focus.
+  const [holdCollapsed, setHoldCollapsed] = useState(false);
   const home = location.pathname === "/research";
-  // A temporary width change must not persist a sidebar preference or squeeze a draft.
-  const narrowHome = wide && home && !spacious;
-  const narrowReport = wide && !spacious && location.pathname.startsWith("/research/");
+  const drawer = !spacious;
+  const sideHidden = drawer || collapsed || (home && holdCollapsed);
+  const sideOpen = drawer ? drawerOpen : !sideHidden;
   useEffect(() => {
-    if (!home) setEditingCollapsed(null);
-    if (!narrowHome && !narrowReport) setShowHistory(null);
-    if (!wide) setEditingCollapsed(value => value === null ? null : true);
-  }, [home, wide, narrowHome, narrowReport]);
-  const preferredCollapsed = narrowHome || narrowReport ? !showHistory : collapsed;
-  const sideHidden = home ? editingCollapsed ?? preferredCollapsed : preferredCollapsed;
+    if (!home) setHoldCollapsed(false);
+    else if (drawer && workspace.current?.querySelector(".composer-home textarea:focus")) setHoldCollapsed(true);
+  }, [home, drawer, workspace]);
   const homeAction = useRef<(() => void) | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const navigate = useNavigate();
@@ -128,31 +125,26 @@ function Workspace({ children }: { children: ReactNode }) {
   }, [startNew]);
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-  useEffect(closeDrawer, [location.key, wide, closeDrawer]);
+  useEffect(closeDrawer, [location.key, wide, drawer, closeDrawer]);
 
   const toggleSide = useCallback(() => {
-    if (!wide) {
-      setDrawerOpen((open) => !open);
+    if (drawer) {
+      setDrawerOpen(open => !open);
       return;
     }
-    setEditingCollapsed(null);
-    if (narrowHome || narrowReport) {
-      setShowHistory(sideHidden);
-      return;
-    }
-    setShowHistory(null);
+    setHoldCollapsed(false);
     setCollapsed(!sideHidden);
     try {
       localStorage.setItem(SIDE_KEY, sideHidden ? "open" : "collapsed");
     } catch {
       // Preference is then kept for this page load only.
     }
-  }, [wide, narrowHome, narrowReport, sideHidden]);
+  }, [drawer, sideHidden]);
 
   const startFresh = location.state?.startFresh === true;
   const value = useMemo(() => ({
-    collapsed: !wide || sideHidden, settingsReturn, toggleSide, setPanelOpen, homeAction, requestNew, startFresh,
-  }), [wide, sideHidden, settingsReturn, toggleSide, requestNew, startFresh]);
+    settingsReturn, toggleSide, setPanelOpen, homeAction, requestNew, startFresh,
+  }), [settingsReturn, toggleSide, requestNew, startFresh]);
   const classes = ["app"];
   if (wide && sideHidden) classes.push("side-collapsed");
   const canDock = inspector && (sideHidden || fitsHistory);
@@ -164,12 +156,12 @@ function Workspace({ children }: { children: ReactNode }) {
     <InspectorContext.Provider value={canDock}>
       <div ref={workspace} className={classes.join(" ")} data-layout="app" data-settings={settings || undefined}
         onFocusCapture={event => {
-          if (home && event.target.matches(".composer-home textarea")) {
-            setEditingCollapsed(!wide || sideHidden);
-          }
+          if (drawer && event.target.matches(".composer-home textarea")) setHoldCollapsed(true);
         }}
         onBlurCapture={event => {
-          if (event.target.matches(".composer-home textarea")) setEditingCollapsed(null);
+          if (event.target.matches(".composer-home textarea") && !workspace.current?.querySelector(".desktop-sidebar-toggle")?.isSameNode(event.relatedTarget)) {
+            setHoldCollapsed(false);
+          }
         }}
         onClickCapture={(event) => {
         if (!session || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -178,8 +170,13 @@ function Workspace({ children }: { children: ReactNode }) {
         if (link.pathname === "/research") rememberSection(session.account.account_id, "research");
         if (link.pathname === "/inbox") rememberSection(session.account.account_id, "updates");
       }}>
-        {!settings && !wide && drawerOpen ? <div className="side-scrim" onClick={closeDrawer} aria-hidden="true" /> : null}
-        {!settings && <Sidebar navigation={wide} drawer={!wide} open={wide ? !sideHidden : drawerOpen} onClose={closeDrawer} onToggle={toggleSide} />}
+        {!settings && drawer && drawerOpen ? <div className="side-scrim" onClick={closeDrawer} aria-hidden="true" /> : null}
+        {!settings && wide && <button type="button" className="icon-btn desktop-sidebar-toggle"
+          aria-label={sideOpen ? "收起侧栏" : "展开侧栏"} title={sideOpen ? "收起侧栏" : "展开侧栏"}
+          aria-expanded={sideOpen} aria-controls="workspace-sidebar" onClick={toggleSide}>
+          <Icon name="sidebar" size={20} />
+        </button>}
+        {!settings && <Sidebar navigation={wide} drawer={drawer} open={sideOpen} onClose={closeDrawer} onToggle={toggleSide} />}
         <main className="main">{children}</main>
         {!wide && ["/research", "/inbox", "/compare", "/portfolio"].includes(location.pathname) ? <WorkspaceNav mobile /> : null}
         {confirmNew ? <ConfirmDialog title="清空草稿？" description="问题、已选资料和本次研究设置都会清空。"

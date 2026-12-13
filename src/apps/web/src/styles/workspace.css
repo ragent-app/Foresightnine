@@ -22,8 +22,6 @@
 .topic-context .meta { display:flex; flex-wrap:wrap; gap:4px 10px; margin-block:12px; font:var(--supporting); }
 .tool-scroll, [data-page=SettingsPage] { background:var(--canvas); }
 .side-inbox-badge[data-alert] { background:var(--selected-fill); color:var(--selection-ink); }
-.answer-suggestions { display:flex; flex-wrap:wrap; gap:4px 18px; margin-block:8px 20px; }
-.answer-suggestions .link { min-height:var(--touch); font:var(--supporting); }
 .range-summary,button.back-link { cursor:pointer; border:0; background:transparent; padding:0; }
 .range-summary,.mode-note {
   display:flex; align-items:center; gap:5px; min-height:44px; font:var(--supporting); color:var(--on-variant);
@@ -80,6 +78,10 @@ summary { cursor:pointer; }
 /* Financial tools */
 .tool-scroll :is(.inbox-page,.peer-page) { width:100%; padding:clamp(24px,5vw,64px) clamp(16px,3.6vw,52px) 72px; gap:22px; overflow-wrap:anywhere; }
 .tool-scroll .assets-page { max-width:1160px; }
+@media(min-width:900px) {
+  .tool-scroll :is(.inbox-page,.peer-page) { padding-top:8px; }
+  .turn .md-prose :is(p,li) { max-inline-size:46em; }
+}
 .assets-page .holding-row input::placeholder { color:var(--on-tertiary); }
 .tool-scroll h1 { margin:0; }
 .tool-scroll header p, .asset-guide, .method-note { font:var(--supporting); color:var(--on-variant); margin:6px 0 0; }
@@ -267,9 +269,6 @@ summary { cursor:pointer; }
 .research-sun[data-paused] rect,
 .run-controls:is([data-settling],:has(.stop-run:disabled)) .research-sun rect { animation-play-state:paused; }
 
-.turn .callout:not(.error) {
-  background:var(--s-low);
-}
 .turn.turn-first { padding-top:30px; }
 .turn .live-turn { gap:6px; }
 .live-turn .live-head { min-height:44px; gap:12px; }
@@ -302,7 +301,6 @@ summary { cursor:pointer; }
   display:block;
   white-space:normal; overflow-wrap:anywhere; text-wrap:pretty;
 }
-.v3a-wrap .v3a-bar { padding:0; background:none; font:var(--supporting); }
 .v3a-bar .peer-coord-actions:empty { display:none; }
 .v3a-bar .peer-coord-actions .link { min-height:44px; color:var(--primary); }
 .v3a-bar .peer-coord-summary { overflow-wrap:anywhere; }

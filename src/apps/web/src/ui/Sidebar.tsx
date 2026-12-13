@@ -63,6 +63,7 @@ function TopicRow({ topic, current, tone, items, renaming, onRename }: {
   const [menuOpen, setMenuOpen] = useState(false);
   const longPress = useLongPress(() => setMenuOpen(true));
   const title = fullTopicTitle(topic);
+  const location = useLocation();
   if (renaming) return <RenameField initial={title} onDone={onRename} />;
   return (
     <div
@@ -73,6 +74,8 @@ function TopicRow({ topic, current, tone, items, renaming, onRename }: {
       <Link
         className="row"
         to={`/research/${encodeURIComponent(topic.topic_id)}`}
+        replace={current}
+        state={current ? location.state : { fromWorkspace: true }}
         aria-current={current ? "page" : undefined}
         title={title}
         onKeyDown={(event) => {
@@ -156,8 +159,8 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
   useEffect(() => {
     if (!drawer || !open) return undefined;
     const previous = document.activeElement;
-    const behind = asideRef.current?.parentElement?.querySelectorAll<HTMLElement>("main, .bottom-nav");
-    behind?.forEach(node => { node.inert = true; });
+    const behind = document.querySelectorAll<HTMLElement>(".app > main:not([inert]), .app > .bottom-nav:not([inert]), [data-panel=inspector]:not([inert])");
+    behind.forEach(node => { node.inert = true; });
     asideRef.current?.querySelector<HTMLElement>("button, a, input")?.focus({ preventScroll: true });
     const handler = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"], [role="menu"]')) onClose();
@@ -165,7 +168,7 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
     document.addEventListener("keydown", handler);
     return () => {
       document.removeEventListener("keydown", handler);
-      behind?.forEach(node => { node.inert = false; });
+      behind.forEach(node => { node.inert = false; });
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
     };
   }, [drawer, open, onClose]);
@@ -236,7 +239,7 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
     {
       key: "fork", label: "分叉为新研究", icon: "fork",
       onSelect: () => actions.fork.mutate({ topicId: topic.topic_id, fork: { version_id: latestVersion(topic).version_id } }, {
-        onSuccess: (created) => { navigate(`/research/${encodeURIComponent(created.topic_id)}`); showToast("已创建分支"); },
+        onSuccess: (created) => { navigate(`/research/${encodeURIComponent(created.topic_id)}`, { state: { fromWorkspace: true } }); showToast("已创建分支"); },
         onError: (error) => showToast(`分叉失败：${describeError(error)}`, { tone: "error" }),
       }),
     },
@@ -246,13 +249,13 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
 
   const className = `side${drawer && open ? " open" : ""}`;
   return (
-    <aside ref={asideRef} className={className} aria-label="侧栏">
+    <aside id="workspace-sidebar" ref={asideRef} className={className} aria-label="侧栏">
       <div className="side-head">
         <span className="brand-mark" aria-hidden="true" />
         <Link className="grow brand-home" to="/research" aria-label="研究" onClick={onClose}><strong>ForesightNine</strong></Link>
-        <button type="button" className="icon-btn" onClick={onToggle} aria-label="收起侧栏" title="收起侧栏">
+        {!navigation && <button type="button" className="icon-btn" onClick={onToggle} aria-label="收起侧栏" title="收起侧栏">
           <Icon name="sidebar" />
-        </button>
+        </button>}
       </div>
       {searching || filter ? (
         <label className="search">

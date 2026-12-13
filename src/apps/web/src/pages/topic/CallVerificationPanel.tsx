@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Segmented } from "../../ui/controls";
 import {
   formatQuoteLocationBadge,
   type CallDefaultBasis,
@@ -90,7 +91,7 @@ const COMMITMENT_STATUS_META: Record<CommitmentStatus, { label: string; cls: str
 };
 
 const EXPECTATION_TIER_META: Record<ExpectationComparisonItem["tier"], { label: string; badgeCls: string }> = {
-  v25_historical_credibility: { label: "V2.5 历史指引信用 · SEC 公开先验", badgeCls: "v3a-tier-badge v3a-tier-sec" },
+  v25_historical_credibility: { label: "历史指引兑现情况 · SEC 公开披露", badgeCls: "v3a-tier-badge v3a-tier-sec" },
   analyst_cluster_hotspot: { label: "分析师集群热区 · 电话会 Q&A 信号", badgeCls: "v3a-tier-badge v3a-tier-qa" },
   sellside_third_party: { label: "卖方研报预期 · 第三方观点", badgeCls: "v3a-tier-badge v3a-tier-sellside" },
   v3b_byok_consensus: { label: "BYOK 一致预期", badgeCls: "v3a-tier-badge v3a-tier-byok" },
@@ -150,7 +151,7 @@ function CollisionCard({
 
       <div className="v3a-split-grid">
         <div className="v3a-col-mgmt">
-          <div className="v3a-col-label">管理层表述（Talk）</div>
+          <div className="v3a-col-label">管理层表述</div>
           <p className="v3a-body-text">{finding.management_statement}</p>
           {finding.quotes.length > 0 ? (
             <div className="v3a-quote-list">
@@ -161,7 +162,7 @@ function CollisionCard({
           ) : null}
         </div>
         <div className="v3a-col-ledger">
-          <div className="v3a-col-label">SEC 账本与客观证据（Walk）</div>
+          <div className="v3a-col-label">SEC 披露与核验依据</div>
           <p className="v3a-body-text">{finding.ledger_evidence}</p>
           {finding.formula_note ? (
             <div className="v3a-formula-note">计算与口径：{finding.formula_note}</div>
@@ -281,7 +282,7 @@ function CommitmentRow({
 }
 
 /**
- * V3a L2 3-Tab High-Density Audit Panel.
+ * Compare statements, answers and commitments for one call.
  * Strictly zero inline style attributes to satisfy Vite CSP `style-src 'self'`.
  */
 export function CallVerificationPanel({
@@ -394,26 +395,29 @@ export function CallVerificationPanel({
           <button
             type="button"
             className="btn plain peer-coord-btn"
+            aria-expanded={showCorrection}
             onClick={() => setShowCorrection((v) => !v)}
           >
-            {showCorrection ? "收起校准" : "实体 / 财季校准"}
+            {showCorrection ? "收起校准" : "校准公司与财季"}
           </button>
           <button
             type="button"
             className="btn peer-coord-btn"
+            aria-label="复制 Markdown 审计简报"
+            title="复制 Markdown 审计简报"
             disabled={!markdown}
             onClick={onCopyMarkdown}
           >
-            复制 Markdown 审计简报
+            复制简报
           </button>
         </div>
       </div>
 
       {showCorrection ? (
         <div className="v3a-correction-box">
-          <div className="v3a-correction-row">
+          <div className="v3a-correction-row v3a-period">
             <label className="v3a-field">
-              <span>代码 (Ticker)</span>
+              <span>股票代码</span>
               <input
                 type="text"
                 className="inbox-input v3a-input-sm"
@@ -423,7 +427,7 @@ export function CallVerificationPanel({
               />
             </label>
             <label className="v3a-field">
-              <span>财年 (FY)</span>
+              <span>财年</span>
               <input
                 type="number"
                 className="inbox-input v3a-input-xs"
@@ -433,7 +437,7 @@ export function CallVerificationPanel({
               />
             </label>
             <label className="v3a-field">
-              <span>季度 (1-4)</span>
+              <span>季度（1–4）</span>
               <input
                 type="number"
                 min={1}
@@ -445,7 +449,7 @@ export function CallVerificationPanel({
               />
             </label>
             <button type="button" className="btn primary peer-coord-btn" disabled={busy} onClick={handleApplyOverride}>
-              应用并重跑核验
+              应用并重新核验
             </button>
           </div>
           {report.entity_key.startsWith("nonsec:") || report.ledger_status === "non_sec_entity" ? (
@@ -473,38 +477,17 @@ export function CallVerificationPanel({
         </div>
       ) : null}
 
-      <div className="v3a-tabs" role="tablist" aria-label="电话会核验视图">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "collisions"}
-          className={activeTab === "collisions" ? "v3a-tab is-active" : "v3a-tab"}
-          onClick={() => setActiveTab("collisions")}
-        >
-          Tab 1 · Talk vs. Walk（{report.collision_findings.length}）
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "evasion"}
-          className={activeTab === "evasion" ? "v3a-tab is-active" : "v3a-tab"}
-          onClick={() => setActiveTab("evasion")}
-        >
-          Tab 2 · Q&amp;A 回避雷达（{report.evasion_red_yellow_count}/{report.evasion_total_exchanges}）
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "commitments"}
-          className={activeTab === "commitments" ? "v3a-tab is-active" : "v3a-tab"}
-          onClick={() => setActiveTab("commitments")}
-        >
-          Tab 3 · 跨季承诺与预期差（{report.commitments.length}）
-        </button>
-      </div>
+      <Segmented<CallAuditTab> asTabs label="电话会核验视图" value={activeTab} onChange={setActiveTab}
+        options={[
+          {value:"collisions", label:"言行核对"},
+          {value:"evasion", label:"问答"},
+          {value:"commitments", label:"跨季承诺"},
+        ]}
+      />
 
       {activeTab === "collisions" ? (
-        <div className="v3a-tab-body" role="tabpanel">
+        <div className="v3a-tab-body" role="tabpanel" aria-label="言行核对">
+          <h3 className="v3a-section-title">言行核对 · {report.collision_findings.length} 项</h3>
           {report.collision_findings.length === 0 ? (
             <p className="v3a-empty">本轮未发现显著账本冲突或未核验主张。</p>
           ) : (
@@ -518,7 +501,8 @@ export function CallVerificationPanel({
       ) : null}
 
       {activeTab === "evasion" ? (
-        <div className="v3a-tab-body" role="tabpanel">
+        <div className="v3a-tab-body" role="tabpanel" aria-label="问答">
+          <h3 className="v3a-section-title">需留意的问答 · {report.evasion_red_yellow_count} / {report.evasion_total_exchanges} 轮</h3>
           <div className="v3a-dist-card">
             <div className="v3a-dist-head">
               <strong>响应分布（共 {distSegments.total} 轮 Q&amp;A）</strong>
@@ -597,10 +581,11 @@ export function CallVerificationPanel({
       ) : null}
 
       {activeTab === "commitments" ? (
-        <div className="v3a-tab-body" role="tabpanel">
+        <div className="v3a-tab-body" role="tabpanel" aria-label="跨季承诺">
+          <h3 className="v3a-section-title">跨季承诺与预期差 · {report.commitments.length} 项承诺</h3>
           {groupedCommitments.flagged.length > 0 ? (
             <section className="v3a-group">
-              <h4 className="v3a-section-label">违背 / Silent Drop / 待人工核对（{groupedCommitments.flagged.length}）</h4>
+              <h4 className="v3a-section-label">未兑现、不再提及或待核对（{groupedCommitments.flagged.length}）</h4>
               <div className="v3a-card-stack">
                 {groupedCommitments.flagged.map((c) => (
                   <CommitmentRow
@@ -705,12 +690,12 @@ export function CallVerificationPanel({
       ) : null}
 
       <footer className="v3a-footer">
-        <span className="peer-coord-muted">
-          原文引文核验 {report.verified_quote_count}/{report.total_quote_count} · 规则 {report.evaluation_rules_version} (
-          {report.rules_sha256.slice(0, 8)})
-          {report.model_id ? ` · ${report.model_id}` : ""}
-          {report.total_tokens > 0 ? ` · ${report.total_tokens} tok` : ""}
-        </span>
+        <dl className="usage-facts">
+          <div><dt>已核验引文</dt><dd>{report.verified_quote_count} / {report.total_quote_count}</dd></div>
+          <div><dt>规则版本</dt><dd>{report.evaluation_rules_version} ({report.rules_sha256.slice(0, 8)})</dd></div>
+          {report.model_id ? <div><dt>模型</dt><dd>{report.model_id}</dd></div> : null}
+          {report.total_tokens > 0 ? <div><dt>用量</dt><dd>{report.total_tokens.toLocaleString("zh-CN")} Token</dd></div> : null}
+        </dl>
         <span className="v3a-disclaimer">{report.text_only_evasion_disclaimer}</span>
       </footer>
     </div>

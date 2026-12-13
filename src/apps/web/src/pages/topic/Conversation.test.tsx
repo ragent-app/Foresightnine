@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { GapCallout, usageMeta } from "./Conversation";
+import { GapCallout, TurnUsage } from "./Conversation";
 
 const NOW = "2026-11-20T00:00:00Z";
 
@@ -33,11 +33,22 @@ describe("market data key hint", () => {
 describe("usage meta", () => {
   it("marks an estimate when some call usage is unknown", () => {
     const usage = { model_calls: 3, search_calls: 0, total_tokens: 755987, usage_status: "partial_unknown" } as const;
-    expect(usageMeta(turn({ usage }))).toContain("约 755,987 Token（部分调用用量未知，已按预留额度计入）");
+    render(<TurnUsage turn={turn({ usage })} />);
+    expect(screen.getByText("约 755,987 Token")).toBeTruthy();
+    expect(screen.getByText(/部分调用用量未知，已按预留额度计入/)).toBeTruthy();
   });
 
   it("shows the plain total when complete", () => {
-    expect(usageMeta(turn())).toContain("1,200 Token");
-    expect(usageMeta(turn())).not.toContain("约");
+    render(<TurnUsage turn={turn()} />);
+    expect(screen.getByText("1,200 Token")).toBeTruthy();
+    expect(screen.queryByText(/^约 /)).toBeNull();
+  });
+
+  it("keeps confirmed tokens separate from reservations", () => {
+    render(<TurnUsage turn={turn({usage: {model_calls: 4, search_calls: 2, total_tokens: 4000,
+      reported_tokens: 3000, reserved_estimate_tokens: 1000, unknown_usage_calls: 1}})} />);
+    expect(screen.getByText("3,000 Token")).toBeTruthy();
+    expect(screen.getByText("1,000 Token")).toBeTruthy();
+    expect(screen.queryByText("4,000 Token")).toBeNull();
   });
 });

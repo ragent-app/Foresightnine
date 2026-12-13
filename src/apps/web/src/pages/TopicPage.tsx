@@ -1,6 +1,6 @@
 import { Panel } from "../ui/Panel";
 import { useInspector } from "../ui/media";
-import { BookOpen } from "lucide-react";
+import { ArrowUpRight, BookOpen } from "lucide-react";
 import { CalculationPanel } from "./topic/CalculationPanel";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -18,7 +18,6 @@ import { readSession } from "../auth/session";
 import { useActiveRun, useAttachSources, useCancelRun, useContinueTurn, useRecoverTurn, useRecoveryStatus, useReextractPdf, useRunProgress, useSaveVersion, useStartTurn, useTopic, useTopicActions, useTurnStatuses, useVersionSources } from "../api/queries";
 import { acceptFindings, exportFull, exportMetadata, isActiveStatus, latestVersion, restoreVersion } from "../api/research";
 import type { AvailableVersionSource, CreatedSource, ResearchContent, ResearchInstruction } from "../api/types";
-import { gapText } from "../lib/copy";
 import { saveJson } from "../lib/download";
 import { displayTurnNumber, formatDateTimeWithOffset } from "../lib/format";
 import { buildCitationIndex, claimRole, reviewEditsAfter, suggestionsFor, topicTitle, versionWithTurn, type AnswerTab } from "../lib/research";
@@ -466,7 +465,7 @@ export function TopicPage() {
   const recovery = useRecoveryStatus(topicId, recoveryOperation);
   const sourcesQuery = useVersionSources(topicId, version?.version_id ?? null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setPanelOpen((panel !== null && !["cite", "settings", "add"].includes(panel.kind)) || orgDrawerOpen);
     return () => setPanelOpen(false);
   }, [panel, reading, orgDrawerOpen, setPanelOpen]);
@@ -1193,7 +1192,7 @@ export function TopicPage() {
   const forkFrom = (turn: ResearchV2.ResearchTurn) => {
     if (!version) return;
     topicActions.fork.mutate({ topicId, fork: { version_id: version.version_id, turn_id: turn.turn_id } }, {
-      onSuccess: (created) => { navigate(`/research/${encodeURIComponent(created.topic_id)}`); showToast("已创建分支"); },
+      onSuccess: (created) => { navigate(`/research/${encodeURIComponent(created.topic_id)}`, { state: { fromWorkspace: true } }); showToast("已创建分支"); },
       onError: (error) => setNotice({ tone: "error", text: `分叉失败：${describeError(error)}` }),
     });
   };
@@ -1231,7 +1230,6 @@ export function TopicPage() {
   // The origin may have been deleted since; then it is named generically.
   const forkOrigin = topic?.forked_from ? topicList.data?.find((item) => item.topic_id === topic.forked_from!.topic_id) : undefined;
   const forkOriginTitle = forkOrigin ? topicTitle(forkOrigin) : "原研究";
-  const lastGap = lastTurn?.gaps?.[0];
   const turnActions = (question: string, deliverable: boolean, targetTurnId: string | null): TurnActions => ({
     recovery: recovery.data,
     checking: recovery.isLoading,
@@ -1263,7 +1261,6 @@ export function TopicPage() {
       });
     },
     onAskAgain: () => prefill(question),
-    onFillGap: lastGap ? () => prefill(`请继续补充上一轮的缺口：${gapText(lastGap)}`) : null,
     onAddSources: () => setPanel({ kind: "add" }),
     deliverable,
   });
@@ -1504,7 +1501,16 @@ export function TopicPage() {
     { tab: "numbers", count: version?.content.calculations?.length, label: "项计算" },
   ] as const;
   const availableRecords = records.filter(record => record.count);
-  const suggestions = view && !locked && !pinnedSnapshotId ? suggestionsFor(content) : [];
+  const suggestions = view && !locked && !pinnedSnapshotId && !live && !awaitingUser ? suggestionsFor(content) : [];
+  const followUps = suggestions.length > 0 ? (
+    <div className="answer-suggestions" role="group" aria-label="继续研究">
+      {suggestions.map(item => (
+        <button key={item.key} type="button" onClick={() => prefill(text.trim() ? text + "\n" + item.prefill : item.prefill)}>
+          {item.label}<ArrowUpRight aria-hidden="true" size={18} />
+        </button>
+      ))}
+    </div>
+  ) : null;
 
   if (topicQuery.isError && topicQuery.error instanceof ApiError && topicQuery.error.status === 404) {
     return (
@@ -1600,7 +1606,7 @@ export function TopicPage() {
                 {topic!.request.as_of || dirty || topic!.forked_from ? (
                   <div className="meta">
                     {topic!.forked_from ? (
-                      <Link className="link meta-link" to={`/research/${encodeURIComponent(topic!.forked_from.topic_id)}`}>
+                      <Link className="link meta-link" state={{ fromWorkspace: true }} to={`/research/${encodeURIComponent(topic!.forked_from.topic_id)}`}>
                         分叉自《{forkOriginTitle}》
                         {topic!.forked_from.turn_index ? `第 ${topic!.forked_from.turn_index} 轮` : ""}
                       </Link>
@@ -1668,16 +1674,12 @@ export function TopicPage() {
                   turn={turn}
                   waiting={awaitingUser && turn.turn_id === progress.progress?.turn.turn_id}
                   first={index === 0}
+                  followUps={index === turns.length - 1 ? followUps : null}
                   {...(index === turns.length - 1 && canModifyLast ? latestTurnControls(turn) : view ? { tools: { menu: [forkEntry(turn)] } } : {})}
                   actions={index === turns.length - 1 && turn.status === "partial" && !orphanRun && !activeRun && !awaitingUser ? turnActions(turn.question, turn.reason !== "submitted", turn.turn_id) : null}
                 />
               ))}
-              {!live && !awaitingUser && suggestions.length > 0 && (
-                <div className="answer-suggestions" aria-label="继续研究">
-                  {suggestions.map(item => <button key={item.key} type="button" className="link"
-                    onClick={() => prefill(text.trim() ? text + "\n" + item.prefill : item.prefill)}>{item.label}</button>)}
-                </div>
-              )}
+              {!turns.length ? followUps : null}
               {awaitingUser && progress.progress?.clarification ? (
                 <div className="turn"><div className="callout" role="status">
                   <span className="h">需要你的补充</span>

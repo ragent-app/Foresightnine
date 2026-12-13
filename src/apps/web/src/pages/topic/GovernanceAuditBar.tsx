@@ -131,7 +131,7 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
           <div className="gov-grid">
             <article className="gov-card">
               <header className="gov-card-head">
-                <h3>1. 真实资本配置与 SBC 净稀释</h3>
+                <h3>资本配置与股权激励净稀释</h3>
                 <span className={LIGHT_LABEL[cap.quality_light].cls}>{LIGHT_LABEL[cap.quality_light].text}</span>
               </header>
               <dl className="gov-kv">
@@ -148,7 +148,7 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
 
             <article className="gov-card">
               <header className="gov-card-head">
-                <h3>2. DEF 14A 高管激励考核锚</h3>
+                <h3>高管激励考核指标 · DEF 14A</h3>
                 <span className={LIGHT_LABEL[inc.quality_light].cls}>{LIGHT_LABEL[inc.quality_light].text}</span>
               </header>
               <dl className="gov-kv">
@@ -164,7 +164,7 @@ export function GovernanceAuditBar({ symbol, cik }: GovernanceAuditBarProps) {
 
             <article className="gov-card">
               <header className="gov-card-head">
-                <h3>3. 跨季指引兑现信用台账</h3>
+                <h3>跨季指引兑现记录</h3>
                 <span className={LIGHT_LABEL[gui.quality_light].cls}>{LIGHT_LABEL[gui.quality_light].text}</span>
               </header>
               <dl className="gov-kv">

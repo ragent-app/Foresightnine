@@ -228,7 +228,7 @@ async function surfaces(page, root, width, snap, output) {
     await capture(name);
   }
   await go(width < 900 ? "/research" : "/portfolio");
-  if (width < 900) await tap(by("button","展开侧栏"));
+  if (width < 1152) await tap(by("button","展开侧栏"));
   await tap(by("button","账户"));
   await by("menuitem","设置").waitFor();
   await page.waitForTimeout(230);

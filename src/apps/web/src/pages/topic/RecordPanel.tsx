@@ -35,6 +35,7 @@ export function RecordPanel({ tab, turnKey, onTab, onTurn, onClose }: {
 }) {
   return (
     <Panel
+      bodyClassName="record-content"
       title="研究记录"
       onClose={onClose}
       detents

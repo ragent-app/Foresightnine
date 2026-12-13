@@ -170,6 +170,7 @@ async function check(browser, root, session, width, height) {
     await search.press("Escape");
     await button("搜索研究").waitFor();
   }
+  if (width === 900) await button("收起侧栏").click();
   const home = await metrics(page);
   assert.ok(home.height >= 88 && home.height <= 108);
   const writingWidth = await question.evaluate(node => node.clientWidth - parseFloat(getComputedStyle(node).paddingLeft) * 2);
@@ -194,7 +195,9 @@ async function check(browser, root, session, width, height) {
     assert.ok(gap > 80 && Math.abs(welcomeGap) <= 12, "resume belongs with the heading");
     console.log("Prompt gap", gap);
   }
+  await revealHistory();
   await snap("home");
+  if (width === 900) await button("收起侧栏").click();
   if (width === 390) {
     const readAnchor = () => page.locator(".composer").evaluate(node => {
       const { bottom } = node.getBoundingClientRect();
@@ -405,10 +408,12 @@ async function check(browser, root, session, width, height) {
     assert.ok(page.url().endsWith("/research"));
     await page.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "研究方式");
   } else {
+    await revealHistory();
     await button("新研究").click();
     await button("取消").click();
     assert.ok(page.url().endsWith("/inbox"));
-    await page.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "新研究");
+    await page.waitForFunction(label => document.activeElement.getAttribute("aria-label") === label, width === 900 ? "展开侧栏" : "新研究");
+    await revealHistory();
     await returnHome();
   }
   assert.equal(await question.inputValue(), value);
@@ -426,6 +431,7 @@ async function check(browser, root, session, width, height) {
     assert.equal(await question.inputValue(), "仅用于验证跨页面的新建操作");
     await openClear();
   } else {
+    await revealHistory();
     await button("新研究").click();
   }
   await button("清空草稿").click();
@@ -560,17 +566,22 @@ async function check(browser, root, session, width, height) {
   await snap("proof");
   const afterOpen = await measure();
   const docked = await page.locator("[data-panel=inspector]").count();
+  // Docking takes 360px out of the main column. Its center moves by 180px,
+  // while the reading column and the editor give up the same amount of width.
+  const dockAfter = await followUp.boundingBox();
   const shiftX = docked ? -180 : 0;
-  assert.ok(Math.abs(afterOpen.x - beforeOpen.x - shiftX) <= 2);
-  assert.ok(Math.abs((await followUp.boundingBox()).x - dock.x - shiftX) <= 2);
+  const center = rect => rect.x + rect.width/2;
+  const shrink = docked ? 180 : 0;
+  for (const [before,after] of [[beforeOpen,afterOpen],[dock,dockAfter]]) {
+    assert.ok(Math.abs(center(after)-center(before)-shiftX) <= 2);
+    assert.ok(Math.abs(before.width-after.width-shrink) <= 2);
+  }
+  assert.ok(Math.abs(dockAfter.y-dock.y) <= 2);
+  assert.ok(Math.abs((await proof.boundingBox()).y-anchor) <= 2, "keep the source in place when lines reflow");
   const discrepancy = page.locator(".calc-proof").first().locator(".proof-issue");
   await discrepancy.waitFor();
   assert.deepEqual(await discrepancy.locator(".proof-values b").allInnerTexts().then(values => values.map(v => v.trim())),
     ["-0.38 pp", "-0.38%"], "keep report and recorded units separate");
-  for (const axis of ["y","width"]) {
-    assert.ok(Math.abs(afterOpen[axis]-beforeOpen[axis]) <= 2, "report moved on " + axis);
-    assert.ok(Math.abs((await followUp.boundingBox())[axis]-dock[axis]) <= 2, "follow-up moved on " + axis);
-  }
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.activeElement.matches(".check-numbers button"));
   await proof.click();
@@ -797,6 +808,8 @@ async function check(browser, root, session, width, height) {
     await checkModelPicker(page, root, snap, mobile);
     await checkAppearance(page, root, snap);
   }
+  await require("./research-review.cjs").surfaces(page, root, width, snap);
+  if (width === 1440) await require("./desktop-navigation.cjs").desktopNavigation(page, root, snap);
   platform.finish();
   await page.close();
   assert.deepEqual(errors, []);

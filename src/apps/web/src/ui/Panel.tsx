@@ -54,13 +54,25 @@ export function Panel(props: PanelProps) {
   const origin = useContext(FocusContext) ?? local;
   useLayoutEffect(() => {
     const trigger = document.activeElement;
+    let opening: number | undefined;
     if (!origin.current && trigger instanceof HTMLElement && trigger !== document.body) {
       origin.current = {
         trigger, scroll: trigger.closest(".scroll"), turn: trigger.closest(".turn"),
         top: trigger.getBoundingClientRect().top,
       };
+      // A docked inspector changes line wrapping. Keep the source control
+      // at the same reading position when the split first takes effect.
+      const { scroll, top } = origin.current;
+      if (scroll && origin.current.turn) {
+        opening = requestAnimationFrame(() => {
+          if (trigger.isConnected && scroll.closest(".with-panel")) {
+            scroll.scrollTop += trigger.getBoundingClientRect().top - top;
+          }
+        });
+      }
     }
     return () => {
+      if (opening !== undefined) cancelAnimationFrame(opening);
       requestAnimationFrame(() => {
         if (!origin.current || document.querySelector("[data-panel]")) return;
         const { trigger, scroll, turn, top } = origin.current;
@@ -142,6 +154,7 @@ function InspectorPanel(props: PanelProps) {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (closeRef.current?.closest("[inert]")) return;
       // Let an open popover or menu consume Escape first.
       if (document.querySelector('[data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"]')) return;
       onCloseRef.current();

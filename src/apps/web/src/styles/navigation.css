@@ -74,23 +74,59 @@
 .side :is(.new-study,.workspace-nav a,.foot a,.foot button):hover { background:var(--hover); }
 .bottom-nav { display:none; }
 .nav-glyph { display:grid; place-items:center; }
+@media(min-width:600px) {
+  /* Measure the space left after both the history and the inspector. */
+  .main {
+    container-type:inline-size;
+    --reading-width:min(calc(100cqi - 2 * var(--gutter)),clamp(704px,50cqi + 304px,1000px));
+  }
+  .col { padding-inline:0; max-width:var(--reading-width); }
+}
 @media(min-width:900px) {
-  .side-collapsed .side { visibility:hidden; }
+  .side { width:var(--side-w); }
+  .side-head { padding-left:48px; min-height:36px; }
+  .brand-home { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .desktop-sidebar-toggle {
+    position:absolute; z-index:6; left:12px; top:calc(12px + env(safe-area-inset-top));
+    color:var(--on-variant);
+  }
+  .app:has(.side.open) .desktop-sidebar-toggle { z-index:36; }
+  .side-collapsed .side:not(.open) { visibility:hidden; transform:translateX(-100%); }
+  .toolbar .bar-cluster:first-child .when-collapsed,
   .app:not(.side-collapsed) .toolbar .when-collapsed { display:none; }
-  .app:not(.side-collapsed) .toolbar:not([data-detail]) { display:none; }
-  .app:not(.side-collapsed) .landing-notice { margin-top:18px; }
-  .toolbar[data-detail] { padding-block:18px; }
+  .toolbar,.toolbar[data-detail] {
+    grid-template-columns:100px minmax(0,1fr) 100px; min-height:60px;
+    width:100%; padding-inline:20px;
+  }
+  .toolbar .bar-cluster:last-child { grid-column:3; }
+  .toolbar:not([data-detail]) .bar-cluster:first-child { display:none; }
   .toolbar[data-detail] .bar-cluster { gap:4px; padding:2px; }
-  .toolbar[data-detail] .icon-btn { position:relative; width:20px; height:20px; }
-  .toolbar[data-detail] .icon-btn::after { content:""; position:absolute; inset:-2px; }
-  .toolbar[data-detail] .icon-btn svg { width:16px; height:16px; }
+  .side-collapsed .toolbar[data-detail] .bar-cluster:first-child { margin-left:36px; }
+  .toolbar[data-detail] .icon-btn { width:36px; height:36px; }
+  .toolbar[data-detail] .bar-cluster:last-child svg { width:20px; height:20px; }
+  .toolbar .tb-title { width:100%; max-width:var(--reading-width); justify-self:center; }
+}
+@media(min-width:1152px) and (prefers-reduced-motion:no-preference) {
+  .app { transition:grid-template-columns 220ms var(--ease); }
+  .side { transition:transform 220ms var(--ease),visibility 220ms; }
+}
+@media(max-width:1151px) {
+  .side { display:none; }
+  .side.open { display:flex; position:fixed; inset:0 auto 0 0; z-index:35; box-shadow:var(--float); background:var(--surface-elevated); }
+  @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+    @media(prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
+      .side.open { background:var(--sidebar); -webkit-backdrop-filter:blur(24px); backdrop-filter:blur(24px); }
+    }
+  }
+  @media(prefers-reduced-motion:no-preference) { .side.open { animation:drawer-in 220ms var(--spring); } }
+}
+@media(min-width:900px) and (max-width:1151px) {
+  .app:not([data-settings]) .main { grid-column:2; }
 }
 @media(max-width:899px) {
   .app,.app.side-collapsed { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
   .main { --gutter:24px; }
-  .side { display:none; }
-  .side.open { display:flex; position:fixed; inset:0 auto 0 0; z-index:35; box-shadow:var(--float); width:min(340px,90vw); background:var(--sidebar); }
-  @media(prefers-reduced-motion:no-preference) { .side.open { animation:drawer-in 220ms var(--spring); } }
+  .side.open { width:min(340px,90vw); }
   .side :is(.search,.search-open,.new-study,.row,.workspace-nav a) { font:var(--row); min-height:var(--side-row); }
   .side :is(.history-label,.group-label) { font:var(--supporting); }
   .toolbar[data-detail] .when-collapsed { display:none; }
@@ -100,6 +136,9 @@
   /* iPhone Horizontal / Tabs - No Search / 4 Tabs. The selection
      extends 4px beyond each edge of its 82.5px column at design width. */
   .bottom-nav {
+    /* Resting values apply before measurement and while the bar is hidden. */
+    --tab-position:0; --tab-pitch:0px; --glass-cut:none;
+    --lens-width:1; --lens-height:1; --lens-optics:scale(1); --glyph-zoom:1;
     position:relative; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-self:end; justify-self:center;
     width:min(calc(100% - 32px),346px); border-radius:999px; padding:4px 8px;
     margin-bottom:max(12px,env(safe-area-inset-bottom)); isolation:isolate;
@@ -125,17 +164,17 @@
     padding-bottom:calc(.75rem + 1px);
   }
   .tab-refraction { position:absolute; inset:0; }
-  .tab-refraction svg { transform:scale(var(--glyph-zoom,1)); }
+  .tab-refraction svg { transform:scale(var(--glyph-zoom)); }
   .tab-refraction .tab-symbols {
     inset:0 auto 0 4px; width:calc(400% - 32px); color:var(--amber);
-    --shift:calc(var(--tab-position,0) * var(--tab-pitch,0px));
-    transform-origin:calc(var(--shift) + var(--tab-pitch,0px) / 2) center;
-    transform:translateX(calc(-1 * var(--shift))) var(--lens-optics,scale(1));
+    --shift:calc(var(--tab-position) * var(--tab-pitch));
+    transform-origin:calc(var(--shift) + var(--tab-pitch) / 2) center;
+    transform:translateX(calc(-1 * var(--shift))) var(--lens-optics);
   }
   .bottom-nav .tab-lens {
     position:absolute; inset:4px auto 4px 4px; width:calc((100% - 16px)/4 + 8px);
     background:var(--kit-fill); border-radius:999px; pointer-events:none; overflow:hidden;
-    transform:translateX(calc(var(--tab-position,0) * (100% - 8px))) scale(var(--lens-width,1),var(--lens-height,1));
+    transform:translateX(calc(var(--tab-position) * (100% - 8px))) scale(var(--lens-width),var(--lens-height));
   }
   .bottom-nav .side-inbox-badge { position:absolute; left:calc(50% + 6px); top:0; font:var(--kit-caption-1); color:var(--action-ink); background:var(--action-fill); }
 }

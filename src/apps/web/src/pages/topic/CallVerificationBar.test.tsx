@@ -373,7 +373,7 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
       />,
     );
 
-    // Tab 1: Talk vs. Walk
+    // The same keyboard-accessible segmented control as the research record.
     await waitFor(() => {
       expect(screen.getByTestId("call-verification-panel")).toBeTruthy();
     });
@@ -395,7 +395,9 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
     expect(writeText).toHaveBeenCalledWith("# NVDA Call Audit Brief");
 
     // Tab 2: Q&A Evasion Radar
-    fireEvent.click(screen.getByRole("tab", { name: /Tab 2/ }));
+    const firstTab = screen.getByRole("tab", { name: "言行核对" });
+    fireEvent.keyDown(firstTab, {key:"ArrowRight"});
+    expect(screen.getByRole("tab", {name:"问答"}).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByText(/未答：Q4 Blackwell gross margin/)).toBeTruthy();
     expect(screen.getByText(/跨季高管个人基线漂移/)).toBeTruthy();
     // D3 confidentiality item is collapsed by default
@@ -406,8 +408,8 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
     expect(container.querySelectorAll("[style]").length).toBe(0);
 
     // Tab 3: Commitments & 4-tier expectation isolation + D7 opt-out mute
-    fireEvent.click(screen.getByRole("tab", { name: /Tab 3/ }));
-    expect(screen.getByText("V2.5 历史指引信用 · SEC 公开先验")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "跨季承诺" }));
+    expect(screen.getByText("历史指引兑现情况 · SEC 公开披露")).toBeTruthy();
     expect(screen.getByText("卖方研报预期 · 第三方观点")).toBeTruthy();
     expect(screen.getByText("Bernstein Equity Research")).toBeTruthy();
     expect(container.querySelectorAll("[style]").length).toBe(0);

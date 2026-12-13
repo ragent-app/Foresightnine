@@ -41,6 +41,11 @@ function turn(extra: Record<string, unknown>): ResearchV2.ResearchTurn {
 }
 
 describe("EvidenceViews", () => {
+  it("does not present an empty verification section as a result", () => {
+    const {container} = render(<EvidenceViews turn={turn({counter_evidence:{attempts:[],linked_findings:[]}})} />);
+    expect(container.firstChild).toBeNull();
+  });
+
   it("renders data-as-of with staleness, the reconciliation table, the coverage map and the GDELT attribution", () => {
     render(<EvidenceViews turn={turn({ reconciliation, coverage_map: coverage, attributions: [{ id: "gdelt", text: "Source: The GDELT Project", url: "https://www.gdeltproject.org/" }] })} />);
     const asOf = screen.getByLabelText("数据截至");

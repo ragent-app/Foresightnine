@@ -30,18 +30,21 @@ export function DataAsOfList({ coverage }: { coverage: CoverageMapView }) {
   const rows = coverage.rows.filter((row) => row.data_as_of);
   if (rows.length === 0) return null;
   return (
-    <ul className="ev-asof" aria-label="数据截至">
-      {rows.map((row) => {
-        const stale = stalenessLabel(row);
-        return (
-          <li key={row.category}>
-            <span className="ev-asof-k">{row.label.zh || row.category}</span>
-            <span>数据截至 <b>{row.data_as_of}</b></span>
-            {stale ? <span className={`role light ${stale.stale ? "review" : "neutral"}`} data-testid="staleness">{stale.text}</span> : null}
-          </li>
-        );
-      })}
-    </ul>
+    <section className="ev-block">
+      <h4>数据截至</h4>
+      <ul className="ev-asof" aria-label="数据截至">
+        {rows.map((row) => {
+          const stale = stalenessLabel(row);
+          return (
+            <li key={row.category}>
+              <span className="ev-asof-k">{row.label.zh || row.category}</span>
+              <time dateTime={row.data_as_of ?? undefined}>{row.data_as_of}</time>
+              {stale ? <span className="ev-age" data-stale={stale.stale || undefined} data-testid="staleness">{stale.text}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -54,11 +57,15 @@ function ReconRow({ row }: { row: ReconciliationRow }) {
         <span className={`role light ${tone}`}>{row.badge === "single_source" ? "仅单一来源，未交叉核实" : RECONCILIATION_BADGE_LABEL[row.badge] ?? row.badge}</span>
       </th>
       <td>
-        {row.reference?.value ? <b>{row.reference.value}</b> : <span className="meta">无参考值</span>}
-        {row.reference?.source_class ? <span className="meta"> · {SOURCE_CLASS_LABEL[row.reference.source_class] ?? row.reference.source_class}</span> : null}
+        <span className="ev-column" aria-hidden="true">参考值</span>
+        <div className="ev-reference">
+          {row.reference?.value ? <b>{row.reference.value}</b> : <span className="meta">无参考值</span>}
+          {row.reference?.source_class ? <span className="meta">{SOURCE_CLASS_LABEL[row.reference.source_class] ?? row.reference.source_class}</span> : null}
+        </div>
       </td>
       <td>
-        <ul className="ev-cells">
+        <span className="ev-column" aria-hidden="true">各来源数值</span>
+        {row.cells.length ? <ul className="ev-cells">
           {row.cells.map((cell, idx) => (
             <li key={`${cell.fact_id}-${idx}`}>
               <b>{cell.display_value}</b>
@@ -68,9 +75,12 @@ function ReconRow({ row }: { row: ReconciliationRow }) {
               {cell.low_ocr_confidence ? <span className="role light review">OCR 置信度低</span> : null}
             </li>
           ))}
-        </ul>
+        </ul> : <span className="meta">未记录</span>}
       </td>
-      <td className="ev-num">{formatInteger(row.independent_source_count)}</td>
+      <td className="ev-num">
+        <span className="ev-column" aria-hidden="true">独立来源</span>
+        <span>{formatInteger(row.independent_source_count)}</span>
+      </td>
     </tr>
   );
 }
@@ -79,11 +89,11 @@ export function ReconciliationTable({ view }: { view: ReconciliationView }) {
   return (
     <div className="ev-block">
       <div className="gtitle">多来源口径核对</div>
-      <p className="note">仅比较已记录且可匹配的数值；单一来源未交叉核实。数值差异可能来自口径或模型解释，需查看来源原文；不会自动修正任何数值。</p>
-      <div className="md-table-scroll">
-        <table className="ev-table">
+      <p className="note">只对照已记录且可匹配的数值。单一来源未经交叉核实。差异可能来自口径或模型解释，请查看原文。系统不会自动改动数值。</p>
+      <div className="ev-comparison">
+        <table className="ev-table" aria-label="多来源口径核对">
           <thead>
-            <tr><th>指标</th><th>参考值</th><th>各来源数值</th><th>独立来源</th></tr>
+            <tr><th scope="col">指标</th><th scope="col">参考值</th><th scope="col">各来源数值</th><th scope="col">独立来源</th></tr>
           </thead>
           <tbody>{view.rows.map((row) => <ReconRow key={row.row_id} row={row} />)}</tbody>
         </table>
@@ -183,27 +193,37 @@ export function AttributionLine({ items }: { items: readonly TurnAttributionView
 }
 
 /** One sentence on what was searched; the individual searches are one tap away. */
-function CounterEvidenceView({ value }: { value: unknown }) {
+function counterEvidence(value: unknown) {
   if (!value || typeof value !== "object") return null;
   const data = value as Record<string, unknown>;
   const attempts = Array.isArray(data.attempts) ? data.attempts.filter((a): a is Record<string, unknown> => !!a && typeof a === "object") : [];
   const findings = Array.isArray(data.linked_findings) ? data.linked_findings.filter((a): a is Record<string, unknown> => !!a && typeof a === "object") : [];
   if (!attempts.length && !findings.length) return null;
+  return { attempts, findings };
+}
+
+function CounterEvidenceView({ value }: { value: unknown }) {
+  const data = counterEvidence(value);
+  if (!data) return null;
+  const { attempts, findings } = data;
   const external = attempts.filter((a) => a.scope === "external").length;
   const internal = attempts.filter((a) => a.scope === "document").length;
   const searched = [external ? `外部搜索 ${external} 次` : "", internal ? `文内搜索 ${internal} 次` : ""].filter(Boolean).join("、");
-  return <div className="ev-block"><div className="gtitle">反证检查</div>
-    <p>{searched ? `${searched}，` : ""}{findings.length ? `找到 ${findings.length} 条可能的反证。` : "没有找到反证。没找到不代表不存在。"}</p>
-    {findings.length ? <ul>{findings.map((f, index) => <li key={index}><blockquote>{String(f.quotation ?? "")}</blockquote><span className="note">来源独立性未核实</span></li>)}</ul> : null}
+  return <>
+    <section className="ev-block">
+      <h4>反证检查</h4>
+      <p>{searched ? `${searched}，` : ""}{findings.length ? `找到 ${findings.length} 条可能的反证。` : "未发现反证，但仍不能排除相反的证据。"}</p>
+      {findings.length ? <ul>{findings.map((f, index) => <li key={index}><blockquote>{String(f.quotation ?? "")}</blockquote><span className="note">来源独立性未核实</span></li>)}</ul> : null}
+    </section>
     {attempts.length ? <Disclosure summary="查看搜索了什么">
       <ul>{attempts.map((a, index) => <li key={index}>{String(a.hypothesis ?? a.target ?? "")}</li>)}</ul>
     </Disclosure> : null}
-  </div>;
+  </>;
 }
 
 /** Whether a turn has any saved check views to fold under the answer. */
 export function hasEvidenceViews(turn: ResearchV2.ResearchTurn): boolean {
-  return Boolean(parseReconciliation(turn.reconciliation) || parseCoverageMap(turn.coverage_map) || turn.counter_evidence);
+  return Boolean(parseReconciliation(turn.reconciliation) || parseCoverageMap(turn.coverage_map) || counterEvidence(turn.counter_evidence));
 }
 
 /** One line worth reading next to the answer: stale data or a material mismatch between sources. */
@@ -223,8 +243,8 @@ export function EvidenceViews({ turn, attribution = true }: { turn: ResearchV2.R
   const reconciliation = useMemo(() => parseReconciliation(turn.reconciliation), [turn.reconciliation]);
   const coverage = useMemo(() => parseCoverageMap(turn.coverage_map), [turn.coverage_map]);
   const attributions = useMemo(() => parseAttributions(turn.attributions), [turn.attributions]);
-  const differs = reconciliation?.rows.some((row) => row.status === "differs") ?? false;
-  if (!reconciliation && !coverage && !turn.counter_evidence && attributions.length === 0) return null;
+  const differs = reconciliation?.rows.some((row) => row.status === "differs" || row.badge === "differs_material") ?? false;
+  if (!reconciliation && !coverage && !counterEvidence(turn.counter_evidence) && (!attribution || attributions.length === 0)) return null;
   return (
     <div className="ev-views">
       {coverage ? <DataAsOfList coverage={coverage} /> : null}

@@ -475,7 +475,7 @@ export function ComparePage() {
                       ...(Object.keys(manualPrices).length > 0 ? { manual_prices: manualPrices } : {}),
                     },
                     {
-                      onSuccess: (res) => navigate("/research/" + encodeURIComponent(res.topic.topic_id) + (res.snapshot?.is_simulated ? "?snapshot=" + encodeURIComponent(res.snapshot.snapshot_id) : "")),
+                      onSuccess: (res) => navigate("/research/" + encodeURIComponent(res.topic.topic_id) + (res.snapshot?.is_simulated ? "?snapshot=" + encodeURIComponent(res.snapshot.snapshot_id) : ""), { state: { fromWorkspace: true } }),
                       onError: () => showToast("转为持续研究失败，请稍后重试", { tone: "error" }),
                     },
                   );

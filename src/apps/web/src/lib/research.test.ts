@@ -381,6 +381,14 @@ describe("topicTitle", () => {
 });
 
 describe("suggestionsFor", () => {
+  it("offers the original question for editing instead of sending a service error as a research task", () => {
+    const failed = turn("t1", {question:"最近有哪些财经新闻？", report:"",
+      gaps:[{code:"provider_error", message:"Provider stream returned an error."}]});
+    expect(suggestionsFor({turns:[failed]})).toEqual([
+      {key:"gap", label:"重新编辑问题", prefill:failed.question},
+    ]);
+  });
+
   it("suggests gap follow-up from the last turn only", () => {
     const content: ResearchContent = {
       turns: [turn("t1", { gaps: [{ code: "cancelled", message: "x" }] }), turn("t2", { gaps: [{ code: "no_progress", message: "y" }, { code: "cancelled", message: "z" }] })],

@@ -22,7 +22,8 @@ function samples(width) {
   const detail = mac ? font(13,400,16) : font(15,400,20);
   const segment = {height: mac ? 36 : 48, paddingTop:2, gap:4};
   const field = {...row, height: mac ? 36 : 52, borderRadius: mac ? 9 : 14};
-  const cluster = mac ? {width:48,height:24,gap:4,paddingTop:2} : {width:104,height:44};
+  // The Web desktop toolbar uses 36px buttons with the kit spacing.
+  const cluster = mac ? {width:80,height:40,gap:4,paddingTop:2} : {width:104,height:44};
   return {
     signin: {
       ".login .heading":welcome,
@@ -65,6 +66,22 @@ function samples(width) {
       ".chart-tools .seg":segment,
       ".chart-title":headline,
       ".composer-dock textarea":editor,
+    },
+    interrupted:{
+      ".turn-outcome":{borderRadius:22},
+      ".turn-outcome h3":font(22,700,mac?26:28),
+      ".turn-outcome .part-reason":{fontSize:mac?15:17},
+      ".turn-outcome .answer-suggestions button":{minHeight:44},
+      ".review-section h3 button":font(22,700,mac?26:28),
+      ".ev-asof time":font(mac?15:17,600,mac?20:22),
+      ".ev-block h4":headline,
+    },
+    "expanded-checks":{".ev-reference b":font(mac?15:17,600,mac?20:22)},
+    process:{
+      ".usage-facts dt":row,
+      ".usage-facts dd":font(mac?15:17,600,mac?20:22),
+      ".pt-list.in-panel":{borderRadius:22},
+      ".pt-list .pt-row":row,
     },
     proof:{".panel header h2":headline},
     reader:{".reader-text":mac ? font(22,400,26) : font(20,400,25)},
