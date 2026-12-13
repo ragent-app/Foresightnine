@@ -59,7 +59,11 @@ export default defineConfig(({ mode }) => {
   const environment = loadEnv(mode, process.cwd(), "");
   return {
     plugins: [react(), assetLinksPlugin(environment)],
-    build: { target: "es2022" },
+    build: {
+      target: "es2022",
+      // The deployed font-src policy permits same-origin files, including small font subsets.
+      assetsInlineLimit: file => /\.woff2?$/i.test(file) ? false : undefined,
+    },
     server: {
       host: "127.0.0.1",
       proxy: {
