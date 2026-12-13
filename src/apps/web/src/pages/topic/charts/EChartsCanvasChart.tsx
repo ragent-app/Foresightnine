@@ -77,12 +77,12 @@ function buildOption(
       position: "left",
       name: axisTitle(leftAxis, chart.subtitle),
       nameGap: 10,
-      nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font, align: "left" },
+      nameTextStyle: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font, align: "left" },
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
         color: theme.onVariant,
-        fontSize: 12,
+        fontSize: theme.labelSize,
         fontFamily: theme.mono,
         formatter: (value: number) => formatCompactAxisTick(value),
       },
@@ -95,12 +95,12 @@ function buildOption(
       position: "right",
       name: axisTitle(rightAxis, chart.subtitle),
       nameGap: 10,
-      nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font, align: "right" },
+      nameTextStyle: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font, align: "right" },
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
         color: theme.onVariant,
-        fontSize: 12,
+        fontSize: theme.labelSize,
         fontFamily: theme.mono,
         formatter: (value: number) => formatCompactAxisTick(value),
       },
@@ -124,10 +124,10 @@ function buildOption(
       ...xNameProps,
       nameLocation: "middle",
       nameGap: 24,
-      nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font },
+      nameTextStyle: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font },
       axisLine: { lineStyle: { color: theme.separator } },
       axisTick: { show: false },
-      axisLabel: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font, hideOverlap: true },
+      axisLabel: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font, hideOverlap: true },
     };
 
     const yAxisIndex = primary?.y_axis_id === "right" && hasRight ? 1 : 0;
@@ -187,9 +187,9 @@ function buildOption(
           ...xNameProps,
           nameLocation: "middle",
           nameGap: 24,
-          nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font },
+          nameTextStyle: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font },
           axisLine: { lineStyle: { color: theme.separator } },
-          axisLabel: { color: theme.onVariant, fontSize: 12, fontFamily: theme.mono },
+          axisLabel: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.mono },
           splitLine: { lineStyle: { color: theme.grid } },
         }
       : {
@@ -198,9 +198,9 @@ function buildOption(
           ...xNameProps,
           nameLocation: "middle",
           nameGap: 24,
-          nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font },
+          nameTextStyle: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font },
           axisLine: { lineStyle: { color: theme.separator } },
-          axisLabel: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font, hideOverlap: true },
+          axisLabel: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font, hideOverlap: true },
         };
 
     seriesList.forEach((s, sIdx) => {
@@ -249,10 +249,10 @@ function buildOption(
       ...xNameProps,
       nameLocation: "middle",
       nameGap: 24,
-      nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font },
+      nameTextStyle: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font },
       axisLine: { lineStyle: { color: theme.separator } },
       axisTick: { show: false },
-      axisLabel: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font, hideOverlap: true },
+      axisLabel: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font, hideOverlap: true },
     };
 
     const stacked = chart.chart_type === "stacked_bar";
@@ -365,7 +365,7 @@ function buildOption(
             icon: "roundRect",
             itemWidth: 10,
             itemHeight: 10,
-            textStyle: { color: theme.onVariant, fontSize: 14, fontFamily: theme.font },
+            textStyle: { color: theme.onVariant, fontSize: theme.rowSize, fontFamily: theme.font },
           },
         }
       : {}),
@@ -379,7 +379,7 @@ function buildOption(
       borderWidth: 1,
       textStyle: {
         color: theme.onSurface,
-        fontSize: 12,
+        fontSize: theme.labelSize,
         fontFamily: theme.font,
       },
       axisPointer: {

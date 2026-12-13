@@ -44,7 +44,7 @@ export function HoldingCondition({ topicId, symbol, note, conditionState }: {
     });
   };
   const confirmed = existing?.status === "active" && existing.watch_triggers.length > 0;
-  return <div style={{fontSize: 13, marginBlock: 8}}>
+  return <div className="holding-condition">
     {confirmed ? <div>已确认条件 · {existing.invalidation_condition}
       {existing.statement !== note ? <div>资产备注已变更。已确认的原判断仍为“{existing.statement}”。</div> : null}
       {conditionState?.status === "monitoring" ? <div>正在按此条件跟踪</div> :
@@ -53,7 +53,7 @@ export function HoldingCondition({ topicId, symbol, note, conditionState }: {
     {ledger.isError ? <button className="btn" onClick={() => void ledger.refetch()}>重新读取判断</button> :
       base === null ? <button type="button" className="btn" disabled={!ledger.data} onClick={() => setBase(version)}>
         {confirmed ? "修改复核条件" : "设置复核条件"}
-      </button> : <div style={{display:"flex", gap: 8, flexWrap:"wrap", alignItems:"center"}}>
+      </button> : <div className="action-line">
         <select aria-label="复核指标" value={metric} onChange={e => setMetric(e.target.value)}>
           <option value="">选择复核指标</option>
           {metrics.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -61,7 +61,7 @@ export function HoldingCondition({ topicId, symbol, note, conditionState }: {
         <select aria-label="复核方向" value={operator} onChange={e => setOperator(e.target.value)}>
           {Object.entries(operators).map(([op, label]) => <option key={op} value={op}>{label}</option>)}
         </select>
-        <input type="number" step="any" aria-label="复核阈值" value={threshold} onChange={e => setThreshold(e.target.value)} style={{maxWidth: 100}} />
+        <input type="number" step="any" aria-label="复核阈值" value={threshold} onChange={e => setThreshold(e.target.value)} className="compact-amount" />
         <span>按核实后的披露或行情首次跨线复核，缺少可比数据时暂停判断。</span>
         <button className="btn primary" type="button" disabled={changed || !metric || !threshold || !Number.isFinite(Number(threshold)) || confirmLedger.isPending}
           onClick={() => submit(false)}>确认这条理由及条件</button>

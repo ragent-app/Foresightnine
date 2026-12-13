@@ -16,24 +16,34 @@ function color({hex, alpha, colorSpace}) {
   assert.equal(colorSpace, "srgb");
   return alpha === 1 ? hex : 'rgb(' + hex.slice(1).match(/../g).map(c => parseInt(c,16)).join(" ") + ' / ' + alpha + ')';
 }
-// The toolbar and action sheet Inspect panels identify the two side strokes,
-// center edge and cast shadow as exterior. Inner reflections need Sketch blend
-// modes, so keep them out of the web shadow stack.
-function shadow(layer, edges = true) {
+// Inspect separates the cast shadow from the two rim strokes, center edge
+// and reflections. Web shadows have no per-layer blend mode. Keep the geometry,
+// attenuate the rim, and map the additive inner layers to translucent highlights.
+function glassShadows(layer, dark, menu = false) {
   const all = layer.shadows.$value;
-  const drops = all.filter(s => s.spread.value === 0 && s.blur.value >= 10);
-  assert.equal(drops.length, 1);
-  const outer = edges ? all.filter(s => s.offsetY.value === 0 && s.spread.value >= -0.75) : [];
-  if (edges) assert.equal(outer.length, 3);
-  return [...outer, ...drops].map(s =>
-    [s.offsetX,s.offsetY,s.blur,s.spread].map(t=>t.value+t.unit).join(" ") + " " + color(s.color)
-  ).join(", ");
+  const drop = all.filter(s => s.spread.value === 0 && s.blur.value >= 10);
+  const rim = all.filter(s => s.offsetY.value === 0 && s.spread.value >= -0.75);
+  const inner = all.filter(s => !drop.includes(s) && !rim.includes(s));
+  assert.equal(drop.length, 1);
+  if (!menu) assert.equal(rim.length, 3);
+  function geometry(s) {
+    return [s.offsetX,s.offsetY,s.blur,s.spread].map(t=>t.value+t.unit).join(" ");
+  }
+  return [
+    ...inner.map(s => {
+      const strength = s.blur.value >= 8 ? 0.04 : s.offsetY.value > 0 ? 0.34 : 0.14;
+      return "inset "+geometry(s)+" rgb(255 255 255 / "+(dark ? strength / 2 : strength)+")";
+    }),
+    ...rim.map(s => geometry(s)+" "+color({...s.color,alpha:s.color.alpha * (dark ? 0.12 : 0.34)})),
+    ...drop.map(s => geometry(s)+" "+color(s.color)),
+  ].join(", ");
 }
 function palette(t, mode, mac) {
   const glass = t["Liquid Glass"][mode];
   const regular = glass["Regular - Large"];
   const small = glass["Regular - Small"];
   const menu = mac ? glass.Menus : regular;
+  const dark = mode === "Dark";
   const fill = layer => color(layer.fills[0].$value);
   const value = (k,n) => color(t[k][k==="Backgrounds" && mode==="Dark" ? "Dark - Base" : mode][n].$value);
   const field = mac && t["Content Area"][mode]["Input Fields"]["01 - Idle"];
@@ -47,8 +57,17 @@ function palette(t, mode, mac) {
     "kit-input-border":mac ? color(field.borders[0].$value.color) : "transparent",
     "kit-paper":paper, "kit-group":mac ? value("Fills","3 Tertiary") : value("Backgrounds","Secondary"),
     "kit-glass":fill(regular), "kit-menu":fill(menu),
+    ...(!mac && {
+      "kit-tab-ink":value("Labels - Liquid Glass","1 Primary"),
+      "kit-tab-base":color(small.fills[dark ? 1 : 0].$value),
+      "kit-tab-shade":dark ? "transparent" : color(small.fills[1].$value),
+      "kit-tab-light":dark ? "transparent" : color(small.fills[2].$value),
+      "kit-tab-rim":color(small.fills[dark ? 0 : 3].$value),
+    }),
     "kit-material":fill(t.Materials[mode][mac ? "Regular" : "2 Regular (Default)"]),
-    "kit-lift":shadow(small), "kit-float":shadow(regular), "kit-menu-shadow":shadow(menu,false),
+    "kit-lift":glassShadows(small,dark), "kit-float":glassShadows(regular,dark),
+    "kit-menu-shadow":glassShadows(menu,dark,mac),
+    "kit-reflection":color(regular.fills[1].$value),
     "kit-orange":value("System Colors","2 Orange"), "kit-yellow":value("System Colors","3 Yellow"),
   };
 }

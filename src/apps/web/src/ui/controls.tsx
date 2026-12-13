@@ -48,7 +48,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, i
 export function Disclosure({ summary, children, defaultOpen }: { summary: string; children: ReactNode; defaultOpen?: boolean }) {
   return (
     <details className="more" open={defaultOpen}>
-      <summary><Icon name="chev" size={14} />{summary}</summary>
+      <summary>{summary}</summary>
       <div className="inner">{children}</div>
     </details>
   );

@@ -756,8 +756,8 @@ describe("EarningsDossierView", () => {
     expect(screen.getByText("ACME Cloud Corp.")).toBeTruthy();
     expect(screen.getByTestId("sector-applicability-badge").textContent).toContain("非金融企业");
     const redactionTip = screen.getByTestId("export-redaction-tooltip");
-    expect(redactionTip.textContent).toContain("fmp_consensus");
-    expect(redactionTip.textContent).toContain("fmp_transcript");
+    expect(redactionTip.textContent).toContain("FMP 一致预期");
+    expect(redactionTip.textContent).toContain("FMP 电话会纪要");
 
     // Section 1: Guidance, Valuation & Reverse-DCF
     expect(screen.getByText("Raise (上调)")).toBeTruthy();
@@ -799,14 +799,17 @@ describe("EarningsDossierView", () => {
 
     // Section 5: Bear cases with anchor_kind and highlighted next_quarter_invalidation_trigger
     const bearCard = screen.getByTestId("bear-case-card");
-    expect(within(bearCard).getByTestId("bear-anchor-kind").textContent).toContain("flag");
+    expect(within(bearCard).getByTestId("bear-anchor-kind").textContent).toContain("盈利质量异常");
     expect(within(bearCard).getByTestId("bear-invalidation-trigger").textContent).toContain(
       "Q3 FY26 DSO declines below 21 days",
     );
 
-    // Section 6: Open gaps & slot usage
+    // Keep missing evidence visible. Detailed model diagnostics follow the report and exports.
     expect(screen.getByTestId("open-gaps-callout").textContent).toContain("transcript_qa_partial");
-    expect(screen.getByTestId("slot-usage-summary").textContent).toContain("Stage 0 模型调用 0 次");
+    const usage = screen.getByTestId("slot-usage-summary");
+    expect(usage.hasAttribute("open")).toBe(false);
+    expect(screen.getByRole("region", { name: "导出财报" }).compareDocumentPosition(usage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(usage.textContent).toContain("初始取证模型调用 0 次");
     expect(screen.getByTestId("slot-usage-summary").textContent).toContain("回落主研究模型");
 
     // Section 7: Memo markdown rendered initially
@@ -875,7 +878,7 @@ describe("EarningsDossierView", () => {
     expect(onInspectSource).toHaveBeenCalledWith("sec_10q_q2", "redline:item_1a");
 
     // Expand redaction notice details
-    fireEvent.click(screen.getByRole("button", { name: /导出权限脱敏说明/ }));
+    fireEvent.click(screen.getByRole("button", { name: /导出范围/ }));
     expect(screen.getByTestId("export-redaction-tooltip").textContent).toContain(
       "BYOK FMP consensus and transcript are restricted from export",
     );

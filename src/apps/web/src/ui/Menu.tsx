@@ -33,7 +33,9 @@ function useMenuOpen(props: MenuProps): [boolean, (open: boolean) => void] {
 /** An inline editor needs focus after Radix releases the sheet's focus trap. */
 function useSelection() {
   const pending = useRef<(() => void) | null>(null);
+  const origin = useRef<HTMLButtonElement>(null);
   return {
+    origin,
     select(item: Exclude<MenuEntry, "separator">) {
       if (item.afterClose) pending.current = item.onSelect;
       else item.onSelect();
@@ -43,6 +45,8 @@ function useSelection() {
       if (!action) return;
       event.preventDefault();
       pending.current = null;
+      // A following alert must remember a mounted control, not a removed menu item.
+      origin.current?.focus({ preventScroll: true });
       action();
     },
   };
@@ -61,12 +65,12 @@ export function Menu(props: MenuProps) {
 function DropdownVariant(props: MenuProps) {
   const { label, items, trigger, triggerClassName, align = "end" } = props;
   const [open, setOpen] = useMenuOpen(props);
-  const { select, onCloseAutoFocus } = useSelection();
+  const { select, onCloseAutoFocus, origin } = useSelection();
   useCloseOnResize(open, () => setOpen(false));
   return (
     <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className={triggerClassName} aria-label={label} title={label}>{trigger}</button>
+        <button ref={origin} type="button" className={triggerClassName} aria-label={label} title={label}>{trigger}</button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content onCloseAutoFocus={onCloseAutoFocus} className="menu material" align={align} sideOffset={6} collisionPadding={16} loop>
@@ -90,12 +94,12 @@ function DropdownVariant(props: MenuProps) {
 function ActionSheetVariant(props: MenuProps) {
   const { label, items, trigger, triggerClassName } = props;
   const [open, setOpen] = useMenuOpen(props);
-  const { select, onCloseAutoFocus } = useSelection();
+  const { select, onCloseAutoFocus, origin } = useSelection();
   const entries = items.filter((item): item is Exclude<MenuEntry, "separator"> => item !== "separator");
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <button type="button" className={triggerClassName} aria-label={label} title={label} aria-haspopup="menu">{trigger}</button>
+        <button ref={origin} type="button" className={triggerClassName} aria-label={label} title={label} aria-haspopup="menu">{trigger}</button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <div className="action-sheet-scrim" aria-hidden="true" />

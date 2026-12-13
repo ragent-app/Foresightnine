@@ -1,4 +1,7 @@
+import { ChevronRight } from "lucide-react";
+import { researchRole } from "../../lib/researchRoles";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { EditableChoice } from "./EditableChoice";
 import { useModelDiscovery } from "./useModelDiscovery";
 import { ApiError } from "../../api/http";
 import {
@@ -36,23 +39,23 @@ const SLOT_META: ReadonlyArray<{
 }> = [
   {
     slot: "fast_extractor",
-    role: "取证执行 Worker A/B/C，需支持原生工具调用",
-    note: "负责并行只读拆表、附注核查与电话会取证，必须支持原生工具调用。",
+    role: researchRole.fast_extractor,
+    note: "整理报表、核查附注和电话会原文，需要支持原生工具调用。",
   },
   {
     slot: "deep_reasoner",
-    role: "Lead 规划与交叉补证调度",
-    note: "负责 Stage 1 任务派发与 Stage 2.5 跨 Worker 交叉补证调度。",
+    role: researchRole.deep_reasoner,
+    note: "安排研究任务，交叉核查证据并补充缺口。",
   },
   {
     slot: "bear_reviewer",
-    role: "独立空头对抗审查，支持跨家族模型互审",
-    note: "隔离多头叙事并输出证据锚定反证；配置不同模型/协议可启用跨家族互审。",
+    role: researchRole.bear_reviewer,
+    note: "独立寻找反证。可使用不同模型或协议进行交叉审查。",
   },
   {
     slot: "writer",
-    role: "Memo / Deep Report 底稿撰稿",
-    note: "基于已锁定证据底稿渲染买方备忘录（Memo）或完整深研报告。",
+    role: researchRole.writer,
+    note: "根据核验后的证据撰写备忘录或完整报告。",
   },
 ];
 
@@ -166,7 +169,7 @@ function MyModelPanel({ saved, onClose, onSaved }: { saved: ModelConfig | undefi
     <SettingsPanel
       title="我的模型"
       onClose={onClose}
-      footer={cancel => <><button type="button" className="btn plain" onClick={cancel}>取消</button><button type="button" className="btn primary" onClick={submit} disabled={save.isPending || (touched && !valid)}>{save.isPending ? "正在保存…" : "保存"}</button></>}
+      commit={<button type="button" className="btn primary" onClick={submit} disabled={save.isPending || (touched && !valid)}>{save.isPending ? "正在保存…" : "保存"}</button>}
     >
       <form ref={form} className="add-source" onSubmit={(event) => { event.preventDefault(); submit(); }} noValidate>
         <div className="field">
@@ -192,20 +195,18 @@ function MyModelPanel({ saved, onClose, onSaved }: { saved: ModelConfig | undefi
         </div>
         <div className="field">
           <label htmlFor={`${ids}-model`}>模型名称</label>
-          <input id={`${ids}-model`} list={`${ids}-models`} value={model} onChange={(event) => setModel(event.target.value)} placeholder="服务商提供的模型 ID" autoCapitalize="off" spellCheck={false}
+          <EditableChoice id={`${ids}-model`} label="模型" options={discovery.models.map(item => item.id)}
+            value={model} onValue={setModel} placeholder="服务商提供的模型 ID"
             aria-invalid={show(problems.model) ? true : undefined} />
-          <datalist id={`${ids}-models`}>{discovery.models.map((item) => <option key={item.id} value={item.id} />)}</datalist>
           {discovery.message && <span className="help" role="status">{discovery.message}</span>}
           {show(problems.model) ? <span className="err">{problems.model}</span> : null}
         </div>
         <div className="field" key={JSON.stringify([protocol, baseUrl, model])}>
           <label htmlFor={`${ids}-effort`}>推理强度（effort）</label>
-          <input id={`${ids}-effort`} name="effort" list={`${ids}-efforts`} placeholder="服务商默认"
+          <EditableChoice id={`${ids}-effort`} name="effort" label="推理强度" placeholder="服务商默认"
             defaultValue={messages && sameConnection ? personal.messages_options?.effort : savedParameters?.reasoning_effort}
-            maxLength={64} pattern="[a-zA-Z0-9_\-]{1,64}" spellCheck={false} />
-          <datalist id={`${ids}-efforts`}>
-            {(discovery.efforts ?? (messages ? ["low", "medium", "high", "max"] : ["none", "minimal", "low", "medium", "high", "xhigh"])).map((level) => <option key={level} value={level} />)}
-          </datalist>
+            options={discovery.efforts ?? (messages ? ["low", "medium", "high", "max"] : ["none", "minimal", "low", "medium", "high", "xhigh"])}
+            maxLength={64} pattern="[a-zA-Z0-9_\-]{1,64}" />
           <span className="help">{discovery.efforts?.length ? `${discovery.source === "official_docs" ? "官方模型文档" : "模型接口"}列出：${discovery.efforts.join("、")}。当前协议的工具兼容性以验证结果为准。`
             : discovery.efforts ? "服务商未列出可用档位。留空使用默认值。" : "可手动设置或留空。通用候选值需由当前模型验证。"}</span>
         </div>
@@ -225,12 +226,12 @@ function MyModelPanel({ saved, onClose, onSaved }: { saved: ModelConfig | undefi
             <input id={`${ids}-max`} type="number" min="1" step="1" value={maxTokens} onChange={(event) => setMaxTokens(event.target.value)} />
           </div>
           {touched && !validOptions ? <span className="err">请填写协议版本和大于零的整数输出上限。</span> : null}
-        </> : <details key={JSON.stringify([baseUrl, model])}>
+        </> : <details className="generation-fields" key={JSON.stringify([baseUrl, model])}>
           <summary>生成参数（可选）</summary>
           <p className="help">只填写当前模型支持的值。留空时由服务商决定。</p>
           {numericParams.map((name) => (
             <div className="field" key={name}>
-              <label htmlFor={`${ids}-${name}`}>{name}</label>
+              <label htmlFor={`${ids}-${name}`}>{{ temperature: "采样温度", top_p: "累积概率", seed: "随机种子" }[name]} <span className="meta">{name}</span></label>
               <input id={`${ids}-${name}`} name={name} type="number" step={name === "seed" ? "1" : "any"}
                 defaultValue={savedParameters?.[name]} />
             </div>
@@ -312,27 +313,14 @@ function SlotPanel({
 
   return (
     <SettingsPanel
-      title={`配置槽位 · ${slot}`}
+      title={meta.role}
       onClose={onClose}
-      {...(existing ? { footerClassName: "split" } : {})}
-      footer={cancel =>
-        <>
-          {existing ? (
-            <button type="button" className="btn plain" onClick={() => onClearSlot(slot)} disabled={isPending}>
-              清除此槽位
-            </button>
-          ) : null}
-          <span className="actions-row">
-            <button type="button" className="btn plain" onClick={cancel}>取消</button>
-            <button type="button" className="btn primary" onClick={submit} disabled={isPending || (touched && !valid)}>
-              {isPending ? "正在保存…" : "保存槽位"}
-            </button>
-          </span>
-        </>
-      }
+      commit={<button type="button" className="btn primary" onClick={submit} disabled={isPending || (touched && !valid)}>
+        {isPending ? "正在保存…" : "保存配置"}
+      </button>}
     >
       <form className="add-source" onSubmit={(event) => { event.preventDefault(); submit(); }} noValidate>
-        <p className="note">{meta.role}。{meta.note}</p>
+        <p className="note">{meta.note}</p>
         <div className="field">
           <label htmlFor={`${ids}-protocol`}>协议</label>
           <select id={`${ids}-protocol`} value={protocol} onChange={(event) => setProtocol(event.target.value as ModelProtocol)}>
@@ -397,8 +385,8 @@ function SlotPanel({
                 onChange={(event) => setToolsVerified(event.target.checked)}
               />
               <span className="grow">
-                <span>已确认支持原生工具调用（tools_verified）</span>
-                <span className="meta">Worker A/B/C 需要原生工具调用；未通过部署端能力表匹配时勾选此项。</span>
+                <span>已确认支持原生工具调用</span>
+                <span className="meta">取证任务需要工具调用。请仅在已向服务商确认支持后勾选。</span>
               </span>
             </label>
           </div>
@@ -449,6 +437,7 @@ function SlotPanel({
         ) : null}
         {error ? <span className="inline-error" role="alert">{modelErrorText(error)}</span> : null}
         <button type="submit" hidden />
+        {existing && <button type="button" className="btn plain" onClick={() => onClearSlot(slot)} disabled={isPending}>恢复默认</button>}
       </form>
     </SettingsPanel>
   );
@@ -561,19 +550,18 @@ export function ModelSection() {
 
   return (
     <>
-      <section>
-        <div className="gtitle">模型</div>
+      <section className="model-source">
+        <div className="model-choice">
+          <Segmented
+            inline
+            label="模型来源"
+            options={[{ value: "platform", label: "平台模型" }, { value: "personal", label: "我的模型" }]}
+            value={data?.mode ?? "platform"}
+            onChange={switchTo}
+          />
+          <p className="note">{personal ? "使用你的服务和密钥，费用由服务商结算。" : "平台模型按账户额度计费。"}</p>
+        </div>
         <div className="group-box">
-          <div className="prow">
-            <div className="grow"><b>模型来源</b><div className="meta">平台模型按账户额度计费；我的模型使用你自己的服务和密钥。</div></div>
-            <Segmented
-              inline
-              label="模型来源"
-              options={[{ value: "platform", label: "平台模型" }, { value: "personal", label: "我的模型" }]}
-              value={data?.mode ?? "platform"}
-              onChange={switchTo}
-            />
-          </div>
           {config.isLoading ? <div className="prow"><div className="skeleton line grow" /></div> : null}
           {config.isError ? <div className="prow"><span className="meta">模型配置暂时无法加载。</span></div> : null}
           {data && !personal ? (
@@ -583,34 +571,34 @@ export function ModelSection() {
             </div>
           ) : null}
           {data && saved ? (
-            <div className="prow">
+            <div className="prow model-identity">
               <div className="grow">
-                <b>{PROTOCOL_LABEL[data.protocol ?? "openai_chat_completions"]} · {data.model}</b>
-                <div className="meta">{data.base_url} · 密钥 {data.key_hint}{personal ? "" : " · 已保存，未使用"}</div>
+                <b>{data.model}</b>
+                <div className="meta">{PROTOCOL_LABEL[data.protocol ?? "openai_chat_completions"]}</div>
+                <div className="meta">{data.base_url}</div>
+                <div className="meta">密钥 {data.key_hint}{personal ? "" : " · 已保存，未使用"}</div>
               </div>
-              {personal ? <span className="meta" role="status">{toolStatus}</span> : null}
-              {personal && !needsMessagesOptions ? <button type="button" className="btn" onClick={() => void runTest(data)} disabled={test === "testing"}>验证研究工具</button> : null}
               <button type="button" className="btn" onClick={openPrimaryPanel}>编辑</button>
             </div>
           ) : null}
-          {data && saved ? (
+          {personal && !needsMessagesOptions && (
             <div className="prow">
-              <div className="grow"><b>删除我的模型配置</b><div className="meta">删除保存的服务地址、模型名称和 API Key{personal ? "，并改用平台模型" : ""}。</div></div>
-              <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>删除</button>
+              <span className="meta grow" role="status">{toolStatus}</span>
+              <button type="button" className="btn" onClick={() => void runTest(data)} disabled={test === "testing"}>验证研究工具</button>
             </div>
-          ) : null}
+          )}
         </div>
         <p className="note inset">
-          密钥加密保存，只用于调用你配置的模型服务，不会出现在研究记录或导出中。切换到平台模型时会保留你的配置，切回时不用重新填写。
+          密钥加密保存，仅用于调用模型，不随研究记录导出。切换到平台模型会保留配置。
         </p>
         {save.isError && !confirmDelete && !panelOpen && editingSlot === null ? (
           <p className="inline-error" role="alert">{modelErrorText(save.error)}</p>
         ) : null}
       </section>
 
-      <section aria-label="买方投研小组模型槽位（可选）">
+      <section aria-label="按研究任务分配模型">
         <div className="gtitle">
-          <span>买方投研小组模型槽位（可选）</span>
+          <span>按研究任务分配模型</span>
           <span className="grow" />
           <button
             type="button"
@@ -623,15 +611,15 @@ export function ModelSection() {
         </div>
         <div className="group-box">
           {config.isLoading ? <div className="prow"><div className="skeleton line grow" /></div> : null}
-          {config.isError ? <div className="prow"><span className="meta">槽位配置暂时无法加载。</span></div> : null}
+          {config.isError ? <div className="prow"><span className="meta">暂时无法读取任务配置。</span></div> : null}
           {data && !slotsOpen ? (
             <div className="prow">
               <div className="grow">
-                <b>{configuredSlotCount > 0 ? `已覆盖 ${configuredSlotCount} / 4 个槽位` : "默认回落主研究模型"}</b>
+                <b>{configuredSlotCount > 0 ? `已为 ${configuredSlotCount} 项任务指定模型` : "沿用主模型"}</b>
                 <div className="meta">
                   {configuredSlotCount > 0
-                    ? `未配置的槽位默认回落主研究模型${activePrimaryModel ? `（${activePrimaryModel}）` : ""}`
-                    : `4 个逻辑槽位均默认回落主研究模型${activePrimaryModel ? `（${activePrimaryModel}）` : ""}`}
+                    ? `其他任务沿用主模型${activePrimaryModel ? `（${activePrimaryModel}）` : ""}`
+                    : `全部任务沿用主模型${activePrimaryModel ? `（${activePrimaryModel}）` : ""}`}
                 </div>
               </div>
               {slotSummary?.cross_family_bear_review ? <span className="role light support">跨家族互审已启用</span> : null}
@@ -646,70 +634,27 @@ export function ModelSection() {
                 const fallbackHint = itemSummary?.model ?? activePrimaryModel;
                 const validationErrors = itemSummary?.validation_errors ?? [];
                 return (
-                  <div key={slot} className="prow" data-slot={slot}>
-                    <div className="grow">
-                      <div>
-                        <b>{slot}</b>
-                        <span className="meta"> · {role}</span>
-                      </div>
-                      {binding ? (
-                        <>
-                          <div className="meta">
-                            {PROTOCOL_LABEL[binding.protocol ?? "openai_chat_completions"]} · {binding.model ?? binding.deployment_ref}
-                          </div>
-                          <div className="meta">
-                            {binding.base_url}
-                            {binding.credential_ref ? ` · 引用 ${binding.credential_ref}` : ""}
-                            {binding.tools_verified ? " · 已确认原生工具" : ""}
-                          </div>
-                        </>
-                      ) : (
-                        <div className="meta">
-                          默认回落主研究模型{fallbackHint ? `（${fallbackHint}）` : ""}
-                        </div>
-                      )}
-                      {validationErrors.length > 0 ? (
-                        <div className="inline-error" role="alert">{validationErrors.join(" ")}</div>
-                      ) : null}
-                    </div>
-                    <span className="prow-actions">
-                      {isBearCrossFamily ? <span className="role light support">跨家族互审</span> : null}
-                      {binding ? (
-                        <>
-                          <button
-                            type="button"
-                            className="btn"
-                            aria-label={`修改 ${slot}`}
-                            onClick={() => openSlotPanel(slot)}
-                            disabled={save.isPending}
-                          >
-                            修改
-                          </button>
-                          <button
-                            type="button"
-                            className="btn plain"
-                            aria-label={`清除 ${slot}`}
-                            onClick={() => clearSingleSlot(slot)}
-                            disabled={save.isPending}
-                          >
-                            清除
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <span className="role light neutral">默认回落</span>
-                          <button
-                            type="button"
-                            className="btn"
-                            aria-label={`配置 ${slot}`}
-                            onClick={() => openSlotPanel(slot)}
-                            disabled={save.isPending}
-                          >
-                            配置
-                          </button>
-                        </>
-                      )}
-                    </span>
+                  <div key={slot} className="role-row" data-slot={slot}>
+                    <button type="button" className="role-destination"
+                      aria-label={`${binding ? "修改" : "配置"} ${role}`}
+                      onClick={() => openSlotPanel(slot)} disabled={save.isPending}>
+                      <b>{role}</b>
+                      <span className="role-choice" title={binding?.model ?? fallbackHint ?? undefined}>
+                        {binding ? binding.model ?? binding.deployment_ref : "沿用主模型"}
+                      </span>
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </button>
+                    {binding && <div className="role-configured">
+                      <span className="meta grow">
+                        {PROTOCOL_LABEL[binding.protocol ?? "openai_chat_completions"]} · {binding.base_url}
+                        {binding.credential_ref ? ` · 引用 ${binding.credential_ref}` : ""}
+                        {binding.tools_verified ? " · 已确认原生工具" : ""}
+                      </span>
+                      {isBearCrossFamily && <span className="role light support">跨家族互审</span>}
+                      <button type="button" className="btn plain" aria-label={`清除 ${role}`}
+                        onClick={() => clearSingleSlot(slot)} disabled={save.isPending}>清除</button>
+                    </div>}
+                    {validationErrors.length > 0 && <div className="inline-error" role="alert">{validationErrors.join(" ")}</div>}
                   </div>
                 );
               })}
@@ -717,12 +662,12 @@ export function ModelSection() {
                 <div className="prow">
                   <div className="grow">
                     <b>全部恢复默认</b>
-                    <div className="meta">清除所有槽位覆盖配置，恢复使用主研究模型。</div>
+                    <div className="meta">所有任务恢复使用主模型。</div>
                   </div>
                   <button
                     type="button"
                     className="btn danger"
-                    aria-label="清除全部模型槽位"
+                    aria-label="全部恢复为主模型"
                     onClick={clearAllSlots}
                     disabled={save.isPending}
                   >
@@ -734,9 +679,14 @@ export function ModelSection() {
           ) : null}
         </div>
         <p className="note inset">
-          未单独配置的槽位将自动回落至主研究模型（当前为{personal ? "我的模型" : "平台模型"}）。槽位仅保存协议、服务地址、模型名称与非密钥引用，绝不存储或暴露明文 API Key。
+          未单独设置的任务沿用{personal ? "我的模型" : "平台模型"}。单独配置仅保存协议、地址、模型名称和凭据引用，不保存明文密钥。
         </p>
       </section>
+
+      {data && saved ? <section className="settings-removal" aria-label="移除个人服务">
+        <button type="button" className="btn plain" onClick={() => setConfirmDelete(true)} aria-label="删除">删除我的模型配置</button>
+        <p className="note inset">删除保存的地址、模型和密钥{personal ? "，并改用平台模型" : ""}。</p>
+      </section> : null}
 
       {panelOpen ? (
         <MyModelPanel saved={data} onClose={() => setOpen(false)} onSaved={(next) => { testSequence.current++; setTest(null); if (!next.research_tools_verified_at) void runTest(next); }} />

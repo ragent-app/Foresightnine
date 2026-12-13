@@ -1,3 +1,4 @@
+import { researchRole } from "../../lib/researchRoles";
 import {
   BarChart3,
   BookOpen,
@@ -31,7 +32,6 @@ import {
   type OrgGraphEventInput,
   type OrgGraphNode,
   type OrgGraphState,
-  type OrgModelSlot,
   type OrgRunStatus,
   type OrgRuntimeState,
 } from "./orgGraphReducer";
@@ -201,13 +201,6 @@ const FALLBACK_ORB_VISUAL: OrbRoleVisual = {
   shortLabel: "协作节点",
   radius: 28,
   iconSize: 21,
-};
-
-const SLOT_LABELS: Readonly<Record<OrgModelSlot, string>> = {
-  fast_extractor: "fast_extractor（并行取证）",
-  deep_reasoner: "deep_reasoner（规划调度）",
-  bear_reviewer: "bear_reviewer（独立空头）",
-  writer: "writer（底稿撰稿）",
 };
 
 export const STAGE_LABELS: Readonly<Record<string, string>> = {
@@ -689,7 +682,7 @@ export function OrgGraphPanel({
             <div className="org-ragent-drawer-meta">
               <span>{RUNTIME_STATE_META[selectedNode.runtimeState].label}</span>
               {selectedNode.actionKind && <span>· {ACTION_KIND_META[selectedNode.actionKind].label}</span>}
-              {selectedNode.slot && <span>· {SLOT_LABELS[selectedNode.slot]}</span>}
+              {selectedNode.slot && <span>· {researchRole[selectedNode.slot]}</span>}
             </div>
 
             {selectedNode.currentTaskSummary && (

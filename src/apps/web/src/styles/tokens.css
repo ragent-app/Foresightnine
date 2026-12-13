@@ -50,6 +50,7 @@
   --control-fill:var(--kit-input);
   --amber:var(--kit-yellow);
   --caption-size:var(--type-subhead);
+  --row-size:var(--type-body);
   --leading-title:1.25;
   --leading-ui:1.5;
   --leading-copy:1.65;
@@ -60,11 +61,20 @@
   --lead-space:var(--space-2xl);
   --press-duration:120ms;
   --surface-duration:180ms;
-  --selected-fill:color-mix(in srgb,var(--amber) 14%,var(--surface));
-  --selection-ink:var(--primary);
+  /* Navigation and reading surfaces stay neutral in either appearance. */
+  --selected-fill:color-mix(in srgb,var(--on-surface) 10%,var(--surface));
+  --selection-ink:var(--on-surface);
+  --section-fill:color-mix(in srgb,var(--on-surface) 3.6%,var(--surface));
+  --section-pad:clamp(16px,3vw,28px);
+  --section-radius:22px;
+  --action-fill:color-mix(in srgb,var(--on-surface) 91%,var(--surface));
+  --action-ink:var(--surface);
+  --accent-fill:var(--selected-fill);
+  --warning-t:var(--s-low);
+  --error-t:var(--s-low);
   --raised:0 1px 2px rgb(0 0 0 / 6%),0 3px 10px rgb(0 0 0 / 6%);
   --visible-top:0px;
-  --on-primary: #211c14; --primary: #8b4900; --accent-fill: #fff0cb;
+  --on-primary: #211c14; --primary: #8b4900;
   --surface-elevated: #fff;
   --s-mid: #eeeef0;
   --separator: #e6e6e8; --hairline: rgba(0, 0, 0, 0.07);
@@ -73,15 +83,15 @@
   --blur: saturate(180%) blur(24px);
   --float: 0 12px 40px rgba(20, 24, 33, 0.08), 0 2px 6px rgba(20, 24, 33, 0.04);
   --float-sm: 0 6px 20px rgba(20, 24, 33, 0.06), 0 1px 2px rgba(20, 24, 33, 0.04);
-  --success: #2f7a42; --counter: #2b5aa8; --warning: #984300; --warning-t: rgb(211 113 0 / 10%); --mark: rgba(255, 196, 0, 0.32);
-  --error: #c0262d; --error-t: rgba(192, 38, 45, 0.09);
-  /* High-contrast semantic badge pairs (WCAG AA >= 5.5:1 on both --surface and --s-low). */
-  --badge-green-fg: #1b5e2e; --badge-green-bg: rgba(27, 94, 46, 0.11);
-  --badge-yellow-fg: #794200; --badge-yellow-bg: rgb(204 115 0 / 10%);
-  --badge-red-fg: #a61c22; --badge-red-bg: rgba(192, 38, 45, 0.10);
-  --badge-na-fg: #454b54; --badge-na-bg: rgba(107, 114, 128, 0.13);
-  --badge-blue-fg: #1e4b8f; --badge-blue-bg: rgba(43, 90, 168, 0.11);
-  --badge-purple-fg: #553c9a; --badge-purple-bg: rgba(109, 89, 168, 0.12);
+  --success: #2f7a42; --counter: #2b5aa8; --warning: #984300; --mark: rgba(255, 196, 0, 0.32);
+  --error: #c0262d;
+  /* Semantic ink over neutral backgrounds. */
+  --badge-green-fg: #1b5e2e;
+  --badge-yellow-fg: #794200;
+  --badge-red-fg: #a61c22;
+  --badge-na-fg: #454b54;
+  --badge-blue-fg: #1e4b8f;
+  --badge-purple-fg: #553c9a;
   /* Status dots reuse the semantic colors: one green, one red, one amber, one blue. */
   --running: var(--counter); --done: var(--success); --failed: var(--error); --waiting: var(--warning);
   --chart-1: #d68000; --chart-2: #38485e; --chart-3: #357662; --chart-4: #6d59a8; --chart-5: #2c7a7b; --chart-6: #9e4b5b;
@@ -96,37 +106,41 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --on-primary: #211c14; --primary: #ffcb83; --focus-ring: #ffc04a; --accent-fill: #51390d;
+  --on-primary: #211c14; --primary: #ffcb83; --focus-ring: #ffc04a;
+  --section-fill:color-mix(in srgb,white 8%,var(--surface));
+  --selected-fill:color-mix(in srgb,white 18%,var(--surface));
   --surface-elevated: #2a2a2d; --s-mid: #303034;
   --separator: #39393e; --hairline: rgba(255, 255, 255, 0.10);
   --glass: rgb(25 25 28 / 80%); --glass-strong: rgba(30, 30, 32, 0.82); --glass-edge: rgba(255, 255, 255, 0.07); --group: rgba(255, 255, 255, 0.06);
   --float: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4); --float-sm: 0 5px 18px rgb(0 0 0 / 16%);
-  --success: #8fd19a; --counter: #9dbdf5; --warning: #ffb187; --warning-t: rgba(255, 177, 135, 0.12); --mark: rgba(245, 189, 79, 0.30);
-  --error: #ffb4ab; --error-t: rgba(255, 180, 171, 0.13);
-  --badge-green-fg: #8fd19a; --badge-green-bg: rgba(143, 209, 154, 0.16);
-  --badge-yellow-fg: #ffd28b; --badge-yellow-bg: rgb(255 177 48 / 14%);
-  --badge-red-fg: #ffb4ab; --badge-red-bg: rgba(255, 180, 171, 0.16);
-  --badge-na-fg: #cfd2d8; --badge-na-bg: rgba(180, 184, 192, 0.16);
-  --badge-blue-fg: #9dbdf5; --badge-blue-bg: rgba(157, 189, 245, 0.16);
-  --badge-purple-fg: #c8b6ff; --badge-purple-bg: rgba(168, 150, 224, 0.18);
+  --success: #8fd19a; --counter: #9dbdf5; --warning: #ffb187; --mark: rgba(245, 189, 79, 0.30);
+  --error: #ffb4ab;
+  --badge-green-fg: #8fd19a;
+  --badge-yellow-fg: #ffd28b;
+  --badge-red-fg: #ffb4ab;
+  --badge-na-fg: #cfd2d8;
+  --badge-blue-fg: #9dbdf5;
+  --badge-purple-fg: #c8b6ff;
   --hover: rgba(255, 255, 255, 0.06); --scrim: rgba(0, 0, 0, 0.35);
   --chart-1: #ffc04a; --chart-2: #88b6fa; --chart-3: #6ec49c; --chart-4: #a896e0; --chart-5: #65b8b8; --chart-6: #df8594;
   --chart-pos: #8fd19a; --chart-neg: #ffb4ab; --chart-total: #7ca7f2; --chart-grid: rgba(255, 255, 255, 0.09);
   color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --on-primary: #211c14; --primary: #ffcb83; --focus-ring: #ffc04a; --accent-fill: #51390d;
+  --on-primary: #211c14; --primary: #ffcb83; --focus-ring: #ffc04a;
+  --section-fill:color-mix(in srgb,white 8%,var(--surface));
+  --selected-fill:color-mix(in srgb,white 18%,var(--surface));
   --surface-elevated: #2a2a2d; --s-mid: #303034;
   --separator: #39393e; --hairline: rgba(255, 255, 255, 0.10);
   --glass: rgb(25 25 28 / 80%); --glass-strong: rgba(30, 30, 32, 0.82); --glass-edge: rgba(255, 255, 255, 0.07); --group: rgba(255, 255, 255, 0.06);
   --float: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4); --float-sm: 0 5px 18px rgb(0 0 0 / 16%);
-  --success: #8fd19a; --counter: #9dbdf5; --warning: #ffb187; --warning-t: rgba(255, 177, 135, 0.12); --mark: rgba(245, 189, 79, 0.30);
-  --error: #ffb4ab; --error-t: rgba(255, 180, 171, 0.13);
-  --badge-green-fg: #8fd19a; --badge-green-bg: rgba(143, 209, 154, 0.16);
-  --badge-yellow-fg: #ffd28b; --badge-yellow-bg: rgb(255 177 48 / 14%);
-  --badge-red-fg: #ffb4ab; --badge-red-bg: rgba(255, 180, 171, 0.16);
-  --badge-na-fg: #cfd2d8; --badge-na-bg: rgba(180, 184, 192, 0.16);
-  --badge-blue-fg: #9dbdf5; --badge-blue-bg: rgba(157, 189, 245, 0.16);
-  --badge-purple-fg: #c8b6ff; --badge-purple-bg: rgba(168, 150, 224, 0.18);
+  --success: #8fd19a; --counter: #9dbdf5; --warning: #ffb187; --mark: rgba(245, 189, 79, 0.30);
+  --error: #ffb4ab;
+  --badge-green-fg: #8fd19a;
+  --badge-yellow-fg: #ffd28b;
+  --badge-red-fg: #ffb4ab;
+  --badge-na-fg: #cfd2d8;
+  --badge-blue-fg: #9dbdf5;
+  --badge-purple-fg: #c8b6ff;
   --hover: rgba(255, 255, 255, 0.06); --scrim: rgba(0, 0, 0, 0.35);
   --chart-1: #ffc04a; --chart-2: #88b6fa; --chart-3: #6ec49c; --chart-4: #a896e0; --chart-5: #65b8b8; --chart-6: #df8594;
   --chart-pos: #8fd19a; --chart-neg: #ffb4ab; --chart-total: #7ca7f2; --chart-grid: rgba(255, 255, 255, 0.09);
@@ -141,6 +155,8 @@
     --row-strong:var(--kit-title-3-bold);
     --navigation-title:var(--kit-title-2-bold);
     --supporting:var(--kit-body);
+    --caption-size:var(--type-body);
+    --row-size:var(--type-title-3);
     --small-label:var(--kit-body);
     --reading:var(--kit-title-1);
     --type-data:var(--type-title-2);

@@ -3,6 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 import { MarkdownContent } from "./MarkdownContent";
 
 describe("MarkdownContent", () => {
+  it("groups report headings with their content without splitting code or breaking references", () => {
+    const content = "## 增长\n\n[财报][source]\n\n```txt\n## 代码\n```\n\n## 风险\n\n> 现金流\n\n[source]: https://example.test";
+    const { container } = render(<MarkdownContent content={content} variant="report" />);
+    const groups = container.querySelectorAll(".md-prose > section");
+    expect(groups).toHaveLength(2);
+    expect(groups[0]?.querySelector("code")?.textContent).toContain("## 代码");
+    expect(groups[0]?.querySelector("a")?.href).toBe("https://example.test/");
+    expect(groups[1]?.querySelector("blockquote")?.textContent).toContain("现金流");
+  });
+
   it("keeps inline ratios readable and leaves the values and code unchanged", () => {
     const text = "本期 **22%**（11 / 50），上期 (10 / 50) 。示例 `(9 / 50)`";
     const { container } = render(<MarkdownContent content={text} variant="report" />);

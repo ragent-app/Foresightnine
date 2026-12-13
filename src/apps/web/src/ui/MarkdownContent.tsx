@@ -66,6 +66,7 @@ export interface MarkdownContentProps<TChart = unknown> {
 }
 
 const REPORT_ELEMENTS = [
+  "section",
   "h1", "h2", "h3", "h4", "h5", "h6",
   "p", "ul", "ol", "li", "blockquote",
   "pre", "code",
@@ -108,7 +109,28 @@ function remarkClaimLinks() {
   return replaceMarkers;
 }
 
-const REPORT_PLUGINS = [remarkGfm, remarkCjkStrong, remarkClaimLinks];
+// Group the parsed document, so fences, nested headings and reference links
+// retain their Markdown semantics. A single section needs no extra wrapper.
+function remarkReportSections() {
+  return (root: MarkdownNode) => {
+    if (!root.children) return;
+    const groups: MarkdownNode[][] = [];
+    for (const block of root.children) {
+      const last = groups.at(-1);
+      if (!last || (block.type === "heading" && last.at(-1)?.type !== "heading")) {
+        groups.push([block]);
+      } else {
+        last.push(block);
+      }
+    }
+    if (groups.length > 1) {
+      root.children = groups.map(children => ({
+        type: "reportSection", data: { hName: "section" }, children,
+      }));
+    }
+  };
+}
+const REPORT_PLUGINS = [remarkGfm, remarkCjkStrong, remarkClaimLinks, remarkReportSections];
 const CLAIM_FRAGMENT = /^#claim-[A-Za-z0-9_-]{1,100}$/;
 const CHART_ANCHOR_RE = /^\s*\[\[(chart|table):([A-Za-z0-9_-]{1,64})\]\]\s*$/;
 const FENCE_LINE_RE = /^\s*(`{3,}|~{3,})/;

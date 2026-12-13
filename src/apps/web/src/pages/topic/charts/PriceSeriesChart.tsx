@@ -168,7 +168,7 @@ const PriceSeriesChart = forwardRef<ChartCanvasHandle, PriceSeriesChartProps>(fu
         background: { type: ColorType.Solid, color: theme.surface },
         textColor: theme.onVariant,
         fontFamily: theme.font,
-        fontSize: 11,
+        fontSize: theme.labelSize,
       },
       grid: {
         vertLines: { color: theme.grid },

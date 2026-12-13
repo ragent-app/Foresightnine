@@ -25,11 +25,11 @@ const JUDGMENT_STATUS: Record<NonNullable<ContinuousResearchSnapshot["judgments"
   established: "已建立", weakened: "受到削弱", reinforced: "得到支持", unresolved: "尚待核实", unchanged: "沿用", watch: "持续观察",
 };
 
-const TIER_LABELS: Readonly<Record<RecommendationTier, { label: string; color: string }>> = {
-  prefer: { label: "优先考虑", color: "var(--success)" },
-  conditional: { label: "有条件考虑", color: "var(--warning)" },
-  low_appeal: { label: "吸引力较低", color: "var(--on-variant)" },
-  needs_verification: { label: "待核实", color: "var(--error)" },
+const TIER_LABELS: Readonly<Record<RecommendationTier, { label: string }>> = {
+  prefer: { label: "优先考虑" },
+  conditional: { label: "有条件考虑" },
+  low_appeal: { label: "吸引力较低" },
+  needs_verification: { label: "待核实" },
 };
 
 const PROPOSAL_STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -303,10 +303,9 @@ export function ContinuousComparisonView({
       {active.question && <AskBubble text={active.question} />}
       {history.latest_check_status === "check_failed" ? (
         <div
-          className="callout"
+          className="callout simulation-callout"
           role="alert"
           data-testid="check-failed-banner"
-          style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: "rgba(220,38,38,0.1)" }}
         >
           当前主题检查未完成（{history.latest_check_error || "原因未提供"}）。当前判断截至 {latest.as_of.slice(0, 10)}，缺失数据未当作新证据。
           {history.last_successful_check_at ? `（最后成功核查：${history.last_successful_check_at}）` : ""}。
@@ -314,14 +313,7 @@ export function ContinuousComparisonView({
       ) : null}
 
       <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 8,
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 12,
-        }}
+        className="snapshot-header"
       >
         <div className="decision-head">
           <strong>{valuation ? active.candidates.length === 1 ? "公司投资价值研究" : "投资价值对比" : active.task?.goal === "facts" ? "披露事实核查" : "分红安全性研究"}</strong>
@@ -332,14 +324,7 @@ export function ContinuousComparisonView({
           {active.is_simulated ? (
             <span
               data-testid="simulated-badge"
-              style={{
-                fontSize: 11,
-                padding: "2px 8px",
-                borderRadius: 999,
-                background: "var(--warning-t)",
-                color: "var(--warning)",
-                fontWeight: 600,
-              }}
+              className="simulation-label"
             >
               模拟对照（已隔离）
             </span>
@@ -382,10 +367,10 @@ export function ContinuousComparisonView({
             data-testid="snapshot-diff-banner"
             className="snapshot-diff change-note"
           >
-            <div style={{ fontWeight: 600, marginBottom: 4 }}>
+            <div className="change-title">
               更新摘要
             </div>
-            <div style={{ fontSize: 13, marginTop: 6 }}>
+            <div className="change-summary">
               {parent ? (
                 <strong>
                   {sharesBaseline ? "本次模拟和当前真实更新都" : active.is_simulated ? "本次模拟" : "本次更新"}
@@ -399,9 +384,9 @@ export function ContinuousComparisonView({
               <summary>查看变化依据与假设</summary>
               <p>{active.update_diff.explanation}</p>
             {active.update_diff.metric_changes.length > 0 ? (
-              <div style={{ fontSize: 12, marginTop: 6 }}>
+              <div className="change-detail">
                 <strong>事实变化</strong>
-                <ul style={{ margin: "4px 0", paddingLeft: 18 }}>
+                <ul className="reading-points">
                   {active.update_diff.metric_changes.map((change, idx) => (
                     <li key={`${change.symbol}-${change.metric_name}-${idx}`}>
                       {change.symbol} · {change.metric_name}：{metric(change.old_value)} → {metric(change.new_value)} {change.unit}
@@ -410,20 +395,20 @@ export function ContinuousComparisonView({
                   ))}
                 </ul>
               </div>
-            ) : <div style={{ fontSize: 12, marginTop: 6 }}>本次未提供逐项事实变化。</div>}
+            ) : <div className="change-detail">本次未提供逐项事实变化。</div>}
             {active.update_diff.assumption_impacts.length > 0 ? (
-              <div style={{ fontSize: 12, marginTop: 6 }}><strong>假设影响：</strong>{active.update_diff.assumption_impacts.join("；")}</div>
+              <div className="change-detail"><strong>假设影响：</strong>{active.update_diff.assumption_impacts.join("；")}</div>
             ) : null}
             {active.update_diff.reused_symbols.length > 0 ? (
-              <div style={{ fontSize: 12, opacity: 0.85 }}>
+              <div className="reading-note">
                 沿用上期经营资料的公司：{active.update_diff.reused_symbols.join("、")}
               </div>
             ) : null}
             {active.update_diff.dual_price_decompositions.length > 0 ? (
-              <div style={{ fontSize: 12, marginTop: 6 }}>
+              <div className="change-detail">
                 本条更新对基准情景回报的影响（pp 为百分点）
                 {active.update_diff.dual_price_decompositions.map((d) => (
-                  <span key={d.symbol} style={{ marginRight: 12 }}>
+                  <span key={d.symbol} className="change-figure">
                     <strong>{d.symbol}</strong> 基本面贡献{" "}
                     {metric(d.fundamental_effect_pp, "", "pp")}{d.assumption_effect_pp != null ? " / 假设 " + d.assumption_effect_pp + "pp" : ""} / 股价变动 {metric(d.price_effect_pp, "", "pp")}
                     （旧价下排行 {d.ranking_at_old_price.length >= 2 && showRanks && !partial(active)
@@ -434,7 +419,7 @@ export function ContinuousComparisonView({
             ) : null}
             </details>
             {active.update_diff.report_period_mismatch_notes.map((note, idx) => (
-              <div key={idx} style={{ fontSize: 12, color: "var(--warning)", marginTop: 4 }}>
+              <div key={idx} className="reading-warning">
                 ⚠ {note}
               </div>
             ))}
@@ -444,7 +429,7 @@ export function ContinuousComparisonView({
         {judgments.length > 0 ? <section aria-label="本版研究判断" className="snapshot-diff">
           <strong>本版研究判断</strong>
           {active.is_simulated ? <p>本次仅作试算，真实判断保持原版。</p> : null}
-          {judgments.map(judgment => <article key={judgment.judgment_id} style={{ marginBlock: 12, overflowWrap: "anywhere" }}>
+          {judgments.map(judgment => <article key={judgment.judgment_id} className="judgment-entry">
             <strong>{judgment.symbol} · {JUDGMENT_STATUS[judgment.status] ?? judgment.status}</strong>
             {judgment.recommendation_status === "needs_verification" ? <div className="meta">
               {judgment.calculation_status === "available" ? "可做情景试算" : "暂不能试算"}
@@ -499,15 +484,15 @@ export function ContinuousComparisonView({
           </div>
         ) : null}
         {active.candidates.some(c => c.strongest_counterpoint) ? <details className="decision-risks" open>
-          <summary>风险提示（尚未标明证据绑定）</summary>
+          <summary>风险提示（证据待核实）</summary>
           {active.candidates.map(c => c.strongest_counterpoint ?
             <p key={c.symbol}><strong>{c.symbol}</strong>　{c.strongest_counterpoint}</p> : null)}
         </details> : null}
         <div className="snapshot-actions">
-          <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6, maxWidth: "100%" }}>
-            <span style={{ flexShrink: 0 }}>快照版本</span>
+          <label className="snapshot-choice">
+            <span>快照版本</span>
             <select
-              style={{ minWidth: 0, maxWidth: "100%", whiteSpace: "nowrap", textOverflow: "ellipsis" }}
+
               aria-label="切换快照版本"
               value={active.snapshot_id}
               onChange={(e) => {
@@ -581,18 +566,9 @@ export function ContinuousComparisonView({
         <form
           onSubmit={handleSimulatedReprice}
           data-testid="simulated-reprice-form"
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 8,
-            alignItems: "center",
-            marginBottom: 12,
-            padding: 10,
-            borderRadius: 8,
-            background: "var(--warning-t)",
-          }}
+          className="reprice-form"
         >
-          <strong style={{ fontSize: 12 }}>模拟调价试算（与真实证据隔离）：</strong>
+          <strong>模拟调价试算（与真实证据隔离）：</strong>
           <select
             aria-label="模拟调价标的"
             value={activeSimSymbol}
@@ -612,7 +588,7 @@ export function ContinuousComparisonView({
             placeholder="输入目标价如 265.00"
             value={simPrice}
             onChange={(e) => setSimPrice(e.target.value)}
-            style={{ width: 150 }}
+            className="compact-amount"
           />
           <button type="submit" className="btn primary" disabled={repriceMutation.isPending}>
             {repriceMutation.isPending ? "计算中…" : "生成模拟对照"}
@@ -622,10 +598,9 @@ export function ContinuousComparisonView({
 
       {isHistoricalPinned ? (
         <div
-          className="callout"
+          className="callout history-callout"
           role="status"
           data-testid="pinned-snapshot-banner"
-          style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: "rgba(59,130,246,0.1)" }}
         >
           <span>
             正在查看{active.is_simulated ? "模拟对照" : "历史快照"} <code>{active.snapshot_id}</code>（截至 {active.as_of.slice(0, 10)}）。下方发起的追问将严格锁定于此快照及其当时资料，不会引用后续新增披露。
@@ -638,9 +613,9 @@ export function ContinuousComparisonView({
         current={!isHistoricalPinned && !active.is_simulated} sourceTitles={sourceTitles} onOpenEvidence={onOpenEvidence}
         onReturn={() => onSelectSnapshot(null)} />
       {active.goal_results?.some(row => row.goal !== "valuation" || row.citations.length || active.task?.source_ids.length) ?
-        <section aria-label="逐项研究结果" style={{ marginBlock: 12 }}>
+        <section aria-label="逐项研究结果" className="review-group">
           {active.goal_results.map(row => <details key={row.symbol + row.goal}
-            open={row.goal !== "valuation" || row.citations.length > 0} style={{ marginBlock: 8, overflowWrap: "anywhere" }}>
+            open={row.goal !== "valuation" || row.citations.length > 0} className="review-entry">
             <summary>{row.symbol} · {{ valuation: "投资价值", facts: "事实核查", dividend_safety: "分红安全性" }[row.goal]}
               {row.gaps.length ? " · 仍有待核实项" : ""}</summary>
             {row.findings.map(value => <div key={value}>{value}</div>)}
@@ -677,7 +652,7 @@ export function ContinuousComparisonView({
           {currentReal ? <>{snapshotLabel(currentReal)}{valuation && currentReal.candidates.length > 1
             ? history.latest_check_status === "check_failed" ? " · 核查未完成" : ` · 情景次序 ${snapshotRanking(currentReal)}` : ""}
             {currentReal.snapshot_id !== active.snapshot_id ? (
-              <button type="button" className="btn" style={{ marginLeft: 8 }} onClick={() => onSelectSnapshot(null)}>
+              <button type="button" className="btn" onClick={() => onSelectSnapshot(null)}>
                 查看当前真实判断
               </button>
             ) : null}</>
@@ -686,7 +661,7 @@ export function ContinuousComparisonView({
       </details>
 
       {active.comparability_warnings.length > 0 ? (
-        <div style={{ fontSize: 12, color: "var(--warning)", marginBottom: 10 }}>
+        <div className="reading-warning">
           {active.comparability_warnings.filter((w) => !active.update_diff?.report_period_mismatch_notes.includes(w) && !active.comparison_issues?.includes(w)).map((w, idx) => (
             <div key={idx}>⚠ {w.replaceAll("bank_total_return_v1", "银行总回报模型").replaceAll("corp_fcf_total_return_v1", "企业自由现金流模型")}</div>
           ))}
@@ -694,11 +669,7 @@ export function ContinuousComparisonView({
       ) : null}
 
       <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
-          gap: 12,
-        }}
+        className="candidate-grid"
       >
         {active.candidates.map((cand) => {
           const tier = TIER_LABELS[cand.recommendation_tier];
@@ -719,34 +690,25 @@ export function ContinuousComparisonView({
             <article
               key={cand.symbol}
               data-testid={`candidate-card-${cand.symbol}`}
-              style={{
-                padding: "16px 0",
-              }}
+              className="candidate"
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6 }}>
+              <div className="candidate-head">
                 <strong>
                   {cand.symbol} · {cand.company_name}
                 </strong>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <div className="candidate-labels">
                   {heldPos ? (
                     <span
-                      style={{
-                        fontSize: 11,
-                        padding: "1px 6px",
-                        borderRadius: 999,
-                        background: heldPos.is_watchlist ? "rgba(59,130,246,0.12)" : "rgba(16,185,129,0.14)",
-                        color: heldPos.is_watchlist ? "var(--counter)" : "var(--success)",
-                        fontWeight: 600,
-                      }}
+                      className={heldPos.is_watchlist ? "watch-label" : "holding-label"}
                     >
                       {heldPos.is_watchlist ? "自选观察" : heldPos.weight_pct == null ? "已持仓（比例待补充）" : Number(heldPos.weight_pct) === 0 ? "零仓位" : `已持仓 ${heldPos.weight_pct}%`}
                     </span>
                   ) : null}
-                  {valuation ? <span style={{ fontSize: 12, fontWeight: 600, color: tier.color }}>{tier.label}</span> : null}
+                  {valuation ? <span className="valuation-label" data-tier={cand.recommendation_tier}>{tier.label}</span> : null}
                 </div>
               </div>
               {heldPos?.holding_thesis ? (
-                <div style={{ fontSize: 12, color: "var(--success)", marginBottom: 4 }}>
+                <div className="holding-note">
                   持仓备注 · {heldPos.holding_thesis}
                   {hasHolding && !isHistoricalPinned && !active.is_simulated ?
                     <HoldingCondition topicId={topicId} symbol={cand.symbol} note={heldPos.holding_thesis}
@@ -754,20 +716,20 @@ export function ContinuousComparisonView({
                 </div>
               ) : null}
               {heldPos && hasHolding && (priceChange || factChanges.length > 0) ? (
-                <div role="status" data-testid={`holding-review-${cand.symbol}`} style={{ fontSize: 12, marginBottom: 6 }}>
+                <div role="status" data-testid={`holding-review-${cand.symbol}`} className="candidate-review">
                   持仓复核：{priceChange ? `参考价 $${priceChange.old_price_usd} → $${priceChange.new_price_usd}；请复核价格与估值是否仍支持持有。` : ""}
                   {factChanges.length > 0 ? ` 经营数据变化：${factChanges.map((change) => `${change.metric_name} ${metric(change.old_value)} → ${metric(change.new_value)} ${change.unit}`).join("；")}；请复核相关前提。` : priceChange ? " 本次未列出该标的经营数据变化。" : ""}
                   {heldPos.holding_thesis ? " 持仓备注由你维护，已确认条件另行复核。" : " 可补充持有理由以便复核。"}
                   {heldPos.weight_pct == null ? " 持仓比例未知，未量化其组合暴露。" : ""}
                 </div>
               ) : null}
-              <div style={{ fontSize: 12, opacity: 0.85, marginBottom: 6 }}>
+              <div className="reading-note">
                 披露 {cand.fact_bundle.period_label} · {cand.fact_bundle.form_type} ({cand.fact_bundle.accession})
                 {filingIndexUrl(cand.cik, cand.fact_bundle.accession) ? (
                   <> · <a href={filingIndexUrl(cand.cik, cand.fact_bundle.accession)!} target="_blank" rel="noopener noreferrer">SEC 披露目录</a></>
                 ) : null}
                 {cand.reused_from_snapshot_id ? (
-                  <span style={{ marginLeft: 6, color: "var(--counter)" }}>
+                  <span className="candidate-link">
                     [沿用 {cand.reused_from_snapshot_id.slice(0, 10)}]
                   </span>
                 ) : null}
@@ -777,9 +739,9 @@ export function ContinuousComparisonView({
                 {cand.fact_bundle.historical_reconstruction ? " · 历史回放：按截止时间筛选，不证明当时已取得" : " · 报告截止时间与实际取数时间分别记录"}
               </div>
               {onOpenEvidence && (cand.fact_bundle.source_ids ?? []).map(id => sourceTitles?.has(id) ?
-                <button type="button" className="btn plain" key={id} style={{ whiteSpace: "normal", maxWidth: "100%" }}
+                <button type="button" className="btn plain" key={id}
                   onClick={() => onOpenEvidence(id)}>查看原文 · {sourceTitles.get(id)}</button> : null)}
-              {valuation ? <div style={{ fontSize: 13, marginBottom: 6 }}>
+              {valuation ? <div className="candidate-value">
                 {!isHistoricalPinned && history.source_checks?.some(row => row.kind === "price" && row.symbol === cand.symbol && row.status !== "ok") && cand.reference_price?.price_usd
                   ? "上次有效价格（本次不可用）" : "参考价："}
                 {cand.reference_price?.price_usd
@@ -797,7 +759,7 @@ export function ContinuousComparisonView({
               </details> : null}
               {cand.fact_bundle.valuation_model === "unknown" ? <div>尚无法确定行业及适用的估值方法。</div> :
                 cand.fact_bundle.valuation_model === "corp_fcf_total_return_v1" ? (
-                <div style={{ fontSize: 13, marginBottom: 6 }}>
+                <div className="candidate-value">
                   关键指标：FCF/股 {metric(cand.fact_bundle.fcf_per_share_ttm_usd, "$")} · EPS{" "}
                   {metric(cand.fact_bundle.eps_ttm_usd, "$")} · 营收同比{" "}
                   {metric(cand.fact_bundle.revenue_yoy_pct, "", "%")} · 营业利润率{" "}
@@ -805,19 +767,19 @@ export function ContinuousComparisonView({
                   {metric(cand.fact_bundle.roic_pct, "", "%")}
                 </div>
               ) : (
-                <div style={{ fontSize: 13, marginBottom: 6 }}>
+                <div className="candidate-value">
                   关键指标：TBVPS {metric(cand.fact_bundle.tbvps_reported_usd ?? cand.fact_bundle.tbvps_xbrl_std_usd, "$")} ·
                   ROTCE {metric(cand.fact_bundle.rotce_pct, "", "%")} · CET1 {metric(cand.fact_bundle.cet1_pct, "", "%")}
                 </div>
               )}
               <DeclarationEvidence bundle={cand.fact_bundle} />
               {Object.entries(cand.fact_bundle.metric_provenance ?? {}).some(([key]) => EVIDENCE_LABELS[key] && cand.fact_bundle[key as keyof typeof cand.fact_bundle] != null) ? (
-                <details style={{ fontSize: 12, marginBottom: 8 }}>
+                <details className="candidate-detail">
                   <summary>查看依据</summary>
                   {Object.entries(cand.fact_bundle.metric_provenance ?? {}).filter(([key]) => EVIDENCE_LABELS[key] && cand.fact_bundle[key as keyof typeof cand.fact_bundle] != null).map(([key, evidence]) => {
                     const sourceUrl = filingSourceUrl(cand.cik, evidence.accession, evidence.url);
                     const accessions = (evidence.accessions ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-                    return <div key={key} style={{ marginTop: 6 }}>
+                    return <div key={key} className="candidate-detail">
                       <strong>{EVIDENCE_LABELS[key]}</strong>{evidence.exhibit ? ` · ${evidence.exhibit}` : ""}
                       {evidence.period_end ? ` · 截至 ${evidence.period_end}` : ""}
                       {evidence.row ? <div>原文行：{evidence.row}</div> : null}
@@ -837,18 +799,18 @@ export function ContinuousComparisonView({
                 </details>
               ) : null}
               {!valuation ? (cand.missing_inputs.length ? <p>仍需核实 · {cand.missing_inputs.join("、")}</p> : null) : bSc ? (
-                <div style={{ fontSize: 13, marginBottom: 6 }}>
+                <div className="candidate-value">
                   {active.horizon_months}m 基准总回报：<strong>{bSc.total_return_pct}%</strong>（目标价 $
                   {bSc.ending_price_usd} + 分红 ${bSc.period_cash_dividends_per_share_usd}
                   {dSc ? `，下行情景 ${dSc.total_return_pct}%` : ""}）
                 </div>
               ) : (
-                <div style={{ fontSize: 12, color: "var(--error)", marginBottom: 6 }}>
+                <div className="reading-error">
                   待补齐输入：{cand.missing_inputs.join("、") || "参考价/情景参数"}
                 </div>
               )}
               {valuation && !isHistoricalPinned && !active.task?.stop_reason && (!cand.reference_price?.price_usd || cand.missing_inputs.includes("reference_price_usd")) ? (
-                <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6, flexWrap: "wrap" }}>
+                <div className="action-line">
                   <input
                     type="number"
                     step="0.01"
@@ -859,7 +821,7 @@ export function ContinuousComparisonView({
                     onChange={(e) =>
                       setManualPriceDrafts((prev) => ({ ...prev, [cand.symbol]: e.target.value }))
                     }
-                    style={{ width: 130 }}
+                    className="compact-amount"
                   />
                   <button
                     type="button"
@@ -890,10 +852,10 @@ export function ContinuousComparisonView({
                 </div>
               ) : null}
               {cand.decisive_reasons.length > 0 ? (
-                <div style={{ fontSize: 12, marginBottom: 4 }}>判断依据：{cand.decisive_reasons.join("；")}</div>
-              ) : <div style={{ fontSize: 12, marginBottom: 4 }}>未提供判断依据。</div>}
+                <div className="candidate-reason">判断依据：{cand.decisive_reasons.join("；")}</div>
+              ) : <div className="candidate-reason">未提供判断依据。</div>}
               {cand.strongest_counterpoint ? (
-                <div style={{ fontSize: 12, opacity: 0.9 }}>风险提示（尚未标明证据绑定）：{cand.strongest_counterpoint}</div>
+                <div className="candidate-risk">风险提示（证据待核实）：{cand.strongest_counterpoint}</div>
               ) : null}
             </article>
           );
@@ -901,9 +863,9 @@ export function ContinuousComparisonView({
       </div>
 
       {triggers.length > 0 ? (
-        <div style={{ marginTop: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{triggers.some(f => f.kind === "price_threshold") ? "情景次序变化条件" : "补充依据后复核"}</div>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12 }}>
+        <div className="review-group">
+          <div className="section-title">{triggers.some(f => f.kind === "price_threshold") ? "情景次序变化条件" : "补充依据后复核"}</div>
+          <ul className="reading-points">
             {triggers.map((f) => (
               <li key={f.condition_id}>
                 <strong>{f.target_symbol}</strong>: {f.description} → {f.effect_summary}
@@ -914,36 +876,31 @@ export function ContinuousComparisonView({
       ) : null}
 
       {proposals.length > 0 ? (
-        <div id="snapshot-proposals" style={{ marginTop: 12, paddingTop: 10 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>判断修改建议</div>
+        <div id="snapshot-proposals" className="review-group">
+          <div className="section-title">判断修改建议</div>
           {proposals.map((prop) => (
             <div
               key={prop.proposal_id}
               data-testid={`proposal-${prop.proposal_id}`}
-              style={{
-                padding: 10,
-                borderRadius: 8,
-                background: "var(--s-low)",
-                marginBottom: 8,
-              }}
+              className="proposal"
             >
-              <div style={{ fontSize: 12, marginBottom: 4 }}>
+              <div className="proposal-label">
                 <strong>{prop.symbol}</strong> · 状态：<code>{PROPOSAL_STATUS_LABELS[prop.status] ?? prop.status}</code>
               </div>
-              <div style={{ fontSize: 12, opacity: 0.8 }}>原判断：{prop.old_statement}</div>
-              <div style={{ fontSize: 13, margin: "4px 0" }}>建议更新：{prop.proposed_statement}</div>
-              <div style={{ fontSize: 12, opacity: 0.85, marginBottom: 6 }}>依据：{prop.rationale}</div>
+              <div className="proposal-original">原判断：{prop.old_statement}</div>
+              <div className="proposal-revision">建议更新：{prop.proposed_statement}</div>
+              <div className="reading-note">依据：{prop.rationale}</div>
               {prop.prior_decision_snapshot_id && prop.prior_decision ? <div>
                 这项依据已更正，原决定保留。{" "}
                 <button type="button" className="btn" onClick={() => onSelectSnapshot(prop.prior_decision_snapshot_id!)}>
                   查看原决定 · {PROPOSAL_STATUS_LABELS[prop.prior_decision]}</button>
               </div> : null}
-              {prop.evidence_refs.length > 0 ? <div style={{ fontSize: 12, marginBottom: 6 }}>证据引用：{prop.evidence_refs.join("、")}</div> : <div style={{ fontSize: 12, marginBottom: 6 }}>未提供证据引用。</div>}
+              {prop.evidence_refs.length > 0 ? <div className="reading-note">证据引用：{prop.evidence_refs.join("、")}</div> : <div className="reading-note">未提供证据引用。</div>}
               {decideProposal.error ? <div role="alert">{describeError(decideProposal.error)}</div> : null}
               {prop.status === "superseded" || (isHistoricalPinned && prop.status === "pending") ?
                 <button className="btn" onClick={() => onSelectSnapshot(null)}>查看当前判断及有效待办</button> : null}
               {!isHistoricalPinned && prop.status === "pending" && !active.is_simulated ? (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <div className="action-line">
                   <button
                     type="button"
                     className="btn primary"

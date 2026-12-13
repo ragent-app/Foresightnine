@@ -55,7 +55,7 @@ export function ContinuousTaskTools({ snapshot, history, current, sourceTitles, 
   const canAppend = current && snapshot.candidates.length < 6 && !task?.stop_reason;
   const duplicate = snapshot.candidates.some(c => c.symbol === ticker);
   return (
-    <div style={{ fontSize: 13, marginBottom: 12, overflowWrap: "anywhere" }}>
+    <div className="task-tools">
       {current && history.tracking_companies?.map(c => <div key={c.symbol}>
         {c.symbol} · {{ active: "跟踪已生效", partial: "部分数据待补查", disabled: "跟踪未启用",
           pending_identity: "公司身份待核实，跟踪尚未生效", pending_authorization: "取数受限，覆盖尚未生效" }[c.status]}
@@ -106,15 +106,15 @@ export function ContinuousTaskTools({ snapshot, history, current, sourceTitles, 
       {current && sourceList.length && snapshot.candidates.length ? <details>
         <summary>用原始披露核查新闻</summary>
         <div>从本主题资料中选择线索。缺少可核对的原文时，原判断保持不变。</div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="action-line">
           <select aria-label="核查公司" value={symbol || snapshot.candidates[0]?.symbol} onChange={e => { setSymbol(e.target.value); news.reset(); }}>
             {snapshot.candidates.map(c => <option key={c.symbol}>{c.symbol}</option>)}
           </select>
-          <select aria-label="新闻线索" style={{ maxWidth: "100%" }} value={lead} onChange={e => { setLead(e.target.value); news.reset(); }}>
+          <select aria-label="新闻线索" value={lead} onChange={e => { setLead(e.target.value); news.reset(); }}>
             <option value="">选择新闻线索</option>
             {sourceList.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
           </select>
-          <select aria-label="披露原文" style={{ maxWidth: "100%" }} value={original} onChange={e => { setOriginal(e.target.value); news.reset(); }}>
+          <select aria-label="披露原文" value={original} onChange={e => { setOriginal(e.target.value); news.reset(); }}>
             <option value="">尚无披露原文</option>
             {sourceList.map(([id, title]) => <option key={id} value={id} disabled={id === lead}>{title}</option>)}
           </select>

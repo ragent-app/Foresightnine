@@ -1,4 +1,4 @@
-import { SquarePen } from "lucide-react";
+import { ChevronsUpDown, SquarePen } from "lucide-react";
 import { useLayout } from "./AppLayout";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -341,14 +341,13 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
           label="账户"
           align="start"
           triggerClassName="account"
-          trigger={<><span className="avatar" aria-hidden="true">{email.slice(0, 1).toUpperCase()}</span><span className="q">{email.split("@")[0]}</span></>}
+          trigger={<><span className="avatar" aria-hidden="true">{email.slice(0, 1).toUpperCase()}</span><span className="q">{email.split("@")[0]}</span><ChevronsUpDown size={16} aria-hidden="true" /></>}
           items={[
-            { key: "settings", label: "设置", icon: "settings", onSelect: () => navigate("/settings") },
+            { key: "settings", label: "设置", icon: "settings", afterClose: true, onSelect: () => { onClose(); navigate("/settings"); } },
             "separator",
             { key: "logout", label: "退出登录", icon: "logout", onSelect: () => void signOut() },
           ]}
         />
-        <Link to="/settings" aria-label="外观与账户设置" title="外观与账户设置"><Icon name="settings" size={18} /></Link>
       </div>
     </aside>
   );

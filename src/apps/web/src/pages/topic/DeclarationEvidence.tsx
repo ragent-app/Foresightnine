@@ -56,13 +56,13 @@ export function DeclarationEvidence({ bundle }: {
   });
   if (!rows.length && !issues.length && !source?.events_json) return null;
   return (
-    <details style={{ marginBottom: 8, fontSize: 13 }} open={issues.length > 0}>
+    <details className="declaration-list" open={issues.length > 0}>
       <summary>每股股息宣告依据{source?.unrounded_usd ? ` · 四季合计 $${source.unrounded_usd}` : ""}</summary>
       {issues.map(issue => <p key={issue}>{issue}</p>)}
       {!rows.length && source?.events_json ? <p>宣告明细无法核实，请查阅原始披露。</p> : null}
       {rows.map((row, i) => {
         const url = officialLink(row.url ?? "");
-        return <div key={`${row.source_id}-${i}`} style={{ marginTop: 6 }}>
+        return <div key={`${row.source_id}-${i}`} className="declaration-source">
           <strong>{row.declared_on} 宣告 ${row.amount}</strong> · {labels.get(row.status ?? "")}
           {row.period_end ? ` · 财季截止 ${row.period_end}` : ""}
           <div>普通股 · 每股美元 · 未复权

@@ -47,7 +47,7 @@ export function HomePage() {
   useEffect(() => saveDraft(draft), [draft]);
 
   useEffect(() => {
-    setPanelOpen(panel !== null);
+    setPanelOpen(panel?.kind === "range");
     return () => setPanelOpen(false);
   }, [panel, setPanelOpen]);
 
@@ -190,7 +190,7 @@ export function HomePage() {
                 { key: "deep", selected: !standard, label: "深度研究", onSelect: () => setOptions({ ...options, depthTier: "deep_squad" }) },
                 { key: "compare", label: "多股研究", onSelect: () => setPanel({ kind: "range" }) },
                 { key: "settings", label: "研究设置", icon: "tune", onSelect: () => setPanel({ kind: "settings" }) },
-                ...(hasDraft ? [{ key: "clear", label: "清空草稿", destructive: true, onSelect: () => setClearOpen(true) }] : []),
+                ...(hasDraft ? [{ key: "clear", label: "清空草稿", destructive: true, afterClose: true, onSelect: () => setClearOpen(true) }] : []),
               ]}
             />}
             error={entryError ?? (create.isError ? describeError(create.error) : launchCompare.isError ? describeError(launchCompare.error) : null)}

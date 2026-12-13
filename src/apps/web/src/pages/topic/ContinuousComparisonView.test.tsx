@@ -277,7 +277,7 @@ describe("ContinuousComparisonView", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "查看上一版" }));
     expect(onSelect).toHaveBeenCalledWith("prior");
     expect(screen.getByText(/情景回报的相对次序只反映/)).toBeTruthy();
-    expect(screen.getByText("风险提示（尚未标明证据绑定）")).toBeTruthy();
+    expect(screen.getByText("风险提示（证据待核实）")).toBeTruthy();
   });
 
   it("does not assign ranks when the comparison is unranked", () => {

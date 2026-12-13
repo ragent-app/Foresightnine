@@ -2898,13 +2898,13 @@ describe("research turn instructions", () => {
     expect(screen.getByText(/下季 DSO 回落至 45 天以下/)).toBeTruthy();
 
     // Switching to Deep Report requests deep-report once, and toggling back/forth uses cached dossier.
-    fireEvent.click(screen.getByRole("tab", { name: "完整深研报告 (Deep Report)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "完整深研报告" }));
     expect(await screen.findByText(/基于锁定底稿按需生成，零新增检索调用/)).toBeTruthy();
     expect(deepCalls).toBe(1);
 
-    fireEvent.click(screen.getByRole("tab", { name: "买方备忘录 (Memo)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "买方备忘录" }));
     expect(await screen.findByText(/云端与数据中心需求延续高景气/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "完整深研报告 (Deep Report)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "完整深研报告" }));
     expect(await screen.findByText(/基于锁定底稿按需生成，零新增检索调用/)).toBeTruthy();
     expect(deepCalls).toBe(1);
 

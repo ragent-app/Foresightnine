@@ -17,6 +17,8 @@ export interface ChartTheme {
   positive: string;
   negative: string;
   total: string;
+  labelSize: number;
+  rowSize: number;
   font: string;
   mono: string;
 }
@@ -34,6 +36,8 @@ const LIGHT_DEFAULTS: Omit<ChartTheme, "isDark"> = {
   positive: "#2f7a42",
   negative: "#c0262d",
   total: "#2b5aa8",
+  labelSize: 13,
+  rowSize: 15,
   font: 'Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif',
   mono: 'ui-monospace, "SFMono-Regular", "JetBrains Mono", Consolas, monospace',
 };
@@ -51,6 +55,8 @@ const DARK_DEFAULTS: Omit<ChartTheme, "isDark"> = {
   positive: "#8fd19a",
   negative: "#ffb4ab",
   total: "#7ca7f2",
+  labelSize: 13,
+  rowSize: 15,
   font: 'Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif',
   mono: 'ui-monospace, "SFMono-Regular", "JetBrains Mono", Consolas, monospace',
 };
@@ -66,6 +72,15 @@ function detectDarkMode(): boolean {
 function readToken(styles: CSSStyleDeclaration | null, name: string, fallback: string): string {
   const value = styles?.getPropertyValue(name).trim();
   return value || fallback;
+}
+
+// Canvas APIs need CSS pixels. Resolve rem values against the user's document font size.
+function chartPixels(styles: CSSStyleDeclaration, token: string, fallback: number) {
+  const raw = styles.getPropertyValue(token).trim();
+  const value = Number.parseFloat(raw);
+  if (!Number.isFinite(value)) return fallback;
+  if (raw.endsWith("rem")) return value * (Number.parseFloat(styles.fontSize) || 16);
+  return raw.endsWith("px") ? value : fallback;
 }
 
 export function resolveChartTheme(): ChartTheme {
@@ -96,6 +111,8 @@ export function resolveChartTheme(): ChartTheme {
     positive: readToken(styles, "--chart-pos", base.positive),
     negative: readToken(styles, "--chart-neg", base.negative),
     total: readToken(styles, "--chart-total", base.total),
+    labelSize: chartPixels(styles, "--caption-size", base.labelSize),
+    rowSize: chartPixels(styles, "--row-size", base.rowSize),
     font: readToken(styles, "--font", base.font),
     mono: readToken(styles, "--mono", base.mono),
   };
@@ -109,6 +126,8 @@ export function useChartTheme(): ChartTheme {
     sync();
 
     const mq = typeof window !== "undefined" ? window.matchMedia?.("(prefers-color-scheme: dark)") : undefined;
+    const desktop = window.matchMedia?.("(min-width: 900px)");
+    desktop?.addEventListener?.("change", sync);
     mq?.addEventListener?.("change", sync);
 
     let observer: MutationObserver | undefined;
@@ -121,6 +140,7 @@ export function useChartTheme(): ChartTheme {
     }
 
     return () => {
+      desktop?.removeEventListener?.("change", sync);
       mq?.removeEventListener?.("change", sync);
       observer?.disconnect();
     };

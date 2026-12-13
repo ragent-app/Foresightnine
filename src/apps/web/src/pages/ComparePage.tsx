@@ -242,7 +242,7 @@ export function ComparePage() {
   }
 
   return (
-    <div className="peer-page">
+    <div className="peer-page" data-picker={!matrix || editing || undefined}>
       <header className="peer-header">
         <div>
           <h1 className="peer-title">同业横评</h1>
@@ -255,7 +255,7 @@ export function ComparePage() {
       {!matrix || editing ? <>
       <fieldset className="peer-controls-card" disabled={compareMutation.isPending} aria-label="选择比较公司">
         <details className="peer-companies" open={editing || symbols.length > 6 || symbols.length < 2}>
-          <summary><strong>{primary}</strong> 与 {Math.max(0, symbols.length - 1)} 家公司
+          <summary><strong>{primary} 与 {Math.max(0, symbols.length - 1)} 家公司</strong>
             <span>{symbols.filter(symbol => symbol !== primary).join(" · ") || "添加对比公司"}</span>
           </summary>
         <div className="peer-chip-row">
@@ -337,34 +337,18 @@ export function ComparePage() {
 
         <div className="peer-options-row">
           <label className="peer-toggle">
-            <input
-              type="checkbox"
+            <span>仅用可比公司计算中位数</span>
+            <span className="switch"><input
+              type="checkbox" role="switch"
               checked={excludeNonComparable}
               onChange={(e) => {
                 const nextVal = e.target.checked;
                 setExcludeNonComparable(nextVal);
                 if (matrix) runCompare(primary, symbols, nextVal);
               }}
-            />
-            <span>仅用可比公司计算中位数</span>
+            /><span /></span>
           </label>
-          <details><summary>保存自定义分组</summary><div className="peer-save-group">
-            <input
-              className="peer-input"
-              value={groupNameInput}
-              onChange={(e) => setGroupNameInput(e.target.value)}
-              placeholder="保存为自定义同业组…"
-              maxLength={60}
-            />
-            <button
-              type="button"
-              className="btn"
-              disabled={createGroupMutation.isPending || !groupNameInput.trim()}
-              onClick={handleSaveGroup}
-            >
-              保存分组
-            </button>
-          </div></details>
+
         </div>
       </fieldset>
         <div className="peer-header-actions">
@@ -376,6 +360,25 @@ export function ComparePage() {
           >
             {compareMutation.isPending ? "拉取并计算中…" : "开始同业对比"}
           </button>
+        </div>
+        <div className="peer-save">
+          <details><summary>保存自定义分组</summary><div className="peer-save-group">
+            <input
+              className="peer-input"
+              value={groupNameInput}
+              onChange={(e) => setGroupNameInput(e.target.value)}
+              aria-label="自定义分组名称" placeholder="分组名称"
+              maxLength={60}
+            />
+            <button
+              type="button"
+              className="btn"
+              disabled={createGroupMutation.isPending || !groupNameInput.trim()}
+              onClick={handleSaveGroup}
+            >
+              保存分组
+            </button>
+          </div></details>
         </div>
       </> : null}
 

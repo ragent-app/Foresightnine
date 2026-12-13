@@ -257,14 +257,9 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
       title="添加资料"
       onClose={onClose}
       tabs={<Segmented asTabs label="资料类型" options={TABS.map((option) => ({ ...option, disabled: disabled && option.value !== tab }))} value={tab} onChange={(next) => { setTab(next); setError(null); }} />}
-      footer={
-        <>
-          <button type="button" className="btn plain" onClick={onClose}>取消</button>
-          <button type="submit" form={`${ids}-form`} className="btn primary" disabled={!ready}>
-            {busy ? "正在添加…" : created ? "重试加入研究" : "添加"}
-          </button>
-        </>
-      }
+      commit={<button type="submit" form={`${ids}-form`} className="btn primary" disabled={!ready}>
+        {busy ? "正在添加…" : created ? "重试加入研究" : "添加"}
+      </button>}
     >
       <form id={`${ids}-form`} className="add-source" onSubmit={(event) => void submit(event)} noValidate>
         {locked ? <p className="callout-lite warn" role="note"><Icon name="alert" size={16} />本轮研究进行中，结束后再添加资料。</p> : null}

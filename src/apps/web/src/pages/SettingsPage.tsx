@@ -2,9 +2,10 @@ import { NavigationRow } from "../ui/WorkspaceNav";
 import { useLayoutEffect, useRef } from "react";
 import { ChevronLeft, Database, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useMedia } from "../ui/media";
+import { useLayout } from "../ui/AppLayout";
+import { MEDIA, useMedia } from "../ui/media";
 import { Appearance } from "../ui/Appearance";
-import { NetworkBanner, Toolbar } from "../ui/Toolbar";
+import { NetworkBanner } from "../ui/Toolbar";
 import { AccountSection } from "./settings/AccountSection";
 import { DataSection } from "./settings/DataSection";
 import { ModelSection } from "./settings/ModelSection";
@@ -18,7 +19,8 @@ const sections = [
 
 export function SettingsPage() {
   const [params] = useSearchParams();
-  const split = useMedia("(min-width: 1060px)");
+  const split = useMedia(MEDIA.wide);
+  const { settingsReturn = "/research" } = useLayout();
   const section = sections.find(item => item.value === params.get("tab")) ?? (split ? sections[0] : undefined);
   const listPosition = useRef(0);
   const scroll = useRef<HTMLDivElement>(null);
@@ -28,23 +30,26 @@ export function SettingsPage() {
     node.scrollTop = listPosition.current;
     return () => { listPosition.current = node.scrollTop; };
   }, [section]);
+  const entries = (items: typeof sections) => <div className="tool-list">
+    {items.map(({ value, label, icon }) =>
+      <NavigationRow key={value} to={"?tab=" + value} title={label} icon={icon} current={section?.value === value} />)}
+  </div>;
   return <>
-    <Toolbar scrolled={false} />
+    {!split ? <header className="toolbar settings-stack">
+      <Link className="bar-cluster material" to={section ? "/settings" : settingsReturn} replace aria-label={section ? "返回设置" : "返回工作区"}><ChevronLeft size={24} /></Link>
+      <div className="tb-title" aria-hidden="true">{section?.label ?? "设置"}</div>
+    </header> : null}
     <NetworkBanner />
     <div ref={scroll} className="scroll" key={section?.value ?? "index"} data-page="SettingsPage">
-      <div className={split ? "settings-split" : undefined}>
+      <div className={split ? "settings-split" : "settings-stack-content"}>
         {split || !section ? <nav className="prefs tools-index" aria-label="设置目录">
+          {split && <Link className="workspace-return" to={settingsReturn}><ChevronLeft size={18} />返回工作区</Link>}
           <h1>设置</h1>
-          <div className="tool-list">
-            {sections.map(({ value, label, icon }) =>
-              <NavigationRow key={value} to={"?tab=" + value} title={label} icon={icon} current={section?.value === value} />)}
-          </div>
+          <section>{entries(sections.slice(0,2))}</section>
+          <section><h2 className="settings-group-title">研究偏好</h2>{entries(sections.slice(2))}</section>
         </nav> : null}
-        {section ? <div className="prefs">
-          {split ? <h2>{section.label}</h2> : <>
-            <Link className="back-link" to="/settings"><ChevronLeft size={20} />设置</Link>
-            <h1>{section.label}</h1>
-          </>}
+        {section ? <div className="prefs settings-content">
+          {split ? <h2>{section.label}</h2> : <h1>{section.label}</h1>}
           <section.component />
         </div> : null}
       </div>

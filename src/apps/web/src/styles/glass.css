@@ -1,0 +1,103 @@
+/* Keep the edge fade on the scrollport. The floating siblings sample the
+   actual content underneath. Padding keeps endpoints and focus targets clear. */
+.app { --under-bar:0px; --under-dock:0px; --under-tab:0px; }
+.main { margin-bottom:calc(-1 * var(--under-tab)); }
+.main > .scroll:not([data-page=HomePage]) {
+  --bottom:calc(var(--under-dock) + var(--under-tab));
+  margin-block:calc(-1 * var(--under-bar)) calc(-1 * var(--under-dock));
+  padding-block:var(--under-bar) var(--bottom);
+  scroll-padding-block:var(--under-bar) var(--bottom);
+  mask-image:linear-gradient(to bottom,
+    transparent, rgb(0 0 0 / .25) calc(var(--under-bar) * .75), black var(--under-bar),
+    black calc(100% - var(--bottom)), rgb(0 0 0 / .38) calc(100% - var(--bottom) * .74), transparent);
+}
+.main > .scroll :is(.event-run .event-group,.pair-head) { top:var(--under-bar); }
+.dock,.bottom-nav { z-index:4; }
+.dock,.toolbar { position:relative; }
+/* A narrow blur falloff keeps partially scrolled letters from peeking through
+   gaps between icons. Only the edge that currently covers content needs it. */
+@media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
+  .app[data-under-top] .toolbar::before,
+  .app[data-under-bottom] .dock::before,
+  .app[data-under-bottom]:has(> .bottom-nav) .main::after {
+    content:""; position:absolute; inset:0; pointer-events:none; z-index:-1;
+    -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
+    mask-image:linear-gradient(to bottom,black 65%,transparent);
+  }
+  .app[data-under-top] .toolbar::before { inset-inline:calc(-1 * var(--gutter)); }
+  .app[data-under-bottom] .dock::before,
+  .app[data-under-bottom]:has(> .bottom-nav) .main::after {
+    mask-image:linear-gradient(to top,black 65%,transparent);
+  }
+  .app[data-under-bottom]:has(> .bottom-nav) .main::after { top:auto; height:var(--under-tab); z-index:3; }
+}
+.dock-inner > :not(.composer) { background:var(--canvas); }
+.toolbar .tb-title:not([aria-hidden=true]) {
+  background:radial-gradient(ellipse closest-side, var(--canvas) 55%, transparent 100%);
+  text-shadow:0 0 6px var(--canvas);
+}
+
+/* Reflect light at the edges; keep foreground text out of all filters. */
+.material {
+  --glint:light-dark(rgb(255 255 255 / .58),rgb(255 255 255 / .085));
+  --sheen:color-mix(in srgb,var(--kit-reflection) 32%,transparent);
+  --depth:0 3px 12px light-dark(rgb(18 24 30 / .045),rgb(0 0 0 / .14));
+  background-color:var(--glass-tint,var(--kit-glass));
+  background-image:linear-gradient(155deg,var(--glint),transparent 28%,transparent 72%,var(--sheen)),
+    linear-gradient(to bottom,transparent 64%,var(--sheen));
+  -webkit-backdrop-filter:var(--glass-filter,saturate(1.45) blur(18px));
+  backdrop-filter:var(--glass-filter,saturate(1.45) blur(18px));
+  box-shadow:var(--glass-shadow,var(--kit-lift)),var(--depth);
+  color:var(--kit-label);
+  transition:box-shadow 220ms var(--ease),background-color 180ms var(--ease);
+}
+.app[data-under-top] .bar-cluster,
+.app[data-under-bottom] .composer-dock,.composer:focus-within {
+  --depth:0 5px 19px light-dark(rgb(18 24 30 / .105),rgb(0 0 0 / .32));
+}
+/* Regular – Small uses a 6px backdrop. Approximate Sketch's luminosity
+   and plus-lighter layers at the edge, never blur the icons or labels. */
+.bottom-nav.material {
+  --glass-filter:blur(6px);
+  --glass-tint:var(--kit-tab-base);
+  --depth:0 0 transparent;
+  --rim:color-mix(in srgb,var(--kit-tab-rim) 8%,transparent);
+  background-image:linear-gradient(170deg,var(--kit-tab-light),transparent 43%),
+    linear-gradient(0deg,var(--rim),transparent 14%,transparent 94%,var(--kit-tab-light));
+}
+@media(prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
+  .bottom-nav[data-optics] .tab-refraction { filter:url("#tab-ink-refraction"); }
+  .bottom-nav[data-optics] .tab-lens {
+    backdrop-filter:url("#tab-refraction");
+    box-shadow:inset 0 1px 1px var(--glass-edge), inset 0 -1px 2px var(--rim);
+  }
+  .bottom-nav .tab-lens { transition:background-color 160ms var(--ease),box-shadow 200ms var(--ease); }
+  .bottom-nav[data-pressed] .tab-lens {
+    background-color:color-mix(in srgb,var(--kit-fill) 60%,var(--glass-tint));
+    box-shadow:inset 0 1px 1px var(--glass-edge), inset 0 -1px 2px var(--rim),
+      0 2px 8px light-dark(color-mix(in srgb,var(--kit-tab-shade) 46%,transparent),rgb(0 0 0 / .4));
+    -webkit-backdrop-filter:blur(2px); backdrop-filter:url("#tab-refraction") blur(1px);
+  }
+}
+.material:has(button:active),.material:has([data-state=open]) {
+  --glint:light-dark(rgb(255 255 255 / .84),rgb(255 255 255 / .14));
+  --depth:0 2px 8px rgb(0 0 0 / .08);
+}
+@media(prefers-reduced-motion:reduce) {
+  .material,.bottom-nav .tab-lens { transition:none; }
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .material,.bottom-nav.material { background:var(--surface-elevated); }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  .material,.bottom-nav.material,.chart-modal {
+    background:var(--surface-elevated); backdrop-filter:none; -webkit-backdrop-filter:none;
+    box-shadow:none; outline:1px solid var(--separator); transition:none;
+  }
+  .app .main > .scroll:not([data-page=HomePage]) { margin-block:0; padding-block:0; scroll-padding-block:0; mask-image:none; }
+  .app .main { margin-bottom:0; }
+  .app .main .scroll :is(.event-run .event-group,.pair-head) { top:0; }
+}
+@media(prefers-contrast:more),(forced-colors:active) {
+  .material { outline-color:currentColor; }
+}

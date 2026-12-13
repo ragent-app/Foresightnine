@@ -1,3 +1,4 @@
+import { useGlassEdges } from "./useGlassEdges";
 import { createContext, useCallback, useRef, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { PanelSession } from "./Panel";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -12,7 +13,7 @@ import { Toasts } from "./toast";
 
 const SIDE_KEY = "foresightnine.web.sidebar.v1";
 
-const emptyInbox = () => ({ state: "all", impact: "all", symbol: "", top: 0, expanded: new Set<string>() });
+const emptyInbox = () => ({ state: "all", impact: "all", symbol: "", top: 0, selected: "", expanded: new Set<string>() });
 const InboxMemory = createContext<React.MutableRefObject<ReturnType<typeof emptyInbox>> | null>(null);
 export function useInboxMemory() {
   const local = useRef(emptyInbox());
@@ -26,6 +27,7 @@ interface LayoutState {
   homeAction?: React.MutableRefObject<(() => void) | null>;
   requestNew?: () => void;
   startFresh?: boolean;
+  settingsReturn?: string;
   setPanelOpen: (open: boolean) => void;
 }
 
@@ -49,6 +51,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 }
 
 function Workspace({ children }: { children: ReactNode }) {
+  const workspace = useGlassEdges();
   useEffect(() => {
     // Some mobile browsers only resize the visual viewport for the keyboard.
     const viewport = window.visualViewport;
@@ -79,7 +82,7 @@ function Workspace({ children }: { children: ReactNode }) {
   }, []);
   const inbox = useRef(emptyInbox());
   const wide = useMedia(MEDIA.wide);
-  const useSideNav = useMedia(MEDIA.navigation);
+
   const inspector = useMedia(MEDIA.inspector);
   const fitsHistory = useMedia(MEDIA.fitsHistory);
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -88,6 +91,14 @@ function Workspace({ children }: { children: ReactNode }) {
   const location = useLocation();
   const session = useSession();
 
+  // Settings owns its navigation column. Keep the exact workspace route on return,
+  // even after changing several sections or resizing between compact and split layouts.
+  const settings = location.pathname === "/settings";
+  const lastWorkspace = useRef("/research");
+  useEffect(() => {
+    if (!settings && location.pathname !== "/more") lastWorkspace.current = location.pathname + location.search;
+  }, [settings, location.pathname, location.search]);
+  const settingsReturn = lastWorkspace.current;
   const spacious = useMedia(MEDIA.history);
   const [showHistory, setShowHistory] = useState<boolean | null>(null);
   const [editingCollapsed, setEditingCollapsed] = useState<boolean | null>(null);
@@ -140,8 +151,8 @@ function Workspace({ children }: { children: ReactNode }) {
 
   const startFresh = location.state?.startFresh === true;
   const value = useMemo(() => ({
-    collapsed: !wide || sideHidden, toggleSide, setPanelOpen, homeAction, requestNew, startFresh,
-  }), [wide, sideHidden, toggleSide, requestNew, startFresh]);
+    collapsed: !wide || sideHidden, settingsReturn, toggleSide, setPanelOpen, homeAction, requestNew, startFresh,
+  }), [wide, sideHidden, settingsReturn, toggleSide, requestNew, startFresh]);
   const classes = ["app"];
   if (wide && sideHidden) classes.push("side-collapsed");
   const canDock = inspector && (sideHidden || fitsHistory);
@@ -151,7 +162,7 @@ function Workspace({ children }: { children: ReactNode }) {
     <InboxMemory.Provider value={inbox}>
     <LayoutContext.Provider value={value}>
     <InspectorContext.Provider value={canDock}>
-      <div className={classes.join(" ")} data-layout="app"
+      <div ref={workspace} className={classes.join(" ")} data-layout="app" data-settings={settings || undefined}
         onFocusCapture={event => {
           if (home && event.target.matches(".composer-home textarea")) {
             setEditingCollapsed(!wide || sideHidden);
@@ -167,10 +178,10 @@ function Workspace({ children }: { children: ReactNode }) {
         if (link.pathname === "/research") rememberSection(session.account.account_id, "research");
         if (link.pathname === "/inbox") rememberSection(session.account.account_id, "updates");
       }}>
-        {!wide && drawerOpen ? <div className="side-scrim" onClick={closeDrawer} aria-hidden="true" /> : null}
-        <Sidebar navigation={useSideNav} drawer={!wide} open={wide ? !sideHidden : drawerOpen} onClose={closeDrawer} onToggle={toggleSide} />
+        {!settings && !wide && drawerOpen ? <div className="side-scrim" onClick={closeDrawer} aria-hidden="true" /> : null}
+        {!settings && <Sidebar navigation={wide} drawer={!wide} open={wide ? !sideHidden : drawerOpen} onClose={closeDrawer} onToggle={toggleSide} />}
         <main className="main">{children}</main>
-        {!useSideNav && !location.pathname.startsWith("/research/") ? <WorkspaceNav mobile /> : null}
+        {!wide && ["/research", "/inbox", "/compare", "/portfolio"].includes(location.pathname) ? <WorkspaceNav mobile /> : null}
         {confirmNew ? <ConfirmDialog title="清空草稿？" description="问题、已选资料和本次研究设置都会清空。"
           onCancel={() => setConfirmNew(false)} actions={[{ key: "clear", label: "清空草稿", tone: "danger", onSelect: startNew }]} /> : null}
         <Toasts />

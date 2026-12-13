@@ -185,7 +185,7 @@ const SQUAD_ERROR_RULES: readonly SquadErrorRule[] = [
   },
   {
     pattern: /Verify research tools|tools_verified|provider_configuration_invalid|Invalid model slot configuration|Messages version|api key|credential|unauthorized|forbidden|\b401\b|\b403\b|设置 → 模型/i,
-    summary: "当前模型槽位配置、研究工具验证或数据源凭据未就绪，请检查「设置 → 模型」中的协议与工具验证后重试。",
+    summary: "请在设置中检查研究模型、工具验证状态和数据来源密钥，然后重试。",
     preferCleanChinese: true,
   },
   {
@@ -467,7 +467,7 @@ export function TopicPage() {
   const sourcesQuery = useVersionSources(topicId, version?.version_id ?? null);
 
   useEffect(() => {
-    setPanelOpen((panel !== null && panel.kind !== "cite") || orgDrawerOpen);
+    setPanelOpen((panel !== null && !["cite", "settings", "add"].includes(panel.kind)) || orgDrawerOpen);
     return () => setPanelOpen(false);
   }, [panel, reading, orgDrawerOpen, setPanelOpen]);
 

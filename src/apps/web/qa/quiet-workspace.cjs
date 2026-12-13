@@ -66,6 +66,21 @@ async function check(browser, root, session, width, height) {
         })), peer_medians: {ttm_revenue_yoy_pct: "1.85"}, peer_metric_sample_counts: {ttm_revenue_yoy_pct: 4},
       });
     }
+    if (key === "/v1/account") return json({
+      account:session.account, plan:"free", entitlement_status:"active",
+      quota_limit:200000, quota_consumed:50000, quota_reserved:0, quota_remaining:150000,
+      quota_resets_at:"2027-01-01T00:00:00Z", research_model:"test-001",
+    });
+    if (key === "/v1/admin/status") return json({enabled:true,eligible:true,passphrase_required:false});
+    if (key === "/v1/admin/keys") return json({keys:[{name:"example",label:"价格数据",provider_id:"market_data",category:"历史行情",source:"unset"}]});
+    if (key === "/v1/admin/audit") return json({entries:[]});
+    if (key.endsWith("/model-config")) return json({
+      schema_version:"v1", mode:"personal", configured:true, protocol:"openai_chat_completions",
+      base_url:"https://api.example.com/v1", model:"test-001", key_hint:"••••test",
+    });
+    if (key.endsWith("/model-config/models")) return json({
+      models:Array.from({length:94}, (_, i) => ({id:"test-"+String(i+1).padStart(3,"0"), efforts:["low","high"], effort_source:"model_api"})),
+    });
     if (key.endsWith("/market-data-config")) return json({
       schema_version:"v1", updated_at:null, fallback_order:["market_data"],
       providers:[{provider_id:"market_data", display_name:"示例行情源", enabled:false, requires_key:false,
@@ -92,6 +107,12 @@ async function check(browser, root, session, width, height) {
     return route.fulfill({ response });
   });
 
+  if (process.env.SURFACE_WIDTHS) {
+    await require("./surfaces.cjs").surfaces(page,root,width,snap,output);
+    await page.close();
+    assert.deepEqual(errors, []);
+    return;
+  }
   await page.goto(root + "/login");
   const sample = page.locator(".sample-trigger");
   await sample.waitFor();
@@ -157,7 +178,15 @@ async function check(browser, root, session, width, height) {
   const field = await question.boundingBox();
   assert.ok(field.y + field.height <= toolbar.y);
   if (width === 390) {
-    assert.ok(home.count <= 10);
+    // Settings is in the account menu, outside these four destinations.
+    // Keep the original budget of seven non-navigation controls.
+    const tabs = page.locator(".bottom-nav a");
+    assert.deepEqual(await tabs.locator(".destination-label").allTextContents(), ["研究", "更新", "对比", "资产"]);
+    assert.ok(home.count - await tabs.count() <= 7);
+    for (const tab of await tabs.all()) {
+      const box = await tab.boundingBox();
+      assert.ok(box.width >= 44 && box.height >= 44);
+    }
     const gap = await page.evaluate(() => document.querySelector(".composer").getBoundingClientRect().top -
       document.querySelector(".prompts").getBoundingClientRect().bottom);
     const welcomeGap = await page.evaluate(() => document.querySelector(".prompts").getBoundingClientRect().top -
@@ -183,6 +212,14 @@ async function check(browser, root, session, width, height) {
     return [...nodes].map(node => node.getBoundingClientRect().toJSON());
   });
   const nav = page.locator(".bottom-nav");
+  if (mobile) {
+    // Compare computed values directly. A translucent fill loses precision
+    // when premultiplied into a one-pixel canvas and read back.
+    assert.deepEqual(await nav.evaluate(el => [
+      getComputedStyle(el.querySelector(".tab-lens")).backgroundColor,
+      getComputedStyle(el.querySelector("a[aria-current]")).color,
+    ]), ["rgba(120, 120, 128, 0.16)", "rgb(26, 26, 26)"]);
+  }
   const checkKeyboard = async visibleHeight => {
     await nav.waitFor({state:"hidden"});
     const editor = await page.locator(".composer-home").boundingBox();
@@ -254,6 +291,18 @@ async function check(browser, root, session, width, height) {
   await page.getByRole("menu").waitFor();
   await page.waitForTimeout(240);
   await snap("mode");
+  if (width === 390 || width === 1440) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setEmulatedMedia", {features:[{name:"prefers-reduced-transparency",value:"reduce"}]});
+    await page.waitForFunction(() => matchMedia("(prefers-reduced-transparency: reduce)").matches);
+    assert.ok(await page.locator(".material").evaluateAll(nodes => nodes.every(node => {
+      const s = getComputedStyle(node);
+      return s.backdropFilter === "none" && s.backgroundImage === "none" &&
+        s.backgroundColor.startsWith("rgb(") && s.boxShadow === "none";
+    })), "menus and buttons must honor reduced transparency");
+    await cdp.send("Emulation.setEmulatedMedia", {features:[]});
+    await cdp.detach();
+  }
   if (!mobile) {
     const anchor = await button("研究方式").boundingBox();
     const menu = await page.getByRole("menu").boundingBox();
@@ -329,10 +378,11 @@ async function check(browser, root, session, width, height) {
     await nav.waitFor();
     assert.ok(await nav.locator("a").evaluateAll(links => links.every(link => {
       const box = link.getBoundingClientRect();
-      const range = document.createRange();
-      range.selectNodeContents(link);
-      const content = range.getBoundingClientRect();
-      return Math.abs(content.x + content.width/2 - box.x - box.width/2) < 2;
+      // The floating unread badge is offset from the centered icon and label.
+      return [".nav-glyph", ".destination-label"].every(selector => {
+        const content = link.querySelector(selector).getBoundingClientRect();
+        return Math.abs(content.x + content.width/2 - box.x - box.width/2) < 2;
+      });
     })));
     await page.setViewportSize({width,height});
     await nav.waitFor();
@@ -341,11 +391,26 @@ async function check(browser, root, session, width, height) {
   await revealHistory();
   await page.getByRole("link", {name:/^更新 8 条/}).click();
   await page.locator(".inbox-page").waitFor();
-  await button("新研究").click();
-  await button("取消").click();
-  assert.ok(page.url().endsWith("/inbox"));
-  await page.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "新研究");
-  await page.getByRole("link", {name:"研究",exact:true}).click();
+  // Top-level tools no longer have a second global composer shortcut on phones.
+  // Changing tabs must preserve the draft. Clearing it is an explicit research action.
+  const openClear = async () => {
+    await button("研究方式").click();
+    await page.getByRole("menuitem", {name:"清空草稿"}).click();
+  };
+  const returnHome = () => page.getByRole("link", {name:"研究",exact:true}).click();
+  if (mobile) {
+    await returnHome();
+    await openClear();
+    await page.getByRole("alertdialog").getByRole("button",{name:"取消"}).click();
+    assert.ok(page.url().endsWith("/research"));
+    await page.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "研究方式");
+  } else {
+    await button("新研究").click();
+    await button("取消").click();
+    assert.ok(page.url().endsWith("/inbox"));
+    await page.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "新研究");
+    await returnHome();
+  }
   assert.equal(await question.inputValue(), value);
   await button("研究方式").click();
   await page.getByRole("menuitem", {name:"清空草稿"}).click();
@@ -356,7 +421,13 @@ async function check(browser, root, session, width, height) {
   await revealHistory();
   await page.getByRole("link", {name:/^更新 8 条/}).click();
   await page.locator(".inbox-page").waitFor();
-  await button("新研究").click();
+  if (mobile) {
+    await returnHome();
+    assert.equal(await question.inputValue(), "仅用于验证跨页面的新建操作");
+    await openClear();
+  } else {
+    await button("新研究").click();
+  }
   await button("清空草稿").click();
   await question.waitFor();
   assert.equal(await question.inputValue(), "");
@@ -374,6 +445,20 @@ async function check(browser, root, session, width, height) {
   await lastAnswer.locator(".claims.elevated").waitFor();
   assert.equal(await lastAnswer.getByRole("button", { name: "完整报告" }).count(), 0);
   const opening = lastAnswer.locator(".answer-lead");
+  assert.ok(await lastAnswer.evaluate(el => {
+    const framed = node => {
+      const css = getComputedStyle(node);
+      return parseFloat(css.borderRadius) >= 16 && css.backgroundColor !== "rgba(0, 0, 0, 0)";
+    };
+    const overview = el.querySelector(".answer-overview");
+    return framed(overview) && !overview.contains(el.querySelector(".ask"))
+      && [...el.querySelectorAll(".md-table-scroll,.chart-card,.claims.elevated")].every(node => {
+        for (let part = node; part && part !== el; part = part.parentElement) {
+          if (framed(part)) return true;
+        }
+        return false;
+      });
+  }), "answer, tables, charts and findings have rounded surfaces independent of the question");
   const reading = await opening.evaluate(node => {
     const [answer, detail] = node.querySelectorAll("p");
     const size = element => parseFloat(getComputedStyle(element).fontSize);
@@ -441,9 +526,26 @@ async function check(browser, root, session, width, height) {
   assert.deepEqual(await followUp.boundingBox(), dock, "follow-up should keep its position");
   await followUp.fill("请对比过去五年的扣非净利润，说明主要风险。".repeat(12));
   await snap("followup");
-  const report = await page.locator("[data-page=TopicPage]").boundingBox();
-  const followUpBox = await followUp.boundingBox();
-  assert.ok(report.y + report.height <= followUpBox.y);
+  // The scrollport now extends behind the glass. The last line must still clear
+  // the expanded composer, and the first line must clear the floating toolbar.
+  const report = page.locator("[data-page=TopicPage]");
+  await report.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  await page.waitForFunction(() => !document.querySelector(".app").hasAttribute("data-under-bottom"));
+  const edges = await report.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    const dock = document.querySelector(".dock").getBoundingClientRect();
+    const top = document.querySelector(".toolbar").getBoundingClientRect();
+    return {
+      last:node.querySelector(".col").getBoundingClientRect().bottom, dock:dock.top,
+      behind:rect.y <= top.top && rect.bottom >= dock.bottom - 1,
+      clearance:parseFloat(getComputedStyle(node).scrollPaddingBottom),
+      dockHeight:dock.height,
+    };
+  });
+  assert.ok(edges.behind && edges.last <= edges.dock + 1, JSON.stringify(edges));
+  assert.ok(Math.abs(edges.clearance - edges.dockHeight) <= 1, "scroll clearance must follow composer height");
+  await report.evaluate(node => { node.scrollTop = 0; });
+  assert.ok((await report.locator(".col").first().boundingBox()).y >= (await page.locator(".toolbar").boundingBox()).height - 1);
   await followUp.fill("");
   await proof.evaluate(n => n.scrollIntoView({block:"center"}));
   await page.waitForTimeout(250);
@@ -606,7 +708,7 @@ async function check(browser, root, session, width, height) {
     await button("第 1 行更多操作").click();
     await page.getByRole("menuitem", {name:"移除 AMD"}).click();
     await button("撤销移除 AMD").click();
-    await button("新研究").click();
+    await page.locator(".bottom-nav").getByRole("link",{name:"研究"}).click();
     await page.getByRole("alertdialog").waitFor();
     await snap("confirm");
     await page.getByRole("alertdialog").getByRole("button",{name:"取消"}).click();
@@ -630,18 +732,25 @@ async function check(browser, root, session, width, height) {
   }
   if (width === 390 || width === 1440) {
     await page.goto(root + "/inbox");
-    const row = page.locator(".event-detail").nth(5);
+    const row = page.locator(mobile ? ".event-detail" : "button.event-row").nth(5);
     await row.waitFor();
     await snap("updates");
-    await row.locator("summary").click();
+    await (mobile ? row.locator("summary") : row).click();
+    if (!mobile) assert.equal(await page.locator("#inbox-reader h2").innerText(), "测试更新 6");
     const updates = page.locator(".tool-scroll");
     await updates.evaluate(n => { n.scrollTop = n.scrollHeight; });
     const before = await updates.evaluate(n => n.scrollTop);
     assert.ok(before > 0);
-    await row.locator(".inbox-link-btn").click();
+    await (mobile ? row : page.locator("#inbox-reader")).locator(".inbox-link-btn").click();
     await button("返回").click();
-    await page.locator(".event-detail[open]").waitFor();
-    assert.ok(await row.evaluate(n => n.open));
+    if (mobile) {
+      await page.locator(".event-detail[open]").waitFor();
+      assert.ok(await row.evaluate(n => n.open));
+    } else {
+      await page.locator("button.event-row[aria-current]").waitFor();
+      assert.equal(await row.getAttribute("aria-current"),"true");
+      assert.equal(await page.locator("#inbox-reader h2").innerText(), "测试更新 6");
+    }
     const after = await updates.evaluate(n => n.scrollTop);
     console.log("Updates scroll", before, after);
     assert.ok(Math.abs(after - before) <= 2);
@@ -685,12 +794,57 @@ async function check(browser, root, session, width, height) {
       const control = await provider.locator(".switch").boundingBox();
       assert.ok(Math.abs(title.y + title.height/2 - control.y - control.height/2) <= 1, "switch beside provider");
     }
+    await checkModelPicker(page, root, snap, mobile);
     await checkAppearance(page, root, snap);
   }
   platform.finish();
   await page.close();
   assert.deepEqual(errors, []);
   console.log({ width, home, dual });
+}
+
+async function checkModelPicker(page, root, snap, mobile) {
+  await page.goto(root + "/settings?tab=model");
+  const press = loc => mobile ? loc.tap() : loc.click();
+  await press(page.getByRole("button",{name:"编辑",exact:true}));
+  await page.getByText(/已发现 94 个模型/).waitFor();
+  const model = page.getByLabel("模型名称",{exact:true});
+  await model.fill("");
+  await press(model);
+  const list = page.getByRole("listbox");
+  await list.waitFor({timeout:2500});
+  assert.equal(await list.getByRole("option").count(),94);
+  await snap("models");
+  if (mobile) {
+    const size = page.viewportSize();
+    await page.setViewportSize({width:size.width,height:380});
+    await page.waitForTimeout(250);
+    const bounds = await model.boundingBox();
+    const choices = await list.boundingBox();
+    const body = await page.locator(".panel .body").boundingBox();
+    assert.ok(bounds.y >= 0 && choices.y + 44 <= Math.min(380, body.y + body.height), "an option must fit above the keyboard");
+    await snap("modelKeyboard");
+    await page.setViewportSize(size);
+  }
+  await press(list.getByRole("option",{name:"test-094"}));
+  assert.equal(await model.inputValue(),"test-094");
+  await press(page.getByRole("button",{name:"展开模型列表"}));
+  await list.waitFor();
+  assert.equal(await list.getByRole("option").count(),94);
+  await page.keyboard.press("Escape");
+  assert.equal(await list.count(),0);
+  await model.fill("07");
+  assert.equal(await list.getByRole("option").count(),11);
+  await model.press("ArrowDown");
+  await model.press("Enter");
+  assert.equal(await model.inputValue(),"test-007");
+  await press(page.getByRole("button",{name:"展开推理强度列表"}));
+  await press(list.getByRole("option",{name:"high"}));
+  assert.equal(await page.getByLabel("推理强度（effort）").inputValue(),"high");
+  await model.fill("custom-manual-id");
+  assert.equal(await model.inputValue(),"custom-manual-id");
+  await page.getByRole("button",{name:"取消",exact:true}).click();
+  await page.getByRole("button",{name:"放弃修改",exact:true}).click();
 }
 
 async function checkAppearance(page, root, snap) {
@@ -771,7 +925,10 @@ async function checkRunningTurn(page, root, width, button, snap) {
   await button("停止研究").waitFor();
   assert.ok((await progress.boundingBox()).height >= 44);
   const message = await page.locator(".turn-first .ask").boundingBox();
-  const step = await page.locator(".run-controls").first().boundingBox();
+  // The live card defines the content edge. Its controls sit inside the card padding.
+  const step = await page.locator(".answer.live-turn").boundingBox();
+  const controls = await page.locator(".live-turn .run-controls").boundingBox();
+  assert.ok(controls.x >= step.x && controls.x + controls.width <= step.x + step.width + 1);
   const gap = step.y - message.y - message.height;
   assert.ok(gap >= 22 && gap <= 26, "compact spacing between question and progress");
   assert.ok(Math.abs(message.x + message.width - step.x - step.width) <= 1, "right-aligned user bubble");
@@ -817,7 +974,10 @@ async function checkRunningTurn(page, root, width, button, snap) {
     });
     assert.equal(response.status, 200);
     const session = await response.json();
-    for (const [width, height] of sizes) await check(browser, root, session, width, height);
+    for (const [width, height] of sizes) {
+      if (process.env.SURFACE_WIDTHS && !process.env.SURFACE_WIDTHS.split(",").includes(String(width))) continue;
+      await check(browser, root, session, width, height);
+    }
   } finally {
     await browser.close();
     server.close();

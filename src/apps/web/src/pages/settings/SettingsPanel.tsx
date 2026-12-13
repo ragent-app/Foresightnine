@@ -4,8 +4,8 @@ import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Panel, type PanelProps } from "../../ui/Panel";
 
 /** Keep the editor mounted while the user decides. Never persist keys as drafts. */
-export function SettingsPanel({ children, footer, onClose, ...rest }: Omit<PanelProps, "footer"> & {
-  footer: (cancel: () => void) => ReactNode;
+export function SettingsPanel({ children, onClose, ...rest }: Omit<PanelProps, "footer"> & {
+  commit: ReactNode;
 }) {
   const [edited, setEdited] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -19,9 +19,9 @@ export function SettingsPanel({ children, footer, onClose, ...rest }: Omit<Panel
 
   const cancel = () => edited ? setConfirming(true) : onClose();
   return <>
-    <Panel {...rest} onClose={cancel} footer={footer(cancel)}>
+    <Panel {...rest} onClose={cancel}>
       <div onChangeCapture={() => setEdited(true)} onClickCapture={event => {
-        if ((event.target as Element).closest("[role=radio], [aria-pressed]")) setEdited(true);
+        if ((event.target as Element).closest("[role=radio], [role=option], [aria-pressed]")) setEdited(true);
       }}>{children}</div>
     </Panel>
     {confirming || blocker.state === "blocked" ? <ConfirmDialog

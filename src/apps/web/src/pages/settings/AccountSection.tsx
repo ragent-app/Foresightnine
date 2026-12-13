@@ -83,7 +83,7 @@ export function AccountSection() {
         </div>
       </section>
       <Usage />
-      <section aria-label="删除账户">
+      <section className="account-removal" aria-label="删除账户">
         <div className="group-box">
           <div className="prow">
             <div className="grow">
@@ -94,7 +94,7 @@ export function AccountSection() {
               <label className="sr-only" htmlFor={`${ids}-confirm`}>输入“{CONFIRM_WORD}”确认</label>
               <input id={`${ids}-confirm`} value={confirm} onChange={(event) => setConfirm(event.target.value)} placeholder={CONFIRM_WORD} autoComplete="off" />
             </div>
-            <button type="button" className="btn" disabled={confirm !== CONFIRM_WORD || busy} onClick={() => void remove()}>{busy ? "正在删除…" : "删除账户"}</button>
+            <button type="button" className="btn danger" disabled={confirm !== CONFIRM_WORD || busy} onClick={() => void remove()}>{busy ? "正在删除…" : "删除账户"}</button>
           </div>
         </div>
         {error ? <p className="inline-error" role="alert">{error}</p> : null}

@@ -1,0 +1,173 @@
+/* Research and portfolio share the same reading scale, including historic revisions. */
+.snapshot-header,.candidate-head,.candidate-labels,.action-line,.section-heading,.reprice-form,.snapshot-choice,.v3a-inbox-strip {
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; min-width:0;
+}
+.snapshot-header,.section-heading,.candidate-head { justify-content:space-between; }
+.snapshot-header { margin-block:26px 18px; font:var(--row); }
+.simulation-label,.watch-label,.holding-label,.valuation-label { font:var(--supporting); font-weight:600; }
+.simulation-label,.valuation-label[data-tier=conditional],.watch-label { color:var(--primary); }
+.simulation-callout,.history-callout,.candidate-review,.holding-note,.ed-invalidation-trigger {
+  padding:14px 16px; border-radius:16px; font:var(--row); background:var(--s-low);
+}
+.simulation-callout,.history-callout { margin-bottom:20px; background:var(--warning-t); }
+.review-group,.judgment-entry,.review-entry,.proposal,.declaration-list,.exposure-list,.quote-list {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin-block:20px;
+}
+details.review-entry:not([open]) { display:block; }
+.section-title,.change-title,.snapshot-diff > strong,.review-group > h3,.candidate-head strong {
+  font:var(--kit-title-2-bold); margin:0;
+}
+.change-summary,.change-detail,.candidate-value,.candidate-reason,.judgment-entry,.proposal-revision,.review-entry {
+  font:var(--row); line-height:1.6;
+}
+.change-summary,.change-detail { margin-top:12px; }
+.change-figure { display:inline-block; margin:6px 12px 0 0; font-variant-numeric:tabular-nums; }
+.reading-points { padding-inline-start:1.25em; margin-block:8px; font:var(--row); }
+.reading-points li + li { margin-top:10px; }
+.reading-note,.proposal-original,.candidate-detail,.declaration-source,.task-tools,.holding-condition {
+  color:var(--on-variant); font:var(--supporting); line-height:1.55; overflow-wrap:anywhere;
+}
+.reading-warning,.candidate-risk,.reading-error { font:var(--row); line-height:1.55; }
+.reading-warning,.candidate-risk,.valuation-label[data-tier=needs_verification] { color:var(--warning); }
+.reading-error,.valuation-label[data-tier=low_appeal] { color:var(--error); }
+.valuation-label[data-tier=prefer],.holding-label { color:var(--success); }
+.candidate-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr)); gap:20px; margin-block:24px; }
+.candidate { min-width:0; display:flex; flex-direction:column; gap:14px; }
+.candidate-head { align-items:baseline; }
+.candidate-labels { gap:6px 12px; }
+.candidate-link { margin-inline-start:10px; }
+.candidate-review,.holding-note { background:var(--surface); }
+.proposal { padding-block:12px; }
+.proposal-label { font:var(--row-strong); }
+.proposal-original { text-decoration:line-through; text-decoration-color:var(--on-tertiary); }
+.reprice-form,.action-line,.task-tools,.holding-condition { margin-block:14px; }
+.snapshot-choice { font:var(--row); max-width:100%; }
+.compact-amount { width:9em; }
+.date-input,.lookup-field { max-width:100%; flex:1 1 12em; }
+.positions-empty { justify-items:center; text-align:center; padding-block:clamp(32px,9vh,88px); }
+.positions-empty svg { color:var(--on-variant); margin-bottom:18px; }
+.positions-empty h2 { font:var(--kit-title-1-bold); }
+.positions-empty p { margin:10px 0 6px; color:var(--on-variant); font:var(--row); }
+.positions-empty > .btn { justify-self:center; }
+.section-heading { margin-bottom:14px; }
+.exposure-entry,.relation-entry { padding-block:14px; font:var(--row); }
+.exposure-entry .section-heading { font:var(--row-strong); }
+.quote-list { padding-inline-start:16px; color:var(--on-variant); }
+.original-memo { white-space:pre-wrap; overflow-wrap:anywhere; font:var(--editor); line-height:1.65; }
+.v3a-inbox-strip { font:var(--row); margin-block:18px; }
+
+/* Only the data tables scroll horizontally. */
+.ed-dossier { container-type:inline-size; min-width:0; overflow-wrap:anywhere; font:var(--row); }
+.ed-dossier :is(.ed-topbar,.ed-section) { margin:0; padding:0; gap:22px; overflow:visible; }
+.ed-dossier .ed-section { margin-block:24px; scroll-margin-top:calc(var(--under-bar) + 20px); }
+.ed-jumps { display:flex; align-items:center; gap:22px; }
+.ed-jumps .link { color:var(--primary); min-height:44px; font:var(--row-strong); }
+.ed-dossier .ed-topbar-head { gap:4px 20px; }
+.ed-topbar + .ed-section { margin-top:26px; }
+.ed-dossier .ed-topbar .chart-badge { background:none; padding:0; font:var(--row); }
+.ed-dossier .ed-company-title { width:100%; }
+.ed-exports .chart-title { font:var(--kit-title-1-bold); }
+.ed-topbar-head,.ed-mode-controls,.ed-export-bar { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; }
+.ed-topbar-head { align-items:flex-start; gap:22px; }
+.ed-identity { flex:1 1 320px; min-width:0; }
+.ed-dossier .chart-subtitle { font:var(--supporting); line-height:1.55; margin-top:8px; }
+.ed-section > .chart-head .chart-title { font:var(--kit-title-1-bold); text-wrap:balance; }
+.ed-mode-controls,.ed-mode-controls .seg { max-width:100%; }
+.ed-mode-controls .seg button { white-space:normal; }
+.ed-export-bar .btn:not(.primary) { background:none; color:var(--primary); padding-inline:6px; }
+.ed-redaction-tip-btn { min-width:var(--touch); }
+.ed-dossier .ed-redaction-tooltip { display:flex; align-items:flex-start; font:var(--supporting); line-height:1.5; padding:14px; border-radius:16px; }
+.ed-dossier .ed-redaction-tooltip .i { margin-top:3px; }
+.ed-dossier :is(.ed-sector-callout,.ed-open-gaps,.ed-invalidation-trigger) {
+  display:block; padding:18px; border-radius:18px; background:var(--warning-t); font:var(--row); line-height:1.55;
+}
+.ed-dossier .ev-block { gap:14px; margin-top:12px; }
+.ed-dossier .ev-block .gtitle { margin:0; }
+.ed-dossier .ev-table { font:var(--row); }
+.ed-dossier .ev-table tbody th { display:table-cell; }
+.ed-dossier .ev-table tbody th .meta { display:block; margin-top:4px; }
+.ed-dossier .ev-table :is(th,td) { padding:14px 12px; }
+.ed-dossier .ev-title { font:var(--row-strong); }
+.ed-dossier .ed-headline-strip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:26px 16px; }
+.ed-headline-strip .stat { cursor:inherit; gap:6px; }
+.ed-headline-strip .stat b { font:var(--kit-title-1-bold); font-variant-numeric:tabular-nums; }
+.ed-headline-strip .stat span { order:-1; color:var(--on-variant); }
+.ed-headline-strip .stat b small { display:block; font:var(--supporting); margin-top:4px; }
+.ed-dossier .list { margin:0; padding:0; list-style:none; background:none; gap:22px; }
+.ed-dossier .list > .item { padding:0; gap:10px; }
+.ed-dossier .line { flex-wrap:wrap; }
+.ed-dossier .ed-reverse-dcf,.ed-valuation-grid .item { padding:20px; border-radius:18px; }
+.ed-dossier :is(.ed-flag-list,.ed-bear-list) .title { font:var(--navigation-title); }
+.ed-gap-source,.ed-usage summary .meta { display:block; margin-top:4px; overflow-wrap:anywhere; }
+.ed-usage { background:var(--s-low); border-radius:18px; padding:8px 18px; }
+.ed-usage > summary { font:var(--row-strong); }
+.ed-usage-body { padding-block:4px 16px; }
+.ed-task-list { display:grid; gap:24px; margin-top:24px; }
+.ed-task { display:grid; min-width:0; gap:6px; overflow-wrap:anywhere; }
+.ed-task .title { font:var(--row-strong); }
+.ed-task .chips { font:var(--supporting); }
+.ed-report-body { line-height:1.7; }
+@container (max-width:540px) {
+  .ed-dossier .ed-headline-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ed-headline-strip .stat b { font:var(--kit-title-2-bold); }
+  .ed-valuation-grid { grid-template-columns:minmax(0,1fr); }
+  .ed-dossier .ed-section { margin-block:18px; }
+  .ed-export-bar { gap:8px; }
+}
+
+
+/* One rounded surface per reading unit. Keep actions, headings, nested lists
+   and individual metrics on their parent's surface. No clipping of focus rings. */
+.turn .answer-overview,
+.turn .answer.live-turn,
+.answer .report:not(.answer-lead) .md-prose:not(:has(> section)),
+.answer .report .md-prose > section,
+.answer .md-prose:has(> section) > :is(.md-chart-slot,.md-table-slot),
+.answer .turn-charts > .chart-card,
+.answer .answer-table,
+.answer .claims.elevated,
+.answer > :is(.evidence,.parts-fold),
+.ed-dossier > .ed-section,
+.continuous-comparison-panel :is(.candidate,.snapshot-diff,.review-group,.decision-summary,.decision-risks,.lineage),
+.proof-detail .calc-proof,
+.panel .reader-text,
+.inbox-card > .event-detail,
+.inbox-reading,
+.peer-page .peer-controls-card,
+.peer-pair > section,
+.peer-page .peer-visual,
+.assets-page > :is(.position-list,.exposure-summary,.risk-section,.scan,.history-risk) {
+  background:var(--section-fill);
+  border-radius:var(--section-radius);
+  padding:var(--section-pad);
+  min-width:0;
+}
+.continuous-comparison-panel .decision-summary { margin:0; padding:12px; }
+.decision-summary p { padding:0 4px 4px; }
+.continuous-comparison-panel :is(.decision-risks,.lineage) { padding-block:8px; }
+@media(max-width:540px) {
+  .ed-dossier .ev-table :is(th,td) { padding-inline:6px; }
+  .ed-dossier .ev-table tr > :first-child { padding-left:0; }
+  .continuous-comparison-panel .decision-summary { padding-inline:8px; }
+}
+.answer .research-table,.answer .md-table-wrap:only-child { margin:0; }
+.turn .answer.live-turn { padding-block:12px 18px; }
+.proof-detail .calc-proof,.panel .reader-text { padding:16px; }
+.answer .answer-overview:has(.check-numbers) { padding-bottom:10px; }
+.assets-page .positions-empty { padding-block:clamp(32px,8vh,80px); }
+.assets-page > :is(.scan,.history-risk),.peer-page .peer-visual { padding-block:8px; }
+.inbox-reading .inbox-actions,.inbox-card .inbox-actions { padding-bottom:0; }
+.ed-dossier .ed-section :is(.ed-valuation-grid .item,.ed-reverse-dcf,.ed-open-gaps,.ed-redaction-tooltip) {
+  background:none; padding:0;
+}
+.ed-dossier .ed-section .ed-open-gaps .h { color:var(--warning); }
+@media(max-width:599px) {
+  /* Reclaim some of the page gutter for tables and long financial figures. */
+  .turn :is(.answer-overview,.answer-table,.claims.elevated),
+  .answer .report:not(.answer-lead) .md-prose:not(:has(> section)),
+  .answer .report .md-prose > section { margin-inline:-6px; }
+  .turn .answer:not(.live-turn),.answer .turn-charts,.answer .report:not(.answer-lead) .md-prose:has(> section) { gap:18px; }
+}
+@media(forced-colors:active) {
+  .bottom-nav a[aria-current] { outline:2px solid Highlight; outline-offset:-3px; }
+}

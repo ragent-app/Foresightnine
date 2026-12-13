@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { ChevronLeft, Menu, SquarePen, X, WifiOff, CircleAlert } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { MEDIA, useMedia } from "./media";
 import { useLayout } from "./AppLayout";
 
 
@@ -64,8 +65,9 @@ export function NetworkBanner() {
 /** Tool pages share the workbench navigation but own their scrolling surface. */
 export function ToolPage({ children }: { children: ReactNode }) {
   const { collapsed } = useLayout();
+  const wide = useMedia(MEDIA.wide);
   return <>
-    {collapsed ? <Toolbar scrolled={false} /> : null}
+    {wide && collapsed ? <Toolbar scrolled={false} showNew={false} /> : null}
     <NetworkBanner />
     <div className="scroll tool-scroll">{children}</div>
   </>;

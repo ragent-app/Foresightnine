@@ -1,5 +1,5 @@
 import { Segmented } from "../ui/controls";
-import { MoreHorizontal } from "lucide-react";
+import { Layers, MoreHorizontal } from "lucide-react";
 import { Menu } from "../ui/Menu";
 import { MetricBar } from "../ui/MetricBar";
 import { localInputToIso } from "./research/options";
@@ -191,9 +191,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
       <header className="inbox-header">
         <div>
           <h1>我的资产</h1>
-          <p>
-            管理关注公司和持仓，了解共同客户与供应链风险。
-          </p>
+          {!editing && hasPortfolio && <p>关注公司披露和供应链风险</p>}
         </div>
         <Segmented<PortfolioMode> inline label="组合账户模式" value={mode} onChange={setMode}
           options={[
@@ -204,10 +202,9 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
 
       {mode === "simulation" ? (
         <div
-          className="callout"
+          className="callout simulation-callout"
           role="status"
           data-testid="simulation-mode-banner"
-          style={{ marginBottom: 14, padding: 10, borderRadius: 8, background: "var(--warning-t)" }}
         >
           当前处于「模拟演练」组合模式：权重变更与试算严格与真实证据和变化收件箱隔离，不会触发真实监控告警。
         </div>
@@ -218,7 +215,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
       {exposureQuery.isError ? <p role="alert" className="inline-error">风险数据暂不可用。<button className="btn" onClick={() => void exposureQuery.refetch()}>重试</button></p> : null}
       {exposureQuery.isPending && hasPortfolio ? <p role="status">正在读取风险数据…</p> : null}
       {appliedAsOf && exp && !exp.has_snapshot ? <p role="status">所选时间之前没有可用的组合记录。</p> : null}
-      {!unavailable && !editing ? <section className="position-list" aria-label="当前资产名单">
+      {!unavailable && !editing ? <section className={hasPortfolio ? "position-list" : "position-list positions-empty"} aria-label="当前资产名单">
         {hasPortfolio ? [true, false].map(watch => {
           const items = portfolioQuery.data!.positions.filter(position => position.is_watchlist === watch);
           return items.length ? <div key={String(watch)}>
@@ -229,31 +226,27 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
               {!watch ? <span>{item.weight_pct == null ? "比例未知" : item.weight_pct + "%"}</span> : null}
             </div>)}
           </div> : null;
-        }) : <p>关注一家公司的披露，或记录你的持仓。</p>}
+        }) : <div><Layers size={36} strokeWidth={1.5} aria-hidden="true" /><h2>添加第一家公司</h2><p>关注公司披露，或记录已有持仓。</p></div>}
         <button className={hasPortfolio ? "btn" : "btn primary"} type="button" onClick={beginEdit}>{hasPortfolio ? "编辑名单" : "添加标的"}</button>
       </section> : null}
       {editing ? <section
         aria-label="持仓与观察名单维护"
         className="holding-section"
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <h2>
-            持仓与关注列表 {editVersion != null ? `· 基于版本 ${editVersion}` : ""}
-          </h2>
-          <button
-            type="button"
-            className="btn"
-            disabled={saveMutation.isPending}
-            onClick={() => setDrafts((prev) => [...prev, newDraftRow()])}
-          >
-            + 添加标的
+        <div className="hold-toolbar">
+          <button type="button" className="btn plain" disabled={saveMutation.isPending} onClick={() => setEditing(false)}>取消</button>
+          <h2>编辑名单</h2>
+          <button type="submit" form="edit-holdings" className="btn primary" aria-label={saveMutation.isPending ? "保存中…" : "保存组合版本"} disabled={unavailable || saveMutation.isPending || editVersion !== (portfolioQuery.data?.version ?? null)}>
+            {saveMutation.isPending ? "保存中…" : "保存"}
           </button>
         </div>
+        <p className="note">保存为新版本{editVersion != null ? ` · 基于版本 ${editVersion}` : ""}</p>
+
 
         {drafts.some(row => !row.is_watchlist) && <p className="asset-guide" id="weight-hint">权重留空表示未知，填 0 表示零仓位。</p>}
         {editVersion !== (portfolioQuery.data?.version ?? null) ? <p className="inline-error" role="alert">当前记录已更新。请保留需要的修改，取消后重新编辑。</p> : null}
         {guardNavigation ? <LeaveEditor saving={saveMutation.isPending} /> : null}
-        <form onSubmit={handleSave}>
+        <form id="edit-holdings" onSubmit={handleSave}>
           <fieldset className="holding-editor" disabled={saveMutation.isPending}>
             {drafts.map((row, idx) => (
               <div
@@ -325,6 +318,14 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                 {row.is_watchlist && row.weight_pct.trim() ? <small role="status">保存后将移除 {row.weight_pct}% 权重，切回已持有可恢复。</small> : null}
               </div>
             ))}
+          <button
+            type="button"
+            className="btn plain add-position"
+            disabled={saveMutation.isPending}
+            onClick={() => setDrafts((prev) => [...prev, newDraftRow()])}
+          >
+            + 添加标的
+          </button>
             {removed.length ? <button className="link undo-row" type="button" onClick={() => {
               const {row, index} = removed[removed.length - 1]!;
               setDrafts(prev => [...prev.slice(0, index), row, ...prev.slice(index)]);
@@ -332,21 +333,14 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
             }}>撤销移除 {removed[removed.length - 1]?.row.symbol}</button> : null}
             {mode === "real" ? (
               <label className="watch-consent">
-                <input
+                <span>保存后开启公司披露与供应链监控</span>
+                <span className="switch"><input role="switch"
                   type="checkbox"
                   checked={autoWatch}
                   onChange={(e) => setAutoWatch(e.target.checked)}
-                />
-                <span>保存后开启公司披露与供应链监控</span>
+                /><span /></span>
               </label>
             ) : null}
-            <div className="holding-actions">
-            <span className="meta">保存为新版本{mode === "real" && autoWatch ? " · 开启监控" : ""}</span>
-            <button type="button" className="btn" disabled={saveMutation.isPending} onClick={() => setEditing(false)}>取消</button>
-            <button type="submit" className="btn primary" aria-label={saveMutation.isPending ? "保存中…" : "保存组合版本"} disabled={unavailable || saveMutation.isPending || editVersion !== (portfolioQuery.data?.version ?? null)}>
-              {saveMutation.isPending ? "保存中…" : "保存组合"}
-            </button>
-            </div>
           </fieldset>
         </form>
       </section> : null}
@@ -374,7 +368,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
 
       {hasPortfolio || appliedAsOf || portfolioQuery.data ? <details className="history-risk"><summary>历史风险与版本{exp?.has_snapshot ? " · " + formatDateTimeWithOffset(exp.as_of) : ""}</summary><section
         aria-label="时点回放控制"
-        style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 16 }}
+        className="action-line"
       >
         <label className="watch-consent">
           <span>历史时点（本地时间）</span>
@@ -382,7 +376,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
             type="datetime-local"
             value={asOfInput}
             onChange={(e) => setAsOfInput(e.target.value)}
-            style={{ width: 220 }}
+            className="date-input"
           />
         </label>
         <button type="button" className="btn" disabled={!localInputToIso(asOfInput)} onClick={() => setAppliedAsOf(localInputToIso(asOfInput))}>
@@ -417,7 +411,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
             当前时点暂无影响所持有标的的已核验供应链支出因子。未完成双端原文核验的持仓自动归入「未核验 / 缺口」。
           </p>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="exposure-list">
             {exp.factor_exposures.map((fe) => {
               const rt = fe.readthrough;
               const open = Boolean(expandedFactors[fe.factor_id]);
@@ -425,9 +419,9 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                 <article
                   key={fe.factor_id}
                   data-testid={`factor-card-${fe.factor_id}`}
-                  style={{ padding: "16px 0" }}
+                  className="exposure-entry"
                 >
-                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8 }}>
+                  <div className="section-heading">
                     <strong>
                       受影响组合敞口 {fe.weight_pct}% · 关联标的 {fe.affected_security_ids.join("、")}
                     </strong>
@@ -449,7 +443,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                           局限提示：{rt.limitations.map((lim) => LIMITATION_LABELS[lim] ?? lim).join("；")}
                         </div>
                       ) : null}
-                      <div style={{ marginTop: 8 }}>
+                      <div className="quote-list">
                         <button
                           type="button"
                           className="btn"
@@ -463,7 +457,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                       {open ? (
                         <ul className="risk-evidence" data-testid={`factor-evidence-${fe.factor_id}`}>
                           {rt.evidence_quotes.map((q) => (
-                            <li key={`${q.role}-${q.evidence_id}`} style={{ marginBottom: 6 }}>
+                            <li key={`${q.role}-${q.evidence_id}`}>
                               <div>
                                 <strong>{ROLE_LABELS[q.role] ?? q.role}</strong> · {q.accession} [{q.start}:{q.end}]{" "}
                                 <a href={q.source_url} target="_blank" rel="noreferrer">
@@ -486,17 +480,16 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
 
       <details className="scan"><summary>从年报查找供应商</summary><section
         aria-label="扫描客户 10-K 具名供应商"
-        style={{ padding: "10px 0" }}
       >
 
-        <form onSubmit={handleScanCustomer} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <form onSubmit={handleScanCustomer} className="action-line">
           <input
             type="text"
             aria-label="客户公司代码或 CIK"
             placeholder="客户股票代码或 CIK"
             value={scanCustomer}
             onChange={(e) => setScanCustomer(e.target.value)}
-            style={{ width: 240 }}
+            className="lookup-field"
           />
           <button type="submit" className="btn" disabled={scanMutation.isPending}>
             {scanMutation.isPending ? "扫描中…" : "分析供应商关系"}
@@ -510,7 +503,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
               {scanResult.gaps.length > 0 ? ` · 缺口：${scanResult.gaps.join("、")}` : ""}
             </div>
             {scanResult.relationships.map((rel) => (
-              <div key={rel.relation_id} style={{ marginTop: 6, paddingLeft: 10 }}>
+              <div key={rel.relation_id} className="relation-entry">
                 <strong>
                   {rel.supplier_symbol ?? rel.supplier_name ?? rel.supplier_cik}
                 </strong>{" "}

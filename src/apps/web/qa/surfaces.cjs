@@ -1,0 +1,291 @@
+// Secondary screens must be exercised with the same built client and fixtures as the workspace.
+const fs = require("node:fs");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+
+// Stop the lens across one glyph and check the rendered image, including
+// both curved edges over a striped backdrop with and without displacement.
+async function checkRefraction(nav, output, width) {
+  const shot = async path => (await nav.screenshot({path, scale:"css"})).toString("base64");
+  const split = await shot(output ? path.join(output,"tab-split" + width + ".png") : undefined);
+  const lens = nav.locator(".tab-lens");
+  let glass, flat;
+  try {
+    await nav.evaluate(el => el.style.backgroundImage =
+      "repeating-linear-gradient(90deg, #c7c7ca, #c7c7ca 3px, white 3px, white 9px)");
+    glass = await shot();
+    await lens.evaluate(el => el.style.backdropFilter = "blur(1px)");
+    flat = await shot();
+  } finally {
+    await nav.evaluate(el => el.style.removeProperty("background-image"));
+    await lens.evaluate(el => el.style.removeProperty("backdrop-filter"));
+  }
+  const counts = await nav.evaluate(async (bar, shots) => {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const [ink, bent, straight] = await Promise.all(shots.map(async src => {
+      const img = new Image();
+      img.src = "data:image/png;base64," + src;
+      await img.decode();
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img,0,0);
+      return ctx.getImageData(0,0,img.width,img.height).data;
+    }));
+    const node = bar.querySelector(".tab-lens");
+    const rect = node.getBoundingClientRect();
+    const origin = bar.getBoundingClientRect();
+    const cx = rect.left - origin.left + rect.width/2;
+    const cy = rect.top - origin.top + rect.height/2;
+    const rx = node.offsetHeight * Number(bar.style.getPropertyValue("--lens-width")) / 2;
+    const ry = rect.height/2;
+    const firstTabEnd = bar.querySelector("a").offsetWidth + 8;
+    const dark = matchMedia("(prefers-color-scheme:dark)").matches;
+    let inside = 0, outside = 0, leaks = 0, left = 0, right = 0;
+    for (let y = 12; y < 38; y++) for (let x = 0; x < canvas.width; x++) {
+      const i = (y * canvas.width + x) * 4;
+      const dx = Math.max(0, Math.abs(x+.5-cx) - rect.width/2 + rx);
+      const radius = Math.hypot(dx/rx, (y+.5-cy)/ry);
+      if (radius > .7 && radius < 1 && Math.abs(bent[i]-straight[i]) > 4) {
+        if (x < cx) left++;
+        else right++;
+      }
+      const r = ink[i], g = ink[i+1], b = ink[i+2];
+      const amber = r-b > 90 && g-b > 65;
+      if (radius > 1.06 && amber) leaks++;
+      if (x >= firstTabEnd) continue;
+      if (radius < .98 && amber) inside++;
+      if (radius > 1.02 && Math.abs(r-b) < 15 && (dark ? r > 180 : r < 75)) outside++;
+    }
+    return {inside,outside,leaks,left,right};
+  }, [split,glass,flat]);
+  assert.ok(counts.inside > 4 && counts.outside > 4 && !counts.leaks, JSON.stringify(counts));
+  assert.ok(counts.left > 4 && counts.right > 4, JSON.stringify(counts));
+}
+
+async function surfaces(page, root, width, snap, output) {
+  const tap = locator => width < 600 ? locator.tap() : locator.click();
+  const by = (role, name) => page.getByRole(role, {name,exact:true});
+  const go = async url => {
+    await page.goto(root + url);
+    await page.locator("main").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+  };
+  const report = [];
+  async function capture(name) {
+    await page.waitForTimeout(320);
+    const result = await page.evaluate(() => {
+      const region = document.querySelector(".panel") || document.querySelector("main");
+      const elements = [...region.querySelectorAll("button,input,textarea,select,summary,h1,h2,h3,p,label,.seg,.model-identity b,.switch span,.gtitle,.item,.meta,.note,.help,.prow,.value,.title")];
+      return elements.filter(el => el.getClientRects().length && !el.matches(".sr-only,[type=hidden]")).map(el => {
+        const css = getComputedStyle(el), box = el.getBoundingClientRect();
+        const kind = el.matches(".field input:not([type=checkbox],[type=radio],[type=file])") ? "input"
+          : el.matches(".field > label:not(.check-row)") ? "label"
+          : el.matches(".switch span") ? "track"
+          : el.matches(".model-identity b") ? "identity"
+          : el.matches(".gtitle") ? "section"
+          : el.matches("summary") ? "summary" : "";
+        return {kind, listStyle:css.listStyleType, tag:el.localName, classes:el.className, font:parseFloat(css.fontSize), weight:css.fontWeight,
+          line:css.lineHeight, w:Math.round(box.width), h:Math.round(box.height), overflow:el.scrollWidth-el.clientWidth,
+          radius:css.borderRadius, color:css.color, background:css.backgroundColor};
+      });
+    });
+    const mac = width >= 900;
+    let checks = 0;
+    for (const el of result) {
+      const expectations = {
+        input:{font:mac?15:17, h:mac?36:52, radius:mac?"9px":"14px"},
+        label:{font:mac?15:17, weight:"600", line:mac?"20px":"22px"},
+        section:{font:17, weight:mac?"700":"600"},
+        track:{w:64,h:28},
+        identity:{font:mac?17:22, weight:"700"},
+        summary:{listStyle:"none"},
+      };
+      for (const [property,expected] of Object.entries(expectations[el.kind] || {})) {
+        assert.equal(el[property], expected, [width,name,el.kind,el.classes,property,el[property]].join(" "));
+        checks++;
+      }
+      if (el.kind === "summary") {
+        assert.ok(el.h >= 44, name + " disclosure hit target");
+        checks++;
+      }
+    }
+    for (const el of result) {
+      if (!["input","textarea","select"].includes(el.tag)) {
+        assert.ok(el.overflow <= 2, [width,name,el.tag,el.classes,el.overflow].join(" "));
+      }
+    }
+    report.push({name, width, checks, elements:result});
+    console.log(width, name, result.length);
+    if (output) fs.writeFileSync(path.join(output,"surfaces-"+width+".json"),JSON.stringify(report,null,2));
+    await snap(name);
+  }
+  await go("/research");
+  if (width < 900) {
+    const nav = page.locator(".bottom-nav");
+    for (const dest of ["inbox","compare","portfolio","research"]) {
+      const link = nav.locator('a[href="/' + dest + '"]');
+      await tap(link);
+      await page.waitForFunction(path => document.querySelector(".bottom-nav [aria-current]")?.pathname === path, "/" + dest);
+      await page.waitForFunction(() => {
+        const selected = document.querySelector(".bottom-nav [aria-current]").getBoundingClientRect();
+        const lens = document.querySelector(".tab-lens").getBoundingClientRect();
+        return Math.abs(lens.x - selected.x + 4) < .1 && Math.abs(lens.width - selected.width - 8) < .1;
+      });
+      const tabs = await nav.evaluate(node => {
+        const context = document.createElement("canvas").getContext("2d");
+        context.fillStyle = getComputedStyle(node).getPropertyValue("--amber").trim();
+        context.fillRect(0,0,1,1);
+        const brand = "rgb(" + Array.from(context.getImageData(0,0,1,1).data.slice(0,3)).join(", ") + ")";
+        const neutral = node.querySelectorAll(":scope > .tab-symbols svg");
+        const amber = node.querySelectorAll(".tab-lens .tab-symbols svg");
+        return [...node.querySelectorAll("a")].map((a,i) => {
+          const svg = getComputedStyle(neutral[i]);
+          const label = getComputedStyle(a.querySelector(".destination-label"));
+          return {selected:a.hasAttribute("aria-current"), brand, label:label.color, size:label.fontSize,
+            fill:svg.fill, tinted:getComputedStyle(amber[i]).fill, stroke:svg.stroke, height:a.clientHeight};
+        });
+      });
+      assert.equal(tabs.filter(t => t.selected).length,1);
+      for (const tab of tabs) {
+        assert.equal(tab.size,"10px");
+        assert.equal(tab.fill,tab.label);
+        assert.equal(tab.tinted,tab.brand);
+        assert.equal(tab.stroke,"none");
+        assert.ok(tab.height >= 44);
+      }
+      if (output) await nav.screenshot({path:path.join(output,"tab-" + dest + width + ".png")});
+    }
+    const lens = nav.locator(".tab-lens");
+    const start = await lens.boundingBox();
+    const middle = start.y + start.height / 2;
+    const center = start.x + start.width / 2;
+    const pitch = start.width - 8;
+    const settle = () => page.waitForFunction(() => {
+      const bar = document.querySelector(".bottom-nav");
+      const active = bar?.querySelector("[aria-current]")?.getBoundingClientRect();
+      const rect = bar?.querySelector(".tab-lens")?.getBoundingClientRect();
+      return active && Math.abs(active.x - rect.x - 4) < .1 && Math.abs(active.width + 8 - rect.width) < .1;
+    });
+    await page.mouse.move(center,middle);
+    await page.mouse.down();
+    await page.waitForFunction(() => document.querySelector(".tab-lens").getBoundingClientRect().height > 55);
+    if (output) await snap("press");
+    await page.mouse.move(center + pitch * .535, middle, {steps:6});
+    await page.waitForTimeout(520);
+    await checkRefraction(nav, output, width);
+    await page.mouse.move(center + pitch * 1.5, middle, {steps:6});
+    await page.waitForFunction(x => document.querySelector(".tab-lens").getBoundingClientRect().x > x, start.x + pitch * .6);
+    assert.equal(new URL(page.url()).pathname, "/research");
+    if (output) await snap("drag");
+    await page.mouse.move(center + pitch * 2, middle, {steps:3});
+    await page.mouse.up();
+    await page.waitForURL("**/compare");
+    await settle();
+    for (const i of [3,1,0]) await page.mouse.click(center + pitch * i,middle);
+    await page.waitForURL("**/research");
+    await settle();
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.mouse.move(center,middle);
+    await page.mouse.down();
+    assert.equal((await lens.boundingBox()).height, start.height);
+    await page.mouse.up();
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    console.log(width,"tab press, drag, rapid taps and reduced motion passed");
+  }
+  await tap(by("button","研究方式"));
+  await tap(by("menuitem","研究设置"));
+  await page.locator(".panel .run-depth").waitFor();
+  await capture("options");
+  const editor = page.locator(".panel[data-editor]");
+  assert.equal(await editor.getByRole("button",{name:"取消"}).count(),1);
+  assert.equal(await editor.locator(".close").count(),0);
+  if (width < 600) {
+    assert.equal(await editor.locator("header button").count(),2);
+    assert.equal(await editor.locator(".foot").count(),0);
+  } else {
+    const bounds = await editor.boundingBox();
+    assert.ok(Math.abs(bounds.x + bounds.width/2 - width/2) <= 1);
+    assert.equal(await editor.locator(".foot button").count(),2);
+  }
+  for (const [label,off] of [["联网搜索","关闭搜索"],["自动获取官方资料","关闭自动获取"]]) {
+    const control = by("switch",label);
+    await tap(control);
+    assert.ok(!(await control.isChecked()));
+    assert.ok((await page.locator(".run-summary").innerText()).includes(off));
+    await tap(control);
+    assert.ok(await control.isChecked());
+  }
+  await tap(page.locator(".panel summary").filter({hasText:"预算"}));
+  await page.locator(".panel .body").evaluate(el => el.scrollTop = el.scrollHeight);
+  await capture("budget");
+  await go("/research");
+  await tap(by("button","添加资料"));
+  await page.locator(".dropzone").waitFor();
+  await capture("file");
+  for (const [label,name] of [["文本","text"],["网址","url"],["SEC 数据","sec"]]) {
+    await tap(by("tab",label));
+    await capture(name);
+  }
+  await go(width < 900 ? "/research" : "/portfolio");
+  if (width < 900) await tap(by("button","展开侧栏"));
+  await tap(by("button","账户"));
+  await by("menuitem","设置").waitFor();
+  await page.waitForTimeout(230);
+  await snap("accountMenu");
+  await tap(by("menuitem","设置"));
+  await page.locator(".tools-index").waitFor();
+  assert.equal(await page.locator(".side,.bottom-nav").count(),0);
+  await tap(by("link","研究模型"));
+  if (width < 900) await tap(by("link","返回设置"));
+  await tap(by("link","返回工作区"));
+  await page.locator(width < 900 ? ".bottom-nav" : ".assets-page").waitFor();
+  await go("/settings");
+  await tap(by("link","账户与使用量"));
+  await capture("account");
+  if (width < 900) await tap(by("link","返回设置"));
+  await tap(by("link","研究模型"));
+  await by("button","编辑").waitFor();
+  await capture("model");
+  assert.equal(await page.locator(".model-identity b").count(),1);
+  assert.deepEqual(await page.locator("[data-slot] b").allTextContents(),["资料取证","研究规划","反方审查","报告撰写"]);
+  await page.locator("[data-page=SettingsPage]").evaluate(n=>n.scrollTop=n.scrollHeight);
+  await capture("slots");
+  await tap(by("button","配置 反方审查"));
+  await page.locator(".panel .field").first().waitFor();
+  await capture("assignment");
+  await tap(page.locator(".panel").getByRole("button",{name:"取消",exact:true}));
+  await page.locator(".panel").waitFor({state:"hidden"});
+  await tap(by("button","编辑"));
+  await page.getByText(/已发现 94 个模型/).waitFor();
+  await capture("modelEdit");
+  await tap(page.locator(".panel summary").filter({hasText:"生成参数"}));
+  await page.locator(".panel .body").evaluate(el => el.scrollTop = el.scrollHeight);
+  await capture("generation");
+  await go("/settings?tab=data");
+  await page.locator(".provider").first().waitFor();
+  await capture("data");
+  await tap(by("button","设置 FMP 密钥"));
+  await capture("key");
+  await go("/settings?tab=appearance");
+  await capture("appearance");
+  await go("/admin/keys");
+  await capture("admin");
+  await go("/inbox");
+  await tap(page.locator(".event-row").nth(1));
+  if (width >= 1120) assert.equal(await page.locator("#inbox-reader h2").innerText(), "测试更新 2");
+  await capture("event");
+  if (width < 900) await tap(page.locator(".bottom-nav a[href='/compare']"));
+  else await go("/compare");
+  await capture("compareStart");
+  await tap(page.locator(".peer-companies > summary"));
+  await page.getByLabel("添加美股代码").waitFor();
+  await capture("companies");
+  if (width < 900) await tap(page.locator(".bottom-nav a[href='/portfolio']"));
+  else await go("/portfolio");
+  await capture("assets");
+  await go("/missing-page");
+  await capture("missing");
+  assert.ok(report.every(row => row.elements.length > 0));
+}
+module.exports = {surfaces};

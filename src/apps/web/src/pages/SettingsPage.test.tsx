@@ -72,7 +72,7 @@ describe("SettingsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "我的模型" }));
     fireEvent.change(await screen.findByLabelText("服务地址"), { target: { value: "https://example.test/v1" } });
     fireEvent.change(screen.getByLabelText("模型名称"), { target: { value: "temporary" } });
-    fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByText("取消"));
     expect((screen.getByLabelText("模型名称") as HTMLInputElement).value).toBe("temporary");
     fireEvent.click(screen.getByRole("button", { name: "取消" }));
@@ -103,7 +103,30 @@ describe("SettingsPage", () => {
     expect(bodyOf(fetchMock, "/v1/account/model-config", "PUT")).toEqual({
       mode: "personal", protocol: "openai_responses", base_url: "https://api.example.com/v1", model: "example-model", api_key: "sk-example-abcd",
     });
-    expect(screen.getByText("OpenAI Responses · example-model")).toBeTruthy();
+    expect(screen.getByText("example-model")).toBeTruthy();
+    expect(screen.getByText("OpenAI Responses")).toBeTruthy();
+  });
+
+  it("opens all discovered IDs even with a saved model and protects a picked value on cancel", async () => {
+    const fetchMock = mockApi(url => {
+      if (url.pathname === "/v1/account/model-config") return jsonResponse(PERSONAL);
+      if (url.pathname === "/v1/account/model-config/models") return jsonResponse({
+        models: [{ id: PERSONAL.model, efforts: ["low"] }, { id: "other/model", efforts: ["high"] }],
+      });
+    });
+    renderSettings("/settings?tab=model");
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await screen.findByRole("button", { name: "展开模型列表" }, { timeout: 3000 }));
+    const list = within(screen.getByRole("listbox"));
+    expect(list.getAllByRole("option")).toHaveLength(2);
+    fireEvent.click(list.getByRole("option", { name: "other/model" }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByText("取消"));
+    expect((screen.getByLabelText("模型名称") as HTMLInputElement).value).toBe("other/model");
+    fireEvent.click(screen.getByRole("button", { name: "展开推理强度列表" }));
+    expect(within(screen.getByRole("listbox")).getByRole("option", {name:"high"})).toBeTruthy();
+    expect(bodyOf(fetchMock, "/v1/account/model-config", "PUT")).toBeUndefined();
   });
 
   it("discovers models without resending the saved key and preserves the chosen effort on verification failure", async () => {
@@ -125,8 +148,11 @@ describe("SettingsPage", () => {
     });
     const effort = screen.getByLabelText("推理强度（effort）") as HTMLInputElement;
     expect(effort.value).toBe("");
-    expect(Array.from(effort.list!.options, (option) => option.value)).toEqual(["low", "medium"]);
-    fireEvent.change(effort, { target: { value: "medium" } });
+    fireEvent.click(screen.getByRole("button", { name: "展开推理强度列表" }));
+    const list = within(screen.getByRole("listbox"));
+    expect(list.getAllByRole("option").map(option => option.textContent)).toEqual(["low", "medium"]);
+    fireEvent.click(list.getByRole("option", {name:"medium"}));
+    expect(effort.value).toBe("medium");
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     expect(await screen.findByText(/HTTP 400，请检查参数 reasoning_effort/)).toBeTruthy();
     expect(bodyOf(fetchMock, "/v1/account/model-config", "PUT")?.generation_parameters).toEqual({ reasoning_effort: "medium" });
@@ -144,7 +170,8 @@ describe("SettingsPage", () => {
       return undefined;
     });
     renderSettings("/settings?tab=model");
-    await screen.findByText("OpenAI Chat Completions · example-model");
+    await screen.findByText("example-model");
+    expect(screen.getByText("OpenAI Chat Completions")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "平台模型" }));
     expect(await screen.findByText(/已保存，未使用/)).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -178,7 +205,8 @@ describe("SettingsPage", () => {
   it("offers a tool verification for Anthropic Messages", async () => {
     mockApi((url) => (url.pathname === "/v1/account/model-config" ? jsonResponse({ ...PERSONAL, protocol: "anthropic_messages", messages_options: { version: "test-version", auth_scheme: "bearer", max_tokens: 1000 } }) : undefined));
     renderSettings("/settings?tab=model");
-    await screen.findByText("Anthropic Messages · example-model");
+    await screen.findByText("example-model");
+    expect(screen.getByText("Anthropic Messages")).toBeTruthy();
     expect(screen.getByRole("button", { name: "验证研究工具" })).toBeTruthy();
     expect(screen.getByText("研究工具待验证")).toBeTruthy();
   });
@@ -210,7 +238,7 @@ describe("SettingsPage", () => {
     });
     renderSettings("/settings?tab=data");
     const row = (await screen.findByText("Tushare Pro (A-shares)")).closest(".prow") as HTMLElement;
-    expect(screen.getByText(/A 股会改用免费的 BaoStock/)).toBeTruthy();
+    expect(screen.getByText(/未设 Token 时，可用已启用的免费 BaoStock/)).toBeTruthy();
     fireEvent.click(within(row).getByRole("button", { name: "设置密钥" }));
     fireEvent.change(await screen.findByLabelText("Token"), { target: { value: "tushare-token-0123456789" } });
     expect(screen.getByText(/A 股（上交所、深交所、北交所）日线行情和财务数据/)).toBeTruthy();
@@ -289,54 +317,56 @@ describe("SettingsPage", () => {
     });
 
     renderSettings("/settings?tab=model");
-    expect(await screen.findByText("fast_extractor")).toBeTruthy();
-    expect(screen.getByText("买方投研小组模型槽位（可选）")).toBeTruthy();
-    for (const slot of ["fast_extractor", "deep_reasoner", "bear_reviewer", "writer"]) {
+    expect(await screen.findByText("资料取证")).toBeTruthy();
+    expect(screen.getByText("按研究任务分配模型")).toBeTruthy();
+    for (const slot of ["资料取证", "研究规划", "反方审查", "报告撰写"]) {
       expect(screen.getByText(slot)).toBeTruthy();
     }
-    expect(screen.getAllByText(/默认回落主研究模型/).length).toBe(4);
+    expect(screen.getAllByText(/沿用主模型/).length).toBe(4);
 
     // Collapsing and expanding preserves clean summary.
     fireEvent.click(screen.getByRole("button", { name: "收起" }));
-    expect(screen.queryByText("fast_extractor")).toBeNull();
-    expect(screen.getByText("默认回落主研究模型")).toBeTruthy();
+    expect(screen.queryByText("资料取证")).toBeNull();
+    expect(screen.getByText("沿用主模型")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "展开" }));
-    expect(screen.getByText("bear_reviewer")).toBeTruthy();
+    expect(screen.getByText("反方审查")).toBeTruthy();
 
     // Configure bear_reviewer with cross-family protocol and verify raw secrets are rejected.
-    fireEvent.click(screen.getByRole("button", { name: "配置 bear_reviewer" }));
+    fireEvent.click(screen.getByRole("button", { name: "配置 反方审查" }));
     expect(screen.queryByLabelText("API Key")).toBeNull();
     fireEvent.change(await screen.findByLabelText("协议"), { target: { value: "anthropic_messages" } });
     fireEvent.change(screen.getByLabelText("服务地址"), { target: { value: "https://bear.example.com/v1" } });
     fireEvent.change(screen.getByLabelText("模型名称"), { target: { value: "bear-cross-family-model" } });
     fireEvent.change(screen.getByLabelText("非密钥凭据引用（可选）"), { target: { value: "sk-live-secret-9999" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存槽位" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
     expect(await screen.findByText(/切勿填写明文 API Key 或令牌/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("非密钥凭据引用（可选）"), { target: { value: "env:BEAR_KEY" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存槽位" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
 
-    await screen.findByText("Anthropic Messages · bear-cross-family-model");
+    await screen.findByText("bear-cross-family-model");
+    expect(screen.getByText(/Anthropic Messages · https:\/\/bear.example.com/)).toBeTruthy();
     expect(screen.getByText(/引用 env:BEAR_KEY/)).toBeTruthy();
     expect(screen.getByText("跨家族互审")).toBeTruthy();
-    expect(screen.getAllByText(/默认回落主研究模型/).length).toBe(3);
+    expect(screen.getAllByText(/沿用主模型/).length).toBe(3);
 
-    // Configure fast_extractor alongside bear_reviewer.
-    fireEvent.click(screen.getByRole("button", { name: "配置 fast_extractor" }));
+    // Configure fast_extractor alongside 反方审查.
+    fireEvent.click(screen.getByRole("button", { name: "配置 资料取证" }));
     fireEvent.change(await screen.findByLabelText("服务地址"), { target: { value: "https://fast.example.com/v1" } });
     fireEvent.change(screen.getByLabelText("模型名称"), { target: { value: "fast-worker-model" } });
     fireEvent.click(screen.getByLabelText(/已确认支持原生工具调用/));
-    fireEvent.click(screen.getByRole("button", { name: "保存槽位" }));
-    await screen.findByText("OpenAI Chat Completions · fast-worker-model");
+    fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
+    await screen.findByText("fast-worker-model");
+    expect(screen.getByText(/OpenAI Chat Completions · https:\/\/fast.example.com/)).toBeTruthy();
 
     // Clearing fast_extractor keeps bear_reviewer intact.
-    fireEvent.click(screen.getByRole("button", { name: "清除 fast_extractor" }));
-    await waitFor(() => expect(screen.queryByText("OpenAI Chat Completions · fast-worker-model")).toBeNull());
-    expect(screen.getByText("Anthropic Messages · bear-cross-family-model")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "清除 资料取证" }));
+    await waitFor(() => expect(screen.queryByText("fast-worker-model")).toBeNull());
+    expect(screen.getByText("bear-cross-family-model")).toBeTruthy();
 
     // Clearing the remaining slot sends clear_model_slots: true and restores all 4 fallbacks.
-    fireEvent.click(screen.getByRole("button", { name: "清除 bear_reviewer" }));
-    await waitFor(() => expect(screen.getAllByText(/默认回落主研究模型/).length).toBe(4));
+    fireEvent.click(screen.getByRole("button", { name: "清除 反方审查" }));
+    await waitFor(() => expect(screen.getAllByText(/沿用主模型/).length).toBe(4));
 
     const putBodies = fetchMock.mock.calls
       .filter(([input, init]) => new URL(String(input)).pathname === "/v1/account/model-config" && init?.method === "PUT")
@@ -388,7 +418,7 @@ describe("SettingsPage", () => {
     ]);
   });
 
-  it("saves, masks, toggles, and clears the optional FMP BYOK API Key with compliance note", async () => {
+  it("saves, masks, toggles, and clears the optional FMP API Key with compliance note", async () => {
     let fmpState = {
       provider_id: "fmp",
       display_name: "Financial Modeling Prep (FMP)",
@@ -428,24 +458,24 @@ describe("SettingsPage", () => {
     });
 
     renderSettings("/settings?tab=data");
-    expect(await screen.findByText("FMP（一致预期与电话会纪要）BYOK API Key")).toBeTruthy();
-    expect(screen.getByText(/export=False/)).toBeTruthy();
-    expect(screen.getByText(/未设置个人 BYOK 密钥/)).toBeTruthy();
+    expect(await screen.findByText("FMP 财报数据")).toBeTruthy();
+    expect(screen.getByText(/默认不随 Markdown、CSV 或 Excel 导出/)).toBeTruthy();
+    expect(screen.getByText(/未设置个人密钥/)).toBeTruthy();
 
     // Save FMP BYOK key and verify masked key hint without exposing raw key.
     fireEvent.click(screen.getByRole("button", { name: "设置 FMP 密钥" }));
-    fireEvent.change(await screen.findByLabelText("FMP BYOK API Key"), { target: { value: "fmp-byok-secret-9876" } });
+    fireEvent.change(await screen.findByLabelText("FMP API Key"), { target: { value: "fmp-byok-secret-9876" } });
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
-    expect(await screen.findByText("我的 BYOK 密钥 ••••9876")).toBeTruthy();
+    expect(await screen.findByText("个人密钥 ••••9876")).toBeTruthy();
     expect(document.body.textContent).not.toContain("fmp-byok-secret-9876");
 
     // Disable FMP and then clear the FMP key.
     fireEvent.click(screen.getByRole("switch", { name: "启用 FMP（一致预期与电话会纪要）" }));
-    await screen.findByText(/我的 BYOK 密钥 ••••9876 · 已停用/);
+    await screen.findByText(/个人密钥 ••••9876 · 已停用/);
 
     fireEvent.click(screen.getByRole("button", { name: "清除 FMP 密钥" }));
-    await screen.findByText(/未设置个人 BYOK 密钥/);
+    await screen.findByText(/未设置个人密钥/);
 
     const puts = fetchMock.mock.calls
       .filter(([input, init]) => new URL(String(input)).pathname === "/v1/account/market-data-config" && init?.method === "PUT")

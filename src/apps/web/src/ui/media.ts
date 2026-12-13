@@ -6,7 +6,6 @@ export const keyboardInset = 100;
 // Breakpoints, spec §3.4.
 export const MEDIA = {
   history: "(min-width: 1152px)",
-  navigation: "(min-width: 700px)",
   wide: "(min-width: 900px)",
   // Allow 680px for the main column plus a 360px inspector.
   inspector: "(min-width: 1040px)",

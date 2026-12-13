@@ -18,6 +18,8 @@ export interface PanelProps {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** A bounded editing task uses a modal with paired cancel and submit actions. */
+  commit?: ReactNode;
   footerClassName?: string;
   tabs?: ReactNode;
   detents?: boolean;
@@ -84,7 +86,7 @@ export function Panel(props: PanelProps) {
     };
   }, [origin]);
   const inspector = useInspector();
-  if (props.expanded || !inspector) return <SheetPanel {...props} />;
+  if (props.commit || props.expanded || !inspector) return <SheetPanel {...props} />;
   return <InspectorPanel {...props} />;
 }
 
@@ -185,6 +187,7 @@ function SheetPanel(props: PanelProps) {
             (props.onEscape ?? onClose)();
           }}
           data-panel={narrow ? "sheet" : "overlay"}
+          data-editor={props.commit ? true : undefined}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             closeRef.current?.focus({ preventScroll: true });
@@ -195,14 +198,21 @@ function SheetPanel(props: PanelProps) {
             {narrow && detents ? (
               <button type="button" className="grabber" onClick={() => setLarge((value) => !value)} aria-label={large ? "收起面板" : "展开面板"} />
             ) : null}
+            {props.commit && narrow ? <button ref={closeRef} type="button" className="btn plain" onClick={onClose}>取消</button> : null}
             <Dialog.Title asChild><h2 title={title}>{title}</h2></Dialog.Title>
-            <Dialog.Close asChild>
-              <button ref={closeRef} type="button" className="icon-btn close" aria-label="关闭">
-                <Icon name="close" size={16} />
-              </button>
-            </Dialog.Close>
+            {props.commit ? (narrow ? props.commit : null) : (
+              <Dialog.Close asChild>
+                <button ref={closeRef} type="button" className="icon-btn close" aria-label="关闭">
+                  <Icon name="close" size={16} />
+                </button>
+              </Dialog.Close>
+            )}
           </header>
           <PanelInner {...props} />
+          {props.commit && !narrow ? <div className="foot">
+            <button ref={closeRef} type="button" className="btn plain" onClick={onClose}>取消</button>
+            {props.commit}
+          </div> : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { useMedia } from "../ui/media";
 import { SourceCoverage } from "./SourceCoverage";
 import { formatDateTimeWithOffset } from "../lib/format";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -41,11 +43,13 @@ const STATE_LABELS: Record<string, string> = {
 
 function InboxCard({
   item,
+  reader,
   grouped,
   onDecide,
   busy,
 }: {
   item: ChangeInboxItem;
+  reader: { node: HTMLElement | null; active: boolean; select: () => void } | null;
   grouped: boolean;
   onDecide: (action: "accept" | "keep_original" | "mark_read", note?: string) => void;
   busy: boolean;
@@ -89,13 +93,7 @@ function InboxCard({
       ? `/research/${encodeURIComponent(item.topic_id)}?panel=call-audit`
       : null);
 
-  return (
-    <article data-grouped={grouped || undefined} className={`inbox-card${item.review_state === "unread" ? " unread" : ""}`}>
-      <details className="event-detail" open={expanded.has(item.inbox_item_id)} onToggle={event => {
-        if (event.currentTarget.open) expanded.add(item.inbox_item_id);
-        else expanded.delete(item.inbox_item_id);
-      }}>
-        <summary className="event-row">
+  const preview = <>
           <span className="sr-only">查看影响与复核</span>
           <span className="event-title">
             <span className="inbox-headline">{item.headline}</span>
@@ -129,7 +127,8 @@ function InboxCard({
             </span>
           </span>
           {item.snapshot_id && item.pending_proposal_count ? <span className="flag">{item.pending_proposal_count} 项判断修改待决定</span> : null}
-        </summary>
+  </>;
+  const body = <>
         {item.disclosed_at ? <time className="inbox-date" dateTime={item.disclosed_at}>披露 {item.disclosed_at}</time>
           : <time className="inbox-date" dateTime={item.created_at}>收录 {formatDateTimeWithOffset(item.created_at)}</time>}
         {item.snapshot_id ? (
@@ -205,7 +204,7 @@ function InboxCard({
 
         {scDiff ? (
           <div className="inbox-quotes-wrap" data-testid="sc-inbox-details">
-            <div className="v3a-inbox-strip" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <div className="v3a-inbox-strip">
               <span className="inbox-pillar-chip">
                 {scDiff.active === false
                   ? `已撤回 / 风险解除（涉及 ${scDiff.affected_weight_pct ?? "0"}%）`
@@ -225,7 +224,7 @@ function InboxCard({
               </Link>
             </div>
             {scDiff.affected_holding_theses && scDiff.affected_holding_theses.length > 0 ? (
-              <div className="quote-warn-note" style={{ marginTop: 4 }}>
+              <div className="quote-warn-note">
                 关联持有理由：{scDiff.affected_holding_theses.join("；")}
               </div>
             ) : null}
@@ -377,7 +376,27 @@ function InboxCard({
             </Link>
           ) : null}
         </div>
-      </details>
+  </>;
+  return (
+    <article data-grouped={grouped || undefined} className={`inbox-card${item.review_state === "unread" ? " unread" : ""}`}>
+      {reader ? <>
+        <button type="button" className="event-row" aria-current={reader.active || undefined}
+          aria-controls="inbox-reader" onClick={reader.select}>{preview}</button>
+        {reader.active && reader.node && createPortal(
+          <div className="inbox-reading" key={item.inbox_item_id}>
+            <div className="inbox-card-head">{item.symbol} · {IMPACT_LABELS[item.impact_level]} · {STATE_LABELS[item.review_state]}</div>
+            <h2>{item.headline}</h2>
+            {item.topic_question && <p className="meta">{item.topic_question}</p>}
+            <p className="event-lead">{item.summary}</p>
+            {body}
+          </div>, reader.node)}
+      </> : <details className="event-detail" open={expanded.has(item.inbox_item_id)} onToggle={event => {
+        if (event.currentTarget.open) expanded.add(item.inbox_item_id);
+        else expanded.delete(item.inbox_item_id);
+      }}>
+        <summary className="event-row">{preview}</summary>
+        {body}
+      </details>}
     </article>
   );
 }
@@ -415,6 +434,9 @@ export function InboxPage() {
   const navigate = useNavigate();
   const memory = useInboxMemory();
   const listRef = useRef<HTMLDivElement>(null);
+  const split = useMedia("(min-width: 1120px)");
+  const [reader, setReader] = useState<HTMLElement | null>(null);
+  const [selected, select] = useState(memory.current.selected);
   const [stateFilter, setStateFilter] = useState(memory.current.state);
   const [impactFilter, setImpactFilter] = useState(memory.current.impact);
   const [symbolFilter, setSymbolFilter] = useState(memory.current.symbol);
@@ -434,6 +456,11 @@ export function InboxPage() {
   });
   const mutations = useRadarMutations();
   const loaded = Boolean(inbox.data);
+  const active = inbox.data?.items.find(item => item.inbox_item_id === selected) ?? inbox.data?.items[0];
+  const showReader = split && Boolean(active);
+  useLayoutEffect(() => {
+    if (reader) reader.scrollTop = 0;
+  }, [reader, active?.inbox_item_id]);
   useLayoutEffect(() => {
     const scroll = listRef.current?.closest(".tool-scroll");
     if (!scroll || !loaded) return;
@@ -668,6 +695,7 @@ export function InboxPage() {
         />
       </section> : null}
 
+      <div className="inbox-collection" data-split={showReader || undefined}>
       <section className="inbox-list" aria-label="变化条目">
         {inbox.isLoading ? <div className="inbox-empty">正在加载变化收件箱…</div> : null}
         {inbox.isError ? <div className="inbox-empty" role="alert">收件箱加载失败。<button className="btn" onClick={() => void inbox.refetch()}>重新加载</button></div> : null}
@@ -691,6 +719,14 @@ export function InboxPage() {
                   key={item.inbox_item_id}
                   item={item}
                   grouped={grouped}
+                  reader={showReader ? {
+                    node: reader,
+                    active: item.inbox_item_id === active?.inbox_item_id,
+                    select: () => {
+                      memory.current.selected = item.inbox_item_id;
+                      select(item.inbox_item_id);
+                    },
+                  } : null}
                   busy={mutations.decideInboxItem.isPending}
                   onDecide={(action, user_note) => {
                     const v3aObj =
@@ -740,6 +776,8 @@ export function InboxPage() {
           </div>;
         })}
       </section>
+      {showReader && <section id="inbox-reader" ref={setReader} aria-label="更新详情" tabIndex={0} />}
+      </div>
     </div>
   );
 }

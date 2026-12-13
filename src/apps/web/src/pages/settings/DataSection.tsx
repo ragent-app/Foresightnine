@@ -44,9 +44,9 @@ function keyStatus(provider: MarketProviderSummary): string {
 }
 
 function fmpKeyStatus(fmp: EarningsProviderSummary): string {
-  if (fmp.personal_key_configured) return `我的 BYOK 密钥 ${fmp.key_hint ?? ""}`.trim();
-  if (fmp.platform_available && fmp.platform_key_allowed) return "开发平台密钥可用（建议配置个人 BYOK）";
-  return "未设置个人 BYOK 密钥（未配置时自动降级至 SEC 8-K 99.1 与用户上传资料）";
+  if (fmp.personal_key_configured) return `个人密钥 ${fmp.key_hint ?? ""}`.trim();
+  if (fmp.platform_available && fmp.platform_key_allowed) return "平台密钥可用，可改用个人密钥";
+  return "未设置个人密钥，将使用 SEC 8-K 99.1 和上传资料。";
 }
 
 function usable(provider: MarketProviderSummary): boolean {
@@ -71,16 +71,7 @@ function KeyPanel({ provider, config, onClose }: { provider: MarketProviderSumma
     <SettingsPanel
       title={`${provider.display_name} 的 ${credentialLabel}`}
       onClose={onClose}
-      footerClassName="split"
-      footer={cancel =>
-        <>
-          {provider.personal_key_configured ? <button type="button" className="btn plain" onClick={clear} disabled={save.isPending}>删除我的密钥</button> : <span />}
-          <span className="actions-row">
-            <button type="button" className="btn plain" onClick={cancel}>取消</button>
-            <button type="button" className="btn primary" onClick={submit} disabled={save.isPending}>{save.isPending ? "正在保存…" : "保存"}</button>
-          </span>
-        </>
-      }
+      commit={<button type="button" className="btn primary" onClick={submit} disabled={save.isPending}>{save.isPending ? "正在保存…" : "保存"}</button>}
     >
       <form className="add-source" onSubmit={(event) => { event.preventDefault(); submit(); }} noValidate>
         <div className="field">
@@ -92,6 +83,7 @@ function KeyPanel({ provider, config, onClose }: { provider: MarketProviderSumma
         {provider.platform_available ? <p className="note">删除你的密钥后，会改用平台提供的密钥。</p> : null}
         {save.isError ? <span className="inline-error" role="alert">{dataErrorText(save.error)}</span> : null}
         <button type="submit" hidden />
+        {provider.personal_key_configured ? <button type="button" className="btn danger" onClick={clear} disabled={save.isPending}>删除我的密钥</button> : null}
       </form>
     </SettingsPanel>
   );
@@ -112,22 +104,13 @@ function FmpKeyPanel({ fmp, config, onClose }: { fmp: EarningsProviderSummary; c
 
   return (
     <SettingsPanel
-      title="FMP（一致预期与电话会纪要）BYOK API Key"
+      title="FMP 财报数据"
       onClose={onClose}
-      footerClassName="split"
-      footer={cancel =>
-        <>
-          {fmp.personal_key_configured ? <button type="button" className="btn plain" onClick={clear} disabled={save.isPending}>删除我的密钥</button> : <span />}
-          <span className="actions-row">
-            <button type="button" className="btn plain" onClick={cancel}>取消</button>
-            <button type="button" className="btn primary" onClick={submit} disabled={save.isPending}>{save.isPending ? "正在保存…" : "保存"}</button>
-          </span>
-        </>
-      }
+      commit={<button type="button" className="btn primary" onClick={submit} disabled={save.isPending}>{save.isPending ? "正在保存…" : "保存"}</button>}
     >
       <form className="add-source" onSubmit={(event) => { event.preventDefault(); submit(); }} noValidate>
         <div className="field">
-          <label htmlFor={`${ids}-fmp-key`}>FMP BYOK API Key</label>
+          <label htmlFor={`${ids}-fmp-key`}>FMP API Key</label>
           <input
             id={`${ids}-fmp-key`}
             type="password"
@@ -145,10 +128,11 @@ function FmpKeyPanel({ fmp, config, onClose }: { fmp: EarningsProviderSummary; c
           )}
         </div>
         <p className="note">
-          BYOK 与合规策略：通过 FMP（user_byok）获取的数据默认设置 export=False，仅用于本人研究展示与分析输入，不会进入 Markdown / CSV / Excel 对外导出文件。
+          通过个人密钥获取的 FMP 数据仅供本人研究与模型分析，默认不随 Markdown、CSV 或 Excel 导出。
         </p>
         {save.isError ? <span className="inline-error" role="alert">{dataErrorText(save.error)}</span> : null}
         <button type="submit" hidden />
+        {fmp.personal_key_configured ? <button type="button" className="btn danger" onClick={clear} disabled={save.isPending}>删除我的密钥</button> : null}
       </form>
     </SettingsPanel>
   );
@@ -251,11 +235,11 @@ export function DataSection() {
             </div>
           ))}
         </div>
-        <p className="note inset">研究需要历史行情时，按上面的顺序依次尝试，前一个不可用时使用下一个。只在研究没有设置截止时间，并且开启了联网搜索和自动获取官方资料时使用。</p>
-        <p className="note inset">Tushare Pro 用于 A 股的日线行情和财务报表，不参与上面的顺序；没有 Token 时，A 股会改用免费的 BaoStock（若已启用，仅提供净利润、主营收入和比率类指标）。</p>
+        <p className="note inset">历史行情按列表顺序尝试。仅在未设截止时间、已开启联网搜索和自动获取官方资料时使用。</p>
+        <p className="note inset">A 股单独使用 Tushare Pro 的日线与财报。未设 Token 时，可用已启用的免费 BaoStock 获取净利润、主营收入和比率指标。</p>
       </section>
 
-      <section aria-label="FMP（一致预期与电话会纪要）BYOK API Key">
+      <section aria-label="FMP 财报数据">
         <div className="gtitle">财报增强数据源（可选）</div>
         <div className="group-box">
           {query.isLoading ? <div className="prow"><div className="skeleton line grow" /></div> : null}
@@ -263,7 +247,7 @@ export function DataSection() {
           {fmp && config ? (
             <div className={`prow provider${fmp.enabled ? "" : " off"}`} data-provider="fmp">
               <div className="grow">
-                <b>FMP（一致预期与电话会纪要）BYOK API Key</b>
+                <b>FMP 财报数据</b>
                 <div className="meta">
                   {fmpKeyStatus(fmp)}{fmp.enabled ? "" : " · 已停用"}
                 </div>
@@ -299,7 +283,7 @@ export function DataSection() {
           ) : null}
         </div>
         <p className="note inset">
-          与 Twelve Data 类似，FMP 采用 BYOK（个人自带密钥）模式补充美股一致预期（Consensus）与电话会纪要（Transcript）。BYOK 与外部受限数据源默认设置 export=False，仅限本人研究展示与模型分析输入，不会进入 Markdown / CSV / Excel 对外导出文件；密钥加密保存并仅以掩码提示（••••last4）显示。
+          个人密钥可补充美股一致预期和电话会纪要。密钥加密保存，仅显示末四位。个人密钥及其他受限来源的数据仅限本人研究与模型分析，默认不随 Markdown、CSV 或 Excel 导出。
         </p>
         {save.isError && keyFor === null && !fmpPanelOpen ? <p className="inline-error" role="alert">{dataErrorText(save.error)}</p> : null}
       </section>

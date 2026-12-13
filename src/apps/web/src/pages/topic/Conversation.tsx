@@ -443,21 +443,23 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
       <AnswerStatus turn={turn} waiting={waiting} draft={isDraft} />
       {isDraft ? <p className="draft-note" role="note">{draftNote(items.claims.length > 0)}</p> : null}
       <ClaimRefContext.Provider value={claimRefs}>
-        {lead ? (
-          <div className="report answer-lead" data-statement={opening ? "" : undefined}>
-            <MarkdownContent content={opening ?? lead} variant="report" />
-          </div>
-        ) : null}
-        {!inlineTableIds.size && !trailingTables.length && !/^\s*\|.+\|/m.test(reportText) ?
-          <StatLine calculations={keyCalculations(items.calculations, reportText || null)} turnId={turn.turn_id} /> : null}
-        {items.calculations.length > 0 && <div className="check-numbers">
-          <button type="button" className="back-link" onClick={event => {
-            event.currentTarget.focus({ preventScroll: true });
-            view.openPanel({ kind: "calculation", turnId: turn.turn_id });
-          }}>
-            {issues.length ? <span className="proof-alert"><TriangleAlert size={16} aria-hidden="true" />{issueLabel}</span> : "核对计算与原文"} <Icon name="chev" size={15} />
-          </button>
-        </div>}
+        <div className="answer-overview">
+          {lead ? (
+            <div className="report answer-lead" data-statement={opening ? "" : undefined}>
+              <MarkdownContent content={opening ?? lead} variant="report" />
+            </div>
+          ) : null}
+          {!inlineTableIds.size && !trailingTables.length && !/^\s*\|.+\|/m.test(reportText) ?
+            <StatLine calculations={keyCalculations(items.calculations, reportText || null)} turnId={turn.turn_id} /> : null}
+          {items.calculations.length > 0 && <div className="check-numbers">
+            <button type="button" className="back-link" onClick={event => {
+              event.currentTarget.focus({ preventScroll: true });
+              view.openPanel({ kind: "calculation", turnId: turn.turn_id });
+            }}>
+              {issues.length ? <span className="proof-alert"><TriangleAlert size={16} aria-hidden="true" />{issueLabel}</span> : "核对计算与原文"} <Icon name="chev" size={15} />
+            </button>
+          </div>}
+        </div>
         {rest ? (
           <div className={lead ? "report" : "report report-start"}>
             <MarkdownContent
@@ -481,7 +483,7 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
           ))}
         </div>
       ) : null}
-      {trailingTables.map((table) => <div key={table.table_id}>{tablesById.get(table.table_id)}</div>)}
+      {trailingTables.map((table) => <div className="answer-table" key={table.table_id}>{tablesById.get(table.table_id)}</div>)}
       <ClaimList claims={elevated} showRole className="claims elevated" />
       <GapCallout turn={turn} actions={actions} tone={partial ? "partial" : "completed"} />
       {alert ? <p className="note evidence-alert">{alert}<button type="button" className="link" onClick={() => view.setEvidence(turn.turn_id, true)}>查看核查</button></p> : null}

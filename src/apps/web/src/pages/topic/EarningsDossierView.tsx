@@ -1,5 +1,6 @@
+import { researchRole } from "../../lib/researchRoles";
 import type { ResearchV2 } from "@foresightnine/contracts";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   downloadEarningsExport,
   getEarningsDossier,
@@ -59,17 +60,10 @@ const FLAG_GROUP_LABEL: Readonly<Record<ResearchV2.DiagnosticFlag["group"], stri
 };
 
 const ANCHOR_KIND_LABEL: Readonly<Record<ResearchV2.BearCaseItem["anchor_kind"], string>> = {
-  flag: "盈利质量旗标 (flag)",
-  redline: "披露红线变动 (redline)",
-  guidance_gap: "指引与预期差 (guidance_gap)",
-  valuation_gap: "估值隐含增速差 (valuation_gap)",
-};
-
-const SLOT_LABEL: Readonly<Record<ResearchV2.SlotUsageRecord["slot"], string>> = {
-  fast_extractor: "取证提取 (fast_extractor)",
-  deep_reasoner: "Lead 规划复核 (deep_reasoner)",
-  bear_reviewer: "独立空头审查 (bear_reviewer)",
-  writer: "底稿撰稿 (writer)",
+  flag: "盈利质量异常",
+  redline: "披露变化",
+  guidance_gap: "指引与预期差",
+  valuation_gap: "估值隐含增速差",
 };
 
 const REDLINE_SECTION_LABEL: Readonly<Record<string, string>> = {
@@ -140,6 +134,12 @@ function formatQuantityDisplay(
     return `${formatted} ${u}`;
   }
   return currency ? `${formatted} ${currency}` : formatted;
+}
+
+function HeadlineValue({ text }: { text: string }) {
+  const match = /^([+-]?[\d,.]+) (.+)$/.exec(text);
+  if (!match) return <b>{text}</b>;
+  return <b>{match[1]} <small>{match[2]}</small></b>;
 }
 
 function formatDiagnosticMetricValue(metric: ResearchV2.DiagnosticMetric | null | undefined): {
@@ -311,7 +311,7 @@ function OriginalBankMemo({ topicId, originalId, digest }: { topicId: string; or
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>查看更正前的备忘录</summary>
       {open ? <><p>历史版本。当前可采用的披露值和估值依据见本次复核说明。</p>
-        {memo !== null ? <pre style={{ whiteSpace: "pre-wrap" }}>{memo}</pre> :
+        {memo !== null ? <pre className="original-memo">{memo}</pre> :
           <p>{error ? "未能读取原版本。可收起后重新打开。" : "正在读取原版本…"}</p>}</> : null}
     </details>
   );
@@ -370,10 +370,19 @@ export function EarningsDossierView({
   const openGaps = dossier.open_gaps ?? [];
   const prefetchedSources = snap.prefetched_sources ?? [];
 
+  const exportSection = useRef<HTMLElement>(null);
+  const reportSection = useRef<HTMLElement>(null);
+  const reveal = (section: HTMLElement | null) => {
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  };
   const nonExportableSources = useMemo(() => collectNonExportableSources(dossier), [dossier]);
   const isExportRestricted = dossier.gate_report.exportable === false || nonExportableSources.length > 0;
+  const sourceNames = nonExportableSources.map(id =>
+    id === "fmp_consensus" ? "FMP 一致预期" : id === "fmp_transcript" ? "FMP 电话会纪要" : id,
+  ).join("、");
   const redactionTooltipText = isExportRestricted
-    ? `包含不可导出数据源（export=False）：${nonExportableSources.join("、") || "受限来源"}。导出 Markdown / CSV / Excel 时将自动脱敏剔除受限一致预期或电话会纪要，仅保留 SEC 官方披露与已授权内容。`
+    ? `${sourceNames || "受限来源"}仅供研究。导出时只保留 SEC 披露和已授权内容。`
     : "所有关联数据源均允许导出（export=True）。";
 
   const cardsById = useMemo(() => {
@@ -478,7 +487,7 @@ export function EarningsDossierView({
         setExportFeedback({
           tone: "info",
           text: isExportRestricted
-            ? `已请求导出 ${format.toUpperCase()}（已按来源权限自动脱敏 ${nonExportableSources.join("、")}）。`
+            ? `已请求导出 ${format.toUpperCase()}（已按来源权限自动脱敏 ${sourceNames || "受限来源"}）。`
             : `已导出 ${format.toUpperCase()} 底稿。`,
         });
       } else if (topicId) {
@@ -682,130 +691,13 @@ export function EarningsDossierView({
               <h2 className="chart-title ed-company-title">{companyHeader}</h2>
               {dossier.symbol ? <span className="chart-badge is-updated mono">{dossier.symbol}</span> : null}
               {dossier.period_label ? <span className="chart-badge is-updated">{dossier.period_label}</span> : null}
-              <span
-                className={`role light ${sector.is_gated ? "review" : "support"}`}
-                data-testid="sector-applicability-badge"
-              >
-                {sector.is_gated
-                  ? `行业门控 · ${SECTOR_LABEL[sector.sector_category]}`
-                  : `${SECTOR_LABEL[sector.sector_category]} · 全指标适用`}
-              </span>
-              {dossier.locked !== false ? (
-                <span className="role light neutral">已锁定底稿</span>
-              ) : null}
-            </div>
-            <p className="chart-subtitle">
-              {[
-                dossier.cik ? `CIK ${dossier.cik}` : null,
-                sector.sic_code ? `SIC ${sector.sic_code}${sector.sic_description ? ` (${sector.sic_description})` : ""}` : null,
-                dossier.selected_l2_pack_id ? `行业包: ${L2_PACK_LABEL[dossier.selected_l2_pack_id] ?? dossier.selected_l2_pack_id}` : "L1 通用美股财报口径",
-                dossier.dossier_id ? `Dossier ${dossier.dossier_id}` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
-
-          {/* Dual-Mode Switcher */}
-          <div className="chart-tools ed-mode-controls">
-            <div className="seg inline" role="tablist" aria-label="研究交付档位切换">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeMode === "memo"}
-                onClick={() => void handleModeSwitch("memo")}
-              >
-                买方备忘录 (Memo)
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeMode === "deep_report"}
-                disabled={Boolean(correction)}
-                onClick={() => void handleModeSwitch("deep_report")}
-              >
-                完整深研报告 (Deep Report)
-              </button>
             </div>
           </div>
+          <nav className="ed-jumps" aria-label="财报操作">
+            <button type="button" className="link" onClick={() => reveal(reportSection.current)}>阅读报告</button>
+            <button type="button" className="link" onClick={() => reveal(exportSection.current)}>导出</button>
+          </nav>
         </div>
-
-        {/* Multi-format Export Controls + Redaction Notice */}
-        <div className="actions-row ed-export-bar">
-          <button
-            type="button"
-            className="btn"
-            disabled={exportBusy !== null || (!onExport && !topicId)}
-            title={isExportRestricted ? redactionTooltipText : "导出结构化 Markdown 投研底稿"}
-            aria-describedby={isExportRestricted ? tooltipId : undefined}
-            onClick={() => void handleExport("markdown")}
-          >
-            <Icon name="download" size={15} />
-            {exportBusy === "markdown" ? "正在导出 Markdown…" : "导出 Markdown"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={exportBusy !== null || (!onExport && !topicId)}
-            title={isExportRestricted ? redactionTooltipText : "导出结构化 CSV 数据表"}
-            aria-describedby={isExportRestricted ? tooltipId : undefined}
-            onClick={() => void handleExport("csv")}
-          >
-            <Icon name="table" size={15} />
-            {exportBusy === "csv" ? "正在导出 CSV…" : "导出 CSV"}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={exportBusy !== null || (!onExport && !topicId)}
-            title={isExportRestricted ? redactionTooltipText : "导出 6-Sheet Excel 工作簿 (.xlsx)"}
-            aria-describedby={isExportRestricted ? tooltipId : undefined}
-            onClick={() => void handleExport("xlsx")}
-          >
-            <Icon name="file" size={15} />
-            {exportBusy === "xlsx" ? "正在生成 Excel…" : "导出 Excel (.xlsx)"}
-          </button>
-
-          {isExportRestricted ? (
-            <button
-              type="button"
-              className="btn plain ed-redaction-tip-btn"
-              aria-expanded={redactionTipOpen}
-              aria-describedby={tooltipId}
-              title={redactionTooltipText}
-              onClick={() => setRedactionTipOpen((v) => !v)}
-            >
-              <Icon name="alert" size={15} />
-              导出权限脱敏说明 ({nonExportableSources.length})
-            </button>
-          ) : (
-            <span className="meta">导出权限：全来源允许导出 (export=True)</span>
-          )}
-        </div>
-
-        {isExportRestricted ? (
-          <div
-            id={tooltipId}
-            role="tooltip"
-            className="callout-lite warn ed-redaction-tooltip"
-            data-testid="export-redaction-tooltip"
-          >
-            <Icon name="alert" size={15} />
-            <div>
-              <span>{redactionTooltipText}</span>
-              {redactionTipOpen && (dossier.gate_report.notes ?? []).length > 0 ? (
-                <div className="meta">{(dossier.gate_report.notes ?? []).join("；")}</div>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {exportFeedback ? (
-          <p className={exportFeedback.tone === "error" ? "inline-error" : "meta"} role="status">
-            {exportFeedback.text}
-          </p>
-        ) : null}
-
         {sector.is_gated ? (
           <div className="callout ed-sector-callout" role="note" data-testid="sector-gate-notice">
             <div className="h">
@@ -835,8 +727,8 @@ export function EarningsDossierView({
       <section className="chart-card ed-section" aria-label="业绩速览、预期差与估值条">
         <div className="chart-head">
           <div className="chart-title-wrap">
-            <h3 className="chart-title">1. 业绩速览、预期差与估值条</h3>
-            <p className="chart-subtitle">GAAP / Non-GAAP 核心表现、vs 指引与一致预期、估值倍数及 Reverse-DCF 隐含增速</p>
+            <h3 className="chart-title">业绩与估值</h3>
+            <p className="chart-subtitle">对照 GAAP 与调整后业绩、公司指引和市场预期，查看估值倍数与反向现金流折现结果。</p>
           </div>
           {snap.consensus_summary?.status === "unavailable" ? (
             <span className="chart-badge is-sim">一致预期暂缺（已回退至上期 8-K 指引）</span>
@@ -846,32 +738,32 @@ export function EarningsDossierView({
         {/* Headline Revenue / EPS & Profit */}
         <div className="stats ed-headline-strip">
           <div className="stat">
-            <b>{headlineRevenueText}</b>
-            <span>营业收入 (GAAP Revenue)</span>
+            <HeadlineValue text={headlineRevenueText} />
+            <span>GAAP 营业收入</span>
           </div>
           <div className="stat">
-            <b>{gaapEpsValue !== null && gaapEpsValue !== undefined ? formatQuantityDisplay(gaapEpsValue, headlineEpsUnit) : "—"}</b>
+            <HeadlineValue text={gaapEpsValue !== null && gaapEpsValue !== undefined ? formatQuantityDisplay(gaapEpsValue, headlineEpsUnit) : "—"} />
             <span>GAAP EPS</span>
           </div>
           <div className="stat">
-            <b>{nonGaapEpsValue !== null && nonGaapEpsValue !== undefined ? formatQuantityDisplay(nonGaapEpsValue, headlineEpsUnit) : "—"}</b>
+            <HeadlineValue text={nonGaapEpsValue !== null && nonGaapEpsValue !== undefined ? formatQuantityDisplay(nonGaapEpsValue, headlineEpsUnit) : "—"} />
             <span>Non-GAAP EPS</span>
           </div>
           {latestStmt?.operating_income ? (
             <div className="stat">
-              <b>{formatQuantityDisplay(latestStmt.operating_income.value, latestStmt.operating_income.unit ?? latestStmt.monetary_unit, latestStmt.operating_income.currency ?? latestStmt.currency)}</b>
+              <HeadlineValue text={formatQuantityDisplay(latestStmt.operating_income.value, latestStmt.operating_income.unit ?? latestStmt.monetary_unit, latestStmt.operating_income.currency ?? latestStmt.currency)} />
               <span>GAAP 营业利润</span>
             </div>
           ) : null}
           {latestStmt?.net_income ? (
             <div className="stat">
-              <b>{formatQuantityDisplay(latestStmt.net_income.value, latestStmt.net_income.unit ?? latestStmt.monetary_unit, latestStmt.net_income.currency ?? latestStmt.currency)}</b>
+              <HeadlineValue text={formatQuantityDisplay(latestStmt.net_income.value, latestStmt.net_income.unit ?? latestStmt.monetary_unit, latestStmt.net_income.currency ?? latestStmt.currency)} />
               <span>GAAP 净利润</span>
             </div>
           ) : null}
           {latestStmt?.free_cash_flow ? (
             <div className="stat">
-              <b>{formatQuantityDisplay(latestStmt.free_cash_flow.value, latestStmt.free_cash_flow.unit ?? latestStmt.monetary_unit, latestStmt.free_cash_flow.currency ?? latestStmt.currency)}</b>
+              <HeadlineValue text={formatQuantityDisplay(latestStmt.free_cash_flow.value, latestStmt.free_cash_flow.unit ?? latestStmt.monetary_unit, latestStmt.free_cash_flow.currency ?? latestStmt.currency)} />
               <span>自由现金流 (FCF)</span>
             </div>
           ) : null}
@@ -880,7 +772,7 @@ export function EarningsDossierView({
         {/* Guidance Beat/Miss & Direction Table */}
         {guidanceEvals.length > 0 ? (
           <div className="ev-block">
-            <div className="gtitle">预期差对比与新指引方向 (vs Prior Guidance & Consensus)</div>
+            <div className="gtitle">实际表现与最新指引</div>
             <div className="md-table-scroll">
               <table className="ev-table" aria-label="指引与一致预期对比表">
                 <thead>
@@ -1012,7 +904,7 @@ export function EarningsDossierView({
 
         {/* Valuation Multiples Strip */}
         <div className="ev-block">
-          <div className="gtitle">估值倍数条 (Valuation Strip)</div>
+          <div className="gtitle">估值倍数</div>
           {valuation ? (
             <div className="grid2 ed-valuation-grid" data-testid="valuation-strip">
               {valuationMetrics.map(({ key, label, metric }) => {
@@ -1032,7 +924,7 @@ export function EarningsDossierView({
               })}
             </div>
           ) : (
-            <p className="empty-note">Stage 0 快照未提供估值输入（可能缺少行情价格或财务序列）。</p>
+            <p className="empty-note">初始资料缺少估值数据（可能缺少行情价格或财务序列）。</p>
           )}
         </div>
 
@@ -1135,9 +1027,9 @@ export function EarningsDossierView({
       <section className="chart-card ed-section" aria-label="盈利质量排雷区">
         <div className="chart-head">
           <div className="chart-title-wrap">
-            <h3 className="chart-title">2. 盈利质量排雷区</h3>
+            <h3 className="chart-title">盈利质量</h3>
             <p className="chart-subtitle">
-              透明阈值逐项异常标注（零黑箱综合打分），每条红/黄灯均附带 MD&amp;A / 附注核查线索
+              每项异常均列出判断标准，以及管理层讨论或财报附注中的核查线索。
             </p>
           </div>
           <div className="chips" data-testid="flag-counts">
@@ -1271,11 +1163,11 @@ export function EarningsDossierView({
       <section className="chart-card ed-section" aria-label="多季财务趋势与分部行业 KPI 表">
         <div className="chart-head">
           <div className="chart-title-wrap">
-            <h3 className="chart-title">3. 多季财务趋势与分部 / 行业 KPI 表</h3>
+            <h3 className="chart-title">季度趋势与行业指标</h3>
             <p className="chart-subtitle">
               {dossier.selected_l2_pack_id
-                ? `已激活 L2 行业包：${L2_PACK_LABEL[dossier.selected_l2_pack_id] ?? dossier.selected_l2_pack_id}`
-                : "L1 通用美股财务趋势与 8-K / R*.htm 原始披露拆解"}
+                ? `行业指标 · ${L2_PACK_LABEL[dossier.selected_l2_pack_id] ?? dossier.selected_l2_pack_id}`
+                : "美股财务趋势与 8-K 原始披露明细"}
             </p>
           </div>
           {dossier.dispatch_plan?.selected_l2_pack_reason ? (
@@ -1286,7 +1178,7 @@ export function EarningsDossierView({
         {/* Multi-Quarter Financial Trends */}
         {statements.length > 0 && activeStatementFields.length > 0 ? (
           <div className="ev-block">
-            <div className="gtitle">多季财务趋势 (SEC XBRL / 财报三表)</div>
+            <div className="gtitle">多季财务报表 · SEC XBRL</div>
             <div className="md-table-scroll">
               <table className="ev-table" aria-label="多季财务趋势表">
                 <thead>
@@ -1344,7 +1236,7 @@ export function EarningsDossierView({
             </div>
           </div>
         ) : (
-          <p className="empty-note">Stage 0 快照暂无多季标准化三表行。</p>
+          <p className="empty-note">初始资料不足以比较多季财务报表。</p>
         )}
 
         {/* Segment / 8-K Exhibit 99.1 Tables */}
@@ -1406,7 +1298,7 @@ export function EarningsDossierView({
         {/* Segment & Industry KPI Evidence Cards with Clickable Citations */}
         {segmentCards.length > 0 ? (
           <div className="ev-block">
-            <div className="gtitle">分部、行业 KPI 与取证卡片 (带可点引文)</div>
+            <div className="gtitle">分部与行业指标</div>
             <ul className="list">
               {segmentCards.map((card) => (
                 <li className="item" key={card.card_id} id={`ed-card-${card.card_id}`}>
@@ -1534,8 +1426,8 @@ export function EarningsDossierView({
       <section className="chart-card ed-section" aria-label="跨期披露 Redline 变动区">
         <div className="chart-head">
           <div className="chart-title-wrap">
-            <h3 className="chart-title">4. 跨期披露 Redline 变动区</h3>
-            <p className="chart-subtitle">10-Q / 10-K Risk Factors、会计政策与关键附注的实质性增删改对比</p>
+            <h3 className="chart-title">披露变化</h3>
+            <p className="chart-subtitle">对照前后两期 10-Q 或 10-K 中的风险因素、会计政策和关键附注。</p>
           </div>
           {redlineSummary ? (
             <div className="chips" data-testid="redline-counts">
@@ -1632,10 +1524,10 @@ export function EarningsDossierView({
       <section className="chart-card ed-section" aria-label="证据锚定空头反证">
         <div className="chart-head">
           <div className="chart-title-wrap">
-            <h3 className="chart-title">5. 证据锚定空头反证 (Bear Case)</h3>
-            <p className="chart-subtitle">物理隔离多头叙事的独立反方质询：每条必须绑定硬证据锚点与下季可观测证伪指标</p>
+            <h3 className="chart-title">反方观点与证据</h3>
+            <p className="chart-subtitle">逐条核对反证和下季可观察的验证指标。</p>
           </div>
-          <span className="role light counter">已通过门控 {bearCases.length} 条</span>
+          <span className="role light counter">已核查 {bearCases.length} 条</span>
         </div>
 
         {bearCases.length > 0 ? (
@@ -1710,27 +1602,27 @@ export function EarningsDossierView({
         ) : null}
       </section>
 
-      {/* Section 6: 未获取缺口与模型槽位摘要 */}
-      <section className="chart-card ed-section" aria-label="未获取缺口与模型槽位摘要">
+      {/* Section 6: 资料与口径 */}
+      <section className="chart-card ed-section" aria-label="资料与口径">
         <div className="chart-head">
           <div className="chart-title-wrap">
-            <h3 className="chart-title">6. 未获取缺口与模型槽位摘要</h3>
-            <p className="chart-subtitle">局部失败存活记录（open_gaps）与 4 逻辑模型槽位执行账本</p>
+            <h3 className="chart-title">资料与口径</h3>
           </div>
         </div>
 
         {/* Open Gaps */}
         {openGaps.length > 0 ? (
-          <div className="callout ed-open-gaps" role="region" aria-label="未获取缺口" data-testid="open-gaps-callout">
+          <div className="callout ed-open-gaps" role="region" aria-label="资料缺口" data-testid="open-gaps-callout">
             <div className="h">
               <Icon name="alert" size={16} />
-              <span>未获取缺口与降级说明 ({openGaps.length})</span>
+              <span>有 {openGaps.length} 项资料不完整</span>
             </div>
             <ul>
               {openGaps.map((gap, idx) => (
                 <li key={gap.gap_id ?? `${gap.code}-${idx}`}>
-                  <strong>[{gap.stage}{gap.worker_role ? ` · ${gap.worker_role}` : ""}] {gap.code}</strong>: {gap.message}
-                  {gap.fallback ? <span className="why">（回退方案：{gap.fallback}）</span> : null}
+                  {gap.message}
+                  {gap.fallback ? <span className="why">（替代方式为{gap.fallback}）</span> : null}
+                  <span className="meta ed-gap-source">{[gap.stage, gap.worker_role, gap.code].filter(Boolean).join(" · ")}</span>
                 </li>
               ))}
             </ul>
@@ -1738,72 +1630,78 @@ export function EarningsDossierView({
         ) : (
           <div className="callout-lite ok" data-testid="open-gaps-clear">
             <Icon name="ok" size={15} />
-            <span>无未获取缺口（0 open gaps），所有计划支线均已完成。</span>
+            <span>已完成计划中的资料收集。</span>
           </div>
         )}
 
-        {/* Slot Usage Summary */}
-        <div className="ev-block" data-testid="slot-usage-summary">
-          <div className="gtitle">模型槽位与调用摘要</div>
+        <div className="ed-provenance">
+          <h4 className="gtitle">底稿与行业口径</h4>
           <div className="chips">
-            <span className="chart-badge is-updated">总模型调用 {formatInteger(dossier.slot_usage_summary.total_calls ?? 0)} 次</span>
-            <span className="chart-badge is-updated">总 Token {formatInteger(dossier.slot_usage_summary.total_tokens ?? 0)}</span>
-            <span className="chart-badge is-updated">Stage 0 模型调用 {formatInteger(dossier.slot_usage_summary.stage_0_model_calls ?? 0)} 次</span>
-            <span className="chart-badge is-updated">Deep Report 检索调用 {formatInteger(dossier.slot_usage_summary.deep_report_tool_calls ?? 0)} 次</span>
-          </div>
-          <div className="grid2">
-            {slotEntries.map(({ slotKey, rec, routingItem }) => {
-              const modelName = rec?.model ?? (typeof routingItem?.["model"] === "string" ? routingItem["model"] : null) ?? "默认主模型";
-              const protocol = rec?.protocol ?? (typeof routingItem?.["protocol"] === "string" ? routingItem["protocol"] : null);
-              const fallbackUsed = rec?.fallback_used ?? Boolean(routingItem?.["fallback_used"]);
-              return (
-                <div className="item" key={slotKey}>
-                  <div className="line">
-                    <span className="title grow">{SLOT_LABEL[slotKey]}</span>
-                    {fallbackUsed ? (
-                      <span className="role light neutral">回落主研究模型</span>
-                    ) : (
-                      <span className="role light counter">独立槽位</span>
-                    )}
-                  </div>
-                  <div className="meta">
-                    模型：<span className="mono">{modelName}</span>
-                    {protocol ? <> · 协议：<span className="mono">{protocol}</span></> : null}
-                  </div>
-                  <div className="chips">
-                    <span>调用 {formatInteger(rec?.calls ?? 0)} 次</span>
-                    <span>Token {formatInteger(rec?.total_tokens ?? 0)}</span>
-                    {rec?.elapsed_ms ? <span>耗时 {formatInteger(rec.elapsed_ms)} ms</span> : null}
-                    {rec?.failed_calls ? <span className="role light error">失败 {rec.failed_calls}</span> : null}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+              <span
+                className={`role light ${sector.is_gated ? "review" : "support"}`}
+                data-testid="sector-applicability-badge"
+              >
+                {sector.is_gated
+                  ? `行业门控 · ${SECTOR_LABEL[sector.sector_category]}`
+                  : `${SECTOR_LABEL[sector.sector_category]} · 全指标适用`}
+              </span>
+              {dossier.locked !== false ? (
+                <span className="role light neutral">已锁定底稿</span>
+              ) : null}
+            </div>
+            <p className="chart-subtitle">
+              {[
+                dossier.cik ? `CIK ${dossier.cik}` : null,
+                sector.sic_code ? `SIC ${sector.sic_code}${sector.sic_description ? ` (${sector.sic_description})` : ""}` : null,
+                dossier.selected_l2_pack_id ? `行业指标 · ${L2_PACK_LABEL[dossier.selected_l2_pack_id] ?? dossier.selected_l2_pack_id}` : "L1 通用美股财报口径",
+                dossier.dossier_id ? `底稿 ${dossier.dossier_id}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
         </div>
       </section>
 
       {/* Section 7: 正文报告渲染区 */}
-      <section className="chart-card ed-section ed-report-body" aria-label="正文报告渲染区" data-testid="dossier-report-body">
+      <section ref={reportSection} tabIndex={-1} className="chart-card ed-section ed-report-body" aria-label="正文报告渲染区" data-testid="dossier-report-body">
+          <div className="chart-tools ed-mode-controls">
+            <div className="seg inline" role="tablist" aria-label="研究交付档位切换">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeMode === "memo"}
+                onClick={() => void handleModeSwitch("memo")}
+              >
+                买方备忘录
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeMode === "deep_report"}
+                disabled={Boolean(correction)}
+                onClick={() => void handleModeSwitch("deep_report")}
+              >
+                完整深研报告
+              </button>
+            </div>
+          </div>
         <div className="chart-head">
           <div className="chart-title-wrap">
             <h3 className="chart-title">
-              7. {activeMode === "deep_report" ? "完整深研报告 (Deep Report)" : "买方备忘录 (Memo)"}
+              {activeMode === "deep_report" ? "完整深研报告" : "买方备忘录"}
             </h3>
             <p className="chart-subtitle">
               {activeMode === "deep_report"
-                ? "基于同一份已锁定 EarningsDossier 按需合成并缓存，零新增取证工具调用"
-                : "默认首跑买方备忘录（Tear Sheet），与 Deep Report 共享完全一致的事实口径"}
+                ? "根据已锁定的底稿生成，不再检索资料。"
+                : "备忘录和完整报告使用同一份底稿。"}
             </p>
           </div>
-          <span className="role light neutral">
-            {activeMode === "deep_report" ? (effectiveDeepReport ? "已缓存" : "按需生成中") : "Memo 档"}
-          </span>
+          {activeMode === "deep_report" && effectiveDeepReport && <span className="meta">已缓存</span>}
         </div>
 
         {activeMode === "deep_report" && isDeepLoading ? (
           <div role="status" aria-live="polite" data-testid="deep-report-loading">
-            <p className="meta">正在基于已锁定底稿生成完整深研报告（0 检索调用）…</p>
+            <p className="meta">正在根据底稿生成完整报告…</p>
             <div className="skeleton line" />
             <div className="skeleton line" />
             <div className="skeleton line short" />
@@ -1828,11 +1726,137 @@ export function EarningsDossierView({
         ) : (
           <p className="empty-note">
             {activeMode === "deep_report"
-              ? "尚未生成完整深研报告，点击上方“完整深研报告 (Deep Report)”或配置生成回调。"
+              ? "尚未生成完整报告。可在上方选择“完整深研报告”。"
               : "暂无 Memo 正文内容。"}
           </p>
         )}
       </section>
+      <section ref={exportSection} tabIndex={-1} className="chart-card ed-section ed-exports" aria-label="导出财报">
+        <h3 className="chart-title">导出底稿</h3>
+        <div className="actions-row ed-export-bar" role="group" aria-label="导出底稿">
+          <button
+            type="button"
+            className="btn"
+            disabled={exportBusy !== null || (!onExport && !topicId)}
+            aria-label="导出 Markdown"
+            title={isExportRestricted ? redactionTooltipText : "导出结构化 Markdown 投研底稿"}
+            aria-describedby={isExportRestricted ? tooltipId : undefined}
+            onClick={() => void handleExport("markdown")}
+          >
+            <Icon name="download" size={15} />
+            {exportBusy === "markdown" ? "正在导出 Markdown…" : "Markdown"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={exportBusy !== null || (!onExport && !topicId)}
+            aria-label="导出 CSV"
+            title={isExportRestricted ? redactionTooltipText : "导出结构化 CSV 数据表"}
+            aria-describedby={isExportRestricted ? tooltipId : undefined}
+            onClick={() => void handleExport("csv")}
+          >
+            <Icon name="table" size={15} />
+            {exportBusy === "csv" ? "正在导出 CSV…" : "CSV"}
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={exportBusy !== null || (!onExport && !topicId)}
+            aria-label="导出 Excel (.xlsx)"
+            title={isExportRestricted ? redactionTooltipText : "导出含 6 张表的 Excel 工作簿"}
+            aria-describedby={isExportRestricted ? tooltipId : undefined}
+            onClick={() => void handleExport("xlsx")}
+          >
+            <Icon name="file" size={15} />
+            {exportBusy === "xlsx" ? "正在生成 Excel…" : "Excel"}
+          </button>
+
+          {isExportRestricted ? (
+            <button
+              type="button"
+              className="btn plain ed-redaction-tip-btn"
+              aria-expanded={redactionTipOpen}
+              aria-describedby={tooltipId}
+              title={redactionTooltipText}
+              onClick={() => setRedactionTipOpen((v) => !v)}
+            >
+              <Icon name="alert" size={15} />
+              导出范围{nonExportableSources.length ? ` · ${nonExportableSources.length} 项受限` : ""}
+            </button>
+          ) : (
+            <span className="meta">所有来源均允许导出</span>
+          )}
+        </div>
+
+        {isExportRestricted ? (
+          <div
+            id={tooltipId}
+            role="tooltip"
+            className="callout-lite warn ed-redaction-tooltip"
+            data-testid="export-redaction-tooltip"
+          >
+            <Icon name="alert" size={15} />
+            <div>
+              <span>{redactionTooltipText}</span>
+              {redactionTipOpen && (dossier.gate_report.notes ?? []).length > 0 ? (
+                <div className="meta">{(dossier.gate_report.notes ?? []).join("；")}</div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {exportFeedback ? (
+          <p className={exportFeedback.tone === "error" ? "inline-error" : "meta"} role="status">
+            {exportFeedback.text}
+          </p>
+        ) : null}
+
+      </section>
+
+      <details className="ed-usage" data-testid="slot-usage-summary">
+        <summary>
+          <span>
+            研究用量
+            <span className="meta">
+              模型调用 {formatInteger(dossier.slot_usage_summary.total_calls ?? 0)} 次 · {formatInteger(dossier.slot_usage_summary.total_tokens ?? 0)} Token
+            </span>
+          </span>
+        </summary>
+        <div className="ed-usage-body">
+          <p className="meta">
+            初始取证模型调用 {formatInteger(dossier.slot_usage_summary.stage_0_model_calls ?? 0)} 次 · 完整报告检索 {formatInteger(dossier.slot_usage_summary.deep_report_tool_calls ?? 0)} 次
+          </p>
+          <div className="ed-task-list">
+            {slotEntries.map(({ slotKey, rec, routingItem }) => {
+              const modelName = rec?.model ?? (typeof routingItem?.["model"] === "string" ? routingItem["model"] : null) ?? "默认主模型";
+              const protocol = rec?.protocol ?? (typeof routingItem?.["protocol"] === "string" ? routingItem["protocol"] : null);
+              const fallbackUsed = rec?.fallback_used ?? Boolean(routingItem?.["fallback_used"]);
+              return (
+                <div className="ed-task" key={slotKey}>
+                  <div className="line">
+                    <span className="title grow">{researchRole[slotKey]}</span>
+                    {fallbackUsed ? (
+                      <span className="role light neutral">回落主研究模型</span>
+                    ) : (
+                      <span className="role light counter">单独配置</span>
+                    )}
+                  </div>
+                  <div className="meta">
+                    {modelName}
+                    {protocol && ` · ${protocol}`}
+                  </div>
+                  <div className="chips">
+                    <span>调用 {formatInteger(rec?.calls ?? 0)} 次</span>
+                    <span>Token {formatInteger(rec?.total_tokens ?? 0)}</span>
+                    {rec?.elapsed_ms ? <span>耗时 {formatInteger(rec.elapsed_ms)} ms</span> : null}
+                    {rec?.failed_calls ? <span className="role light error">失败 {rec.failed_calls}</span> : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </details>
     </section>
   );
 }

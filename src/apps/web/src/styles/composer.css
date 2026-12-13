@@ -28,12 +28,9 @@
 .dock-inner { display:flex; flex-direction:column; gap:6px; margin:auto; max-width:var(--reading-width); }
 .composer {
   width:100%; min-width:0; cursor:text; display:grid; grid-template-columns:minmax(0,1fr);
-  padding:9px 12px; border-radius:32px; background:var(--kit-glass);
-  box-shadow:var(--kit-lift);
-  transition:box-shadow var(--surface-duration) var(--ease);
+  padding:9px 12px; border-radius:32px;
 }
-.composer:focus-within { box-shadow:var(--kit-lift); }
-.composer.dragover { box-shadow:var(--kit-lift),inset 0 0 0 2px var(--primary); }
+.composer.dragover { --glass-shadow:var(--kit-lift),inset 0 0 0 2px var(--primary); }
 .composer textarea {
   min-width:0; min-height:1lh; max-height:min(168px,calc(var(--visible-height) * .4 - 80px));
   box-sizing:content-box; padding:0 10px; margin:11px 0; overflow-wrap:anywhere;
@@ -47,16 +44,16 @@
   border:none; background:transparent; color:var(--kit-label); cursor:pointer;
 }
 .composer .icon-btn::before,.mode-picker::before {
-  content:""; z-index:-1; position:absolute; inset:0; background:var(--surface-elevated); box-shadow:var(--kit-lift); border-radius:30px;
+  content:""; z-index:-1; position:absolute; inset:0; background:var(--kit-field); border-radius:30px;
 }
 .composer .icon-btn svg { width:21px; height:21px; }
-.composer .icon-btn.send { margin-left:auto; color:var(--primary); opacity:1; }
+.composer .icon-btn.send { margin-left:auto; color:var(--on-variant); opacity:1; }
 .composer .send:disabled { cursor:default; }
-.composer .send::before { background:var(--tint); box-shadow:none; }
+.composer .send::before { background:var(--selected-fill); box-shadow:none; }
 .composer .send.ready::before { background:var(--amber); }
 .composer .send.ready { color:var(--on-primary); }
 .mode-picker { display:inline-flex; align-items:center; gap:6px; font:var(--supporting); padding-inline:16px; }
-.mode-picker[aria-expanded=true]::before,.composer .icon-btn[data-state=open]::before { background:var(--tint); }
+.mode-picker[aria-expanded=true]::before,.composer .icon-btn[data-state=open]::before { background:var(--selected-fill); }
 .composer-context { min-width:0; cursor:auto; max-height:clamp(44px,18dvh,154px); overflow:auto; overscroll-behavior:contain; }
 .composer-home .composer-context:has(.range-summary) + textarea { margin-block:5px; }
 .composer-context :focus-visible { outline-offset:-2px; }
@@ -79,8 +76,6 @@
 /* On tablets reserve an equal amount of space before and after the nav changes. */
 @media(min-width:600px) and (max-width:899px) {
   .home { --gutter:32px; }
-}
-@media(min-width:600px) and (max-width:699px) {
   .home:not(.sending) { padding-bottom:calc(clamp(80px,15dvh,180px) - 74px); }
 }
 @media(max-width:599px) {

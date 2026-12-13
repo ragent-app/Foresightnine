@@ -6,8 +6,6 @@ import { Disclosure, Segmented } from "../../ui/controls";
 import { Panel } from "../../ui/Panel";
 import { BUDGET_FIELDS, budgetError, optionsValid, type RunOptions } from "./options";
 
-const SEARCH = [{ value: "on" as const, label: "开启" }, { value: "off" as const, label: "关闭" }];
-const SWITCH = [{ value: "auto" as const, label: "自动" }, { value: "off" as const, label: "关闭" }];
 const DEPTH = [
   { value: "standard" as const, label: "标准研究" },
   { value: "deep_squad" as const, label: "深度研究" },
@@ -43,21 +41,18 @@ export function ResearchSettingsPanel(props: Props) {
     <Panel
       title="研究设置"
       onClose={props.onClose}
-      footer={<><button type="button" className="btn plain" onClick={props.onClose}>取消</button><button type="button" className="btn primary" onClick={apply} disabled={!valid}>应用</button></>}
+      commit={<button type="button" className="btn primary" onClick={apply} disabled={!valid}>应用</button>}
     >
-      <p className="run-summary" aria-live="polite">
+      <p className="run-summary sr-only" aria-live="polite">
         {options.depthTier === "standard" ? "标准研究" : "深度研究"} · {options.discover === "on" ? "联网搜索" : "关闭搜索"} · {options.autoFetch === "off" ? "关闭自动获取" : "自动获取官方资料"}
         {options.selectedSourceIds !== null ? ` · 已选 ${options.selectedSourceIds.length} 份资料` : ""}
       </p>
-      <div className="field">
-        <label htmlFor={`${ids}-asof`}>截止时间</label>
-        {props.mode === "new" ? (
-          <input id={`${ids}-asof`} type="datetime-local" value={topic.asOf} onChange={(event) => setTopic({ ...topic, asOf: event.target.value })} />
-        ) : (
-          <input id={`${ids}-asof`} readOnly value={props.asOfIso ? formatDateTimeWithOffset(props.asOfIso) : "未设置"} />
-        )}
-        <span className="help">只使用此时间之前公开的资料。{props.mode === "topic" ? "主题创建后不能修改。" : "留空表示不限制。"}</span>
-      </div>
+      <section className="run-depth" aria-label="研究深度">
+        <Segmented label="研究深度模式" options={DEPTH} value={options.depthTier} onChange={(depthTier) => setOptions({ ...options, depthTier })} />
+        <p className="note">{options.depthTier === "standard"
+          ? "适合日常提问和多家公司对比。"
+          : "适合单家美股财报，进一步核查盈利质量、估值与风险。"}</p>
+      </section>
       <div className="field">
         <label htmlFor={`${ids}-scope`}>研究范围与期望成果</label>
         {props.mode === "new" ? (
@@ -67,25 +62,37 @@ export function ResearchSettingsPanel(props: Props) {
         )}
         {props.mode === "topic" ? <span className="help">主题创建后不能修改。</span> : null}
       </div>
-      <div className="list">
+      <div className="field">
+        <label htmlFor={`${ids}-asof`}>截止时间</label>
+        {props.mode === "new" ? (
+          <input id={`${ids}-asof`} type="datetime-local" value={topic.asOf} onChange={(event) => setTopic({ ...topic, asOf: event.target.value })} />
+        ) : (
+          <input id={`${ids}-asof`} readOnly value={props.asOfIso ? formatDateTimeWithOffset(props.asOfIso) : "未设置"} />
+        )}
+        <span className="help">只使用此时间之前公开的资料。{props.mode === "topic" ? "主题创建后不能修改。" : "留空表示不限制。"}</span>
+      </div>
+      <div className="list run-options">
         <div className="item">
           <div className="line"><span className="grow">联网搜索</span>
-            <Segmented inline label="联网搜索" options={SEARCH} value={options.discover} onChange={(discover) => setOptions({ ...options, discover })} />
+            <label className="switch">
+              <input type="checkbox" role="switch" aria-label="联网搜索" checked={options.discover === "on"}
+                onChange={(event) => setOptions({ ...options, discover: event.target.checked ? "on" : "off" })} />
+              <span />
+            </label>
           </div>
           <span className="meta">搜索结果只作为线索，获取原文后才能作为证据。</span>
         </div>
         <div className="item">
           <div className="line"><span className="grow">自动获取官方资料</span>
-            <Segmented inline label="自动获取官方资料" options={SWITCH} value={options.autoFetch} onChange={(autoFetch) => setOptions({ ...options, autoFetch })} />
+            <label className="switch">
+              <input type="checkbox" role="switch" aria-label="自动获取官方资料" checked={options.autoFetch === "auto"}
+                onChange={(event) => setOptions({ ...options, autoFetch: event.target.checked ? "auto" : "off" })} />
+              <span />
+            </label>
           </div>
-        </div>
-        <div className="item">
-          <div className="line"><span className="grow">研究深度模式</span>
-            <Segmented inline label="研究深度模式" options={DEPTH} value={options.depthTier} onChange={(depthTier) => setOptions({ ...options, depthTier })} />
-          </div>
-          <span className="meta">标准研究适合日常提问。单家美股财报可选择深度研究，进一步核查盈利质量、估值与风险。</span>
         </div>
       </div>
+      {options.selectedSourceIds !== null && <p className="note">已选 {options.selectedSourceIds.length} 份资料</p>}
       {props.mode === "topic" && props.sources.length > 0 ? (
         <SourceSelection sources={props.sources} asOfIso={props.asOfIso} selected={options.selectedSourceIds} onChange={(selectedSourceIds) => setOptions({ ...options, selectedSourceIds })} />
       ) : null}

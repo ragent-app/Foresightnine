@@ -46,8 +46,10 @@ function samples(width) {
       } : {
         ".toolbar .icon-btn":{width:44,height:44},
         ".bar-cluster":{backdropFilter:"blur(6px)"},
-        ".bottom-nav":{width:Math.min(width-32,346),height:62},
-        ".bottom-nav a[aria-current]":{...font(12,500,16),height:54},
+        ".bottom-nav":{width:Math.min(width-32,346),height:62,paddingLeft:8,paddingTop:4,backdropFilter:"blur(6px)"},
+        ".bottom-nav a[aria-current]":{...font(10,600,12),letterSpacing:-0.1,height:54,width:(Math.min(width-32,346)-16)/4},
+        ".bottom-nav .tab-lens":{width:(Math.min(width-32,346)-16)/4+8,height:54,backgroundColor:"rgba(120, 120, 128, 0.16)"},
+        ".bottom-nav .nav-glyph":{width:54,height:28},
       }),
     },
     mode:mac ? {".menu [role=menuitem]":{...font(13,400,16),height:24}} :
@@ -78,7 +80,7 @@ function samples(width) {
     darkSettings:{
       ".appearance .seg":{...segment,backgroundColor:mac?"rgba(255, 255, 255, 0.08)":"rgba(118, 118, 128, 0.24)"},
       ".appearance .seg button":detail,
-      ...(desktop ? {".settings-split h2":font(22,700,26)} : {".prefs h1":large}),
+      ...(desktop ? {".settings-split .settings-content > h2":font(22,700,26)} : {".prefs h1":large}),
     },
   };
 }
@@ -103,7 +105,9 @@ function sketchHome(kit, mac, mode) {
     ...(mac ? {
       ".side":{backgroundColor:color(kit.Sidebar.Background[mode].Active.fills[0].$value)},
       ".side .row":style("04 Title3"),
-    } : {".bottom-nav a":style("10 Caption1",true)}),
+    } : {".bottom-nav .tab-lens":{backgroundColor:color(kit.Fills[mode]["2 Secondary"].$value)},
+      ".bottom-nav":{backgroundColor:color(kit["Liquid Glass"][mode]["Regular - Small"].fills[mode==="Dark" ? 1 : 0].$value)},
+      ".bottom-nav a":{color:color(kit["Labels - Liquid Glass"][mode]["1 Primary"].$value)}}),
   };
 }
 
