@@ -1,4 +1,5 @@
-import { ArrowLeft, Check, ChevronRight, Database, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
+import { ArrowLeft, ChevronRight, Database, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMedia } from "../ui/media";
 import { Appearance } from "../ui/Appearance";
@@ -18,10 +19,18 @@ export function SettingsPage() {
   const [params] = useSearchParams();
   const split = useMedia("(min-width: 1060px)");
   const section = sections.find(item => item.value === params.get("tab")) ?? (split ? sections[0] : undefined);
+  const listPosition = useRef(0);
+  const scroll = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = scroll.current;
+    if (!node || section) return;
+    node.scrollTop = listPosition.current;
+    return () => { listPosition.current = node.scrollTop; };
+  }, [section]);
   return <>
     <Toolbar scrolled={false} />
     <NetworkBanner />
-    <div className="scroll" key={section?.value ?? "index"} data-page="SettingsPage">
+    <div ref={scroll} className="scroll" key={section?.value ?? "index"} data-page="SettingsPage">
       <div className={split ? "settings-split" : undefined}>
         {split || !section ? <nav className="prefs tools-index" aria-label="设置目录">
           <h1>设置</h1>

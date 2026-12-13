@@ -18,9 +18,8 @@ export function currentActivity(live: LiveRun): string {
 }
 
 /**
- * Spec v6 运行中: the status lives in the live turn itself and stopping in the composer, so the
- * only floating element is this narrow capsule, shown while the reader has scrolled away from the
- * live process. It names what the run is doing and brings the reader back.
+ * When the reader scrolls away, the activity and the stop command share
+ * one compact row above the draft. This button resumes live following.
  */
 export function LiveCapsule({ live, onJump }: { live: LiveRun; onJump: () => void }) {
   return (

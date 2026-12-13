@@ -24,7 +24,9 @@ it("distinguishes a failed monitor from a successful empty response and supports
   unavailable = false;
   fireEvent.click(health.getByRole("button", { name: "重试" }));
   expect(await health.findByText(/最近检查/)).toBeTruthy();
-  expect(health.getByText("0")).toBeTruthy();
+  expect(health.getByText("3")).toBeTruthy();
+  expect(health.queryByRole("alert")).toBeNull();
+  expect(await screen.findByText("目前没有需要显示的变化。")).toBeTruthy();
 });
 
 it("groups one filing, leaves the two decisions separate and links each revision to its own snapshot", async () => {

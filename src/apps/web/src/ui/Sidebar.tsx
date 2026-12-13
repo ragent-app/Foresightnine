@@ -1,3 +1,5 @@
+import { SquarePen } from "lucide-react";
+import { useLayout } from "./AppLayout";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
@@ -127,6 +129,7 @@ function RenameField({ initial, onDone }: { initial: string; onDone: (title: str
 
 export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawer: boolean; navigation: boolean; open: boolean; onClose: () => void; onToggle: () => void }) {
   const navigate = useNavigate();
+  const { requestNew } = useLayout();
   const location = useLocation();
   const topics = useTopics();
   const match = useMatch("/research/:topicId");
@@ -246,12 +249,14 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
     <aside ref={asideRef} className={className} aria-label="侧栏">
       <div className="side-head">
         <span className="brand-mark" aria-hidden="true" />
-        <strong className="grow">ForesightNine</strong>
+        <Link className="grow brand-home" to="/research" aria-label="研究" onClick={onClose}><strong>ForesightNine</strong></Link>
         <button type="button" className="icon-btn" onClick={onToggle} aria-label="收起侧栏" title="收起侧栏">
           <Icon name="sidebar" />
         </button>
       </div>
-      {navigation && <WorkspaceNav />}
+      <button type="button" className="new-study" aria-label="新研究" onClick={() => { onClose(); requestNew?.(); }}>
+        <SquarePen size={19} aria-hidden="true" />新研究
+      </button>
       {searching || filter ? (
         <label className="search">
           <Icon name="search" size={18} />
@@ -272,6 +277,7 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
           <Icon name="search" size={19} /> 搜索研究
         </button>
       )}
+      {navigation && <WorkspaceNav />}
       <span className="history-label">{filter.trim() ? "搜索结果" : "最近研究"}</span>
       {topics.isLoading ? <div className="empty">正在加载…</div> : null}
       {topics.isError ? <div className="empty">研究列表暂时无法加载。<button className="link" onClick={() => void topics.refetch()}>重试</button></div> : null}
@@ -335,7 +341,7 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
           label="账户"
           align="start"
           triggerClassName="account"
-          trigger={<><span className="avatar" aria-hidden="true">{email.slice(0, 1).toUpperCase()}</span><span className="q">{email}</span></>}
+          trigger={<><span className="avatar" aria-hidden="true">{email.slice(0, 1).toUpperCase()}</span><span className="q">{email.split("@")[0]}</span></>}
           items={[
             { key: "settings", label: "设置", icon: "settings", onSelect: () => navigate("/settings") },
             "separator",

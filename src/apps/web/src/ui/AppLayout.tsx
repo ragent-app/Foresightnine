@@ -5,7 +5,7 @@ import { hasResearchDraft, readDraft } from "../pages/research/homeDraft";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSession } from "../auth/session";
 import { rememberSection } from "../app/landing";
-import { keyboardInset, MEDIA, useMedia } from "./media";
+import { InspectorContext, keyboardInset, MEDIA, useMedia } from "./media";
 import { WorkspaceNav } from "./WorkspaceNav";
 import { Sidebar } from "./Sidebar";
 import { Toasts } from "./toast";
@@ -26,7 +26,6 @@ interface LayoutState {
   homeAction?: React.MutableRefObject<(() => void) | null>;
   requestNew?: () => void;
   startFresh?: boolean;
-  temporaryCollapse?: boolean;
   setPanelOpen: (open: boolean) => void;
 }
 
@@ -61,7 +60,7 @@ function Workspace({ children }: { children: ReactNode }) {
       delete root.dataset.keyboard;
     };
     const sync = () => {
-      if (viewport.scale !== 1 || window.innerHeight - viewport.height < keyboardInset) {
+      if ((!root.dataset.keyboard && !document.activeElement?.matches("input, textarea, [contenteditable=true]")) || viewport.scale !== 1 || window.innerHeight - viewport.height < keyboardInset) {
         reset();
         return;
       }
@@ -101,9 +100,8 @@ function Workspace({ children }: { children: ReactNode }) {
     if (!narrowHome && !narrowReport) setShowHistory(null);
     if (!wide) setEditingCollapsed(value => value === null ? null : true);
   }, [home, wide, narrowHome, narrowReport]);
-  const temporaryCollapse = panelOpen && inspector && !fitsHistory;
   const preferredCollapsed = narrowHome || narrowReport ? !showHistory : collapsed;
-  const sideHidden = temporaryCollapse || (home ? editingCollapsed ?? preferredCollapsed : preferredCollapsed);
+  const sideHidden = home ? editingCollapsed ?? preferredCollapsed : preferredCollapsed;
   const homeAction = useRef<(() => void) | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const navigate = useNavigate();
@@ -142,15 +140,17 @@ function Workspace({ children }: { children: ReactNode }) {
 
   const startFresh = location.state?.startFresh === true;
   const value = useMemo(() => ({
-    collapsed: !wide || sideHidden, toggleSide, setPanelOpen, homeAction, requestNew, startFresh, temporaryCollapse,
-  }), [wide, sideHidden, toggleSide, requestNew, startFresh, temporaryCollapse]);
+    collapsed: !wide || sideHidden, toggleSide, setPanelOpen, homeAction, requestNew, startFresh,
+  }), [wide, sideHidden, toggleSide, requestNew, startFresh]);
   const classes = ["app"];
   if (wide && sideHidden) classes.push("side-collapsed");
-  if (panelOpen && inspector) classes.push("with-panel");
+  const canDock = inspector && (sideHidden || fitsHistory);
+  if (panelOpen && canDock) classes.push("with-panel");
 
   return (
     <InboxMemory.Provider value={inbox}>
     <LayoutContext.Provider value={value}>
+    <InspectorContext.Provider value={canDock}>
       <div className={classes.join(" ")} data-layout="app"
         onFocusCapture={event => {
           if (home && event.target.matches(".composer-home textarea")) {
@@ -175,6 +175,7 @@ function Workspace({ children }: { children: ReactNode }) {
           onCancel={() => setConfirmNew(false)} actions={[{ key: "clear", label: "清空草稿", tone: "danger", onSelect: startNew }]} /> : null}
         <Toasts />
       </div>
+    </InspectorContext.Provider>
     </LayoutContext.Provider>
     </InboxMemory.Provider>
   );

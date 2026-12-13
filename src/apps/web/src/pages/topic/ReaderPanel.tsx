@@ -3,7 +3,7 @@ import { ApiError } from "../../api/http";
 import { useSourceText } from "../../api/queries";
 import { PERMISSION_LABEL, VERIFICATION_LABEL } from "../../lib/copy";
 import { formatInteger } from "../../lib/format";
-import { MEDIA, prefersReducedMotion, useMedia } from "../../ui/media";
+import { prefersReducedMotion, useInspector } from "../../ui/media";
 import { Panel, useKeyShortcut } from "../../ui/Panel";
 import { useTopicView } from "./context";
 import { DownloadOriginalButton, Permissions, sourceMeta } from "./RecordPanel";
@@ -31,14 +31,12 @@ export function ReaderPanel({
   sourceId,
   range,
   locBadge,
-  paired = false,
   onBack,
   onClose,
 }: {
   sourceId: string;
   range: Range | null;
   locBadge?: string | null;
-  paired?: boolean;
   onBack?: (() => void) | undefined;
   onClose: () => void;
 }) {
@@ -75,7 +73,7 @@ export function ReaderPanel({
   const initial = range ? cited.findIndex((span) => span[0] === range[0] && span[1] === range[1]) : -1;
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const inspector = useMedia(MEDIA.reading) || paired;
+  const inspector = useInspector();
   const [index, setIndex] = useState(initial);
   const current = index >= 0 ? cited[index] ?? null : null;
 
@@ -167,7 +165,6 @@ export function ReaderPanel({
       title={resolvedTitle}
       onClose={onClose}
       reading="source"
-      paired={paired}
       onEscape={onBack}
       expanded={expanded && inspector}
       bodyClassName="source-reader"

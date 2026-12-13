@@ -22,7 +22,7 @@ export interface ChartTheme {
 }
 
 const LIGHT_DEFAULTS: Omit<ChartTheme, "isDark"> = {
-  palette: ["#b36400", "#3266a7", "#357662", "#6d59a8", "#2c7a7b", "#9e4b5b"],
+  palette: ["#d68000", "#38485e", "#357662", "#6d59a8", "#2c7a7b", "#9e4b5b"],
   onSurface: "#211c14",
   onVariant: "#655f55",
   onTertiary: "#716b61",

@@ -110,6 +110,14 @@ function ChartCanvasBody({
   );
 }
 
+// Some providers repeat the same scale beside the unit. Preserve all other
+// qualifiers and source text, including scales that differ between axes.
+function chartSubtitle(text: string) {
+  return text.replace(/\b(millions|billions|thousands)（量级：\1）/gi, "$1")
+    .replace(/\bUSD millions\b/g, "百万美元").replace(/\bUSD billions\b/g, "十亿美元")
+    .replace(/(左轴|右轴)：percent\b/g, "$1：%");
+}
+
 export function ChartCard({
   chart,
   onSelectProvenance,
@@ -119,6 +127,13 @@ export function ChartCard({
   const view = useContext(TopicContext);
   const theme = useChartTheme();
   const [mode, setMode] = useState<ViewMode>("chart");
+  const points = useMemo(() => chart.chart_type === "price_series" || chart.chart_type === "causal_graph" ? []
+    : (chart.series ?? []).flatMap(series => series.points.map(point => ({
+      point, label: [point.x, series.name, point.display_value, (series.is_projected || point.is_projected) ? "推演" : ""].filter(Boolean).join(" · "),
+    }))), [chart]);
+  const [pinned, setPinned] = useState<ResearchV2.ChartPoint | null>(null);
+  const pointIndex = pinned ? points.findIndex(item => item.point === pinned) : -1;
+  const currentPoint = points[pointIndex];
   const [selection, setSelection] = useState<GraphSelection>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const cardCanvasRef = useRef<ChartCanvasHandle>(null);
@@ -229,7 +244,11 @@ export function ChartCard({
         size={size}
         canvasRef={size === "modal" ? modalCanvasRef : cardCanvasRef}
         sourceTitle={resolveSourceTitle}
-        onSelectProvenance={handleSelectProvenance}
+        onSelectProvenance={prov => {
+          const item = points.find(entry => entry.point.provenance === prov);
+          if (size === "card" && item) setPinned(item.point);
+          else handleSelectProvenance(prov);
+        }}
       />
     );
   };
@@ -247,7 +266,7 @@ export function ChartCard({
               ) : null}
               {chart.replaces_chart_id ? <span className="chart-badge is-updated">已更新</span> : null}
             </div>
-            {chart.subtitle ? <p className="chart-subtitle">{chart.subtitle}</p> : null}
+            {chart.subtitle ? <p className="chart-subtitle">{chartSubtitle(chart.subtitle)}</p> : null}
           </div>
 
           <div className="chart-tools" role="toolbar" aria-label={`${chart.title} 图表操作`}>
@@ -292,14 +311,33 @@ export function ChartCard({
 
         <div className="chart-body">
           {mode === "chart" ? (
-            renderGraphic("card")
+            points.length ? <div role="slider" tabIndex={0} aria-label="逐点读取图表"
+              aria-valuemin={1} aria-valuemax={points.length} aria-valuenow={Math.max(1, pointIndex + 1)}
+              aria-valuetext={currentPoint?.label ?? points[0]?.label}
+              onFocus={event => {
+                if (!currentPoint && event.target.matches(":focus-visible")) setPinned(points[0]!.point);
+              }}
+              onKeyDown={event => {
+                if (event.target !== event.currentTarget) return;
+                const step = Math.max(0, pointIndex);
+                const index = ({ ArrowLeft: step - 1, ArrowDown: step - 1, ArrowRight: step + 1, ArrowUp: step + 1,
+                  Home: 0, End: points.length - 1 } as Record<string, number>)[event.key];
+                if (index == null) return;
+                event.preventDefault();
+                setPinned(points[Math.min(points.length - 1, Math.max(0, index))]!.point);
+              }}>{renderGraphic("card")}</div> : renderGraphic("card")
           ) : (
             <ChartDataTable
               selection={selection}
+              activePoint={currentPoint?.point ?? null}
               onSelectEdge={index => setSelection({kind: "edge", index})}
               chart={chart}
               sourceTitle={resolveSourceTitle}
-              onSelectProvenance={handleSelectProvenance}
+              onSelectProvenance={prov => {
+                const item = points.find(entry => entry.point.provenance === prov);
+                if (item) setPinned(item.point);
+                handleSelectProvenance(prov);
+              }}
               onSelectClaim={handleSelectClaim}
               claimText={resolveClaimText}
             />
@@ -310,9 +348,13 @@ export function ChartCard({
           {sourceLabels.length > 0 ? (
             <span className="meta">来源：{sourceLabels.join("、")}</span>
           ) : null}
-          <span className="meta chart-foot-hint">
-            {isCausalGraph ? "点击节点或连线可查看条件并跳转结论" : "点击数据点或表格行可定位原文引文"}
-          </span>
+          {currentPoint && mode === "chart" ? <div className="chart-pinned">
+            <span>{currentPoint.label}</span>
+            <button type="button" className="link" onClick={() => handleSelectProvenance(currentPoint.point.provenance)}>定位原文</button>
+          </div> : <span className="meta chart-foot-hint">
+            {isCausalGraph ? "点击节点或连线可查看条件并跳转结论" : mode === "table" ? "点击数值定位原文"
+              : points.length ? "点选数据或用方向键查看读数" : "点选数据查看原文"}
+          </span>}
         </figcaption>
       </figure>
 
@@ -333,7 +375,7 @@ export function ChartCard({
                       <span className="chart-badge is-proj">{isCausalGraph ? "含假设分支" : "含推演点"}</span>
                     ) : null}
                   </div>
-                  {chart.subtitle ? <p className="chart-subtitle">{chart.subtitle}</p> : null}
+                  {chart.subtitle ? <p className="chart-subtitle">{chartSubtitle(chart.subtitle)}</p> : null}
                 </div>
                 <Dialog.Close className="icon-btn close" aria-label="关闭放大视图">
                   <Icon name="close" size={16} />

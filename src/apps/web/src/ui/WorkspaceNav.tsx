@@ -1,5 +1,5 @@
-import { useLayout } from "./AppLayout";
-import { Bell, ChartColumnIncreasing, ChevronRight, Ellipsis, Layers, MessageSquareText, Search, Settings, SquarePen } from "lucide-react";
+
+import { Bell, ChartColumnIncreasing, ChevronRight, Ellipsis, Layers, Search, Settings } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useRadarHealth } from "../api/radar";
 
@@ -14,7 +14,7 @@ const tools = [
   { to: "/settings", title: "设置", icon: Settings },
 ];
 
-const desktopDestinations = [{ ...destinations[0]!, icon: MessageSquareText }, destinations[1]!, ...tools.filter(item => item.to !== "/settings")];
+const desktopDestinations = [destinations[1]!, ...tools.filter(item => item.to !== "/settings")];
 
 export function MorePage() {
   return <div className="prefs tools-index">
@@ -31,7 +31,7 @@ export function WorkspaceNav({ mobile = false }: { mobile?: boolean }) {
   const pending = health.data?.pending_decision_count ?? 0;
   const count = pending || health.data?.unread_inbox_count;
   const { pathname } = useLocation();
-  const { requestNew } = useLayout();
+
   const current = mobile && tools.some(tool => tool.to === pathname) ? "/more" : pathname;
   return <nav className={mobile ? "bottom-nav" : "workspace-nav"} aria-label={mobile ? "底部导航" : "工作区"}>
     {(mobile ? destinations : desktopDestinations).map(({ to, title, icon: Glyph }) => {
@@ -41,12 +41,7 @@ export function WorkspaceNav({ mobile = false }: { mobile?: boolean }) {
         {to === "/inbox" && (health.isError || (current !== to && count)) ?
           <span className="side-inbox-badge" data-alert={health.isError || pending > 0 || undefined} aria-label={health.isError ? "监控状态未知" : count + (pending ? " 项待决定" : " 条未读")}>{health.isError ? "!" : count}</span> : null}
       </Link>;
-      return !mobile && to === "/research" ? <div className="research-nav" key={to}>
-        {link}
-        <button type="button" className="icon-btn" aria-label="新研究" title="新研究" onClick={requestNew}>
-          <SquarePen size={19} />
-        </button>
-      </div> : link;
+      return link;
     })}
   </nav>;
 }

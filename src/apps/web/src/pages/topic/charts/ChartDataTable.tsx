@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { useTableLayout } from "../../../ui/useTableLayout";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import type { GraphSelection } from "./CausalGraphView";
 import { CAUSAL_DIRECTION_LABEL } from "../../../lib/copy";
@@ -6,6 +8,7 @@ import { Icon } from "../../../ui/icons";
 import { toChartNumber } from "./chartTheme";
 
 interface ChartDataTableProps {
+  activePoint?: ResearchV2.ChartPoint | null;
   selection?: GraphSelection;
   onSelectEdge?: (index: number) => void;
   chart: ResearchV2.ResearchChart;
@@ -56,8 +59,11 @@ export function ChartDataTable({
   sourceTitle,
   onSelectProvenance,
   onSelectClaim,
-  claimText, selection, onSelectEdge,
+  claimText, selection, onSelectEdge, activePoint,
 }: ChartDataTableProps) {
+  const tableRef = useRef<HTMLTableElement>(null);
+  useTableLayout(tableRef, chart);
+
   if (chart.chart_type === "causal_graph" && chart.causal_graph) {
     const nodesById = new Map((chart.causal_graph.nodes ?? []).map((n) => [n.id, n]));
     const edges = chart.causal_graph.edges ?? [];
@@ -130,7 +136,7 @@ export function ChartDataTable({
     const points = series?.points ?? [];
     return (
       <div className="chart-table-wrap">
-        <table className="chart-table" aria-label={`${chart.title} 数据表`}>
+        <table ref={tableRef} className="chart-table" aria-label={`${chart.title} 数据表`}>
           <thead>
             <tr>
               <th scope="col">{chart.x_label || "类别 / 时间"}</th>
@@ -145,7 +151,7 @@ export function ChartDataTable({
               const projected = Boolean(series?.is_projected || point.is_projected);
               const label = pointRangeLabel(point.provenance, sourceTitle);
               return (
-                <tr key={`${point.x}-${idx}`}>
+                <tr key={`${point.x}-${idx}`} data-pinned={activePoint === point || undefined}>
                   <td>{point.x}</td>
                   <td className="md-num">
                     <span className="chart-cell-val">{point.display_value}</span>
@@ -176,7 +182,7 @@ export function ChartDataTable({
   if (hasDupX) {
     return (
       <div className="chart-table-wrap">
-        <table className="chart-table" aria-label={`${chart.title} 数据表`}>
+        <table ref={tableRef} className="chart-table" aria-label={`${chart.title} 数据表`}>
           <thead>
             <tr>
               <th scope="col">系列</th>
@@ -191,7 +197,7 @@ export function ChartDataTable({
                 const projected = Boolean(series.is_projected || point.is_projected);
                 const label = pointRangeLabel(point.provenance, sourceTitle);
                 return (
-                  <tr key={`${series.name}-${point.x}-${idx}`}>
+                  <tr key={`${series.name}-${point.x}-${idx}`} data-pinned={activePoint === point || undefined}>
                     <td>{series.name}</td>
                     <td>{point.x}</td>
                     <td className="md-num">
@@ -235,12 +241,12 @@ export function ChartDataTable({
 
   return (
     <div className="chart-table-wrap">
-      <table className="chart-table" aria-label={`${chart.title} 数据表`}>
+      <table ref={tableRef} className="chart-table" aria-label={`${chart.title} 数据表`}>
         <thead>
           <tr>
             <th scope="col">{chart.x_label || "类别 / 时间"}</th>
             {seriesList.map((series) => (
-              <th key={series.name} scope="col" className="md-num">
+              <th key={series.name} data-heading={series.name} scope="col" className="md-num">
                 <SeriesHeaderWithSpark series={series} />
               </th>
             ))}
@@ -248,7 +254,7 @@ export function ChartDataTable({
         </thead>
         <tbody>
           {xKeys.map((xVal) => (
-            <tr key={xVal}>
+            <tr key={xVal} data-pinned={activePoint?.x === xVal || undefined}>
               <td>{xVal}</td>
               {seriesMaps.map(({ series, map }) => {
                 const point = map.get(xVal);

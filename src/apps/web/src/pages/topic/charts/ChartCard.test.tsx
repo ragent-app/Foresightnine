@@ -149,7 +149,7 @@ describe("ChartCard", () => {
     const figure = screen.getByRole("figure", { name: "Northwind 收入与营业利润率" });
     expect(within(figure).getByText("模拟数据")).toBeTruthy();
     expect(within(figure).getByText("含推演点")).toBeTruthy();
-    expect(within(figure).getByText("左轴：USD millions · 右轴：percent")).toBeTruthy();
+    expect(within(figure).getByText("左轴：百万美元 · 右轴：%")).toBeTruthy();
     expect(within(figure).getByText("来源：Northwind FY2026 年报、场景假设表（模拟）")).toBeTruthy();
 
     await waitFor(
@@ -157,9 +157,13 @@ describe("ChartCard", () => {
       { timeout: 5000 },
     );
 
+    const slider = within(figure).getByRole("slider");
+    fireEvent.keyDown(slider, {key: "ArrowRight"});
+    expect(slider.getAttribute("aria-valuetext")).toContain("FY2026E");
     // Switch to accessible data table and click provenance cells with/without char offsets.
     fireEvent.click(within(figure).getByRole("button", { name: "数据表" }));
     expect(within(figure).getByRole("table", { name: "Northwind 收入与营业利润率 数据表" })).toBeTruthy();
+    expect(figure.querySelector("tr[data-pinned]")?.textContent).toContain("FY2026E");
     expect(within(figure).getByText("USD 41,270 millions")).toBeTruthy();
 
     fireEvent.click(within(figure).getByRole("button", { name: /USD 41,270 millions/ }));

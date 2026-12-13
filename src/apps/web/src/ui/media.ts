@@ -1,18 +1,16 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { createContext, useContext, useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 
 // Ignore toolbar movements when either the layout or just the visual viewport shrinks.
 export const keyboardInset = 100;
 
 // Breakpoints, spec §3.4.
 export const MEDIA = {
-  reading: "(min-width: 1328px)",
-  pairable: "(min-width: 996px) and (max-width: 1327px)",
   history: "(min-width: 1152px)",
   navigation: "(min-width: 700px)",
   wide: "(min-width: 900px)",
-  // 600px reading column + 12px gap + clamp(340px,29vw,440px), plus 248px for history.
-  inspector: "(min-width: 952px)",
-  fitsHistory: "(min-width: 1212px)",
+  // Allow 680px for the main column plus a 360px inspector.
+  inspector: "(min-width: 1040px)",
+  fitsHistory: "(min-width: 1288px)",
   tablet: "(min-width: 600px)",
   reducedMotion: "(prefers-reduced-motion: reduce)",
 } as const;
@@ -74,4 +72,11 @@ export function useCloseOnResize(open: boolean, close: () => void): void {
     window.addEventListener("resize", handler);
     return () => window.removeEventListener("resize", handler);
   }, [open]);
+}
+
+export const InspectorContext = createContext<boolean | null>(null);
+export function useInspector() {
+  const provided = useContext(InspectorContext);
+  const standalone = useMedia(MEDIA.inspector);
+  return provided ?? standalone;
 }

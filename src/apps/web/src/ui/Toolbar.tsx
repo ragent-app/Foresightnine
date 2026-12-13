@@ -6,7 +6,7 @@ import { useLayout } from "./AppLayout";
 
 /** The centered title stays in the toolbar through all turns of a conversation. */
 export function Toolbar({ title, scrolled, children, onNew, showNew = true, detail }: { onNew?: () => void; showNew?: boolean; detail?: boolean; title?: ReactNode; scrolled: boolean; children?: ReactNode }) {
-  const { toggleSide, requestNew, temporaryCollapse } = useLayout();
+  const { toggleSide, requestNew } = useLayout();
   const navigate = useNavigate();
   const location = useLocation();
   return (
@@ -17,9 +17,9 @@ export function Toolbar({ title, scrolled, children, onNew, showNew = true, deta
           else navigate("/research");
         }}><ArrowLeft size={22} /></button>
       ) : null}
-      {!temporaryCollapse && <button type="button" className={detail ? "icon-btn when-collapsed detail-side" : "icon-btn when-collapsed"} onClick={toggleSide} aria-label="展开侧栏" title="研究历史">
+      <button type="button" className={detail ? "icon-btn when-collapsed detail-side" : "icon-btn when-collapsed"} onClick={toggleSide} aria-label="展开侧栏" title="研究历史">
         <Menu size={21} />
-      </button>}
+      </button>
       <div className="tb-title" aria-hidden={!title}>{title ?? ""}</div>
       {!detail && showNew ? <button type="button" className="icon-btn when-collapsed" onClick={onNew ?? requestNew} aria-label="新研究" title="新研究">
         <SquarePen size={20} />

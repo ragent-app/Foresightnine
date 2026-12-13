@@ -13,7 +13,8 @@ import {
 import { apiKeyProblem } from "../../lib/settings";
 import { useLayout } from "../../ui/AppLayout";
 import { Icon } from "../../ui/icons";
-import { Panel } from "../../ui/Panel";
+import { SettingsPanel } from "./SettingsPanel";
+import { showToast } from "../../ui/toast";
 import { describeError } from "../research/errors";
 import { TestStatus } from "./ModelSection";
 
@@ -63,19 +64,19 @@ function KeyPanel({ provider, config, onClose }: { provider: MarketProviderSumma
   const submit = () => {
     setTouched(true);
     if (problem || save.isPending) return;
-    save.mutate(marketUpdateFrom(config, { key: { providerId: provider.provider_id, apiKey } }), { onSuccess: onClose });
+    save.mutate(marketUpdateFrom(config, { key: { providerId: provider.provider_id, apiKey } }), { onSuccess: () => { showToast("数据来源已更新"); onClose(); } });
   };
-  const clear = () => save.mutate(marketUpdateFrom(config, { key: { providerId: provider.provider_id, clear: true } }), { onSuccess: onClose });
+  const clear = () => save.mutate(marketUpdateFrom(config, { key: { providerId: provider.provider_id, clear: true } }), { onSuccess: () => { showToast("数据来源已更新"); onClose(); } });
   return (
-    <Panel
+    <SettingsPanel
       title={`${provider.display_name} 的 ${credentialLabel}`}
       onClose={onClose}
       footerClassName="split"
-      footer={
+      footer={cancel =>
         <>
           {provider.personal_key_configured ? <button type="button" className="btn plain" onClick={clear} disabled={save.isPending}>删除我的密钥</button> : <span />}
           <span className="actions-row">
-            <button type="button" className="btn plain" onClick={onClose}>取消</button>
+            <button type="button" className="btn plain" onClick={cancel}>取消</button>
             <button type="button" className="btn primary" onClick={submit} disabled={save.isPending}>{save.isPending ? "正在保存…" : "保存"}</button>
           </span>
         </>
@@ -92,7 +93,7 @@ function KeyPanel({ provider, config, onClose }: { provider: MarketProviderSumma
         {save.isError ? <span className="inline-error" role="alert">{dataErrorText(save.error)}</span> : null}
         <button type="submit" hidden />
       </form>
-    </Panel>
+    </SettingsPanel>
   );
 }
 
@@ -105,20 +106,20 @@ function FmpKeyPanel({ fmp, config, onClose }: { fmp: EarningsProviderSummary; c
   const submit = () => {
     setTouched(true);
     if (problem || save.isPending) return;
-    save.mutate(marketUpdateFrom(config, { fmp: { enabled: true, apiKey } }), { onSuccess: onClose });
+    save.mutate(marketUpdateFrom(config, { fmp: { enabled: true, apiKey } }), { onSuccess: () => { showToast("数据来源已更新"); onClose(); } });
   };
-  const clear = () => save.mutate(marketUpdateFrom(config, { fmp: { enabled: fmp.enabled, clear: true } }), { onSuccess: onClose });
+  const clear = () => save.mutate(marketUpdateFrom(config, { fmp: { enabled: fmp.enabled, clear: true } }), { onSuccess: () => { showToast("数据来源已更新"); onClose(); } });
 
   return (
-    <Panel
+    <SettingsPanel
       title="FMP（一致预期与电话会纪要）BYOK API Key"
       onClose={onClose}
       footerClassName="split"
-      footer={
+      footer={cancel =>
         <>
           {fmp.personal_key_configured ? <button type="button" className="btn plain" onClick={clear} disabled={save.isPending}>删除我的密钥</button> : <span />}
           <span className="actions-row">
-            <button type="button" className="btn plain" onClick={onClose}>取消</button>
+            <button type="button" className="btn plain" onClick={cancel}>取消</button>
             <button type="button" className="btn primary" onClick={submit} disabled={save.isPending}>{save.isPending ? "正在保存…" : "保存"}</button>
           </span>
         </>
@@ -149,7 +150,7 @@ function FmpKeyPanel({ fmp, config, onClose }: { fmp: EarningsProviderSummary; c
         {save.isError ? <span className="inline-error" role="alert">{dataErrorText(save.error)}</span> : null}
         <button type="submit" hidden />
       </form>
-    </Panel>
+    </SettingsPanel>
   );
 }
 

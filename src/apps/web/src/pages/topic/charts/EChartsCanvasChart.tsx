@@ -51,7 +51,9 @@ function richSafe(text: string): string {
   return String(text ?? "").replace(/\{/g, "（").replace(/\}/g, "）");
 }
 
-function axisTitle(axis: ResearchV2.ChartAxis): string {
+function axisTitle(axis: ResearchV2.ChartAxis, subtitle: string | null | undefined): string {
+  const prefix = axis.id === "right" ? "右轴" : "左轴";
+  if (axis.unit && subtitle?.includes(prefix + "：" + axis.unit)) return axis.label;
   return axis.unit ? `${axis.label} (${axis.unit})` : axis.label;
 }
 
@@ -73,14 +75,14 @@ function buildOption(
     yAxesConfig.push({
       type: "value",
       position: "left",
-      name: axisTitle(leftAxis),
+      name: axisTitle(leftAxis, chart.subtitle),
       nameGap: 10,
-      nameTextStyle: { color: theme.onVariant, fontSize: 11, fontFamily: theme.font, align: "left" },
+      nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font, align: "left" },
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
         color: theme.onVariant,
-        fontSize: 11,
+        fontSize: 12,
         fontFamily: theme.mono,
         formatter: (value: number) => formatCompactAxisTick(value),
       },
@@ -91,14 +93,14 @@ function buildOption(
     yAxesConfig.push({
       type: "value",
       position: "right",
-      name: axisTitle(rightAxis),
+      name: axisTitle(rightAxis, chart.subtitle),
       nameGap: 10,
-      nameTextStyle: { color: theme.onVariant, fontSize: 11, fontFamily: theme.font, align: "right" },
+      nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font, align: "right" },
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
         color: theme.onVariant,
-        fontSize: 11,
+        fontSize: 12,
         fontFamily: theme.mono,
         formatter: (value: number) => formatCompactAxisTick(value),
       },
@@ -122,10 +124,10 @@ function buildOption(
       ...xNameProps,
       nameLocation: "middle",
       nameGap: 24,
-      nameTextStyle: { color: theme.onVariant, fontSize: 11, fontFamily: theme.font },
+      nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font },
       axisLine: { lineStyle: { color: theme.separator } },
       axisTick: { show: false },
-      axisLabel: { color: theme.onVariant, fontSize: 11, fontFamily: theme.font, hideOverlap: true },
+      axisLabel: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font, hideOverlap: true },
     };
 
     const yAxisIndex = primary?.y_axis_id === "right" && hasRight ? 1 : 0;
@@ -185,9 +187,9 @@ function buildOption(
           ...xNameProps,
           nameLocation: "middle",
           nameGap: 24,
-          nameTextStyle: { color: theme.onVariant, fontSize: 11, fontFamily: theme.font },
+          nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font },
           axisLine: { lineStyle: { color: theme.separator } },
-          axisLabel: { color: theme.onVariant, fontSize: 11, fontFamily: theme.mono },
+          axisLabel: { color: theme.onVariant, fontSize: 12, fontFamily: theme.mono },
           splitLine: { lineStyle: { color: theme.grid } },
         }
       : {
@@ -196,9 +198,9 @@ function buildOption(
           ...xNameProps,
           nameLocation: "middle",
           nameGap: 24,
-          nameTextStyle: { color: theme.onVariant, fontSize: 11, fontFamily: theme.font },
+          nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font },
           axisLine: { lineStyle: { color: theme.separator } },
-          axisLabel: { color: theme.onVariant, fontSize: 11, fontFamily: theme.font, hideOverlap: true },
+          axisLabel: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font, hideOverlap: true },
         };
 
     seriesList.forEach((s, sIdx) => {
@@ -247,10 +249,10 @@ function buildOption(
       ...xNameProps,
       nameLocation: "middle",
       nameGap: 24,
-      nameTextStyle: { color: theme.onVariant, fontSize: 11, fontFamily: theme.font },
+      nameTextStyle: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font },
       axisLine: { lineStyle: { color: theme.separator } },
       axisTick: { show: false },
-      axisLabel: { color: theme.onVariant, fontSize: 11, fontFamily: theme.font, hideOverlap: true },
+      axisLabel: { color: theme.onVariant, fontSize: 12, fontFamily: theme.font, hideOverlap: true },
     };
 
     const stacked = chart.chart_type === "stacked_bar";
@@ -298,7 +300,7 @@ function buildOption(
           type: "bar",
           yAxisIndex,
           ...(stacked ? { stack: "total" } : {}),
-          barMaxWidth: 36,
+          barMaxWidth: 52,
           itemStyle: { color },
           data,
         });
@@ -333,7 +335,7 @@ function buildOption(
           symbolSize: 7,
           lineStyle: {
             color,
-            width: 2,
+            width: 2.5,
             type: isSeriesProjected ? "dashed" : "solid",
           },
           itemStyle: { color },
@@ -349,7 +351,7 @@ function buildOption(
     grid: {
       left: 12,
       right: hasRight ? 14 : 12,
-      top: showLegend ? 46 : 30,
+      top: showLegend ? 54 : 30,
       bottom: chart.x_label ? 34 : 16,
       containLabel: true,
     },
@@ -363,7 +365,7 @@ function buildOption(
             icon: "roundRect",
             itemWidth: 10,
             itemHeight: 10,
-            textStyle: { color: theme.onVariant, fontSize: 11.5, fontFamily: theme.font },
+            textStyle: { color: theme.onVariant, fontSize: 14, fontFamily: theme.font },
           },
         }
       : {}),

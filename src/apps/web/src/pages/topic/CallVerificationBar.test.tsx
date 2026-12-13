@@ -486,10 +486,11 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
     });
   });
 
-  it("defines EVERY CSS custom property referenced in index.css (0 undefined vars) and survives sourceIds churn during auto-sniff", async () => {
-    // 1. Static CSS token integrity audit across styles/index.css
-    const cssPath = path.resolve(__dirname, "../../styles/index.css");
-    const cssText = fs.readFileSync(cssPath, "utf8");
+  it("defines every CSS custom property in the workbench styles (0 undefined vars) and survives sourceIds churn during auto-sniff", async () => {
+    // Audit all workbench styles, including component and responsive tokens.
+    const cssText = ["tokens", "index", "workspace"].map(name =>
+      fs.readFileSync(path.resolve(__dirname, "../../styles/" + name + ".css"), "utf8"),
+    ).join("\n");
     const defined = new Set<string>();
     for (const m of cssText.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) {
       if (m[1]) defined.add(m[1]);

@@ -3,6 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import { MarkdownContent } from "./MarkdownContent";
 
 describe("MarkdownContent", () => {
+  it("keeps inline ratios readable and leaves the values and code unchanged", () => {
+    const text = "本期 **22%**（11 / 50），上期 (10 / 50) 。示例 `(9 / 50)`";
+    const { container } = render(<MarkdownContent content={text} variant="report" />);
+    expect(Array.from(container.querySelectorAll(".md-ratio"), span => span.textContent))
+      .toEqual(["（11 / 50），", "(10 / 50)"]);
+    expect(container.querySelector("p")?.textContent).toBe("本期 22%（11 / 50），上期 (10 / 50) 。示例 (9 / 50)");
+    expect(container.querySelector("code")?.textContent).toBe("(9 / 50)");
+  });
+
   it("reopens persisted table markers once, ignores missing IDs and preserves code literals", () => {
     const tables = new Map([["t1", <table><tbody><tr><td>100 USD</td></tr></tbody></table>]]);
     const { container } = render(<MarkdownContent variant="report" tablesById={tables} content={"Result\n\n[[table:t1]]\n\n[[table:t1]]\n\n[[table:missing]]\n\n```text\n[[table:t1]]\n```"} />);

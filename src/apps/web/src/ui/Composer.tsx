@@ -17,6 +17,7 @@ export interface ComposerHandle {
 }
 
 interface ComposerProps {
+  fromBottom?: number | undefined;
   controls?: ReactNode;
   children?: ReactNode;
   variant: "home" | "dock";
@@ -37,14 +38,14 @@ interface ComposerProps {
   addDisabled?: boolean;
   /** Files dropped onto the composer go to the add-sources panel. */
   onDropFiles?: (files: File[]) => void;
-  /** A running turn can be stopped independently of sending a message. */
-  onStop?: (() => void) | undefined;
-  stopping?: boolean;
+
 }
 
 function resizeInput(element: HTMLTextAreaElement) {
   element.style.height = "auto";
-  element.style.height = `${element.scrollHeight}px`;
+  // Keep the empty one-row field at its native line height. A placeholder
+  // can extend scrollHeight by one pixel on fractional grid coordinates.
+  if (element.value) element.style.height = `${element.scrollHeight}px`;
 }
 
 /**
@@ -53,8 +54,19 @@ function resizeInput(element: HTMLTextAreaElement) {
  * “+” and dropped files open the add-sources panel (M3).
  */
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(props, ref) {
-  const { variant, value, onChange, onSubmit, onOpenSettings, label, placeholder, submitLabel, disabled, busy, canSubmit, tokens = [], error, onAddSources, addDisabled, onDropFiles, onStop, stopping = false } = props;
+  const { variant, value, onChange, onSubmit, onOpenSettings, label, placeholder, submitLabel, disabled, busy, canSubmit, tokens = [], error, onAddSources, addDisabled, onDropFiles } = props;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const element = textareaRef.current?.closest(".composer");
+    const bottom = props.fromBottom;
+    if (!element?.animate || !bottom || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const distance = bottom - element.getBoundingClientRect().bottom;
+    if (Math.abs(distance) > window.innerHeight * .65) return;
+    const move = element.animate([{ transform: "translateY(" + distance + "px)" }, { transform: "none" }],
+      { duration: 220, easing: "cubic-bezier(.2,.7,.3,1)" });
+    return () => move.cancel();
+  }, [props.fromBottom]);
+  const composingUntil = useRef(0);
   const contextRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (error && contextRef.current) contextRef.current.scrollTop = 0;
@@ -134,7 +146,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     if (ready) onSubmit();
   };
 
-  const addButton = variant === "dock" && onAddSources ? (
+  const addButton = variant === "dock" && onAddSources && !(busy && addDisabled) ? (
     <Menu label="追问工具" triggerClassName="icon-btn" align="end" trigger={<Icon name="plus" />}
       items={[
         { key: "add", label: "添加资料", icon: "plus", onSelect: onAddSources, disabled: !!addDisabled },
@@ -150,11 +162,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       <Icon name="tune" />
     </button>
   );
-  const stopButton = onStop ? (
-    <button type="button" className="icon-btn send ready stop" onClick={onStop} disabled={stopping} aria-label="停止研究" title={stopping ? "正在停止…" : "停止研究"}>
-      <Icon name="stop" size={12} fill="currentColor" />
-    </button>
-  ) : null;
   const sendButton = (
     <button type="button" className={`icon-btn send${ready ? " ready" : ""}`} onClick={submit} disabled={!ready} aria-label={submitLabel} title={touchKeyboard ? submitLabel : `${submitLabel}（Enter）`}>
       <Icon name="send" size={16} />
@@ -170,11 +177,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       aria-label={label}
       placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}
+      onCompositionEnd={() => { composingUntil.current = performance.now() + 40; }}
       onKeyDown={(event) => {
         if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (touchKeyboard && !event.ctrlKey && !event.metaKey) return;
         event.preventDefault();
-        if (!event.repeat) submit();
+        if (!event.repeat && performance.now() >= composingUntil.current) submit();
       }}
     />
   );
@@ -205,10 +213,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       ) : null}
       {textarea}
       <div className="bar">
-        {onStop && addDisabled ? null : addButton}
+        {addButton}
         {props.controls ?? (variant === "dock" && onAddSources ? null : settingsButton)}
-        {stopButton}
-        {onStop && !canSubmit ? null : sendButton}
+        {sendButton}
       </div>
     </div>
   );

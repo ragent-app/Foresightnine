@@ -391,6 +391,8 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
         ) : null}
 
         {datesAllowed ? (
+          <details className="source-dates" open={!!asOfIso || !!publishedAt || !!eventAt || !!revisedAt}>
+          <summary>公开与修订时间{asOfIso ? "（请填写）" : "（可选）"}</summary>
           <div className="field">
             <label htmlFor={`${ids}-published`}>公开时间{asOfIso ? "" : "（可选）"}</label>
             <input id={`${ids}-published`} type="datetime-local" value={publishedAt} disabled={disabled} onChange={(event) => setPublishedAt(event.target.value)} />
@@ -408,10 +410,13 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
               </div>
             </Disclosure>
           </div>
+          </details>
         ) : null}
 
         <div className="field">
-          <span className="lt">使用权限</span>
+          <details className="source-permissions">
+          <summary>使用权限 · {(Object.keys(PERMISSION_LABEL) as (keyof SourcePermissionFlags)[])
+            .filter(key => permissions[key]).map(key => PERMISSION_LABEL[key]).join("、")}</summary>
           <div className="list">
             {(Object.keys(PERMISSION_HELP) as (keyof SourcePermissionFlags)[]).map((key) => (
               <label key={key} className="item check-row">
@@ -419,14 +424,15 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
                 <span className="grow"><span>{PERMISSION_LABEL[key]}</span><span className="meta">{PERMISSION_HELP[key]}</span></span>
               </label>
             ))}
+          </div>
+          <span className="help">权限和来源信息由你声明，系统不会核验。</span>
+          </details>
             {!sec ? (
               <label className="item check-row">
                 <input type="checkbox" checked={simulated} disabled={disabled} onChange={() => setSimulated(!simulated)} />
                 <span className="grow"><span>模拟或示例数据</span><span className="meta">只用于演示，不会作为真实证据</span></span>
               </label>
             ) : null}
-          </div>
-          <span className="help">权限和来源信息由你声明，系统不会核验。</span>
         </div>
 
         <p className={`callout-lite ${preview ? "warn" : "ok"}`} role="status">

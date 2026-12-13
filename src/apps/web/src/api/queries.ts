@@ -588,7 +588,17 @@ export function useCreateResearch() {
     { input: ResearchV2.ResearchInput; run: Omit<ResearchV2.ResearchRunRequest, "parent_version_id"> }
   >({
     mutationFn: ({ input, run }) => createResearch(input, run),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.topics }),
+    onSuccess: ({ topic, operation }) => {
+      // Seed only a new topic. A delayed idempotent reply must never replace
+      // a newer version already fetched while this request was in flight.
+      const topicKey = queryKeys.topic(topic.topic_id);
+      const runsKey = queryKeys.runs(topic.topic_id);
+      if (!queryClient.getQueryData(topicKey)) queryClient.setQueryData(topicKey, topic, { updatedAt: 1 });
+      if (operation && !queryClient.getQueryData(runsKey)) {
+        queryClient.setQueryData<ResearchV2.OperationResponse[]>(runsKey, [{ operation }], { updatedAt: 1 });
+      }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.topics });
+    },
   });
 }
 

@@ -1,4 +1,5 @@
-import { X } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
+import { Menu } from "../ui/Menu";
 import { MetricBar } from "../ui/MetricBar";
 import { localInputToIso } from "./research/options";
 import { formatDateTimeWithOffset } from "../lib/format";
@@ -247,10 +248,10 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
       </section> : null}
       {editing ? <section
         aria-label="持仓与观察名单维护"
-        style={{ padding: "10px 0", marginBottom: 18 }}
+        className="holding-section"
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>
+          <h2>
             持仓与关注列表 {editVersion != null ? `· 基于版本 ${editVersion}` : ""}
           </h2>
           <button
@@ -329,10 +330,12 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                 />
                 </label>
                 )}
-                <button type="button" className="btn plain remove-position" aria-label="移除" title={"移除 " + (row.symbol || "此行")} onClick={() => {
-                  setRemoved(prev => [...prev, {row, index: idx}]);
-                  setDrafts(prev => prev.filter(r => r.key !== row.key));
-                }}><X size={17} aria-hidden="true" /></button>
+                <Menu label={`第 ${idx + 1} 行更多操作`} triggerClassName="btn plain remove-position"
+                  trigger={<MoreHorizontal size={20} aria-hidden="true" />}
+                  items={[{ key: "remove", destructive: true, label: "移除 " + (row.symbol || "此行"), onSelect: () => {
+                    setRemoved(prev => [...prev, { row, index: idx }]);
+                    setDrafts(prev => prev.filter(r => r.key !== row.key));
+                  } }]} />
                 {row.is_watchlist && row.weight_pct.trim() ? <small role="status">保存后将移除 {row.weight_pct}% 权重，切回已持有可恢复。</small> : null}
               </div>
             ))}
@@ -348,11 +351,11 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                   checked={autoWatch}
                   onChange={(e) => setAutoWatch(e.target.checked)}
                 />
-                <span>保存后开启公司披露雷达和供应链监控</span>
+                <span>保存后开启公司披露与供应链监控</span>
               </label>
             ) : null}
             <div className="holding-actions">
-            <span className="meta">保存为新版本</span>
+            <span className="meta">保存为新版本{mode === "real" && autoWatch ? " · 开启监控" : ""}</span>
             <button type="button" className="btn" disabled={saveMutation.isPending} onClick={() => setEditing(false)}>取消</button>
             <button type="submit" className="btn primary" aria-label={saveMutation.isPending ? "保存中…" : "保存组合版本"} disabled={unavailable || saveMutation.isPending || editVersion !== (portfolioQuery.data?.version ?? null)}>
               {saveMutation.isPending ? "保存中…" : "保存组合"}
@@ -412,7 +415,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
           </button>
         ) : null}
         {exp?.has_snapshot ? (
-          <span style={{ fontSize: 12, opacity: 0.75 }}>
+          <span className="meta">
             风险数据截至 {formatDateTimeWithOffset(exp.as_of)} · 版本 {exp.portfolio_version}
           </span>
         ) : null}
@@ -420,11 +423,11 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
 
       {showRisk ? <section
         aria-label="供应链关联因子敞口"
-        style={{ padding: "10px 0", marginBottom: 18 }}
+        className="risk-section"
       >
-        <h2 style={{ margin: "0 0 10px", fontSize: 16 }}>共同客户带来的集中风险</h2>
+        <h2>共同客户带来的集中风险</h2>
         {!exp || exp.factor_exposures.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 13, opacity: 0.78 }}>
+          <p className="meta">
             当前时点暂无影响所持有标的的已核验供应链支出因子。未完成双端原文核验的持仓自动归入「未核验 / 缺口」。
           </p>
         ) : (
@@ -443,20 +446,20 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                       受影响组合敞口 {fe.weight_pct}% · 关联标的 {fe.affected_security_ids.join("、")}
                     </strong>
                     {rt ? (
-                      <span style={{ fontSize: 12, fontWeight: 600 }}>
+                      <strong>
                         {rt.customer_symbol ?? rt.customer_cik} → {rt.product} ({rt.kind} 变化{" "}
                         {rt.change_percent ? `${rt.change_percent}%` : rt.change})
-                      </span>
+                      </strong>
                     ) : null}
                   </div>
                   {rt ? (
                     <>
-                      <div style={{ fontSize: 13, marginTop: 6 }}>
+                      <div className="risk-readout">
                         客户支出：{rt.previous_amount} → {rt.current_amount} {rt.currency} {rt.unit}（区间{" "}
                         {rt.period_start} 至 {rt.period_end}）
                       </div>
                       {rt.limitations.length > 0 ? (
-                        <div style={{ fontSize: 12, color: "var(--warning)", marginTop: 6 }}>
+                        <div className="risk-limit">
                           局限提示：{rt.limitations.map((lim) => LIMITATION_LABELS[lim] ?? lim).join("；")}
                         </div>
                       ) : null}
@@ -472,7 +475,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                         </button>
                       </div>
                       {open ? (
-                        <ul style={{ margin: "10px 0 0", paddingLeft: 18, fontSize: 12 }} data-testid={`factor-evidence-${fe.factor_id}`}>
+                        <ul className="risk-evidence" data-testid={`factor-evidence-${fe.factor_id}`}>
                           {rt.evidence_quotes.map((q) => (
                             <li key={`${q.role}-${q.evidence_id}`} style={{ marginBottom: 6 }}>
                               <div>
@@ -481,7 +484,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                                   SEC 原文 ↗
                                 </a>
                               </div>
-                              <blockquote style={{ margin: "4px 0", opacity: 0.9 }}>“{q.quote}”</blockquote>
+                              <blockquote>“{q.quote}”</blockquote>
                             </li>
                           ))}
                         </ul>
@@ -514,7 +517,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
           </button>
         </form>
         {scanResult ? (
-          <div style={{ marginTop: 10, fontSize: 13 }}>
+          <div className="risk-readout">
             <div>
               扫描 {scanResult.customer_symbol ?? scanResult.customer_cik}（{scanResult.accession}）：命中{" "}
               {scanResult.relationships.length} 条关系

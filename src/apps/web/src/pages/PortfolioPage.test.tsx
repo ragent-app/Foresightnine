@@ -150,7 +150,8 @@ describe("PortfolioPage", () => {
     expect(screen.getByText(/保存后将移除 0%/)).toBeTruthy();
     fireEvent.change(status, {target: {value:"held"}});
     expect((screen.getByLabelText("第 1 行权重") as HTMLInputElement).value).toBe("0");
-    fireEvent.click(screen.getAllByRole("button", {name:"移除"})[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "第 1 行更多操作" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^移除 / }));
     fireEvent.click(screen.getByRole("button", {name:/撤销移除/}));
     expect((screen.getByLabelText("第 1 行权重") as HTMLInputElement).value).toBe("0");
     fireEvent.change(screen.getByLabelText("第 2 行持有状态"), {target: {value:"watchlist"}});

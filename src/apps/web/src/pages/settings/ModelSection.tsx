@@ -20,7 +20,8 @@ import { apiKeyProblem, baseUrlProblem, hasSavedPersonal, keyRequired, modelName
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Segmented } from "../../ui/controls";
 import { useLayout } from "../../ui/AppLayout";
-import { Panel } from "../../ui/Panel";
+import { SettingsPanel } from "./SettingsPanel";
+import { showToast } from "../../ui/toast";
 import { describeError } from "../research/errors";
 
 type TestState = ConnectionStatus | "testing" | "error" | null;
@@ -157,15 +158,15 @@ function MyModelPanel({ saved, onClose, onSaved }: { saved: ModelConfig | undefi
       { mode: "personal", protocol, base_url: baseUrl, model,
         ...(!messages && (savedParameters || Object.keys(parameters).length) ? { generation_parameters: parameters } : {}),
         ...(messages ? { messages_options: { version, auth_scheme: authScheme, max_tokens: Number(maxTokens), ...(typeof effort === "string" && effort ? { effort } : {}) } } : {}), ...(apiKey ? { api_key: apiKey } : {}) },
-      { onSuccess: (config) => { onSaved(config); onClose(); } },
+      { onSuccess: (config) => { onSaved(config); showToast("研究模型已保存"); onClose(); } },
     );
   };
 
   return (
-    <Panel
+    <SettingsPanel
       title="我的模型"
       onClose={onClose}
-      footer={<><button type="button" className="btn plain" onClick={onClose}>取消</button><button type="button" className="btn primary" onClick={submit} disabled={save.isPending || (touched && !valid)}>{save.isPending ? "正在保存…" : "保存"}</button></>}
+      footer={cancel => <><button type="button" className="btn plain" onClick={cancel}>取消</button><button type="button" className="btn primary" onClick={submit} disabled={save.isPending || (touched && !valid)}>{save.isPending ? "正在保存…" : "保存"}</button></>}
     >
       <form ref={form} className="add-source" onSubmit={(event) => { event.preventDefault(); submit(); }} noValidate>
         <div className="field">
@@ -238,7 +239,7 @@ function MyModelPanel({ saved, onClose, onSaved }: { saved: ModelConfig | undefi
         {save.isError ? <span className="inline-error" role="alert">{modelErrorText(save.error)}</span> : null}
         <button type="submit" hidden />
       </form>
-    </Panel>
+    </SettingsPanel>
   );
 }
 
@@ -310,11 +311,11 @@ function SlotPanel({
   };
 
   return (
-    <Panel
+    <SettingsPanel
       title={`配置槽位 · ${slot}`}
       onClose={onClose}
       {...(existing ? { footerClassName: "split" } : {})}
-      footer={
+      footer={cancel =>
         <>
           {existing ? (
             <button type="button" className="btn plain" onClick={() => onClearSlot(slot)} disabled={isPending}>
@@ -322,7 +323,7 @@ function SlotPanel({
             </button>
           ) : null}
           <span className="actions-row">
-            <button type="button" className="btn plain" onClick={onClose}>取消</button>
+            <button type="button" className="btn plain" onClick={cancel}>取消</button>
             <button type="button" className="btn primary" onClick={submit} disabled={isPending || (touched && !valid)}>
               {isPending ? "正在保存…" : "保存槽位"}
             </button>
@@ -449,7 +450,7 @@ function SlotPanel({
         {error ? <span className="inline-error" role="alert">{modelErrorText(error)}</span> : null}
         <button type="submit" hidden />
       </form>
-    </Panel>
+    </SettingsPanel>
   );
 }
 
@@ -521,7 +522,7 @@ export function ModelSection() {
     const nextSlots: ModelSlotConfig = { ...configuredSlots, [slot]: binding };
     save.mutate(
       { mode: data.mode, model_slots: nextSlots },
-      { onSuccess: () => setEditingSlot(null) },
+      { onSuccess: () => { showToast("模型配置已保存"); setEditingSlot(null); } },
     );
   };
 
@@ -540,7 +541,7 @@ export function ModelSection() {
     if (!data || save.isPending || configuredSlotCount === 0) return;
     save.mutate(
       { mode: data.mode, clear_model_slots: true },
-      { onSuccess: () => setEditingSlot(null) },
+      { onSuccess: () => { showToast("模型配置已保存"); setEditingSlot(null); } },
     );
   };
 

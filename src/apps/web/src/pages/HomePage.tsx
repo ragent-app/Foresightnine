@@ -35,7 +35,7 @@ export function HomePage() {
     const root = homeRef.current;
     if (!root) return;
     // Interpolate the vertical position independently of the navigation breakpoint.
-    const place = () => root.style.setProperty("--home-progress", String(Math.max(0, Math.min(1, (innerWidth - 480) / 320))));
+    const place = () => root.style.setProperty("--home-progress", String(Math.max(0, Math.min(1, (innerWidth - 520) / 379))));
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
@@ -75,7 +75,18 @@ export function HomePage() {
   const { standard, detected, comparison, horizonMonths, selected, explicitMonths, lookback } = researchRange(draft);
   const hasDraft = hasResearchDraft(draft);
   const canSubmit = Boolean(question.trim() || staged.length || (comparison && selected.length));
-  // Keep the form locked while the lazily loaded topic route opens after a successful request.
+  // Hold the submitted question separately from edits made during creation.
+  const [nextText, setNextText] = useState("");
+  const nextTextRef = useRef("");
+  const origin = useRef<number>();
+  const destination = useRef("");
+  const updateNextText = (value: string) => {
+    nextTextRef.current = value;
+    setNextText(value);
+    if (destination.current) {
+      try { sessionStorage.setItem(destination.current, value); } catch { /* storage unavailable */ }
+    }
+  };
   const busy = create.isPending || launchCompare.isPending || create.isSuccess || launchCompare.isSuccess;
   const requestNew = () => {
     if (busy) return;
@@ -93,9 +104,13 @@ export function HomePage() {
     composerRef.current?.focus();
   }, [startFresh, navigate]);
   const finish = (result: { topic: { topic_id: string }; snapshot?: { is_simulated: boolean; snapshot_id: string } }) => {
+    destination.current = `research-draft:${session?.account.account_id ?? "anonymous"}:${result.topic.topic_id}`;
+    if (nextTextRef.current) updateNextText(nextTextRef.current);
     saveDraft(null);
     const trial = result.snapshot?.is_simulated ? "?snapshot=" + encodeURIComponent(result.snapshot.snapshot_id) : "";
-    navigate('/research/' + encodeURIComponent(result.topic.topic_id) + trial);
+    navigate('/research/' + encodeURIComponent(result.topic.topic_id) + trial, {
+      state: { composerBottom: homeRef.current?.querySelector(".composer")?.getBoundingClientRect().bottom },
+    });
   };
 
   function submit() {
@@ -104,6 +119,9 @@ export function HomePage() {
       setPanel({ kind: "settings" });
       return;
     }
+    origin.current = homeRef.current?.querySelector(".composer")?.getBoundingClientRect().bottom;
+    // Load the reader while the write is in flight, without delaying it.
+    void import("./TopicPage").catch(() => undefined);
     const text = question.trim();
     const asOf = localInputToIso(topic.asOf);
     const input = {
@@ -132,7 +150,12 @@ export function HomePage() {
       <Toolbar scrolled={false} showNew={false} title={<strong className="wordmark">ForesightNine</strong>} />
       <NetworkBanner />
       <div className="scroll" data-page="HomePage">
-        <div ref={homeRef} className={hasDraft ? "home writing" : "home"}>
+        <div ref={homeRef} className={busy ? "home sending" : hasDraft ? "home writing" : "home"}>
+          {busy && <div className="pending-request">
+            <div className="ask-wrap"><div className="ask" dir="auto">{question.trim() || (comparison
+              ? `对比 ${selected.join(" vs ")} 未来 ${horizonMonths} 个月投资价值` : staged.map(item => item.title).join("、"))}</div></div>
+            <span role="status" className="meta">正在提交研究…</span>
+          </div>}
           <h1><span className="sun" aria-hidden="true" />今天想研究什么？</h1>
           <div className="prompts">
             {session ? <RecentResearch /> : null}
@@ -146,9 +169,10 @@ export function HomePage() {
           </div>
           <Composer
             ref={composerRef}
-            variant="home"
-            value={question}
-            onChange={value => {
+            variant={busy ? "dock" : "home"}
+            fromBottom={busy ? origin.current : undefined}
+            value={busy ? nextText : question}
+            onChange={busy ? updateNextText : value => {
               const previous = tickerCodes(question);
               const next = tickerCodes(value);
               const changed = previous?.join() !== next?.join();
@@ -157,22 +181,22 @@ export function HomePage() {
             onSubmit={submit}
             onOpenSettings={() => setPanel({ kind: "settings" })}
             onAddSources={() => setPanel({ kind: "add" })}
-            onDropFiles={files => { if (files[0]) setPanel({ kind: "add", initial: { tab: "file", file: files[0] } }); }}
-            label="研究问题"
-            placeholder={staged.length ? "写下问题，或直接概括资料" : "公司、行业或研究问题"}
+            onDropFiles={files => { if (!busy && files[0]) setPanel({ kind: "add", initial: { tab: "file", file: files[0] } }); }}
+            label={busy ? "追问" : "研究问题"}
+            placeholder={busy ? "继续追问…" : staged.length ? "写下问题，或直接概括资料" : "公司、行业或研究问题"}
             submitLabel="开始研究"
             busy={busy}
-            disabled={busy}
+            addDisabled={busy}
             canSubmit={canSubmit}
-            tokens={tokens}
-            controls={<Menu
+            tokens={busy ? [] : tokens}
+            controls={busy ? null : <Menu
               label="研究方式"
-              trigger={<>{standard ? "标准研究" : "深度研究"}<ChevronDown size={15} aria-hidden="true" /></>}
+              trigger={<>{comparison ? "多股研究" : standard ? "标准研究" : "深度研究"}<ChevronDown size={15} aria-hidden="true" /></>}
               align="start"
               triggerClassName="mode-picker"
               items={[
-                { key: "standard", label: "标准研究", onSelect: () => setOptions({ ...options, depthTier: "standard" }) },
-                { key: "deep", label: "深度研究", onSelect: () => setOptions({ ...options, depthTier: "deep_squad" }) },
+                { key: "standard", selected: standard, label: "标准研究", onSelect: () => setOptions({ ...options, depthTier: "standard" }) },
+                { key: "deep", selected: !standard, label: "深度研究", onSelect: () => setOptions({ ...options, depthTier: "deep_squad" }) },
                 { key: "compare", label: "多股研究", onSelect: () => setPanel({ kind: "range" }) },
                 { key: "settings", label: "研究设置", icon: "tune", onSelect: () => setPanel({ kind: "settings" }) },
                 ...(hasDraft ? [{ key: "clear", label: "清空草稿", destructive: true, onSelect: () => setClearOpen(true) }] : []),
@@ -180,9 +204,13 @@ export function HomePage() {
             />}
             error={entryError ?? (create.isError ? describeError(create.error) : launchCompare.isError ? describeError(launchCompare.error) : null)}
           >
-            {comparison ? (
+            {!busy && nextText && <span className="meta">已保留追问草稿 · <button type="button" className="link" onClick={() => {
+              patch({ question: [question, nextText].filter(Boolean).join("\n") });
+              updateNextText("");
+            }}>合并到问题</button></span>}
+            {busy ? null : comparison ? (
               <button className="range-summary" type="button" onClick={() => setPanel({ kind: "range" })}>
-                <span>{selected.join(" · ") || "选择公司"} · {explicitMonths === null && draft.months === null ? "默认 " : ""}{horizonMonths} 个月{lookback ? " · 回看 " + lookback + " 个月" : ""}{/(分红|股息|dividend)/i.test(question) && /投资价值|投资|估值|investment/i.test(question) ? " · 分红与投资价值" : ""}{autoTrack ? " · 持续追踪" : ""}{prices ? " · 价格试算" : ""}</span>
+                <span>{selected.join(" · ") || "选择公司"} · {explicitMonths === null && draft.months === null ? "默认 " : ""}{horizonMonths} 个月 · 标准{lookback ? " · 回看 " + lookback + " 个月" : ""}{/(分红|股息|dividend)/i.test(question) && /投资价值|投资|估值|investment/i.test(question) ? " · 分红与投资价值" : ""}{autoTrack ? " · 持续追踪" : ""}{prices ? " · 价格试算" : ""}</span>
                 <ChevronRight size={16} />
               </button>
             ) : !standard ? <p className="mode-note">深度研究适用于单家美股财报，可能消耗更多额度。{entry === "compare" ? "多股设置已保留，本轮不使用。" : ""}</p>
@@ -238,8 +266,9 @@ function RangeEditor({ draft, onApply, onClose }: {
     onApply({ entry: "compare", symbols: edited.symbols, months: edited.months,
       prices: edited.prices, autoTrack: edited.autoTrack, rangeConfirmed: edited.rangeConfirmed, options: edited.options });
   };
-  return <Panel title="多股研究" onClose={onClose} footer={<button type="button" className="btn primary" onClick={apply}>应用</button>}>
+  return <Panel title="多股研究" onClose={onClose} footer={<button type="button" className="btn primary" onClick={apply}>{draft.options.depthTier === "deep_squad" ? "改用标准并应用" : "应用"}</button>}>
     <div className="comparison-input">
+      {draft.options.depthTier === "deep_squad" && <p role="status">深度研究仅适用于单家美股财报。应用多股范围将改用标准研究，返回可保留原设置。</p>}
       <p>比较 1–6 家美股公司，使用标准研究。{!draft.months && explicitMonths === null ? "未指定期限时默认 12 个月。" : ""}</p>
       <label>美股代码<input aria-label="输入 1–6 个美股代码" placeholder="如 MSFT, AAPL" value={codes}
         onChange={e => change({ symbols: e.target.value, autoTrack: false, rangeConfirmed: false })} /></label>

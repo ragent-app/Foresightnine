@@ -253,12 +253,16 @@ export function ComparePage() {
       </header>
       {!matrix || editing ? <>
       <fieldset className="peer-controls-card" disabled={compareMutation.isPending} aria-label="选择比较公司">
+        <details className="peer-companies" open={editing || symbols.length > 6 || symbols.length < 2}>
+          <summary><strong>{primary}</strong> 与 {Math.max(0, symbols.length - 1)} 家公司
+            <span>{symbols.filter(symbol => symbol !== primary).join(" · ") || "添加对比公司"}</span>
+          </summary>
         <div className="peer-chip-row">
-          <span className="peer-label">点击代码设为主公司</span>
+          <span className="peer-label">选择主公司</span>
           {symbols.map((sym) => (
             <span key={sym} className={`peer-chip${sym === primary ? " peer-chip-primary" : ""}`}>
-              <button type="button" className="peer-chip-btn" onClick={() => { setMatrix(null); setAutoTrackContinuous(false); setPrimary(sym); }}>
-                {sym === primary ? `★ ${sym}` : sym}
+              <button type="button" aria-pressed={sym === primary} className="peer-chip-btn" onClick={() => { setMatrix(null); setAutoTrackContinuous(false); setPrimary(sym); }}>
+                {sym}{sym === primary && <span>主公司</span>}
               </button>
               <button
                 type="button"
@@ -289,6 +293,7 @@ export function ComparePage() {
           </form>
         </div>
 
+        </details>
         {suggest.isError ? <div role="status">行业预设加载失败，可以直接输入代码。</div> : null}
         {suggest.data?.curated_groups.length ? <div className="peer-presets-row">
           <span className="peer-label">行业预设：</span>

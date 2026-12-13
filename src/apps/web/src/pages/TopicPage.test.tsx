@@ -116,6 +116,30 @@ const CLAIMS: ResearchClaim[] = [
 ];
 
 describe("TopicPage", () => {
+  it("does not stop or append to an already committed operation when its status is stale", async () => {
+    let done = false;
+    const requests = mockApi(url => {
+      if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([turn(1, { report: "已保存的报告" })]));
+      if (url.pathname.endsWith("/runs")) return jsonResponse([operation("op_1", done ? "completed" : "running")]);
+      if (url.pathname.endsWith("/events")) return new Response(null, { status: 204 });
+      return undefined;
+    });
+    const { client } = renderTopic();
+    await screen.findByText("已保存的报告");
+    const input = screen.getByRole("textbox", { name: "追问" }) as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "继续核实" } });
+    const send = screen.getByRole("button", { name: "发送" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "停止研究" })).toBeNull();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.queryByText(/正在取得研究轮次/)).toBeNull();
+    done = true;
+    await client.invalidateQueries({ queryKey: queryKeys.runs("t1") });
+    await waitFor(() => expect(send.disabled).toBe(false));
+    expect(input.value).toBe("继续核实");
+    expect(requests.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+
   it.each(["permitted", "restricted", "changed", "misplaced"])("opens turn-specific calculations with %s evidence", async scenario => {
     const topic = topicWith([turn(1, { calculation_ids: ["calc"], fact_ids: ["F1"] })]);
     const version = topic.versions[1]!;
@@ -315,6 +339,28 @@ describe("TopicPage", () => {
     expect(within(first).getByRole("button", { name: "复制问题" })).toBeTruthy();
   });
 
+  it("shows long reports, tables and cited counterarguments immediately", async () => {
+    const report = [
+      "## 利润率变化",
+      "收入增加，但利润率未改善。计算口径见全文 [[claim:C2]]。",
+      "| 财年 | 收入 |\n| --- | --- |\n| 2026 | 48612 |",
+      "按同一财年口径核对收入和利润率。".repeat(20),
+    ].join("\n\n");
+    const completed = turn(2, { report, claim_ids: ["C1", "C2"] });
+    mockApi(url => {
+      if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([turn(1), completed], CLAIMS));
+      if (url.pathname.endsWith("/runs")) return jsonResponse([operation("op_2", "completed")]);
+      return undefined;
+    });
+    renderTopic();
+    const table = await screen.findByRole("table");
+    expect(table.textContent).toContain("48612");
+    expect(screen.getByText("收入增加，但利润率未改善。").closest(".answer-lead")).toBeTruthy();
+    expect(screen.getByText("利润率没有提高。").closest("[hidden]")).toBeNull();
+    expect(screen.getByRole("link", { name: "查看依据" }).getAttribute("href")).toBe("#claim-C2");
+    expect(screen.getByRole("region", { name: "第 2 轮" }).textContent).toContain("按同一财年口径");
+  });
+
   it("shows a partial turn with its gaps and offers to continue when recovery allows it", async () => {
     const partial = turn(1, { status: "partial", reason: "no_submission", gaps: [{ code: "no_cited_claims", message: "x" }] });
     const completed = turn(2, {
@@ -328,7 +374,7 @@ describe("TopicPage", () => {
       return undefined;
     });
     renderTopic();
-    expect(await screen.findByRole("heading", { level: 1, name: "研究对话" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "新研究" })).toBeTruthy();
     const turn2 = screen.getByRole("region", { name: "第 2 轮" });
     // Completion is shown only for a saved final answer.
     expect(within(turn2).queryByText("已完成")).toBeNull();
@@ -381,8 +427,9 @@ describe("TopicPage", () => {
     expect(screen.queryByTestId("call-verification-bar")).toBeNull();
     expect(screen.queryByRole("button", { name: /升级为/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
-    expect(await screen.findByRole("menuitem", { name: /专家深度研究/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("menuitem", { name: "电话会核验" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "资料与核验" }));
+    expect(await screen.findByRole("button", { name: /专家深度研究/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "电话会核验" }));
     const audit = await screen.findByRole("dialog", { name: "电话会核验" });
     expect(within(audit).getByRole("button", { name: "添加核验材料" })).toBeTruthy();
     expect(within(audit).queryByRole("button", { name: "开始核验" })).toBeNull();
@@ -2636,8 +2683,10 @@ describe("research turn instructions", () => {
     renderTopic();
     await screen.findByText("研究问题");
     expect(screen.queryByTestId("call-verification-bar")).toBeNull();
-    expect(screen.queryByRole("button", { name: "追问工具" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "发送" })).toBeNull();
+    expect(screen.getByRole("button", { name: "追问工具" })).toBeTruthy();
+    const sendButton = screen.getByRole("button", { name: "发送" }) as HTMLButtonElement;
+    expect(sendButton.disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "停止研究" }).closest(".composer")).toBeNull();
     expect(screen.getByRole("button", { name: "停止研究" })).toBeTruthy();
     const input = screen.getByRole("textbox", { name: "追问" }) as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "核对两端股数" } });

@@ -2,14 +2,12 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { createContext, useContext, useLayoutEffect, useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
-import { MEDIA, useMedia } from "./media";
+import { MEDIA, useInspector, useMedia } from "./media";
 
 /**
  * Level-2 panel, spec §3.2.
- * - Research evidence uses the reserved reading gutter, or an inline slot on a tablet.
- * - Other tools use the original push inspector from 952px.
- * - 900–951: floating glass dialog over content with a faint scrim.
- * - <900: bottom sheet; `detents` adds the 58% / 92% heights toggled by the grabber.
+ * All details share a dock when the main column fits, otherwise a modal
+ * on tablet or a bottom sheet on mobile.
  *
  * Radix Dialog.Overlay is deliberately not used: it mounts react-remove-scroll, which injects a
  * <style> element that the deployed CSP (style-src 'self') blocks. The page never scrolls the
@@ -26,9 +24,7 @@ export interface PanelProps {
   expanded?: boolean;
   bodyClassName?: string;
   reading?: "calculation" | "source";
-  inlineId?: string;
   onEscape?: (() => void) | undefined;
-  paired?: boolean;
 }
 
 function isEditable(target: EventTarget | null): boolean {
@@ -67,7 +63,8 @@ export function Panel(props: PanelProps) {
         if (!origin.current || document.querySelector("[data-panel]")) return;
         const { trigger, scroll, turn, top } = origin.current;
         origin.current = null;
-        if (document.querySelector('[role="alertdialog"]')) return;
+        // A new tap may have placed the caret before the close frame runs.
+        if (isEditable(document.activeElement) || document.querySelector('[role="alertdialog"]')) return;
         if (!trigger.isConnected) {
           if (turn?.isConnected) turn.focus();
           else scroll?.querySelector<HTMLElement>(".large-title h1")?.focus();
@@ -86,13 +83,8 @@ export function Panel(props: PanelProps) {
       });
     };
   }, [origin]);
-  const inspector = useMedia(MEDIA.inspector);
-  const wideReading = useMedia(MEDIA.reading);
+  const inspector = useInspector();
   if (props.expanded || !inspector) return <SheetPanel {...props} />;
-  if (props.reading && !wideReading && !props.paired) {
-    const slot = props.inlineId && document.getElementById(props.inlineId);
-    return slot ? <InspectorPanel {...props} target={slot} /> : <SheetPanel {...props} />;
-  }
   return <InspectorPanel {...props} />;
 }
 
@@ -134,7 +126,7 @@ function PanelInner({ children, footer, footerClassName, tabs, bodyClassName, re
   );
 }
 
-function InspectorPanel(props: PanelProps & { target?: HTMLElement }) {
+function InspectorPanel(props: PanelProps) {
   const { title, onClose } = props;
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -143,13 +135,7 @@ function InspectorPanel(props: PanelProps & { target?: HTMLElement }) {
 
   useEffect(() => {
     closeRef.current?.focus({ preventScroll: true });
-    const slot = props.target;
-    const scroll = slot?.closest(".scroll");
-    if (slot && scroll) {
-      const hidden = slot.getBoundingClientRect().top + 156 - scroll.getBoundingClientRect().bottom;
-      if (hidden > 0) scroll.scrollTop += hidden;
-    }
-  }, [props.target]);
+  }, []);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -163,17 +149,17 @@ function InspectorPanel(props: PanelProps & { target?: HTMLElement }) {
   }, []);
 
   return createPortal(
-    <aside className="panel" role="complementary" aria-labelledby={titleId} data-panel={props.target ? "inline" : "inspector"} data-reading={props.reading} data-paired={props.paired || undefined}>
+    <aside className="panel" role="complementary" aria-labelledby={titleId} data-panel="inspector" data-reading={props.reading}>
       <PanelHeader title={title} onClose={onClose} titleId={titleId} closeRef={closeRef} />
       <PanelInner {...props} />
     </aside>,
-    props.target ?? document.body,
+    document.body,
   );
 }
 
 function SheetPanel(props: PanelProps) {
   const { title, onClose, detents } = props;
-  const narrow = !useMedia(MEDIA.wide);
+  const narrow = !useMedia(MEDIA.tablet);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [large, setLarge] = useState(false);
   const detentClass = narrow && detents ? (large ? " large" : " medium") : "";

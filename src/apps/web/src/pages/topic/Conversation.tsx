@@ -1,5 +1,7 @@
+import { useTableLayout } from "../../ui/useTableLayout";
+import { TriangleAlert } from "lucide-react";
 import type { ResearchV2 } from "@foresightnine/contracts";
-import { useCallback, useId, useMemo, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
 import type { ProgressEvent, RecoveryStatus, ResearchClaim } from "../../api/types";
 import { formulaLabel, gapText, isSystemReason, modelPhaseLabel, recoveryReasonLabel, reviewReasonText, toolLabel, turnReasonLabel, VERIFY_NOTE } from "../../lib/copy";
@@ -15,7 +17,7 @@ import { answerMarkdown, markdownToPlain } from "../../lib/answerCopy";
 import { copyText } from "../../lib/clipboard";
 import { CitationButton } from "./Citation";
 import { AttributionLine, EvidenceViews, evidenceAlert, hasEvidenceViews } from "./EvidenceViews";
-import { answerBody, cellText, columnHeader, conclusionText, draftNote, keyCalculations, shortPeriod, tableLayout } from "../../lib/answerBody";
+import { answerBody, cellText, columnHeader, draftNote, keyCalculations, shortPeriod, tableLayout } from "../../lib/answerBody";
 import { ChartCard } from "./charts/ChartCard";
 import { LiveDraftPreview, useHasDraft } from "./LiveStreamView";
 import { liveStages, sourceHosts } from "../../lib/liveStages";
@@ -320,6 +322,18 @@ export function splitLead(report: string): { lead: string; rest: string } {
   return { lead, rest };
 }
 
+// A short opening sentence can stand on its own. Insert a paragraph
+// break only in plain prose, never inside Markdown or a reference.
+function reportOpening(lead: string): string | null {
+  const match = /^#{1,6} [^\n]+\n+([\p{L}\p{N} ，、,％%−+-]{6,48}(?:。|\.(?=\s|$)))/u.exec(lead);
+  const sentence = match?.[1];
+  if (!match || !sentence || (sentence.length > 26 && /\p{Script=Han}/u.test(sentence))) return null;
+  const detail = lead.slice(match[0].length);
+  if (!detail || detail.startsWith("\n\n")) return lead;
+  if (!/^[ \t]*[\p{L}\p{N}]/u.test(detail)) return null;
+  return match[0] + "\n\n" + detail.trimStart();
+}
+
 const CONCLUSION_MARK = /^\s*(?:\*\*|__)?\s*(?:核心判断|结论|总结|核心结论|一句话结论|Bottom line|Conclusion|Summary)\s*(?:\*\*|__)?\s*[:：]/i;
 
 function FootToggle({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
@@ -342,6 +356,9 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
   const lifecycle = turn.lifecycle_status;
   const body = answerBody(turn);
   const reportText = body?.text ?? "";
+  const issues = items.calculations.filter(calc => calc.legacy_unit_warning || calc.result_status === "mismatch");
+  const issueLabel = issues.length > 1 ? issues.length + " 项待核验"
+    : issues[0]?.legacy_unit_warning ? "单位待核验" : "复算结果不同";
   const isDraft = body?.kind === "draft";
   // A draft supersedes the reviewed fragments the run kept as notes.
   const partialNotes = partial && !isDraft ? (turn.partial_notes ?? "").trim() : "";
@@ -353,10 +370,13 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
   const alert = useMemo(() => evidenceAlert(turn), [turn]);
   const attributions = useMemo(() => parseAttributions(turn.attributions), [turn.attributions]);
   const { lead, rest } = useMemo(() => splitLead(reportText), [reportText]);
+  const opening = !partial && !isDraft && !waiting && rest ? reportOpening(lead) : null;
 
   const supporting = items.claims.filter((claim) => claimRole(claim) === "support");
   const elevated = items.claims.filter((claim) => claimRole(claim) !== "support");
   const evidenceOpen = view.evidence.get(turn.turn_id) ?? !reportText;
+  const hasEvidence = supporting.length > 0 || checks;
+  const evidenceLabel = supporting.length ? "依据 " + supporting.length : "核查";
 
   const claimRefs = useMemo<ClaimRefs>(() => ({
     label: (claimId) => {
@@ -410,6 +430,7 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
       window.setTimeout(() => setCopied(false), 1500);
     }
   };
+  const openRecord = () => view.openPanel({ kind: "record", tab: hosts.length > 0 ? "sources" : recordTab, turnKey: turn.turn_id });
   const copyMenu: MenuEntry[] = [
     { key: "plain", label: "复制为纯文本", icon: "copy", onSelect: () => void copyWithToast(markdownToPlain(markdown()), "已复制回答") },
     { key: "question", label: "复制问题", icon: "copy", onSelect: () => void copyWithToast(turn.question, "已复制问题") },
@@ -423,23 +444,20 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
       {isDraft ? <p className="draft-note" role="note">{draftNote(items.claims.length > 0)}</p> : null}
       <ClaimRefContext.Provider value={claimRefs}>
         {lead ? (
-          <div className="report answer-lead">
-            <MarkdownContent content={lead} variant="report" />
+          <div className="report answer-lead" data-statement={opening ? "" : undefined}>
+            <MarkdownContent content={opening ?? lead} variant="report" />
           </div>
         ) : null}
         {!inlineTableIds.size && !trailingTables.length && !/^\s*\|.+\|/m.test(reportText) ?
           <StatLine calculations={keyCalculations(items.calculations, reportText || null)} turnId={turn.turn_id} /> : null}
-        {items.calculations.length ? <div className="check-numbers">
+        {items.calculations.length > 0 && <div className="check-numbers">
           <button type="button" className="back-link" onClick={event => {
             event.currentTarget.focus({ preventScroll: true });
             view.openPanel({ kind: "calculation", turnId: turn.turn_id });
           }}>
-            核对计算与原文 <Icon name="chev" size={15} />
+            {issues.length ? <span className="proof-alert"><TriangleAlert size={16} aria-hidden="true" />{issueLabel}</span> : "核对计算与原文"} <Icon name="chev" size={15} />
           </button>
-          {items.calculations.some(calc => calc.legacy_unit_warning || calc.result_status === "mismatch") ?
-            <span className="flag">部分计算待复核</span> : null}
-        </div> : null}
-        {items.calculations.length > 0 && <div id={"calculation-" + turn.turn_id} className="proof-slot" />}
+        </div>}
         {rest ? (
           <div className={lead ? "report" : "report report-start"}>
             <MarkdownContent
@@ -470,13 +488,13 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
       <AttributionLine items={attributions} />
       {!lifecycle && partialNotes ? <PartialNotesBlock notes={partialNotes} /> : null}
       <div className="answer-foot">
-        {supporting.length > 0 || checks ? (
-          <FootToggle label={supporting.length > 0 ? `依据 ${supporting.length}` : "核查"} open={evidenceOpen} onToggle={() => view.setEvidence(turn.turn_id, !evidenceOpen)} />
+        {hasEvidence ? (
+          <FootToggle label={evidenceLabel} open={evidenceOpen} onToggle={() => view.setEvidence(turn.turn_id, !evidenceOpen)} />
         ) : null}
         {missing > 0 || hasLimits ? (
           <FootToggle label={missing > 0 ? `还差 ${missing} 项` : "限制"} open={partsOpen} onToggle={() => setPartsOpen((open) => !open)} />
         ) : null}
-        <button type="button" className="foot-btn" onClick={() => view.openPanel({ kind: "record", tab: hosts.length > 0 ? "sources" : recordTab, turnKey: turn.turn_id })}>
+        <button type="button" className="foot-btn" onClick={openRecord}>
           {hosts.length > 0 ? <SiteIcons hosts={hosts} /> : null}
           本轮记录
           <Icon name="chev" size={14} />
@@ -490,7 +508,7 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
           <Menu label="更多回答操作" trigger={<Icon name="more" size={16} />} triggerClassName="icon-btn tool" items={copyMenu} />
         </div>
       </div>
-      {supporting.length > 0 || checks ? (
+      {hasEvidence ? (
         <div className="evidence" hidden={!evidenceOpen}>
           {supporting.length > 0 ? (
             <>
@@ -510,31 +528,6 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
         </div>
             ) : null}
     </div>
-  );
-}
-
-/**
- * With several turns, the latest conclusion sits under the title so the page reads as one line of
- * inquiry; it links to the turn it comes from.
- */
-export function TopicConclusion({ turns }: { turns: readonly ResearchV2.ResearchTurn[] }) {
-  if (turns.length < 2) return null;
-  const latest = [...turns].reverse().find((turn) => answerBody(turn));
-  if (!latest) return null;
-  const body = answerBody(latest)!;
-  const text = conclusionText(body.text);
-  // A one-paragraph answer is its own summary; repeating it at the top adds nothing.
-  if (!text || text === conclusionText(body.text.replace(/\n\s*\n/g, " "))) return null;
-  return (
-    <a className="topic-conclusion" aria-label={`当前结论，来自第 ${displayTurnNumber(latest)} 轮`} href={`#turn-${latest.turn_id}`} onClick={(event) => {
-      const target = document.getElementById(`turn-${latest.turn_id}`);
-      if (!target) return;
-      event.preventDefault();
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-    }}>
-      <span className="tc-label">当前结论</span>
-      <span className="tc-text">{text}</span>
-    </a>
   );
 }
 
@@ -577,11 +570,13 @@ function AnswerStatus({ turn, waiting, draft }: { turn: ResearchV2.ResearchTurn;
 }
 
 function ResearchTableView({ table }: { table: ResearchV2.ResearchTable }) {
+  const ref = useRef<HTMLTableElement>(null);
+  useTableLayout(ref, table);
   const { rowLabels, columns } = tableLayout(table);
   return (
     <figure className="research-table">
       <figcaption>{table.title}{table.subtitle ? <span className="sub">{table.subtitle}</span> : null}</figcaption>
-      <div className="md-table-wrap"><div className="md-table-scroll"><table>
+      <div className="md-table-wrap"><div className="md-table-scroll"><table ref={ref}>
         <thead><tr>{rowLabels ? <th scope="col"></th> : null}{columns.map((column) => <th scope="col" key={column.key}>{columnHeader(column)}</th>)}</tr></thead>
         <tbody>{table.rows.map((row, index) => (
           <tr key={index}>
@@ -613,7 +608,7 @@ export function TurnView({ turn, actions, first = false, tools, askTools, editin
   // The question is shown as asked; the page title only summarises it. The first turn needs no stamp.
   return (
     <section tabIndex={-1} id={`turn-${turn.turn_id}`} className={first ? "turn turn-first" : "turn"} aria-label={`第 ${number} 轮`}>
-      {!first ? <TurnStamp number={number} iso={turn.started_at} /> : null}
+      {!first && <span className="sr-only">{turnStamp(number, turn.started_at)}</span>}
       {editing && onEditDone ? (
         <AskEditor initial={turn.question} onDone={onEditDone} />
       ) : (
@@ -681,10 +676,25 @@ export function InterruptedTurn({ number, startedAt, question, status, actions, 
 
 /** The same silhouette as /f9.svg, with independently moving reflections. */
 function ResearchSun() {
+  const sun = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const node = sun.current;
+    if (!node) return;
+    let inView = true;
+    const pause = () => node.toggleAttribute("data-paused", document.hidden || !inView);
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+      inView = !!entry?.isIntersecting;
+      pause();
+    });
+    observer?.observe(node);
+    document.addEventListener("visibilitychange", pause);
+    pause();
+    return () => { observer?.disconnect(); document.removeEventListener("visibilitychange", pause); };
+  }, []);
   const amber = useId();
   const disc = `${amber}-disc`;
   return (
-    <svg className="research-sun" viewBox="0 0 100 100" aria-hidden="true">
+    <svg ref={sun} className="research-sun" viewBox="0 0 100 100" aria-hidden="true">
       <defs>
         <linearGradient id={amber} gradientUnits="userSpaceOnUse" x2="35" y2="100">
           <stop stopColor="#ffbf31" /><stop offset="1" stopColor="#ffa317" />
@@ -706,7 +716,7 @@ function ResearchSun() {
  * The only place a run's state shows while it works: one line (status, what has been found so far,
  * elapsed time) above the live timeline. Stopping lives in the composer's send button.
  */
-export function LiveTurn({ number, startedAt, question, live = null, sectionRef, onDraftGrow, continuing = null, first = false, editedQuestion = null, settling = false }: {
+export function LiveTurn({ number, startedAt, question, live = null, sectionRef, onDraftGrow, continuing = null, first = false, editedQuestion = null, stopAction, settling = false }: {
   number: number;
   startedAt: string;
   question: string;
@@ -719,6 +729,7 @@ export function LiveTurn({ number, startedAt, question, live = null, sectionRef,
   editedQuestion?: string | null;
   /** The run has finished and its saved answer is loading; it will replace this turn in place. */
   settling?: boolean;
+  stopAction?: ReactNode;
 }) {
   const view = useTopicView();
   const now = useNow(true);
@@ -771,6 +782,7 @@ export function LiveTurn({ number, startedAt, question, live = null, sectionRef,
         <div className="instruction" key={instruction.instruction_id}><AskBubble text={instruction.text} /><span className="meta">{instructionReceiptLabel(instruction.status)}</span></div>
       ))}
       <div className="answer live-turn">
+        <div className="run-controls" data-settling={settling || undefined}>
         <button
           type="button"
           className="live-head"
@@ -784,6 +796,8 @@ export function LiveTurn({ number, startedAt, question, live = null, sectionRef,
           {elapsed ? <span className="live-turn-time">{elapsed}</span> : null}
           {live ? <Icon name="chev" size={14} /> : null}
         </button>
+        {stopAction}
+        </div>
         {activity ? (
           <p className="live-now">
             {liveHosts.length > 0 ? <SiteIcons hosts={liveHosts} /> : null}

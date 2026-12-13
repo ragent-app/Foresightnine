@@ -51,6 +51,8 @@ function InboxCard({
   busy: boolean;
 }) {
   const { current: { expanded } } = useInboxMemory();
+  const [reviewing, setReviewing] = useState(false);
+  const changesLedger = item.has_confirmed_ledger || (item.topic_id && item.has_confirmed_ledger !== false && item.source_channel !== "call_commitment_verify");
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
   const [quotesOpen, setQuotesOpen] = useState(false);
@@ -131,7 +133,7 @@ function InboxCard({
         {item.disclosed_at ? <time className="inbox-date" dateTime={item.disclosed_at}>披露 {item.disclosed_at}</time>
           : <time className="inbox-date" dateTime={item.created_at}>收录 {formatDateTimeWithOffset(item.created_at)}</time>}
         {item.snapshot_id ? (
-          <div style={{ fontSize: 13, marginTop: 6 }}>
+          <div className="revision-links">
             {item.pending_proposal_count == null
               ? "判断修改建议数量未提供，请查看对比快照。"
               : item.pending_proposal_count > 0
@@ -291,6 +293,14 @@ function InboxCard({
           <div className="inbox-decision-note">我的复核备注：{item.user_decision_note}</div>
         ) : null}
 
+        {reviewing && <div className="inbox-note-form">
+          <p>确认后会根据这条变化更新判断并保留原版本。请先查看依据，核对受影响的假设。</p>
+          <button type="button" className="inbox-btn primary" disabled={busy} onClick={() => {
+            setReviewing(false);
+            onDecide("accept");
+          }}>确认更新判断</button>
+          <button type="button" className="inbox-btn ghost" onClick={() => setReviewing(false)}>取消</button>
+        </div>}
         {noteOpen ? (
           <div className="inbox-note-form">
             <input
@@ -324,15 +334,9 @@ function InboxCard({
               type="button"
               className="inbox-btn primary"
               disabled={busy}
-              onClick={() => onDecide("accept")}
+              onClick={() => { if (changesLedger) { setNoteOpen(false); setReviewing(true); } else onDecide("accept"); }}
             >
-              {item.has_confirmed_ledger
-                ? "接受并升级假设台账"
-                : item.topic_id && item.source_channel === "call_commitment_verify"
-                  ? "确认知晓并查看核验面板"
-                  : item.topic_id && item.has_confirmed_ledger !== false
-                    ? "接受并升级假设台账"
-                    : "确认知晓"}
+              {changesLedger ? "更新判断" : item.topic_id && item.source_channel === "call_commitment_verify" ? "知晓并查看核验" : "确认知晓"}
             </button>
           ) : null}
           {!item.snapshot_id && item.review_state !== "dismissed_with_note" ? (
@@ -340,9 +344,9 @@ function InboxCard({
               type="button"
               className="inbox-btn secondary"
               disabled={busy}
-              onClick={() => setNoteOpen((v) => !v)}
+              onClick={() => { setReviewing(false); setNoteOpen((v) => !v); }}
             >
-              保留原判断（记异议）
+              保留原判断
             </button>
           ) : null}
           {item.review_state === "unread" ? (
@@ -366,10 +370,10 @@ function InboxCard({
               }
             >
               {item.source_channel === "call_commitment_verify"
-                ? "查看核验面板 →"
+                ? "查看核验面板"
                 : item.snapshot_id
-                  ? "查看对应对比快照 →"
-                  : "查看完整底稿 →"}
+                  ? "查看对应对比快照"
+                  : "查看依据"}
             </Link>
           ) : null}
         </div>
@@ -552,13 +556,13 @@ export function InboxPage() {
         ) : !health.data ? <span role="status">正在检查监控状态…</span> : (
           <div className="radar-health-stats">
             <span>正在跟踪 <strong>{health.data.enabled_subscriptions}</strong> 家公司</span>
-            <span>正常 {health.data.healthy_count}</span>
+            {(manage || hasErrors) && <span>正常 {health.data.healthy_count}</span>}
             {health.data.degraded_count > 0 ? <span className="health-warn">部分降级 {health.data.degraded_count}</span> : null}
             {health.data.error_count > 0 ? <span className="health-err">监控故障 {health.data.error_count}</span> : null}
-            <button type="button" className="link" aria-pressed={stateFilter === "pending"}
+            {(stateFilter === "pending" || (inbox.data?.pending_decision_count ?? health.data.pending_decision_count ?? 0) > 0) && <button type="button" className="link" aria-pressed={stateFilter === "pending"}
               onClick={() => setStateFilter(stateFilter === "pending" ? "all" : "pending")}>
-              待我决定 <strong>{inbox.data?.pending_decision_count ?? health.data.pending_decision_count ?? "—"}</strong></button>
-            <span>未读 <strong>{health.data.unread_inbox_count}</strong></span>
+              待我决定 <strong>{inbox.data?.pending_decision_count ?? health.data.pending_decision_count ?? "—"}</strong></button>}
+            {filters && <span>未读 <strong>{health.data.unread_inbox_count}</strong></span>}
             {health.data.last_checked_at ? <span>最近检查 {formatDateTimeWithOffset(health.data.last_checked_at)}</span> : null}
           </div>
         )}

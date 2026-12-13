@@ -12,6 +12,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useTableLayout } from "./useTableLayout";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { remarkCjkStrong } from "../lib/markdownCjk";
@@ -196,6 +197,7 @@ function MarkdownTable({
   showCopy: boolean;
 }) {
   const tableRef = useRef<HTMLTableElement>(null);
+  useTableLayout(tableRef, children);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -280,6 +282,16 @@ function cellClassName(
   return classes.length > 0 ? classes.join(" ") : undefined;
 }
 
+// Keep parenthesized arithmetic together when a whole expression fits.
+// Leave links, emphasis, inline code and the underlying Markdown untouched.
+function reportProse(children: ReactNode) {
+  return Children.map(children, child => {
+    if (typeof child !== "string" || !child.includes("/")) return child;
+    return child.split(/([（(][ \t]*[+−-]?[\d,.]+[ \t]*\/[ \t]*[+−-]?[\d,.]+[ \t]*[）)][，。；、,;.!?]?)/u)
+      .map((part, index) => index % 2 ? <span key={index} className="md-ratio">{part}</span> : part);
+  });
+}
+
 function buildComponents(variant: MarkdownVariant): Components {
   const isReport = variant === "report";
   const allowCopy = isReport;
@@ -290,7 +302,7 @@ function buildComponents(variant: MarkdownVariant): Components {
     h4: ({ children }) => <h4>{children}</h4>,
     h5: ({ children }) => <h4>{children}</h4>,
     h6: ({ children }) => <h4>{children}</h4>,
-    p: ({ children }) => (variant === "inline" ? <span className="md-inline-p">{children}</span> : <p>{children}</p>),
+    p: ({ children }) => (variant === "inline" ? <span className="md-inline-p">{children}</span> : <p>{isReport ? reportProse(children) : children}</p>),
     img: ({ alt }) => {
       const label = typeof alt === "string" ? alt.trim() : "";
       return <span className="md-img-fallback">{label ? `[图片：${label}]` : "[图片]"}</span>;

@@ -65,6 +65,22 @@ describe("SettingsPage", () => {
     expect(screen.getByText(/剩余 150,000 Token/)).toBeTruthy();
   });
 
+  it("retains unsaved edits on cancel and discards them only on confirmation", async () => {
+    const fetchMock = mockApi(url => url.pathname === "/v1/account/model-config" ? jsonResponse(PLATFORM) : undefined);
+    renderSettings("/settings?tab=model");
+    await screen.findByText(/研究使用 research-model-example/);
+    fireEvent.click(screen.getByRole("button", { name: "我的模型" }));
+    fireEvent.change(await screen.findByLabelText("服务地址"), { target: { value: "https://example.test/v1" } });
+    fireEvent.change(screen.getByLabelText("模型名称"), { target: { value: "temporary" } });
+    fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByText("取消"));
+    expect((screen.getByLabelText("模型名称") as HTMLInputElement).value).toBe("temporary");
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
+    fireEvent.click(await screen.findByText("放弃修改"));
+    await waitFor(() => expect(screen.queryByLabelText("模型名称")).toBeNull());
+    expect(bodyOf(fetchMock, "/v1/account/model-config", "PUT")).toBeUndefined();
+  });
+
   it("saves a personal model and tests the connection", async () => {
     let saved = false;
     const fetchMock = mockApi((url, init) => {

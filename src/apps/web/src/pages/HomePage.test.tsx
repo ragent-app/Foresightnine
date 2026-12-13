@@ -23,9 +23,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { HomePage } from "./HomePage";
 
-const calls = vi.hoisted(() => ({ launch: vi.fn(), create: vi.fn() }));
+const calls = vi.hoisted(() => ({ launch: vi.fn(), create: vi.fn(), pending: false }));
 vi.mock("../api/continuous", () => ({ useLaunchContinuousTopic: () => ({ mutate: calls.launch, isPending: false }) }));
-vi.mock("../api/queries", () => ({ useCreateResearch: () => ({ mutate: calls.create, isPending: false }) }));
+vi.mock("../api/queries", () => ({ useCreateResearch: () => ({ mutate: calls.create, isPending: calls.pending }) }));
 vi.mock("../ui/AppLayout", () => ({ useLayout: () => ({ setPanelOpen: vi.fn() }) }));
 vi.mock("../ui/Toolbar", () => ({ Toolbar: () => null, NetworkBanner: () => null }));
 vi.mock("./research/ResearchSettingsPanel", () => ({
@@ -48,6 +48,33 @@ function applyRange() {
 }
 
 describe("HomePage continuous entry", () => {
+  it("keeps the original question separate from typing during a slow creation", () => {
+    calls.create.mockClear();
+    const page = () => <MemoryRouter><HomePage /></MemoryRouter>;
+    const { rerender } = render(page());
+    const input = screen.getByLabelText("研究问题") as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "最近有什么财经新闻？" } });
+    fireEvent.click(screen.getByRole("button", { name: "开始研究" }));
+    try {
+      calls.pending = true;
+      rerender(page());
+      expect(screen.getByLabelText("追问")).toBe(input);
+      expect(document.querySelector(".pending-request .ask")?.textContent).toBe("最近有什么财经新闻？");
+      fireEvent.change(input, { target: { value: "再核对日期" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(calls.create).toHaveBeenCalledTimes(1);
+      expect(document.querySelectorAll(".composer .bar button")).toHaveLength(2);
+    } finally {
+      calls.pending = false;
+    }
+    // If navigation did not happen, the user decides whether to combine the drafts.
+    rerender(page());
+    expect(input.value).toBe("最近有什么财经新闻？");
+    fireEvent.click(screen.getByRole("button", { name: "合并到问题" }));
+    expect(input.value).toBe("最近有什么财经新闻？\n再核对日期");
+    expect(calls.create).toHaveBeenCalledTimes(1);
+  });
+
   it("submits the same task from the question and professional form with identical inputs", () => {
     calls.launch.mockClear();
     render(<MemoryRouter><HomePage /></MemoryRouter>);
@@ -120,7 +147,7 @@ describe("single research composer", () => {
     const text = "MSFT 和 AAPL 未来 2 年哪家更值得投资？";
     fireEvent.change(question, { target: { value: text } });
     expect(screen.queryByLabelText("持有期（月）")).toBeNull();
-    fireEvent.click(screen.getByText("MSFT · AAPL · 24 个月"));
+    fireEvent.click(screen.getByText("MSFT · AAPL · 24 个月 · 标准"));
     const symbols = screen.getByLabelText(/输入 1–6 个美股代码/) as HTMLInputElement;
     const months = screen.getByLabelText("持有期（月）") as HTMLInputElement;
     expect(symbols.value).toBe("MSFT, AAPL");

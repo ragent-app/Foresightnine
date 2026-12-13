@@ -5,7 +5,7 @@ import { Icon, type IconName } from "./icons";
 import { MEDIA, useCloseOnResize, useMedia } from "./media";
 
 export type MenuEntry =
-  | { key: string; label: string; icon?: IconName; onSelect: () => void; disabled?: boolean; destructive?: boolean; afterClose?: boolean }
+  | { key: string; label: string; icon?: IconName; selected?: boolean; onSelect: () => void; disabled?: boolean; destructive?: boolean; afterClose?: boolean }
   | "separator";
 
 interface MenuProps {
@@ -77,6 +77,7 @@ function DropdownVariant(props: MenuProps) {
               <DropdownMenu.Item key={item.key} className={item.destructive ? "destructive" : undefined} disabled={item.disabled ?? false} onSelect={() => select(item)}>
                 {item.icon ? <Icon name={item.icon} size={16} /> : null}
                 {item.label}
+                {item.selected ? <><span className="sr-only">（已选）</span><Icon name="check" size={16} /></> : null}
               </DropdownMenu.Item>
             ),
           )}
@@ -121,6 +122,7 @@ function ActionSheetVariant(props: MenuProps) {
                 }}
               >
                 {item.label}
+                {item.selected ? <><span className="sr-only">（已选）</span><Icon name="check" size={16} /></> : null}
               </button>
             ))}
           </div>

@@ -18,7 +18,10 @@ function LocalAccount() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<"login" | "register" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const valid = email.length >= 3 && password.length >= 12 && password.length <= 256;
+  const [touched, setTouched] = useState({ email: false, password: false });
+  const emailIssue = touched.email && !/^[^@\s]+@[^@\s]+$/.test(email) ? "请输入完整的邮箱地址。" : "";
+  const passwordIssue = touched.password && (password.length < 12 || password.length > 256) ? "请输入 12 至 256 位密码。" : "";
+  const valid = /^[^@\s]+@[^@\s]+$/.test(email) && password.length >= 12 && password.length <= 256;
 
   const run = async (mode: "login" | "register") => {
     if (!valid || busy) return;
@@ -41,11 +44,21 @@ function LocalAccount() {
   return (
     <Disclosure summary="开发环境本地账户">
       <form className="inner" onSubmit={submit}>
-        <div className="field"><label htmlFor={`${ids}-mail`}>邮箱</label><input id={`${ids}-mail`} type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></div>
+        <div className="field">
+          <label htmlFor={`${ids}-mail`}>邮箱</label>
+          <input id={`${ids}-mail`} type="email" autoComplete="username" value={email}
+            aria-invalid={!!emailIssue} aria-describedby={emailIssue ? ids + "-email-hint" : undefined}
+            onBlur={() => setTouched(prev => ({ ...prev, email: true }))}
+            onChange={event => { setEmail(event.target.value); setError(null); }} />
+          {emailIssue && <span className="inline-error" id={ids + "-email-hint"}>{emailIssue}</span>}
+        </div>
         <div className="field">
           <label htmlFor={`${ids}-pw`}>密码</label>
-          <input id={`${ids}-pw`} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
-          <span className="help">至少 12 位</span>
+          <input id={`${ids}-pw`} type="password" autoComplete="current-password" value={password}
+            aria-invalid={!!passwordIssue} aria-describedby={ids + "-pw-hint"}
+            onBlur={() => setTouched(prev => ({ ...prev, password: true }))}
+            onChange={event => { setPassword(event.target.value); setError(null); }} />
+          <span id={ids + "-pw-hint"} className={passwordIssue ? "inline-error" : "help"}>{passwordIssue || "至少 12 位"}</span>
         </div>
         {error ? <div className="banner" role="alert">{error}</div> : null}
         <div className="actions-row">
