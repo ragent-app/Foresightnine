@@ -169,7 +169,7 @@ function Workspace({ children }: { children: ReactNode }) {
       }}>
         {!wide && drawerOpen ? <div className="side-scrim" onClick={closeDrawer} aria-hidden="true" /> : null}
         <Sidebar navigation={useSideNav} drawer={!wide} open={wide ? !sideHidden : drawerOpen} onClose={closeDrawer} onToggle={toggleSide} />
-        <main className="main">{location.state?.landingNotice ? <div className="banner warn" role="status">更新状态暂不完整，已按上次使用的栏目进入。你可以继续研究或查看更新。</div> : null}{children}</main>
+        <main className="main">{children}</main>
         {!useSideNav && !location.pathname.startsWith("/research/") ? <WorkspaceNav mobile /> : null}
         {confirmNew ? <ConfirmDialog title="清空草稿？" description="问题、已选资料和本次研究设置都会清空。"
           onCancel={() => setConfirmNew(false)} actions={[{ key: "clear", label: "清空草稿", tone: "danger", onSelect: startNew }]} /> : null}

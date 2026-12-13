@@ -1,3 +1,4 @@
+import { Segmented } from "../../../ui/controls";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -270,27 +271,11 @@ export function ChartCard({
           </div>
 
           <div className="chart-tools" role="toolbar" aria-label={`${chart.title} 图表操作`}>
-            <div className="chart-seg" role="group" aria-label="视图切换">
-              <button
-                type="button"
-                className="chart-seg-btn"
-                aria-pressed={mode === "chart"}
-                onClick={() => setMode("chart")}
-              >
-                <Icon name="barChart" size={13} />
-                <span>图表</span>
-              </button>
-              <button
-                type="button"
-                className="chart-seg-btn"
-                aria-pressed={mode === "table"}
-                onClick={() => setMode("table")}
-              >
-                <Icon name="table" size={13} />
-                <span>数据表</span>
-              </button>
-            </div>
-
+            <Segmented<ViewMode> inline label="视图切换" value={mode} onChange={setMode}
+              options={[
+                {value:"chart",label:"图表",icon:<Icon name="barChart" size={15} />},
+                {value:"table",label:"数据表",icon:<Icon name="table" size={15} />},
+              ]} />
             <Menu
               label="图表操作"
               triggerClassName="chart-tool-btn"

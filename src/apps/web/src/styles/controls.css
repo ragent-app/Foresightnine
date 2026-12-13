@@ -1,0 +1,116 @@
+/* The tint carries the product identity. Neutral surfaces follow the kit. */
+:root {
+  --tint:color-mix(in srgb,var(--amber) 17%,var(--surface-elevated));
+}
+.material {
+  background:var(--kit-glass);
+  -webkit-backdrop-filter:var(--blur);
+  backdrop-filter:var(--blur);
+  box-shadow:var(--kit-lift);
+  color:var(--kit-label);
+}
+.btn,.icon-btn,.seg button {
+  display:inline-flex; align-items:center; justify-content:center; flex:none; gap:7px;
+  background:transparent; border:0; color:inherit; cursor:pointer; border-radius:999px;
+  transition:background-color var(--press-duration) var(--ease),transform var(--press-duration) var(--ease);
+}
+.btn { font:var(--row); background:var(--fill-2); padding:4px 16px; gap:4px; min-height:var(--button-h); }
+.btn.primary { background:var(--amber); color:var(--on-primary); font-weight:600; }
+.btn.plain { background:none; color:var(--on-variant); padding-inline:10px; }
+.btn.danger { color:var(--error); background:var(--error-t); }
+.btn.block { width:100%; }
+.btn.lg { min-height:var(--button-h); font:var(--row-strong); }
+.icon-btn { padding:0; width:36px; height:36px; }
+.icon-btn.close { background:var(--fill-2); }
+.icon-btn:is([aria-pressed=true],[data-state=open]) { color:var(--primary); background:var(--tint); }
+:is(.btn,.icon-btn,.seg button):is([disabled],[aria-disabled=true]) { opacity:.45; cursor:default; }
+.seg {
+  display:flex; padding:2px; border-radius:999px; background:var(--segment-fill);
+  max-width:100%; min-width:0; gap:4px; overflow:auto; scrollbar-width:thin;
+}
+.seg.inline { display:inline-flex; }
+.seg button { font:var(--supporting); white-space:nowrap; min-height:calc(var(--segment-h) - 4px); padding:0 13px; color:var(--on-variant); }
+.seg:not(.inline) button { flex:1 0 auto; }
+.seg button:is([aria-pressed=true],[aria-selected=true]) {
+  background:var(--surface-elevated); box-shadow:var(--raised); color:var(--on-surface); font-weight:600;
+}
+.seg button:focus-visible { outline-offset:-2px; }
+@media(hover:hover) {
+  .btn:not(:disabled):hover { filter:brightness(.96); }
+  .btn.plain:hover,.icon-btn:enabled:hover,.seg button:enabled:not([aria-selected=true],[aria-pressed=true]):hover { background:var(--fill-2); }
+}
+@media(pointer:coarse) {
+  .btn { min-height:max(var(--button-h),var(--touch)); }
+  .icon-btn { width:var(--touch); height:var(--touch); }
+  .seg button { padding-inline:10px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  :is(.btn,.icon-btn,.seg button):enabled:active { transform:scale(.96); }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  .material.material { background:var(--surface-elevated); backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; outline:1px solid currentColor; }
+  .seg button:is([aria-selected=true],[aria-pressed=true]) { outline:1px solid currentColor; outline-offset:-1px; }
+}
+
+/* The same field surface and focus treatment for settings, assets and search filters. */
+:is(.tool-scroll,.comparison-input,.continuous-comparison-panel) :is(input:not([type=checkbox],[type=radio]),select),
+.field :is(input:not([type=checkbox],[type=radio]),textarea,select),.inbox-input,.inbox-select {
+  border:1px solid var(--kit-input-border); border-radius:var(--field-radius); background:var(--control-fill); min-height:var(--field-h);
+  padding:6px 12px; max-width:100%; min-width:0; font:var(--row); color:var(--on-surface);
+}
+@media(forced-colors:none) {
+  :is(.holding-row,.field) select:not([multiple]) {
+    appearance:none;
+    padding-right:32px;
+    background-image:linear-gradient(45deg,transparent 48%,currentColor 50% 68%,transparent 70%),
+                     linear-gradient(-45deg,transparent 48%,currentColor 50% 68%,transparent 70%);
+    background-size:6px 7px;
+    background-position:right 17px center,right 12px center;
+    background-repeat:no-repeat;
+  }
+}
+.field textarea { min-height:92px; resize:vertical; line-height:1.6; }
+.field .help,.field .err { font:var(--supporting); color:var(--on-variant); }
+.field .err { color:var(--error); }
+.assets-page .seg { width:fit-content; }
+.assets-page .seg button:disabled { opacity:1; }
+.assets-page .seg [aria-pressed=true]:last-child { color:var(--warning); }
+.peer-view .seg { flex:none; }
+.peer-view .seg button { padding-inline:9px; }
+@media(max-width:370px) {
+  .assets-page .seg button,.peer-view .seg button { padding-inline:7px; }
+}
+
+/* Keep form submission, screen reader semantics and Space on the native input. */
+.switch { position:relative; display:inline-flex; align-items:center; flex:none; width:64px; min-height:var(--touch); cursor:pointer; }
+.switch input { position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer; }
+.switch span { width:100%; padding:2px; pointer-events:none; border-radius:24px; background:var(--kit-tertiary); }
+.switch span::after { content:""; display:block; width:38px; height:24px; background:white; border-radius:24px; box-shadow:var(--kit-lift); }
+@media(min-width:900px) { .switch span { background:var(--kit-selection); } }
+.switch input:checked + span { background:var(--amber); }
+.switch input:checked + span::after { transform:translateX(22px); }
+.switch input:focus-visible + span { outline:2px solid var(--focus-ring); outline-offset:3px; }
+.switch input:disabled + span { opacity:.5; }
+@media(prefers-reduced-motion:no-preference) {
+  .switch span { transition:background-color 180ms var(--ease); }
+  .switch span::after { transition:transform 200ms var(--spring); }
+}
+@media(forced-colors:none) {
+  input[type=checkbox]:not([role=switch]) {
+    appearance:none; flex:none; display:inline-grid; place-content:center; margin:0;
+    width:21px; height:21px; border-radius:7px; background:var(--kit-fill); cursor:pointer;
+  }
+  input[type=checkbox]:not([role=switch]):checked { background:var(--amber); color:var(--on-primary); }
+  input[type=checkbox]:not([role=switch]):checked::after {
+    content:""; width:10px; height:5px; border:solid currentColor; border-width:0 0 2px 2px;
+    transform:translateY(-1px) rotate(-45deg);
+  }
+  input[type=checkbox]:not([role=switch]):disabled { cursor:default; opacity:.55; }
+}
+@media(prefers-contrast:more) {
+  input[type=checkbox]:not([role=switch]),.switch span { outline:1px solid var(--kit-label); }
+}
+@media(forced-colors:active) {
+  .switch input { opacity:1; }
+  .switch span { display:none; }
+}

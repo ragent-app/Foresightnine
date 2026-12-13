@@ -254,9 +254,6 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
           <Icon name="sidebar" />
         </button>
       </div>
-      <button type="button" className="new-study" aria-label="新研究" onClick={() => { onClose(); requestNew?.(); }}>
-        <SquarePen size={19} aria-hidden="true" />新研究
-      </button>
       {searching || filter ? (
         <label className="search">
           <Icon name="search" size={18} />
@@ -277,6 +274,9 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
           <Icon name="search" size={19} /> 搜索研究
         </button>
       )}
+      <button type="button" className="new-study" data-current={location.pathname === "/research" || undefined} aria-label="新研究" onClick={() => { onClose(); requestNew?.(); }}>
+        <SquarePen size={19} aria-hidden="true" />新研究
+      </button>
       {navigation && <WorkspaceNav />}
       <span className="history-label">{filter.trim() ? "搜索结果" : "最近研究"}</span>
       {topics.isLoading ? <div className="empty">正在加载…</div> : null}

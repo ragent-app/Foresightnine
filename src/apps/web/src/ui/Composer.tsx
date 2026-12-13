@@ -147,7 +147,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   };
 
   const addButton = variant === "dock" && onAddSources && !(busy && addDisabled) ? (
-    <Menu label="追问工具" triggerClassName="icon-btn" align="end" trigger={<Icon name="plus" />}
+    <Menu label="追问工具" triggerClassName="icon-btn" align="start" trigger={<Icon name="plus" />}
       items={[
         { key: "add", label: "添加资料", icon: "plus", onSelect: onAddSources, disabled: !!addDisabled },
         { key: "settings", label: "研究设置", icon: "tune", onSelect: onOpenSettings },
@@ -190,7 +190,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   return (
     <div
       data-soft-keyboard={keyboardOpen || undefined}
-      className={`composer composer-${variant}${dragging ? " dragover" : ""}`}
+      className={`composer material composer-${variant}${dragging ? " dragover" : ""}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) textareaRef.current?.focus();
       }}
@@ -212,7 +212,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         </div>
       ) : null}
       {textarea}
-      <div className="bar">
+      <div className="bar" role="group" aria-label="输入工具">
         {addButton}
         {props.controls ?? (variant === "dock" && onAddSources ? null : settingsButton)}
         {sendButton}

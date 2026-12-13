@@ -20,6 +20,7 @@ async function metrics(page) {
 }
 
 async function check(browser, root, session, width, height) {
+  const platform = require("./platform-check.cjs").platformCheck(width, output);
   const mobile = width < 600;
   const page = await browser.newPage({
     viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
@@ -32,6 +33,7 @@ async function check(browser, root, session, width, height) {
   const button = name => page.getByRole("button", { name, exact: true });
   const question = page.getByLabel("研究问题", { exact: true });
   const snap = async name => {
+    await platform.check(page,name);
     assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
     if (output && ["reader","proof"].includes(name)) await page.waitForTimeout(350);
     if (output) await page.screenshot({ path: path.join(output, name + width + ".png") });
@@ -64,6 +66,11 @@ async function check(browser, root, session, width, height) {
         })), peer_medians: {ttm_revenue_yoy_pct: "1.85"}, peer_metric_sample_counts: {ttm_revenue_yoy_pct: 4},
       });
     }
+    if (key.endsWith("/market-data-config")) return json({
+      schema_version:"v1", updated_at:null, fallback_order:["market_data"],
+      providers:[{provider_id:"market_data", display_name:"示例行情源", enabled:false, requires_key:false,
+        personal_key_configured:false, platform_available:true, key_hint:null}],
+    });
     if (key.endsWith("/portfolio") || key.endsWith("/exposure")) return json(null);
     if (request.method() !== "GET") return route.abort();
     if (key.endsWith("/turn-statuses") || key.endsWith("/runs")) return json([]);
@@ -89,6 +96,7 @@ async function check(browser, root, session, width, height) {
   const sample = page.locator(".sample-trigger");
   await sample.waitFor();
   await page.evaluate(() => document.fonts.ready);
+  await snap("signin");
   await sample.scrollIntoViewIfNeeded();
   const startY = (await sample.boundingBox()).y;
   await sample.click();
@@ -100,7 +108,28 @@ async function check(browser, root, session, width, height) {
   await page.waitForFunction(() => document.activeElement?.matches(".sample-trigger"));
   assert.ok(Math.abs((await sample.boundingBox()).y - startY) <= 1);
 
-  await page.goto(root + "/research");
+  // Enter through the contextual redirect with a missing update response.
+  // Both the visible warning and a wrapped offline message must reserve space.
+  const failUpdates = route => route.fulfill({status:503, json:{detail:"unavailable"}});
+  await page.route("**/v2/research/radar/subscriptions", failUpdates);
+  await page.goto(root + "/");
+  const warning = page.locator(".landing-notice");
+  await warning.waitFor();
+  await question.waitFor();
+  const chrome = page.locator(".toolbar");
+  const bounds = await warning.boundingBox();
+  if (await chrome.isVisible()) {
+    const bar = await chrome.boundingBox();
+    assert.ok(bar.y + bar.height <= bounds.y, "status below navigation");
+  }
+  assert.ok(bounds.y + bounds.height <= (await page.locator(".home h1").boundingBox()).y, "status above opening question");
+  await snap("landing");
+  await button("关闭更新提示").click();
+  await warning.waitFor({state:"detached"});
+  await page.unroute("**/v2/research/radar/subscriptions", failUpdates);
+  await page.reload();
+  await question.waitFor();
+  assert.equal(await warning.count(), 0, "dismissed notices must stay dismissed on reload");
   const revealHistory = async () => {
     if (width === 900 && !await page.locator(".workspace-nav").isVisible()) {
       await button("展开侧栏").click();
@@ -200,7 +229,9 @@ async function check(browser, root, session, width, height) {
   await page.keyboard.insertText("利润");
   assert.equal(await question.inputValue(), "营收\n利润");
   assert.ok(await question.evaluate(node => node.scrollHeight === node.clientHeight));
-  assert.equal((await metrics(page)).height, home.height + 24);
+  const lineHeight = await question.evaluate(n => parseFloat(getComputedStyle(n).lineHeight));
+  assert.equal(lineHeight, 22);
+  assert.equal((await metrics(page)).height, home.height + lineHeight);
   if (mobile) {
     assert.ok(Math.abs((await button("添加资料").boundingBox()).y - toolbar.y) <= 1 / 64, "toolbar must stay fixed to within one layout unit");
     await page.setViewportSize({ width, height: height - 300 });
@@ -220,6 +251,9 @@ async function check(browser, root, session, width, height) {
     node.matches(":focus-visible") && getComputedStyle(node).outlineStyle === "solid"));
   assert.deepEqual(await layout(), initial, "leaving the question should preserve the page");
   await button("研究方式").click();
+  await page.getByRole("menu").waitFor();
+  await page.waitForTimeout(240);
+  await snap("mode");
   if (!mobile) {
     const anchor = await button("研究方式").boundingBox();
     const menu = await page.getByRole("menu").boundingBox();
@@ -356,13 +390,18 @@ async function check(browser, root, session, width, height) {
   });
   console.log("Reading", width, reading);
   assert.ok(reading.answer > reading.title && reading.answer > reading.body);
-  assert.ok(reading.body >= (mobile ? 19 : 22) && reading.line >= reading.body * 1.75);
+  assert.deepEqual([reading.answer, reading.title, reading.body, reading.line, reading.cell],
+    width < 900 ? [34,17,20,25,17] : [26,17,22,26,17], "platform report typography");
   assert.ok(reading.cell >= 17 && reading.space >= 24);
   assert.ok(reading.intact, "short parenthesized ratios fit on one line");
   const lastQuestion = page.locator(".turn .ask").last();
   assert.ok(await lastQuestion.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "show the entire question");
-  assert.ok(await page.locator(".answer-lead h2").last().evaluate(node =>
-    getComputedStyle(node).fontFamily.includes("Noto Serif SC")), "a distinct report heading");
+  assert.ok(await page.locator(".answer-lead h2").last().evaluate(node => {
+    const title = getComputedStyle(node);
+    const answer = getComputedStyle(node.parentElement.querySelector("p"));
+    return title.fontFamily === getComputedStyle(document.body).fontFamily &&
+      title.color !== answer.color && Number(title.fontWeight) < Number(answer.fontWeight);
+  }), "report heading uses system typography with a distinct weight and tone");
   if (mobile) await lastQuestion.tap();
   else await lastQuestion.hover();
   await button("编辑问题").click();
@@ -531,6 +570,7 @@ async function check(browser, root, session, width, height) {
     await button("开始同业对比").click();
     const choice = page.getByLabel("选择对照");
     await choice.waitFor();
+    await snap("compare");
     if (width === 390) assert.ok((await page.locator(".peer-pair dd").first().boundingBox()).y <= 320);
     await choice.selectOption("INTC");
     const row = page.locator(".peer-pair dl > div").filter({hasText:"TTM 营收同比"});
@@ -567,10 +607,28 @@ async function check(browser, root, session, width, height) {
     await page.getByRole("menuitem", {name:"移除 AMD"}).click();
     await button("撤销移除 AMD").click();
     await button("新研究").click();
+    await page.getByRole("alertdialog").waitFor();
+    await snap("confirm");
     await page.getByRole("alertdialog").getByRole("button",{name:"取消"}).click();
     assert.equal(await weight.inputValue(), "0");
   }
-  if (width === 390) {
+  if (width === 1440) {
+    await page.goto(root + "/compare");
+    await button("开始同业对比").click();
+    await page.locator(".peer-table").first().waitFor();
+    await snap("desktopCompare");
+    await page.goto(root + "/portfolio");
+    await button("添加标的").click();
+    await page.getByLabel("第 1 行标的").fill("AMD");
+    await page.getByLabel("第 1 行持有状态").selectOption("held");
+    await snap("holding");
+    await button("新研究").click();
+    const prompt = page.getByRole("alertdialog");
+    await prompt.waitFor();
+    await snap("confirm");
+    await prompt.getByRole("button",{name:"取消"}).click();
+  }
+  if (width === 390 || width === 1440) {
     await page.goto(root + "/inbox");
     const row = page.locator(".event-detail").nth(5);
     await row.waitFor();
@@ -614,7 +672,22 @@ async function check(browser, root, session, width, height) {
   }
   await page.setViewportSize({width, height});
   await checkRunningTurn(page, root, width, button, snap);
-  if (width === 390 || width === 1440) await checkAppearance(page, root, snap);
+  if (width === 390 || width === 1440) {
+    await page.goto(root + "/settings");
+    await page.locator(".tools-index").waitFor();
+    await snap("settings");
+    await page.goto(root + "/settings?tab=data");
+    await page.locator(".provider .switch").first().waitFor();
+    await snap("sources");
+    if (mobile) {
+      const provider = page.locator(".provider").first();
+      const title = await provider.locator(".grow").first().boundingBox();
+      const control = await provider.locator(".switch").boundingBox();
+      assert.ok(Math.abs(title.y + title.height/2 - control.y - control.height/2) <= 1, "switch beside provider");
+    }
+    await checkAppearance(page, root, snap);
+  }
+  platform.finish();
   await page.close();
   assert.deepEqual(errors, []);
   console.log({ width, home, dual });

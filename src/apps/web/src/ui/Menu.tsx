@@ -69,14 +69,14 @@ function DropdownVariant(props: MenuProps) {
         <button type="button" className={triggerClassName} aria-label={label} title={label}>{trigger}</button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content onCloseAutoFocus={onCloseAutoFocus} className="menu" align={align} sideOffset={6} collisionPadding={16} loop>
+        <DropdownMenu.Content onCloseAutoFocus={onCloseAutoFocus} className="menu material" align={align} sideOffset={6} collisionPadding={16} loop>
           {items.map((item, index) =>
             item === "separator" ? (
               <DropdownMenu.Separator key={`sep-${index}`} />
             ) : (
               <DropdownMenu.Item key={item.key} className={item.destructive ? "destructive" : undefined} disabled={item.disabled ?? false} onSelect={() => select(item)}>
                 {item.icon ? <Icon name={item.icon} size={16} /> : null}
-                {item.label}
+                <span className="menu-label">{item.label}</span>
                 {item.selected ? <><span className="sr-only">（已选）</span><Icon name="check" size={16} /></> : null}
               </DropdownMenu.Item>
             ),
@@ -101,7 +101,7 @@ function ActionSheetVariant(props: MenuProps) {
         <div className="action-sheet-scrim" aria-hidden="true" />
         <Dialog.Content onCloseAutoFocus={onCloseAutoFocus} className="action-sheet" aria-describedby={undefined}>
           <Dialog.Title className="sr-only">{label}</Dialog.Title>
-          <div className="group" role="menu" onKeyDown={event => {
+          <div className="group material" role="menu" onKeyDown={event => {
             const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
             const index = items.indexOf(document.activeElement as HTMLButtonElement);
             const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key];
@@ -121,12 +121,12 @@ function ActionSheetVariant(props: MenuProps) {
                   select(item);
                 }}
               >
-                {item.label}
+                <span className="menu-label">{item.label}</span>
                 {item.selected ? <><span className="sr-only">（已选）</span><Icon name="check" size={16} /></> : null}
               </button>
             ))}
           </div>
-          <div className="group">
+          <div className="group material">
             <Dialog.Close asChild>
               <button type="button" className="cancel">取消</button>
             </Dialog.Close>

@@ -4,6 +4,7 @@ import { Icon } from "./icons";
 export interface SegmentOption<T extends string> {
   value: T;
   label: string;
+  icon?: ReactNode;
   disabled?: boolean;
 }
 
@@ -17,16 +18,27 @@ export function Segmented<T extends string>({ options, value, onChange, label, i
   asTabs?: boolean;
 }) {
   return (
-    <div className={`seg${inline ? " inline" : ""}`} role={asTabs ? "tablist" : "group"} aria-label={label}>
+    <div className={`seg${inline ? " inline" : ""}`} role={asTabs ? "tablist" : "group"} aria-label={label}
+      onKeyDown={event => {
+        if (!asTabs) return;
+        const choices = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
+        const current = choices.indexOf(event.target as HTMLButtonElement);
+        const next = {ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: choices.length - 1}[event.key];
+        if (next === undefined || current < 0) return;
+        event.preventDefault();
+        const target = choices[(choices.length + next) % choices.length];
+        target?.focus();
+        target?.click();
+      }}>
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           disabled={option.disabled}
-          {...(asTabs ? { role: "tab", "aria-selected": option.value === value } : { "aria-pressed": option.value === value })}
+          {...(asTabs ? { role: "tab", tabIndex: option.value === value ? 0 : -1, "aria-selected": option.value === value } : { "aria-pressed": option.value === value })}
           onClick={() => onChange(option.value)}
         >
-          {option.label}
+          {option.icon}{option.label}
         </button>
       ))}
     </div>

@@ -29,7 +29,7 @@ export function ConfirmDialog({ title, description, actions, onCancel, error }: 
     }}>
       <Dialog.Portal>
         <div className="scrim" aria-hidden="true" />
-        <Dialog.Content className="confirm glass" role="alertdialog"
+        <Dialog.Content className="confirm material" role="alertdialog"
           onOpenAutoFocus={() => {
             if (document.activeElement instanceof HTMLElement) previous.current = document.activeElement;
           }}

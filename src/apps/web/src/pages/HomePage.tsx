@@ -1,7 +1,7 @@
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Menu } from "../ui/Menu";
 import { Panel } from "../ui/Panel";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLaunchContinuousTopic } from "../api/continuous";
 import { useCreateResearch } from "../api/queries";
@@ -31,15 +31,6 @@ export function HomePage() {
   const launchCompare = useLaunchContinuousTopic();
   const { setPanelOpen, homeAction, startFresh } = useLayout();
   const homeRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const root = homeRef.current;
-    if (!root) return;
-    // Interpolate the vertical position independently of the navigation breakpoint.
-    const place = () => root.style.setProperty("--home-progress", String(Math.max(0, Math.min(1, (innerWidth - 520) / 379))));
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, []);
   const composerRef = useRef<ComposerHandle>(null);
   const session = useSession();
   const [draft, setDraft] = useState(startFresh ? freshDraft : readDraft);
@@ -147,7 +138,7 @@ export function HomePage() {
 
   return (
     <>
-      <Toolbar scrolled={false} showNew={false} title={<strong className="wordmark">ForesightNine</strong>} />
+      <Toolbar scrolled={false} showNew={false} />
       <NetworkBanner />
       <div className="scroll" data-page="HomePage">
         <div ref={homeRef} className={busy ? "home sending" : hasDraft ? "home writing" : "home"}>

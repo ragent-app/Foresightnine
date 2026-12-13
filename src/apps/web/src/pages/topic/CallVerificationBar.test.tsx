@@ -488,8 +488,8 @@ describe("CallVerificationBar & CallVerificationPanel (V3a-3)", () => {
 
   it("defines every CSS custom property in the workbench styles (0 undefined vars) and survives sourceIds churn during auto-sniff", async () => {
     // Audit all workbench styles, including component and responsive tokens.
-    const cssText = ["tokens", "index", "workspace"].map(name =>
-      fs.readFileSync(path.resolve(__dirname, "../../styles/" + name + ".css"), "utf8"),
+    const cssText = fs.readdirSync(path.resolve(__dirname, "../../styles")).filter(name => name.endsWith(".css")).map(name =>
+      fs.readFileSync(path.resolve(__dirname, "../../styles/" + name), "utf8"),
     ).join("\n");
     const defined = new Set<string>();
     for (const m of cssText.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) {

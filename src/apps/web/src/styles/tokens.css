@@ -1,17 +1,14 @@
-/* ForesightNine web design tokens. See docs/product/web-ui-refinement-plan-2026-12-13.md.
+/* ForesightNine web design tokens. See docs/product/web-ui-kit-2026-12-13.md.
    Role names follow the platform type hierarchy. No native fonts or kit assets are shipped.
    Keep chart colors concrete: canvas export reads them via getComputedStyle. */
 :root {
   --visible-height:100dvh;
-  --home-progress:0;
   --touch:44px;
   --reading-width:704px;
   --control-radius:14px;
-  --compose-radius:28px;
   --row-radius:14px;
   --sheet-radius:28px;
   --menu-radius:20px;
-  --display-font:Georgia, "Times New Roman", "Noto Serif SC", "Songti SC", "STSong", serif;
   --border:color-mix(in srgb,var(--on-surface) 15%,var(--surface));
   --space-xs:4px;
   --space-sm:8px;
@@ -21,29 +18,41 @@
   --space-2xl:32px;
   --space-3xl:40px;
 
-  /* Screen roles use a readable web scale. The report is a separate,
-     deliberately larger reading surface, including on compact settings. */
-  --type-large-title:2.375rem;
-  --type-title-1:2rem;
-  --type-title-2:1.5rem;
-  --type-title-3:1.25rem;
-  --type-headline:1.125rem;
-  --type-body:1.0625rem;
-  --type-callout:1rem;
-  --type-subhead:.9375rem;
-  --type-footnote:.875rem;
-  --type-caption-1:.8125rem;
-  --type-caption-2:.75rem;
-  --type-lead:3rem;
-  --type-prose:1.375rem;
-  --type-data:1.125rem;
-  --type-question:1.1875rem;
-  --type-input:1.125rem;
+  /* Platform selection and font metrics come from platform.css. The editor
+     and financial document use reading roles distinct from UI labels. */
+  --welcome:var(--kit-title-1);
+  --editor:var(--kit-body);
+  --row:var(--kit-body);
+  --row-strong:var(--kit-body-bold);
+  --navigation-title:var(--kit-headline);
+  --supporting:var(--kit-subhead);
+  --small-label:var(--kit-footnote);
+  --reading:var(--kit-title-3);
+  --type-data:var(--type-body);
+  --segment-h:48px;
+  --button-h:50px;
+  --field-h:52px;
+  --field-radius:14px;
+  --row-h:52px;
+  --side-row:44px;
+  --alert-w:300px;
+  --segment-fill:var(--kit-field);
+  --canvas:var(--kit-paper);
+  --surface:var(--kit-paper);
+  --sidebar:var(--kit-sidebar);
+  --s-low:var(--kit-group);
+  --on-surface:var(--kit-label);
+  --on-variant:var(--kit-secondary);
+  --on-tertiary:var(--kit-secondary);
+  --fill:var(--kit-selection);
+  --fill-2:var(--kit-fill);
+  --fill-3:var(--kit-field);
+  --control-fill:var(--kit-input);
+  --amber:var(--kit-yellow);
   --caption-size:var(--type-subhead);
   --leading-title:1.25;
   --leading-ui:1.5;
   --leading-copy:1.65;
-  --leading-prose:1.85;
   --weight-medium:500;
   --weight-headline:600;
   --weight-display:650;
@@ -51,18 +60,13 @@
   --lead-space:var(--space-2xl);
   --press-duration:120ms;
   --surface-duration:180ms;
-  --bubble-fill:color-mix(in srgb,var(--on-surface) 5.5%,var(--surface));
   --selected-fill:color-mix(in srgb,var(--amber) 14%,var(--surface));
   --selection-ink:var(--primary);
-  --composer-shadow:0 2px 5px rgb(20 22 28 / 5%),0 8px 30px rgb(20 22 28 / 8%);
-  --composer-focus:0 3px 8px rgb(20 22 28 / 6%),0 12px 34px rgb(20 22 28 / 12%);
   --raised:0 1px 2px rgb(0 0 0 / 6%),0 3px 10px rgb(0 0 0 / 6%);
   --visible-top:0px;
-  --amber: #ffb21a; --on-primary: #211c14; --primary: #8b4900; --accent-fill: #fff0cb;
-  --canvas: #ffffff; --sidebar: #f6f6f8; --surface-elevated: #fff;
-  --surface: #ffffff; --s-low: #f5f5f7; --s-mid: #eeeef0;
-  --on-surface: #1d1d1f; --on-variant: #606066; --on-tertiary: #696970;
-  --fill: rgba(90, 90, 96, 0.12); --fill-2: rgba(90, 90, 96, 0.08); --fill-3: rgba(90, 90, 96, 0.05);
+  --on-primary: #211c14; --primary: #8b4900; --accent-fill: #fff0cb;
+  --surface-elevated: #fff;
+  --s-mid: #eeeef0;
   --separator: #e6e6e8; --hairline: rgba(0, 0, 0, 0.07);
   --glass: rgb(255 255 255 / 80%); --glass-strong: rgba(250, 250, 252, 0.84); --glass-edge: rgba(255, 255, 255, 0.65);
   --group: rgba(255, 255, 255, 0.8);
@@ -83,23 +87,17 @@
   --chart-1: #d68000; --chart-2: #38485e; --chart-3: #357662; --chart-4: #6d59a8; --chart-5: #2c7a7b; --chart-6: #9e4b5b;
   --chart-pos: #2f7a42; --chart-neg: #c0262d; --chart-total: #2b5aa8; --chart-grid: rgba(72, 62, 45, 0.10);
   --hover: rgba(0, 0, 0, 0.04); --scrim: rgba(15, 18, 25, 0.10);
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro", "SF Pro Text", Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
   --ease: cubic-bezier(0.2, 0, 0, 1); --spring: cubic-bezier(0.32, 0.72, 0, 1);
   --focus-ring: #a35b00;
-  --control-fill: color-mix(in srgb,var(--on-surface) 5.5%,var(--surface));
   --control-shadow: 0 2px 6px rgb(0 0 0 / 4%), 0 6px 24px rgb(0 0 0 / 6%);
-  --side-w: 248px; --panel-w: 360px;
+  --side-w: 256px; --panel-w: 360px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --composer-shadow:0 6px 24px rgb(0 0 0 / 20%);
-  --composer-focus:0 8px 32px rgb(0 0 0 / 34%);
-  --bubble-fill:#2b2b2e;
-  --amber: #ffc04a; --on-primary: #211c14; --primary: #ffcb83; --focus-ring: #ffc04a; --accent-fill: #51390d;
-  --canvas: #151516; --sidebar: #1d1d1f; --surface-elevated: #2a2a2d; --surface: #151516; --s-low: #252528; --s-mid: #303034;
-  --on-surface: #f5f5f7; --on-variant: #b1b1b6; --on-tertiary: #afafb5;
-  --fill: rgb(235 235 245 / 17%); --fill-2: rgb(235 235 245 / 11%); --fill-3: rgb(235 235 245 / 6%);
+  --on-primary: #211c14; --primary: #ffcb83; --focus-ring: #ffc04a; --accent-fill: #51390d;
+  --surface-elevated: #2a2a2d; --s-mid: #303034;
   --separator: #39393e; --hairline: rgba(255, 255, 255, 0.10);
   --glass: rgb(25 25 28 / 80%); --glass-strong: rgba(30, 30, 32, 0.82); --glass-edge: rgba(255, 255, 255, 0.07); --group: rgba(255, 255, 255, 0.06);
   --float: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4); --float-sm: 0 5px 18px rgb(0 0 0 / 16%);
@@ -116,13 +114,8 @@
   --chart-pos: #8fd19a; --chart-neg: #ffb4ab; --chart-total: #7ca7f2; --chart-grid: rgba(255, 255, 255, 0.09);
   color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --composer-shadow:0 6px 24px rgb(0 0 0 / 20%);
-  --composer-focus:0 8px 32px rgb(0 0 0 / 34%);
-  --bubble-fill:#2b2b2e;
-  --amber: #ffc04a; --on-primary: #211c14; --primary: #ffcb83; --focus-ring: #ffc04a; --accent-fill: #51390d;
-  --canvas: #151516; --sidebar: #1d1d1f; --surface-elevated: #2a2a2d; --surface: #151516; --s-low: #252528; --s-mid: #303034;
-  --on-surface: #f5f5f7; --on-variant: #b1b1b6; --on-tertiary: #afafb5;
-  --fill: rgb(235 235 245 / 17%); --fill-2: rgb(235 235 245 / 11%); --fill-3: rgb(235 235 245 / 6%);
+  --on-primary: #211c14; --primary: #ffcb83; --focus-ring: #ffc04a; --accent-fill: #51390d;
+  --surface-elevated: #2a2a2d; --s-mid: #303034;
   --separator: #39393e; --hairline: rgba(255, 255, 255, 0.10);
   --glass: rgb(25 25 28 / 80%); --glass-strong: rgba(30, 30, 32, 0.82); --glass-edge: rgba(255, 255, 255, 0.07); --group: rgba(255, 255, 255, 0.06);
   --float: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4); --float-sm: 0 5px 18px rgb(0 0 0 / 16%);
@@ -140,15 +133,29 @@
   color-scheme: dark; }
 
 
-@media(max-width:899px) {
-  :root { --type-input:var(--type-callout); --type-large-title:2.125rem; --type-title-1:1.875rem; }
+@media(min-width:900px) {
+  :root {
+    --welcome:var(--kit-large-title);
+    --editor:var(--kit-title-2);
+    --row:var(--kit-title-3);
+    --row-strong:var(--kit-title-3-bold);
+    --navigation-title:var(--kit-title-2-bold);
+    --supporting:var(--kit-body);
+    --small-label:var(--kit-body);
+    --reading:var(--kit-title-1);
+    --type-data:var(--type-title-2);
+    --segment-h:36px;
+    --button-h:36px;
+    --field-h:36px;
+    --field-radius:9px;
+    --row-h:40px;
+    --side-row:40px;
+    --alert-w:260px;
+    --segment-fill:var(--kit-fill);
+  }
 }
 @media(max-width:600px) {
   :root {
-    --type-lead:2.25rem;
-    --type-prose:1.1875rem;
-    --type-data:var(--type-body);
-    --type-question:var(--type-headline);
     --section-space:var(--space-2xl);
     --lead-space:var(--space-xl);
   }

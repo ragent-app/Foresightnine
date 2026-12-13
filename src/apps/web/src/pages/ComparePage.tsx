@@ -1,3 +1,4 @@
+import { Segmented } from "../ui/controls";
 import { extent, MetricBar, plottingValue } from "../ui/MetricBar";
 import { useMedia } from "../ui/media";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -557,9 +558,10 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
     if (node && col) setPosition(Math.round(node.scrollLeft / col.getBoundingClientRect().width));
   };
   return <>
-    {narrow && primary ? <div className="peer-view" role="group" aria-label="比较视图">
-      <button type="button" aria-pressed={!full} onClick={() => setFull(false)}>双列对比</button>
-      <button type="button" aria-pressed={full} onClick={() => { setPosition(0); setFull(true); }}>完整矩阵</button>
+    {narrow && primary ? <div className="peer-view">
+      <Segmented inline label="比较视图" value={full ? "matrix" : "pair"}
+        onChange={view => { setPosition(0); setFull(view === "matrix"); }}
+        options={[{value:"pair",label:"双列对比"},{value:"matrix",label:"完整矩阵"}]} />
       <span className="peer-footnote">— 缺失或不适用</span>
     </div> : <p className="peer-footnote">— 表示缺少数据或不适用。</p>}
     {matrix.companies.map(c => c.quality_notes?.length

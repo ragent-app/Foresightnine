@@ -109,21 +109,21 @@ export function ThesisLedgerBar({
           {!confirmed && !draft ? (
             <button
               type="button"
-              className="inbox-btn primary"
+              className="btn primary"
               disabled={mutations.generateLedgerDraft.isPending}
               onClick={handleGenerateDraft}
             >
               {mutations.generateLedgerDraft.isPending ? "提炼中…" : "一键生成假设草案"}
             </button>
           ) : (
-            <button type="button" className="inbox-btn secondary" onClick={() => setExpanded((v) => !v)}>
+            <button type="button" className="btn" onClick={() => setExpanded((v) => !v)}>
               {expanded ? "收起台账" : "查看 / 编辑假设"}
             </button>
           )}
           {cik || symbol ? (
             <button
               type="button"
-              className={`inbox-btn ${matchedSub?.enabled ? "secondary" : "primary"}`}
+              className={`btn${matchedSub?.enabled ? "" : " primary"}`}
               disabled={mutations.createSubscription.isPending || mutations.patchSubscription.isPending}
               onClick={handleToggleWatch}
             >
@@ -168,7 +168,7 @@ export function ThesisLedgerBar({
           <div className="ledger-drawer-foot">
             <button
               type="button"
-              className="inbox-btn primary"
+              className="btn primary"
               disabled={mutations.confirmLedger.isPending || (baseVersion !== null && baseVersion !== (confirmed?.version ?? 0))}
               onClick={handleConfirm}
             >

@@ -1,3 +1,4 @@
+import { Segmented } from "../ui/controls";
 import { MoreHorizontal } from "lucide-react";
 import { Menu } from "../ui/Menu";
 import { MetricBar } from "../ui/MetricBar";
@@ -194,26 +195,11 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
             管理关注公司和持仓，了解共同客户与供应链风险。
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }} role="group" aria-label="组合账户模式">
-          <button
-            type="button"
-            className={mode === "real" ? "btn primary" : "btn"}
-            aria-pressed={mode === "real"}
-            disabled={editing}
-            onClick={() => setMode("real")}
-          >
-            实盘组合
-          </button>
-          <button
-            type="button"
-            className={mode === "simulation" ? "btn primary" : "btn"}
-            aria-pressed={mode === "simulation"}
-            disabled={editing}
-            onClick={() => setMode("simulation")}
-          >
-            模拟演练（已隔离）
-          </button>
-        </div>
+        <Segmented<PortfolioMode> inline label="组合账户模式" value={mode} onChange={setMode}
+          options={[
+            { value:"real", label:"实盘组合", disabled:editing },
+            { value:"simulation", label:"模拟演练（已隔离）", disabled:editing },
+          ]} />
       </header>
 
       {mode === "simulation" ? (

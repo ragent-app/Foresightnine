@@ -1,6 +1,11 @@
-import "@fontsource/noto-serif-sc/600.css";
 import "./styles/tokens.css";
+import "./styles/platform.css";
 import "./styles/index.css";
+import "./styles/controls.css";
+import "./styles/navigation.css";
+import "./styles/composer.css";
+import "./styles/surfaces.css";
+import "./styles/signin.css";
 import "./styles/workspace.css";
 import React from "react";
 import { createRoot } from "react-dom/client";

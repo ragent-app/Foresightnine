@@ -98,7 +98,6 @@ function InboxCard({
         <summary className="event-row">
           <span className="sr-only">查看影响与复核</span>
           <span className="event-title">
-            {item.symbol ? <strong className="inbox-symbol">{item.symbol}</strong> : null}
             <span className="inbox-headline">{item.headline}</span>
             <span className={`${grouped ? "sr-only" : "inbox-impact"} impact-${item.impact_level}`}>
               {IMPACT_LABELS[item.impact_level] ?? item.impact_level}
@@ -107,6 +106,7 @@ function InboxCard({
           {item.topic_question ? <span className="inbox-summary"><strong>{item.topic_question}</strong></span> : null}
           <span className="inbox-summary">{item.summary}</span>
           <span className="inbox-card-head">
+            {item.symbol ? <strong className="inbox-symbol">{item.symbol}</strong> : null}
             <span className="inbox-channel">
               {item.source_channel === "v1_events"
                 ? "SEC 重大事件"
@@ -295,11 +295,11 @@ function InboxCard({
 
         {reviewing && <div className="inbox-note-form">
           <p>确认后会根据这条变化更新判断并保留原版本。请先查看依据，核对受影响的假设。</p>
-          <button type="button" className="inbox-btn primary" disabled={busy} onClick={() => {
+          <button type="button" className="btn primary" disabled={busy} onClick={() => {
             setReviewing(false);
             onDecide("accept");
           }}>确认更新判断</button>
-          <button type="button" className="inbox-btn ghost" onClick={() => setReviewing(false)}>取消</button>
+          <button type="button" className="btn plain" onClick={() => setReviewing(false)}>取消</button>
         </div>}
         {noteOpen ? (
           <div className="inbox-note-form">
@@ -312,7 +312,7 @@ function InboxCard({
             />
             <button
               type="button"
-              className="inbox-btn secondary"
+              className="btn"
               disabled={busy}
               onClick={() => {
                 onDecide("keep_original", note);
@@ -322,7 +322,7 @@ function InboxCard({
             >
               确认保留原判断
             </button>
-            <button type="button" className="inbox-btn ghost" onClick={() => setNoteOpen(false)}>
+            <button type="button" className="btn plain" onClick={() => setNoteOpen(false)}>
               取消
             </button>
           </div>
@@ -332,7 +332,7 @@ function InboxCard({
           {!item.snapshot_id && item.review_state !== "accepted" ? (
             <button
               type="button"
-              className="inbox-btn primary"
+              className="btn primary"
               disabled={busy}
               onClick={() => { if (changesLedger) { setNoteOpen(false); setReviewing(true); } else onDecide("accept"); }}
             >
@@ -342,7 +342,7 @@ function InboxCard({
           {!item.snapshot_id && item.review_state !== "dismissed_with_note" ? (
             <button
               type="button"
-              className="inbox-btn secondary"
+              className="btn"
               disabled={busy}
               onClick={() => { setReviewing(false); setNoteOpen((v) => !v); }}
             >
@@ -352,7 +352,7 @@ function InboxCard({
           {item.review_state === "unread" ? (
             <button
               type="button"
-              className="inbox-btn ghost"
+              className="btn plain"
               disabled={busy}
               onClick={() => onDecide("mark_read")}
             >
@@ -573,7 +573,7 @@ export function InboxPage() {
       {manage ? <div className="monitor-settings">
           <button
             type="button"
-            className="inbox-btn primary"
+            className="btn primary"
             disabled={mutations.checkNow.isPending || Boolean(activeSweepOp)}
             onClick={handleCheckNow}
           >
@@ -591,7 +591,7 @@ export function InboxPage() {
           />
           <button
             type="button"
-            className="inbox-btn secondary"
+            className="btn"
             disabled={mutations.createSubscription.isPending || !newSymbol.trim()}
             onClick={handleAddSub}
           >

@@ -106,9 +106,8 @@ export function LoginPage() {
 
   return (
     <div className="login-wrap" data-page="LoginPage">
-      <div className="login-layout">
       <main className="login">
-        <div className="login-brand"><span className="brand-mark lg" aria-hidden="true" />ForesightNine</div>
+        <div className="login-brand"><span className="brand-mark" aria-hidden="true" />ForesightNine</div>
         <h1 className="heading">登录研究工作台</h1>
         <p className="lede">从一个问题开始，无需先填写持仓。</p>
         {params.get("oauth") === "failed" ? <div className="banner" role="alert">登录没有完成，请重试。</div> : null}
@@ -132,14 +131,13 @@ export function LoginPage() {
             <div className="scrim" aria-hidden="true" />
             <Dialog.Content className="sample-dialog" aria-describedby={undefined}>
               <Dialog.Title className="sr-only">示例研究报告</Dialog.Title>
-              <Dialog.Close className="icon-btn" aria-label="关闭示例报告"><X size={18} /></Dialog.Close>
+              <Dialog.Close className="icon-btn close" aria-label="关闭示例报告"><X size={18} /></Dialog.Close>
               <ExampleReport />
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
         <p className="meta legal"><a href="/privacy.html">隐私政策</a> · <a href="/delete-account.html">删除账户说明</a></p>
       </main>
-      </div>
     </div>
   );
 }

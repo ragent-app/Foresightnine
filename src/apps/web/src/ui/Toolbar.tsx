@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from "react";
-import { ArrowLeft, Menu, SquarePen } from "lucide-react";
+import { ChevronLeft, Menu, SquarePen, X, WifiOff, CircleAlert } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useLayout } from "./AppLayout";
 
@@ -9,23 +9,28 @@ export function Toolbar({ title, scrolled, children, onNew, showNew = true, deta
   const { toggleSide, requestNew } = useLayout();
   const navigate = useNavigate();
   const location = useLocation();
-  return (
-    <div className={`toolbar${scrolled ? " scrolled" : ""}`}>
-      {detail ? (
-        <button type="button" className="icon-btn" aria-label="返回" onClick={() => {
-          if (location.state?.fromInbox) navigate(-1);
-          else navigate("/research");
-        }}><ArrowLeft size={22} /></button>
-      ) : null}
-      <button type="button" className={detail ? "icon-btn when-collapsed detail-side" : "icon-btn when-collapsed"} onClick={toggleSide} aria-label="展开侧栏" title="研究历史">
-        <Menu size={21} />
+  const leading = (
+    <>
+      {detail && <button type="button" className="icon-btn" aria-label="返回" onClick={() => {
+        if (location.state?.fromInbox) navigate(-1);
+        else navigate("/research");
+      }}><ChevronLeft size={24} /></button>}
+      <button type="button" className="icon-btn when-collapsed" onClick={toggleSide} aria-label="展开侧栏" title="研究历史">
+        <Menu size={20} />
       </button>
-      <div className="tb-title" aria-hidden={!title}>{title ?? ""}</div>
-      {!detail && showNew ? <button type="button" className="icon-btn when-collapsed" onClick={onNew ?? requestNew} aria-label="新研究" title="新研究">
-        <SquarePen size={20} />
-      </button> : null}
-      {children}
-    </div>
+    </>
+  );
+  return (
+    <header className="toolbar" data-detail={detail || undefined} data-scrolled={scrolled || undefined}>
+      <div className="bar-cluster material">{leading}</div>
+      <div className="tb-title" aria-hidden={!title}>{title}</div>
+      <div className="bar-cluster material">
+        {!detail && showNew && <button type="button" className="icon-btn when-collapsed" onClick={onNew ?? requestNew} aria-label="新研究" title="新研究">
+          <SquarePen size={20} />
+        </button>}
+        {children}
+      </div>
+    </header>
   );
 }
 
@@ -38,11 +43,22 @@ function subscribeOnline(onChange: () => void) {
   };
 }
 
-/** Spec §4.9: a thin notice under the toolbar while the browser reports no network. */
+/** Notices participate in layout after the toolbar and before the scrolling content. */
 export function NetworkBanner() {
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
-  if (online) return null;
-  return <div className="net-banner" role="status">网络连接已断开，恢复后会自动重试。</div>;
+  const { state, pathname, search, hash } = useLocation();
+  const navigate = useNavigate();
+  if (!online) return <div className="net-banner" role="status"><WifiOff size={18} />网络连接已断开，恢复后会自动重试。</div>;
+  if (!state?.landingNotice) return null;
+  return (
+    <div className="net-banner landing-notice">
+      <CircleAlert size={18} aria-hidden="true" />
+      <span role="status">更新状态暂不完整，已返回上次栏目。</span>
+      <button type="button" className="icon-btn" aria-label="关闭更新提示" onClick={() => {
+        navigate({pathname, search, hash}, { replace:true, state:{ ...state, landingNotice:false }, preventScrollReset:true });
+      }}><X size={17} /></button>
+    </div>
+  );
 }
 
 /** Tool pages share the workbench navigation but own their scrolling surface. */

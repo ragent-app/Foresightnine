@@ -1,5 +1,6 @@
+import { NavigationRow } from "../ui/WorkspaceNav";
 import { useLayoutEffect, useRef } from "react";
-import { ArrowLeft, ChevronRight, Database, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
+import { ChevronLeft, Database, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMedia } from "../ui/media";
 import { Appearance } from "../ui/Appearance";
@@ -34,14 +35,14 @@ export function SettingsPage() {
       <div className={split ? "settings-split" : undefined}>
         {split || !section ? <nav className="prefs tools-index" aria-label="设置目录">
           <h1>设置</h1>
-          {sections.map(({ value, label, icon: Glyph }) =>
-            <Link key={value} className="tool-row" aria-current={section?.value === value ? "page" : undefined} to={"?tab=" + value}>
-              <Glyph size={20} aria-hidden="true" /><span className="grow">{label}</span><ChevronRight size={18} aria-hidden="true" />
-            </Link>)}
+          <div className="tool-list">
+            {sections.map(({ value, label, icon }) =>
+              <NavigationRow key={value} to={"?tab=" + value} title={label} icon={icon} current={section?.value === value} />)}
+          </div>
         </nav> : null}
         {section ? <div className="prefs">
           {split ? <h2>{section.label}</h2> : <>
-            <Link className="back-link" to="/settings"><ArrowLeft size={17} />设置</Link>
+            <Link className="back-link" to="/settings"><ChevronLeft size={20} />设置</Link>
             <h1>{section.label}</h1>
           </>}
           <section.component />
