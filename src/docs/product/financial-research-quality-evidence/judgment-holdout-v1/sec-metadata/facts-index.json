@@ -1,0 +1,34 @@
+[
+  {
+    "cik": "0000097745",
+    "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000097745.json",
+    "retrieved_at": "2026-12-13T06:06:36.010160+00:00",
+    "raw_file": "sec-metadata/facts-01.json.gz",
+    "raw_sha256": "c1702c20855e7f135eaea324dd0f46468bcd51f5a4f6846cc3f62e36cc71cf69",
+    "raw_gzip_sha256": "0f18f96776ba83abf98e025d618f0956a801db46b9f1f9bc7247c1c2726d5688"
+  },
+  {
+    "cik": "0000313616",
+    "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000313616.json",
+    "retrieved_at": "2026-12-13T06:06:37.210518+00:00",
+    "raw_file": "sec-metadata/facts-02.json.gz",
+    "raw_sha256": "490c60712f8b9aafe5ad232e8d053a26205b5517f8f4679432503f7768574efb",
+    "raw_gzip_sha256": "129fa232f2e862cb949c09f9629a9a40089e3043ed1d711e542610d9cd570e6f"
+  },
+  {
+    "cik": "0000063908",
+    "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000063908.json",
+    "retrieved_at": "2026-12-13T06:06:38.696280+00:00",
+    "raw_file": "sec-metadata/facts-03.json.gz",
+    "raw_sha256": "426688e51562a0bf08a4ede782fbaa7ff97eed5c18477bcffab165b3d5743359",
+    "raw_gzip_sha256": "94c78baad436d16233300924b94b13173a3f078e9dafe1a22554223dd2701cab"
+  },
+  {
+    "cik": "0000896878",
+    "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000896878.json",
+    "retrieved_at": "2026-12-13T06:06:40.071458+00:00",
+    "raw_file": "sec-metadata/facts-04.json.gz",
+    "raw_sha256": "15b91e0ad3c1ed3fcf9b161bde1db511f93a8ca5fc4dfd1dcbb4488f22198886",
+    "raw_gzip_sha256": "6d99c82d47ac4824e90053e18266145e359459e52a94a6e408cd015118385e7a"
+  }
+]

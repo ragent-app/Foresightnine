@@ -33,6 +33,8 @@ export interface CompanyFactBundleRef {
   period_label: string;
   disclosed_at: string;
   obtained_at: string;
+  source_cached_at?: string | null;
+  historical_reconstruction?: boolean;
   revised_at?: string | null;
   source_ids: string[];
   content_sha256: string;
@@ -158,6 +160,7 @@ export interface MetricChangeEntry {
   new_value?: string | null;
   unit: string;
   source_id?: string | null;
+  source_ids?: string[];
   impact_note: string;
 }
 
@@ -261,6 +264,7 @@ export interface GoalResult {
 
 export interface ContinuousResearchSnapshot {
   goal_results?: GoalResult[];
+  judgments?: ResearchV2.ContinuousJudgment[];
   task?: ContinuousTask;
   schema_version: "v1";
   snapshot_id: string;

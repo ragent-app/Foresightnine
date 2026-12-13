@@ -4,6 +4,8 @@ ForesightNine 帮助自主投资者持续判断公司发生了什么变化、以
 
 ## 当前首版从哪里继续
 
+[投资判断质量评估与架构升级方案](investment-judgment-quality-review-2026-12-13.md)核查了研究主张、估值、推荐度和用户确认的衔接，补充六个公司年度的基线对照及银行压力情景反例。第一、二阶段已完成本地工程验收，第三阶段已开始准备独立评估集。见[实现边界和分阶段验收](financial-research-quality-evidence/judgment-upgrade-acceptance-2026-12-13.md)。
+
 2026 年 12 月 13 日的[三线阶段验收](financial-research-quality-evidence/parallel-stage-2026-12-13.md)记录了三条真实订阅的第二轮检查、ADP 与 PAYX 的独立复算和历史情景偏差。阶段 D 已启动[投资画像、账户与资金目标](personal-capital-data-architecture-2026-12-13.md)的数据接口，本批尚未接入网页或开放个人调仓。
 
 [真实订阅观察](financial-research-quality-evidence/live-sec-observation.md)已在独立测试账户开启。ORCL、COST、GIS 的真实财务基线与首轮后台检查已核对，新增申报送达和判断复核仍待自然事件。

@@ -164,7 +164,8 @@ def bundle_from_verified_release(base: CompanyFactBundleRef, release: dict[str, 
     digest = sha256(json.dumps(release, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return CompanyFactBundleRef(entity_id=base.entity_id, cik=base.cik, symbol=base.symbol, company_name=base.company_name,
         sector_plugin=base.sector_plugin, accession=accession, form_type='8-K', period_end_date=end, period_label=end,
-        disclosed_at=release.get('accepted_at') or release['filed_at'], obtained_at=as_of, source_ids=[source_id],
+        disclosed_at=release.get('accepted_at') or release['filed_at'], obtained_at=base.obtained_at,
+        source_cached_at=base.source_cached_at, historical_reconstruction=base.historical_reconstruction, source_ids=[source_id],
         content_sha256=digest, operating_metrics=entries, metric_provenance=metric_provenance, valuation_model='bank_total_return_v1',
         tbvps_reported_basis='reported_market_convention' if 'tbvps_reported_usd' in values else None,
         open_gaps=[f'{field}_unavailable' for field in ('tbvps_reported_usd', 'rotce_pct', 'cet1_pct') if field not in values]

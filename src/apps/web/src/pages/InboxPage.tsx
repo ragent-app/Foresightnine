@@ -57,8 +57,8 @@ function InboxCard({
   const [v3aOpen, setV3aOpen] = useState(false);
   const [scOpen, setScOpen] = useState(false);
   const quotes = item.signal_envelope?.verbatim_quotes ?? [];
-  const opportunity = item.scorecard_diff?.relative_opportunity as {
-    candidate: string; alternative: string; price_date: string; horizon_months: number; advantage_pp: string;
+  const opportunity = item.scorecard_diff?.scenario_comparison as {
+    candidate: string; alternative: string; price_date: string; horizon_months: number; spread_pp: string;
     driver: string; invalid_if: string;
   } | undefined;
   const scDiff =
@@ -149,11 +149,17 @@ function InboxCard({
             ) : null}
           </div>
         ) : null}
+        {Array.isArray(item.scorecard_diff?.judgments) && item.scorecard_diff.judgments.length > 0 ? <div className="inbox-quotes-wrap">
+          <strong>受影响的研究判断</strong>
+          {(item.scorecard_diff.judgments as { judgment_id: string; symbol: string; statement: string; reason: string; review_required: boolean }[]).map(judgment =>
+            <div key={judgment.judgment_id}>{judgment.symbol} · {judgment.statement}；{judgment.reason}{judgment.review_required ? " · 需要复核" : ""}</div>)}
+          {item.topic_id && item.snapshot_id ? <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.snapshot_id)}`}>查看判断版本与依据</Link> : null}
+        </div> : null}
         {opportunity && item.topic_id && item.snapshot_id ? <div className="inbox-quotes-wrap">
-          <strong>可比较的机会 · {opportunity.candidate} 与 {opportunity.alternative}</strong>
+          <strong>情景回报次序变化 · {opportunity.candidate} 与 {opportunity.alternative}</strong>
           <div>按 {opportunity.price_date} 的报价，在 {opportunity.horizon_months} 个月基准情景下，
-            {opportunity.candidate} 领先 {opportunity.advantage_pp} 个百分点。主要变化来自 {opportunity.driver}。</div>
-          <div>{opportunity.invalid_if} 此比较不代表推荐度上调。</div>
+            {opportunity.candidate} 领先 {opportunity.spread_pp} 个百分点。主要变化来自 {opportunity.driver}。</div>
+          <div>{opportunity.invalid_if} 这只反映给定假设下的情景次序，不代表投资优势或推荐度变化。</div>
           <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.snapshot_id)}`}>
             查看本次比较</Link>{" · "}
           <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}#topic-tracking`}>管理持续跟踪</Link>

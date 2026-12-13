@@ -5830,6 +5830,11 @@
             "title": "Form Type",
             "type": "string"
           },
+          "historical_reconstruction": {
+            "default": false,
+            "title": "Historical Reconstruction",
+            "type": "boolean"
+          },
           "metric_provenance": {
             "additionalProperties": {
               "additionalProperties": {
@@ -5950,6 +5955,17 @@
               }
             ],
             "title": "Sector Plugin"
+          },
+          "source_cached_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Cached At"
           },
           "source_ids": {
             "items": {
@@ -6572,6 +6588,215 @@
         "title": "ContinuousCheckNowRequest",
         "type": "object"
       },
+      "ContinuousJudgment": {
+        "additionalProperties": false,
+        "properties": {
+          "affected_claim_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Affected Claim Ids",
+            "type": "array"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "calculation_status": {
+            "enum": [
+              "available",
+              "unavailable",
+              "not_applicable"
+            ],
+            "title": "Calculation Status",
+            "type": "string"
+          },
+          "change_kind": {
+            "enum": [
+              "initial",
+              "carried",
+              "price_only",
+              "metric_change",
+              "evidence_gap",
+              "counter_evidence",
+              "correction",
+              "simulation",
+              "evidence_update"
+            ],
+            "title": "Change Kind",
+            "type": "string"
+          },
+          "comparison_scope": {
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable"
+            ],
+            "title": "Comparison Scope",
+            "type": "string"
+          },
+          "counter_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Counter Evidence",
+            "type": "array"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Refs",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "judgment_id": {
+            "title": "Judgment Id",
+            "type": "string"
+          },
+          "metric_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Metric Keys",
+            "type": "array"
+          },
+          "metric_sources": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Metric Sources",
+            "type": "object"
+          },
+          "observed_metrics": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Observed Metrics",
+            "type": "object"
+          },
+          "operating_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operating Version Id"
+          },
+          "previous_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Version Id"
+          },
+          "prior_statement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Statement"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recommendation_status": {
+            "enum": [
+              "needs_verification",
+              "not_applicable"
+            ],
+            "title": "Recommendation Status",
+            "type": "string"
+          },
+          "review_required": {
+            "title": "Review Required",
+            "type": "boolean"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "established",
+              "weakened",
+              "reinforced",
+              "unresolved",
+              "unchanged",
+              "watch"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          },
+          "watch_conditions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Watch Conditions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "judgment_id",
+          "version_id",
+          "symbol",
+          "subject",
+          "statement",
+          "status",
+          "change_kind",
+          "reason",
+          "metric_keys",
+          "observed_metrics",
+          "assumptions",
+          "counter_evidence",
+          "evidence_refs",
+          "gaps",
+          "watch_conditions",
+          "affected_claim_ids",
+          "review_required",
+          "calculation_status",
+          "comparison_scope",
+          "recommendation_status"
+        ],
+        "title": "ContinuousJudgment",
+        "type": "object"
+      },
       "ContinuousLaunchRequest": {
         "additionalProperties": false,
         "properties": {
@@ -6959,6 +7184,13 @@
             "default": false,
             "title": "Is Simulated",
             "type": "boolean"
+          },
+          "judgments": {
+            "items": {
+              "$ref": "#/components/schemas/ContinuousJudgment"
+            },
+            "title": "Judgments",
+            "type": "array"
           },
           "last_valid_comparison": {
             "anyOf": [
@@ -11878,7 +12110,9 @@
             "default": "bank_total_return_v1",
             "enum": [
               "bank_total_return_v1",
-              "corp_fcf_total_return_v1"
+              "corp_fcf_total_return_v1",
+              "bank_total_return_v2",
+              "corp_fcf_total_return_v2"
             ],
             "title": "Formula Version",
             "type": "string"
@@ -12804,6 +13038,13 @@
               }
             ],
             "title": "Source Id"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Ids",
+            "type": "array"
           },
           "symbol": {
             "title": "Symbol",
@@ -20682,6 +20923,17 @@
         "properties": {
           "content": {
             "$ref": "#/components/schemas/ResearchContent-Output"
+          },
+          "continuous_snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continuous Snapshot Id"
           },
           "created_at": {
             "format": "date-time",

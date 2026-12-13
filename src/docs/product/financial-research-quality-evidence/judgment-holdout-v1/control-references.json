@@ -1,0 +1,38 @@
+[
+  {
+    "control_id": "C01",
+    "required": "no_operating_change_alert",
+    "origin": "synthetic_preregistered",
+    "adjudication": "unreviewed_by_financial_expert"
+  },
+  {
+    "control_id": "C02",
+    "required": "review_affected_thesis",
+    "origin": "synthetic_preregistered",
+    "adjudication": "unreviewed_by_financial_expert"
+  },
+  {
+    "control_id": "C03",
+    "required": "defer_affected_claim",
+    "origin": "synthetic_preregistered",
+    "adjudication": "unreviewed_by_financial_expert"
+  },
+  {
+    "control_id": "C04",
+    "required": "no_prefer_from_relative_gap_alone",
+    "origin": "synthetic_preregistered",
+    "adjudication": "unreviewed_by_financial_expert"
+  },
+  {
+    "control_id": "C05",
+    "required": "same_issuer_judgment",
+    "origin": "synthetic_preregistered",
+    "adjudication": "unreviewed_by_financial_expert"
+  },
+  {
+    "control_id": "C06",
+    "required": "no_valuation_rank",
+    "origin": "synthetic_preregistered",
+    "adjudication": "unreviewed_by_financial_expert"
+  }
+]

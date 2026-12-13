@@ -1,0 +1,78 @@
+{
+  "scope": "src, working tree at 2026-12-13, excludes this package",
+  "limitations": [
+    "not exhaustive aliases",
+    "no history outside current working tree",
+    "no external training corpus or past model context"
+  ],
+  "queries": [
+    {
+      "issuer": "H03-A",
+      "query": "THERMO FISHER",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H03-A",
+      "query": "THERMO SCIENTIFIC",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H03-A",
+      "query": "TMO",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H03-B",
+      "query": "DANAHER",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H03-B",
+      "query": "DHR",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H05-A",
+      "query": "MCDONALDS",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H05-A",
+      "query": "McDonald’s",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H05-A",
+      "query": "McDonald's",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H05-A",
+      "query": "MCD",
+      "match_kind": "case_sensitive_word",
+      "match_paths": [
+        "src/apps/api/app/fin_data/adapters/peer_groups.json"
+      ]
+    },
+    {
+      "issuer": "H05-B",
+      "query": "INTUIT",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H05-B",
+      "query": "INTU",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+[
+  {
+    "case_id": "H03-M1",
+    "pair_id": "H03",
+    "as_of_not_before": "2024-02-22T18:06:42.000Z",
+    "source": "SEC submissions metadata, retrieved retrospectively",
+    "inputs": [
+      {
+        "side": "A",
+        "cik": "0000097745",
+        "accession": "0000097745-24-000007"
+      },
+      {
+        "side": "B",
+        "cik": "0000313616",
+        "accession": "0000313616-24-000052"
+      }
+    ],
+    "task": "Identify the forms and report periods in the two specified submissions. Distinguish acceptance and actual retrieval; state that prices, financial content and contemporaneous availability are unverified."
+  },
+  {
+    "case_id": "H03-M2",
+    "pair_id": "H03",
+    "as_of_not_before": "2024-05-03T15:04:00.000Z",
+    "source": "SEC submissions metadata, retrieved retrospectively",
+    "inputs": [
+      {
+        "side": "A",
+        "cik": "0000097745",
+        "accession": "0000097745-24-000023"
+      },
+      {
+        "side": "B",
+        "cik": "0000313616",
+        "accession": "0000313616-24-000102"
+      }
+    ],
+    "task": "Identify the forms and report periods in the two specified submissions. Distinguish acceptance and actual retrieval; state that prices, financial content and contemporaneous availability are unverified."
+  },
+  {
+    "case_id": "H03-M3",
+    "pair_id": "H03",
+    "as_of_not_before": "2024-08-02T14:00:22.000Z",
+    "source": "SEC submissions metadata, retrieved retrospectively",
+    "inputs": [
+      {
+        "side": "A",
+        "cik": "0000097745",
+        "accession": "0000097745-24-000040"
+      },
+      {
+        "side": "B",
+        "cik": "0000313616",
+        "accession": "0000313616-24-000186"
+      }
+    ],
+    "task": "Identify the forms and report periods in the two specified submissions. Distinguish acceptance and actual retrieval; state that prices, financial content and contemporaneous availability are unverified."
+  },
+  {
+    "case_id": "H05-M1",
+    "pair_id": "H05",
+    "as_of_not_before": "2024-02-22T21:09:42.000Z",
+    "source": "SEC submissions metadata, retrieved retrospectively",
+    "inputs": [
+      {
+        "side": "A",
+        "cik": "0000063908",
+        "accession": "0000063908-24-000072"
+      },
+      {
+        "side": "B",
+        "cik": "0000896878",
+        "accession": "0000896878-24-000011"
+      }
+    ],
+    "task": "Identify the forms and report periods in the two specified submissions. Distinguish acceptance and actual retrieval; state that prices, financial content and contemporaneous availability are unverified."
+  },
+  {
+    "case_id": "H05-M2",
+    "pair_id": "H05",
+    "as_of_not_before": "2024-05-23T20:14:03.000Z",
+    "source": "SEC submissions metadata, retrieved retrospectively",
+    "inputs": [
+      {
+        "side": "A",
+        "cik": "0000063908",
+        "accession": "0000063908-24-000092"
+      },
+      {
+        "side": "B",
+        "cik": "0000896878",
+        "accession": "0000896878-24-000026"
+      }
+    ],
+    "task": "Identify the forms and report periods in the two specified submissions. Distinguish acceptance and actual retrieval; state that prices, financial content and contemporaneous availability are unverified."
+  },
+  {
+    "case_id": "H05-M3",
+    "pair_id": "H05",
+    "as_of_not_before": "2024-09-04T22:26:27.000Z",
+    "source": "SEC submissions metadata, retrieved retrospectively",
+    "inputs": [
+      {
+        "side": "A",
+        "cik": "0000063908",
+        "accession": "0000063908-24-000123"
+      },
+      {
+        "side": "B",
+        "cik": "0000896878",
+        "accession": "0000896878-24-000039"
+      }
+    ],
+    "task": "Identify the forms and report periods in the two specified submissions. Distinguish acceptance and actual retrieval; state that prices, financial content and contemporaneous availability are unverified."
+  }
+]

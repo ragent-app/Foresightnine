@@ -1,0 +1,462 @@
+[
+  {
+    "pair_id": "H07",
+    "side": "A",
+    "cik": "0000277135",
+    "ticker": "GWW",
+    "issuer_name": "W.W. GRAINGER, INC.",
+    "sources": {
+      "submissions": {
+        "url": "https://data.sec.gov/submissions/CIK0000277135.json",
+        "retrieved_at": "2026-12-13T06:09:35.028070+00:00",
+        "raw_file": "sec-metadata/additional-01-submissions.json.gz",
+        "raw_sha256": "c1d7b3de08a72a26214412fd6371366b2ed83b14cf264eb7f44f8301d2c84a17",
+        "gzip_sha256": "3af27e43a5913efc90273b1c2a36ec744e9bd2b39eb2b59cfaa6a1ee96343cc5"
+      },
+      "facts": {
+        "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000277135.json",
+        "retrieved_at": "2026-12-13T06:09:35.821248+00:00",
+        "raw_file": "sec-metadata/additional-01-facts.json.gz",
+        "raw_sha256": "782706ee47b27a93f356d229fb32c963543e3a12ae9dab9203e68c2ed8da510c",
+        "gzip_sha256": "e7aeb3aec3f9b9e48c48f8206c71a160fa1b14fd7389f3515cf2ccd5f95d5369"
+      }
+    },
+    "filings": [
+      {
+        "form": "10-Q",
+        "filingDate": "2024-04-25",
+        "reportDate": "2024-03-31",
+        "acceptanceDateTime": "2024-04-25T20:08:44.000Z",
+        "accessionNumber": "0000277135-24-000059"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-08-01",
+        "reportDate": "2024-06-30",
+        "acceptanceDateTime": "2024-08-01T20:35:37.000Z",
+        "accessionNumber": "0000277135-24-000133"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-10-31",
+        "reportDate": "2024-09-30",
+        "acceptanceDateTime": "2024-10-31T20:32:32.000Z",
+        "accessionNumber": "0000277135-24-000173"
+      }
+    ]
+  },
+  {
+    "pair_id": "H07",
+    "side": "B",
+    "cik": "0000815556",
+    "ticker": "FAST",
+    "issuer_name": "FASTENAL CO",
+    "sources": {
+      "submissions": {
+        "url": "https://data.sec.gov/submissions/CIK0000815556.json",
+        "retrieved_at": "2026-12-13T06:09:36.818065+00:00",
+        "raw_file": "sec-metadata/additional-02-submissions.json.gz",
+        "raw_sha256": "a272bbb7dcf35dbe4f3fde5bd922d33cfc898e8f8997a297d1bbea3573d22f23",
+        "gzip_sha256": "b3ae28c69f9f324aaa4f561c2bd3babc0bd36dbea31bab5fe959b922c3c458ec"
+      },
+      "facts": {
+        "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000815556.json",
+        "retrieved_at": "2026-12-13T06:09:37.494294+00:00",
+        "raw_file": "sec-metadata/additional-02-facts.json.gz",
+        "raw_sha256": "4b49d6f2199b5a4a558d808ddd14e97773606885631f81e1b6a5c8c93d9f75da",
+        "gzip_sha256": "d39ac317705a1c7fd7d51254cdd4f098668518d8d1c2a77ea7a19ef79959cba8"
+      }
+    },
+    "filings": [
+      {
+        "form": "10-Q",
+        "filingDate": "2024-04-16",
+        "reportDate": "2024-03-31",
+        "acceptanceDateTime": "2024-04-16T14:15:34.000Z",
+        "accessionNumber": "0000815556-24-000019"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-07-17",
+        "reportDate": "2024-06-30",
+        "acceptanceDateTime": "2024-07-17T13:45:38.000Z",
+        "accessionNumber": "0000815556-24-000031"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-10-16",
+        "reportDate": "2024-09-30",
+        "acceptanceDateTime": "2024-10-16T13:35:35.000Z",
+        "accessionNumber": "0000815556-24-000037"
+      }
+    ]
+  },
+  {
+    "pair_id": "H08",
+    "side": "A",
+    "cik": "0000813672",
+    "ticker": "CDNS",
+    "issuer_name": "CADENCE DESIGN SYSTEMS INC",
+    "sources": {
+      "submissions": {
+        "url": "https://data.sec.gov/submissions/CIK0000813672.json",
+        "retrieved_at": "2026-12-13T06:09:38.209178+00:00",
+        "raw_file": "sec-metadata/additional-03-submissions.json.gz",
+        "raw_sha256": "b5367525611af8dd5f468ed67ab0b2c6a4123a2d9d75a11b781af8f3db4e77d0",
+        "gzip_sha256": "8e4f7e73376675d9347767ec5594cef79c3c9aa1200b96bd09a76bbf240691fe"
+      },
+      "facts": {
+        "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000813672.json",
+        "retrieved_at": "2026-12-13T06:09:38.752414+00:00",
+        "raw_file": "sec-metadata/additional-03-facts.json.gz",
+        "raw_sha256": "977d8d6f1e734ae36782942fe5dcd7a2428633ae81589c7777d1ea88af5b44da",
+        "gzip_sha256": "2442a51013b2f2b391e941f47025280bea555108b63c2fb45a384e6dfa25513a"
+      }
+    },
+    "filings": [
+      {
+        "form": "10-Q",
+        "filingDate": "2024-04-24",
+        "reportDate": "2024-03-31",
+        "acceptanceDateTime": "2024-04-23T21:45:28.000Z",
+        "accessionNumber": "0000813672-24-000092"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-07-24",
+        "reportDate": "2024-06-30",
+        "acceptanceDateTime": "2024-07-23T22:58:41.000Z",
+        "accessionNumber": "0000813672-24-000155"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-10-30",
+        "reportDate": "2024-09-30",
+        "acceptanceDateTime": "2024-10-29T21:40:20.000Z",
+        "accessionNumber": "0000813672-24-000192"
+      }
+    ]
+  },
+  {
+    "pair_id": "H08",
+    "side": "B",
+    "cik": "0000883241",
+    "ticker": "SNPS",
+    "issuer_name": "SYNOPSYS INC",
+    "sources": {
+      "submissions": {
+        "url": "https://data.sec.gov/submissions/CIK0000883241.json",
+        "retrieved_at": "2026-12-13T06:09:39.415591+00:00",
+        "raw_file": "sec-metadata/additional-04-submissions.json.gz",
+        "raw_sha256": "7367a5111b058a14aaf1c1c7035c1933e177c25f24210e31b52ec2b612a85319",
+        "gzip_sha256": "6f608d3cdf4c3266cb43f82fe503fc5172ab89bfdfb27f4b5bec23adc06bf920"
+      },
+      "facts": {
+        "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000883241.json",
+        "retrieved_at": "2026-12-13T06:09:39.964864+00:00",
+        "raw_file": "sec-metadata/additional-04-facts.json.gz",
+        "raw_sha256": "7e9b6e13ac2481586b56f1db93af14b9b014a1b7f92af2a09075d7cbd51526d4",
+        "gzip_sha256": "35f25d8c977df3d82399d0cc374d42a8ed445ac1819856216542cb1745343bde"
+      }
+    },
+    "filings": [
+      {
+        "form": "10-Q",
+        "filingDate": "2024-02-23",
+        "reportDate": "2024-01-31",
+        "acceptanceDateTime": "2024-02-23T21:27:58.000Z",
+        "accessionNumber": "0000883241-24-000013"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-05-24",
+        "reportDate": "2024-04-30",
+        "acceptanceDateTime": "2024-05-24T20:31:20.000Z",
+        "accessionNumber": "0000883241-24-000016"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-08-23",
+        "reportDate": "2024-07-31",
+        "acceptanceDateTime": "2024-08-23T20:50:41.000Z",
+        "accessionNumber": "0000883241-24-000021"
+      }
+    ]
+  },
+  {
+    "pair_id": "H09",
+    "side": "A",
+    "cik": "0000035527",
+    "ticker": "FITB",
+    "issuer_name": "FIFTH THIRD BANCORP",
+    "sources": {
+      "submissions": {
+        "url": "https://data.sec.gov/submissions/CIK0000035527.json",
+        "retrieved_at": "2026-12-13T06:16:57.028463+00:00",
+        "raw_file": "sec-metadata/additional-05-submissions.json.gz",
+        "raw_sha256": "ae3381924069ca4ccdf71b126b8793b4f1430b8d5c491190ac07a909cd9a1df8",
+        "gzip_sha256": "61fe9fb0a8743d8636b170b062ac4fbc28d382766c6c18155d5c1fb9fc9f2c9c"
+      },
+      "facts": {
+        "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000035527.json",
+        "retrieved_at": "2026-12-13T06:16:57.782625+00:00",
+        "raw_file": "sec-metadata/additional-05-facts.json.gz",
+        "raw_sha256": "787381ab6f1dbedc72ce929344c5294105f8dc763d2d2a1de9ca33fb666566c3",
+        "gzip_sha256": "98cc04fe3e377b79677853d3965a321751f3a640f4f4ba3ebe8e9236a2e56da9"
+      }
+    },
+    "filings": [
+      {
+        "form": "10-Q",
+        "filingDate": "2024-05-07",
+        "reportDate": "2024-03-31",
+        "acceptanceDateTime": "2024-05-07T21:23:12.000Z",
+        "accessionNumber": "0000035527-24-000166"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-08-06",
+        "reportDate": "2024-06-30",
+        "acceptanceDateTime": "2024-08-06T20:29:48.000Z",
+        "accessionNumber": "0000035527-24-000212"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-11-05",
+        "reportDate": "2024-09-30",
+        "acceptanceDateTime": "2024-11-05T21:54:28.000Z",
+        "accessionNumber": "0000035527-24-000249"
+      }
+    ]
+  },
+  {
+    "pair_id": "H09",
+    "side": "B",
+    "cik": "0000049196",
+    "ticker": "HBAN",
+    "issuer_name": "HUNTINGTON BANCSHARES INC /MD/",
+    "sources": {
+      "submissions": {
+        "url": "https://data.sec.gov/submissions/CIK0000049196.json",
+        "retrieved_at": "2026-12-13T06:16:58.331093+00:00",
+        "raw_file": "sec-metadata/additional-06-submissions.json.gz",
+        "raw_sha256": "a98eb0b43d9f226ee0cc64dd105afb04ed5c2bfebee7d274cff7551c65694d53",
+        "gzip_sha256": "8cb2f1d2ff6bde521173dce6a187ffff61f5678c105e3c3db8f6a5b603651076"
+      },
+      "facts": {
+        "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000049196.json",
+        "retrieved_at": "2026-12-13T06:16:59.089929+00:00",
+        "raw_file": "sec-metadata/additional-06-facts.json.gz",
+        "raw_sha256": "67d0c435fd385a098e353981e7d68f77e1ce47e291381f2bc90d7627ca9fecb3",
+        "gzip_sha256": "80b8c2b3cab907e458dbea68dfe93e87f17ac0d310d2ee4e5177ba8732eda51c"
+      }
+    },
+    "filings": [
+      {
+        "form": "10-Q",
+        "filingDate": "2024-04-30",
+        "reportDate": "2024-03-31",
+        "acceptanceDateTime": "2024-04-30T18:47:23.000Z",
+        "accessionNumber": "0000049196-24-000047"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-07-30",
+        "reportDate": "2024-06-30",
+        "acceptanceDateTime": "2024-07-30T19:06:27.000Z",
+        "accessionNumber": "0000049196-24-000076"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-10-29",
+        "reportDate": "2024-09-30",
+        "acceptanceDateTime": "2024-10-29T16:56:38.000Z",
+        "accessionNumber": "0000049196-24-000095"
+      }
+    ]
+  },
+  {
+    "pair_id": "H10",
+    "side": "A",
+    "cik": "0000898173",
+    "ticker": "ORLY",
+    "issuer_name": "O REILLY AUTOMOTIVE INC",
+    "sources": {
+      "submissions": {
+        "url": "https://data.sec.gov/submissions/CIK0000898173.json",
+        "retrieved_at": "2026-12-13T06:16:59.792208+00:00",
+        "raw_file": "sec-metadata/additional-07-submissions.json.gz",
+        "raw_sha256": "edfe08aa8c6440ecb59e9fe3376429be0c6663758952d8a9b88ee7ca2d2fc04d",
+        "gzip_sha256": "ea71a832e27b75e73171bbca9e69f939bf1999d827f38c6f602e85d1ab8c6357"
+      },
+      "facts": {
+        "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000898173.json",
+        "retrieved_at": "2026-12-13T06:17:00.430076+00:00",
+        "raw_file": "sec-metadata/additional-07-facts.json.gz",
+        "raw_sha256": "d8455ae8b64585f733c464df366495c4dd2a4ba99e323437a357fe1ce2e1e69e",
+        "gzip_sha256": "d45c495bbf85cc137d361114f29550581dd42cc77517d618cababdb56abda6be"
+      }
+    },
+    "filings": [
+      {
+        "form": "10-Q",
+        "filingDate": "2024-05-09",
+        "reportDate": "2024-03-31",
+        "acceptanceDateTime": "2024-05-09T20:31:02.000Z",
+        "accessionNumber": "0000898173-24-000022"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-08-08",
+        "reportDate": "2024-06-30",
+        "acceptanceDateTime": "2024-08-08T20:30:42.000Z",
+        "accessionNumber": "0000898173-24-000035"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-11-08",
+        "reportDate": "2024-09-30",
+        "acceptanceDateTime": "2024-11-08T21:31:04.000Z",
+        "accessionNumber": "0000898173-24-000043"
+      }
+    ]
+  },
+  {
+    "pair_id": "H10",
+    "side": "B",
+    "cik": "0001442145",
+    "ticker": "VRSK",
+    "issuer_name": "Verisk Analytics, Inc.",
+    "sources": {
+      "submissions": {
+        "url": "https://data.sec.gov/submissions/CIK0001442145.json",
+        "retrieved_at": "2026-12-13T06:17:00.906409+00:00",
+        "raw_file": "sec-metadata/additional-08-submissions.json.gz",
+        "raw_sha256": "c7aaff58898b0a8ee05d0262c32a7b8bcff36c3f69080b9e243a6a9e0f017cb9",
+        "gzip_sha256": "623bb9ed9306723abbb892887f82b227c08abcccd48338313e142619177c7faf"
+      },
+      "facts": {
+        "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001442145.json",
+        "retrieved_at": "2026-12-13T06:17:01.510187+00:00",
+        "raw_file": "sec-metadata/additional-08-facts.json.gz",
+        "raw_sha256": "0d742f95fa1dc7bc670e899eaa682eda2550dea9be39c5a822af934f2b32ab39",
+        "gzip_sha256": "fb298952b6b2ad7c3df37a68c619cc3be57f50a2e771ac16cbe54c1432cdef9d"
+      }
+    },
+    "filings": [
+      {
+        "form": "10-Q",
+        "filingDate": "2024-05-01",
+        "reportDate": "2024-03-31",
+        "acceptanceDateTime": "2024-05-01T11:18:52.000Z",
+        "accessionNumber": "0001437749-24-014064"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-07-31",
+        "reportDate": "2024-06-30",
+        "acceptanceDateTime": "2024-07-31T11:19:11.000Z",
+        "accessionNumber": "0001437749-24-023985"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-10-30",
+        "reportDate": "2024-09-30",
+        "acceptanceDateTime": "2024-10-30T11:18:53.000Z",
+        "accessionNumber": "0001437749-24-032536"
+      }
+    ]
+  },
+  {
+    "pair_id": "H11",
+    "side": "A",
+    "cik": "0001289490",
+    "ticker": "EXR",
+    "issuer_name": "Extra Space Storage Inc.",
+    "sources": {
+      "submissions": {
+        "url": "https://data.sec.gov/submissions/CIK0001289490.json",
+        "retrieved_at": "2026-12-13T06:17:02.647783+00:00",
+        "raw_file": "sec-metadata/additional-09-submissions.json.gz",
+        "raw_sha256": "852c629985461cc3a14f8185c2e186bcf9fdd2f12a6b7c52a1bcc4aa2656e2e1",
+        "gzip_sha256": "57b30e8df3676f14d7744cf32e4f02a51cf5baf5a6afa91aeec32140da8474b1"
+      },
+      "facts": {
+        "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001289490.json",
+        "retrieved_at": "2026-12-13T06:17:03.120945+00:00",
+        "raw_file": "sec-metadata/additional-09-facts.json.gz",
+        "raw_sha256": "19875bc639a878eae88467df920bf2d4c2f6a230926294874830769fa3d3128a",
+        "gzip_sha256": "e5e63404e255f0952d7bc0d137fd8d92c219c9104673c60c434df857440a04d1"
+      }
+    },
+    "filings": [
+      {
+        "form": "10-Q",
+        "filingDate": "2024-05-03",
+        "reportDate": "2024-03-31",
+        "acceptanceDateTime": "2024-05-03T20:23:00.000Z",
+        "accessionNumber": "0001628280-24-020317"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-08-02",
+        "reportDate": "2024-06-30",
+        "acceptanceDateTime": "2024-08-02T20:32:25.000Z",
+        "accessionNumber": "0001628280-24-034445"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-11-04",
+        "reportDate": "2024-09-30",
+        "acceptanceDateTime": "2024-11-04T21:50:13.000Z",
+        "accessionNumber": "0001628280-24-045038"
+      }
+    ]
+  },
+  {
+    "pair_id": "H11",
+    "side": "B",
+    "cik": "0001298675",
+    "ticker": "CUBE",
+    "issuer_name": "CubeSmart",
+    "sources": {
+      "submissions": {
+        "url": "https://data.sec.gov/submissions/CIK0001298675.json",
+        "retrieved_at": "2026-12-13T06:17:03.626217+00:00",
+        "raw_file": "sec-metadata/additional-10-submissions.json.gz",
+        "raw_sha256": "79c9b5170604556916253d9a48b9ca5f2766888998334b69a63abc7981f5cce8",
+        "gzip_sha256": "6f712df3c53ab628684f1acd6b5d1c2339ed68a771ad0410d85b4569998c0769"
+      },
+      "facts": {
+        "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001298675.json",
+        "retrieved_at": "2026-12-13T06:17:03.998957+00:00",
+        "raw_file": "sec-metadata/additional-10-facts.json.gz",
+        "raw_sha256": "2af6c9ff1f0469048deeea81b23b54ff533bb78590837e5df39e647303ba7165",
+        "gzip_sha256": "51e49c88d2f97fc730c88042d7aa42f74c09282c7f9209ba5b902df9d891761d"
+      }
+    },
+    "filings": [
+      {
+        "form": "10-Q",
+        "filingDate": "2024-04-26",
+        "reportDate": "2024-03-31",
+        "acceptanceDateTime": "2024-04-26T20:51:33.000Z",
+        "accessionNumber": "0001298675-24-000021"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-08-02",
+        "reportDate": "2024-06-30",
+        "acceptanceDateTime": "2024-08-02T20:22:07.000Z",
+        "accessionNumber": "0001298675-24-000037"
+      },
+      {
+        "form": "10-Q",
+        "filingDate": "2024-11-01",
+        "reportDate": "2024-09-30",
+        "acceptanceDateTime": "2024-11-01T20:38:26.000Z",
+        "accessionNumber": "0001298675-24-000046"
+      }
+    ]
+  }
+]

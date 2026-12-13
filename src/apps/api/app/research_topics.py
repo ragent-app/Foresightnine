@@ -432,6 +432,7 @@ class AttachSourcesInput(BaseModel):
 
 
 class ResearchVersion(BaseModel):
+    continuous_snapshot_id: str | None = None
     version_id: str
     parent_version_id: str | None = None
     created_at: datetime
@@ -747,7 +748,7 @@ class ResearchTopics:
                 self.purge(owner, topic.topic_id)
 
     def add_version(self, owner: str, topic_id: str, request: VersionInput, *, source_ids: list[str] | None = None,
-                    created_by: Literal["user", "agent"] = "user") -> ResearchTopic:
+                    created_by: Literal["user", "agent"] = "user", continuous_snapshot_id: str | None = None) -> ResearchTopic:
         self.get(owner, topic_id)  # ownership and deletion check
         stored = self.repository.get(topic_id)
         assert stored is not None
@@ -766,7 +767,7 @@ class ResearchTopics:
         updated.versions.append(ResearchVersion(version_id=f"version_{uuid4().hex}",
             parent_version_id=request.parent_version_id, created_at=now,
             content=content, review=request.review, note=request.note,
-            source_ids=combined_source_ids, created_by=created_by))
+            source_ids=combined_source_ids, created_by=created_by, continuous_snapshot_id=continuous_snapshot_id))
         updated.updated_at = now
         try:
             self.repository.put(topic_id, updated, expected_version=len(topic.versions))

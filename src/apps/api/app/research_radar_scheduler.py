@@ -592,7 +592,7 @@ def apply_inbox_decision(
                         claim.model_copy(
                             update={
                                 "status": next_status,
-                                "evidence_refs": refs[:12],
+                                "evidence_refs": refs,
                                 "user_note": " | ".join(note_parts) if note_parts else None,
                             }
                         )

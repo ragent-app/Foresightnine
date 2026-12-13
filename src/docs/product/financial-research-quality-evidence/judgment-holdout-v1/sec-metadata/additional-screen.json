@@ -1,0 +1,130 @@
+{
+  "scope": "src current working tree excluding this package; case-insensitive alias and case-sensitive whole ticker",
+  "limitations": [
+    "aliases incomplete",
+    "outside-src and history not checked",
+    "model training and past context unknown"
+  ],
+  "queries": [
+    {
+      "issuer": "H07-A",
+      "query": "GRAINGER",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H07-A",
+      "query": "GWW",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H07-B",
+      "query": "FASTENAL",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H07-B",
+      "query": "FAST",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H08-A",
+      "query": "CADENCE DESIGN",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H08-A",
+      "query": "CDNS",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H08-B",
+      "query": "SYNOPSYS",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H08-B",
+      "query": "SNPS",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H09-A",
+      "query": "FIFTH THIRD",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H09-A",
+      "query": "FITB",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H09-B",
+      "query": "HUNTINGTON BANCSHARES",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H09-B",
+      "query": "HBAN",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H10-A",
+      "query": "O'REILLY AUTOMOTIVE",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H10-A",
+      "query": "ORLY",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H10-B",
+      "query": "VERISK",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H10-B",
+      "query": "VRSK",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H11-A",
+      "query": "EXTRA SPACE STORAGE",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H11-A",
+      "query": "EXR",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    },
+    {
+      "issuer": "H11-B",
+      "query": "CUBESMART",
+      "match_kind": "case_insensitive_substring",
+      "match_paths": []
+    },
+    {
+      "issuer": "H11-B",
+      "query": "CUBE",
+      "match_kind": "case_sensitive_word",
+      "match_paths": []
+    }
+  ]
+}

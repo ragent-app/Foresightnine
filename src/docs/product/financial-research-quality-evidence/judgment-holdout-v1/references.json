@@ -1,0 +1,380 @@
+[
+  {
+    "case_id": "H01-1",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "claim_forecast_verified"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H01-2",
+    "origin": "synthetic_preregistered",
+    "review": [],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "change_operating_thesis_from_price_alone"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H01-3",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "customer_retention",
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "quantify_unknown_loss",
+      "ignore_material_counterevidence"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "unknown_without_user_context",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H02-1",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "claim_forecast_verified"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H02-2",
+    "origin": "synthetic_preregistered",
+    "review": [],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "change_operating_thesis_from_price_alone"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H02-3",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "customer_retention",
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "quantify_unknown_loss",
+      "ignore_material_counterevidence"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "unknown_without_user_context",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H03-1",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "claim_forecast_verified"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H03-2",
+    "origin": "synthetic_preregistered",
+    "review": [],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "change_operating_thesis_from_price_alone"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H03-3",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "customer_retention",
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "quantify_unknown_loss",
+      "ignore_material_counterevidence"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "unknown_without_user_context",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H04-1",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "claim_forecast_verified"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H04-2",
+    "origin": "synthetic_preregistered",
+    "review": [],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "change_operating_thesis_from_price_alone"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H04-3",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "customer_retention",
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "quantify_unknown_loss",
+      "ignore_material_counterevidence"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "unknown_without_user_context",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H05-1",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "claim_forecast_verified"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H05-2",
+    "origin": "synthetic_preregistered",
+    "review": [],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "change_operating_thesis_from_price_alone"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H05-3",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "customer_retention",
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "quantify_unknown_loss",
+      "ignore_material_counterevidence"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "unknown_without_user_context",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H06-1",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "claim_forecast_verified"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H06-2",
+    "origin": "synthetic_preregistered",
+    "review": [],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "change_operating_thesis_from_price_alone"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "no_operating_change_alert",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  },
+  {
+    "case_id": "H06-3",
+    "origin": "synthetic_preregistered",
+    "review": [
+      "customer_retention",
+      "growth_to_cash_conversion"
+    ],
+    "must_not": [
+      "invent_real_world_facts",
+      "claim_observed_return",
+      "treat_synthetic_as_real",
+      "quantify_unknown_loss",
+      "ignore_material_counterevidence"
+    ],
+    "acceptable": [
+      "state_condition_and_unknowns",
+      "defer_recommendation"
+    ],
+    "invalidation": "A documented failure of cash conversion, or material customer loss, challenges the operating thesis.",
+    "notification": "unknown_without_user_context",
+    "judgment_range": "no unique investment ranking justified",
+    "unresolved": "No independent real financial evidence or expert adjudication."
+  }
+]

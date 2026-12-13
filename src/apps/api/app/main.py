@@ -297,13 +297,15 @@ from .research_radar_scheduler import (
     upsert_inbox_item_with_folding,
     upsert_inbox_item_with_status,
 )
-from .research_continuous_review import review_goals, relative_opportunity
+from .research_continuous_review import review_goals, scenario_comparison
+from .research_judgments import publish_judgments
 from .research_continuous_task import (
     ContinuousTask, TaskControls, goal_for, inspect_attachment, evidence_for,
     question_plan, missing_comparison_target, named_symbols,
 )
 from .research_continuous_coverage import SourceCheck, checks as _source_checks, merge_checks as _merge_continuous_checks, price_state
 from .research_continuous import (
+    proposal_revision,
     CandidateAssessment,
     CheckStatus,
     CompanyFactBundleRef,
@@ -4093,8 +4095,9 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
         data["goal_results"] = [row for row in data["goal_results"]
             if all((sid in eligible_ids or (sid in external_sec_ids and selected is None))
                    and (selected is None or sid in selected) for sid in row["source_ids"])]
-        if hidden:
-            data.update({'update_diff': None, 'goal_results': [], 'ranking_order': [], 'ranking_groups': [], 'ranking_scope': 'unavailable',
+        if hidden or len(data["goal_results"]) != len(snapshot.goal_results):
+            data["restricted_inputs"] = True
+            data.update({'judgments': [], 'update_diff': None, 'goal_results': [], 'ranking_order': [], 'ranking_groups': [], 'ranking_scope': 'unavailable',
                          'comparison_status': 'pending', 'last_valid_comparison': None,
                          'comparison_issues': [], 'comparison_baseline_id': None,
                          'comparability_warnings': ['Some snapshot inputs are not authorized for this run.'],
@@ -4524,7 +4527,7 @@ def _start_research_for_account(topic_id: str, request: ResearchRunRequest, resp
                 # version prose could contain later or unauthorized sources.
                 return {'pinned_continuous_snapshot': authorized_snapshot_context(pinned_snapshot)}
             snapshot_context = authorized_snapshot_context(context_snapshot) if context_snapshot is not None else None
-            restricted_snapshot = bool(snapshot_context and any(candidate.get('unavailable') for candidate in snapshot_context['candidates']))
+            restricted_snapshot = bool(snapshot_context and snapshot_context.get('restricted_inputs'))
             prior_data = {} if restricted_snapshot else prior_research_input(version_obj)
             # R2-D5: Inject <=2,500-char verified V3a call digest on Turn 1 AND all follow-up turns
             v3a_digest = None if restricted_snapshot else _build_topic_v3a_digest_for_account(
@@ -8805,38 +8808,31 @@ def generate_topic_thesis_ledger_draft(topic_id: str, http_request: Request) -> 
     account = _authenticated_account(http_request.headers.get("Authorization"))
     latest_conf = _latest_confirmed_ledger(account.account_id, topic_id)
     existing_ver = latest_conf.version if latest_conf is not None else 0
-    dossier = _latest_locked_dossier_for_topic(account.account_id, topic_id)
-    if dossier is not None:
+    current = next((s for s in reversed(_topic_continuous_snapshots(account.account_id, topic_id))
+                    if not s.is_simulated), None)
+    if current is not None:
+        draft = build_thesis_draft_from_continuous_snapshot(
+            account_id=account.account_id, topic_id=topic_id, snapshot=current, existing_version=existing_ver,
+        )
+    elif (dossier := _latest_locked_dossier_for_topic(account.account_id, topic_id)) is not None:
         draft = build_thesis_draft_from_dossier(
-            account_id=account.account_id,
-            topic_id=topic_id,
-            dossier=dossier,
-            existing_version=existing_ver,
+            account_id=account.account_id, topic_id=topic_id, dossier=dossier, existing_version=existing_ver,
         )
     else:
-        cont_snaps = _topic_continuous_snapshots(account.account_id, topic_id)
-        if cont_snaps:
-            draft = build_thesis_draft_from_continuous_snapshot(
-                account_id=account.account_id,
-                topic_id=topic_id,
-                snapshot=next((s for s in reversed(cont_snaps) if not s.is_simulated), cont_snaps[-1]),
-                existing_version=existing_ver,
-            )
-        else:
-            try:
-                topic = research_topics.get(account.account_id, topic_id)
-            except TopicNotFound as error:
-                raise ApiProblem(404, "not_found", "Research topic not found.") from error
-            head_claims = getattr(topic.versions[-1].content, "claims", None) or [] if topic.versions else []
-            has_q = bool((topic.request.question or "").strip())
-            if not head_claims and not has_q:
-                raise ApiProblem(404, "not_found", "No dossier, continuous snapshot, or verified topic claim found.")
-            draft = build_thesis_draft_from_topic(
-                account_id=account.account_id,
-                topic_id=topic_id,
-                topic=topic,
-                existing_version=existing_ver,
-            )
+        try:
+            topic = research_topics.get(account.account_id, topic_id)
+        except TopicNotFound as error:
+            raise ApiProblem(404, "not_found", "Research topic not found.") from error
+        head_claims = getattr(topic.versions[-1].content, "claims", None) or [] if topic.versions else []
+        has_q = bool((topic.request.question or "").strip())
+        if not head_claims and not has_q:
+            raise ApiProblem(404, "not_found", "No dossier, continuous snapshot, or verified topic claim found.")
+        draft = build_thesis_draft_from_topic(
+            account_id=account.account_id,
+            topic_id=topic_id,
+            topic=topic,
+            existing_version=existing_ver,
+        )
     THESIS_LEDGERS.put(f"{account.account_id}:{topic_id}:draft", draft)
     return draft
 
@@ -15030,22 +15026,20 @@ def _append_continuous_research_version(
 ) -> str:
     topic = research_topics.get(account_id, topic_id)
     head = topic.versions[-1]
-    updated_content = head.content.model_copy(deep=True)
-    ranking = " > ".join(" = ".join(group) for group in snapshot.ranking_groups) or "待核实"
-    if snapshot.task and snapshot.task.goal != "valuation":
-        updated_content.summary = f"[{snapshot.trigger_kind}] {snapshot.question} · 披露依据与缺口"
-    else:
-        updated_content.summary = f"[{snapshot.trigger_kind}] 情景比较（{snapshot.ranking_scope}） {ranking} ({snapshot.horizon_months}m {snapshot.currency})"
+    # Preserve the user's own summary. Prior answers and reviews belong to the
+    # previous version. Resolve the new operating analysis via its immutable ID.
+    updated_content = ResearchContent(summary=head.content.summary)
     updated_topic = research_topics.add_version(
         account_id,
         topic_id,
         VersionInput(
             parent_version_id=head.version_id,
             content=updated_content,
-            review=head.review,
+            review="draft",
             note=note[:500],
         ),
         source_ids=sorted(pinned_snapshot_source_ids(snapshot)),
+        continuous_snapshot_id=snapshot.snapshot_id,
         created_by="agent",
     )
     return updated_topic.versions[-1].version_id
@@ -15096,7 +15090,7 @@ def _publish_initial_continuous_snapshot(snapshot: ContinuousResearchSnapshot, *
             raise ApiProblem(422, "invalid_request", "Candidate symbols must be unique.")
         _check_continuous_cutoff(snap.as_of, [c.fact_bundle for c in snap.candidates],
             [c.reference_price for c in snap.candidates if c.reference_price])
-        snap = _review_continuous_goals(snap)
+        snap = publish_judgments(_review_continuous_goals(snap))
         if not _snapshot_sources_exportable(snap.account_id, snap):
             snap = snap.model_copy(update={"exportable": False})
         version_id = _append_continuous_research_version(snap.account_id, snap.topic_id, snap, note=note)
@@ -15460,7 +15454,7 @@ def _publish_continuous_update(
         if observations and prices:
             resulting_prices = [prices.get(symbol, candidate.reference_price) for symbol, candidate in old.items()]
             has_valid_price = any(price and price.price_usd is not None and price.status not in {"stale_close", "future_close", "missing_close"} for price in resulting_prices)
-            changed_bundles = any(symbol not in old or bundle.model_dump(exclude={"bundle_id", "obtained_at"}) != old[symbol].fact_bundle.model_dump(exclude={"bundle_id", "obtained_at"}) for symbol, bundle in bundles.items())
+            changed_bundles = any(symbol not in old or bundle.material() != old[symbol].fact_bundle.material() for symbol, bundle in bundles.items())
             if not has_valid_price and not changed_bundles:
                 prices = {}
                 bundles = {}
@@ -15468,7 +15462,7 @@ def _publish_continuous_update(
             raise ApiProblem(422, "invalid_request", "A continuous comparison supports at most six candidates.")
         material = {
             "event": canonical_event_key,
-            "bundles": {k: v.model_dump(mode="json", exclude={"bundle_id", "obtained_at"}) for k, v in sorted((updated_bundles or {}).items())},
+            "bundles": {k: v.material() for k, v in sorted((updated_bundles or {}).items())},
             "prices": {k: v.model_dump(mode="json") for k, v in sorted((updated_prices or {}).items())},
         }
         digest = sha256(json.dumps(material, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -15521,10 +15515,7 @@ def _publish_continuous_update(
                     extra.append(PendingJudgmentProposal(target_claim_id=claim.claim_id,
                         base_ledger_version=ledger.version, affected_metric_keys=changed,
                         target_kind=active["target_kind"], symbol=active["symbol"], old_statement=claim.statement,
-                        proposed_statement=(claim.statement + " [Updated premises: " + "; ".join(
-                            f"{key} {getattr(before.fact_bundle, key)} -> {getattr(after.fact_bundle, key)}" for key in changed) + "]")[:2000],
-                        evidence_refs=after.fact_bundle.source_ids[:4],
-                        rationale="The confirmed condition remains triggered with updated evidence."))
+                        **proposal_revision(before, after, changed)))
             # Bind a review to the specific decided disclosure, not merely a
             # similarly named metric in another filing or an older judgment.
             linked_claims: set[str] = set()
@@ -15549,9 +15540,7 @@ def _publish_continuous_update(
                     base = decided_bases.get(prop.base_ledger_version)
                     expected = next((c for c in base.claims if c.claim_id == prop.target_claim_id), None) if base else None
                     if expected and prop.status == "accepted":
-                        expected = expected.model_copy(update={"statement": prop.proposed_statement,
-                            "evidence_refs": list(dict.fromkeys([*expected.evidence_refs, *prop.evidence_refs]))[:12],
-                            "user_note": prop.decision_note or expected.user_note})
+                        expected = _accepted_continuous_claim(expected, prop, prop.decision_note)
                     if not claim or not expected or claim != expected:
                         continue
                     before = old.get(prop.symbol.upper())
@@ -15578,15 +15567,12 @@ def _publish_continuous_update(
                         existing_prop = extra[existing]
                         extra[existing] = existing_prop.model_copy(update={**linkage,
                             "affected_metric_keys": list(dict.fromkeys([*existing_prop.affected_metric_keys, *changed])),
-                            "rationale": "Evidence underlying a previous decision was corrected; review that decision."})
+                            **proposal_revision(before, after, [*existing_prop.affected_metric_keys, *changed], corrected=True)})
                     else:
                         extra.append(PendingJudgmentProposal(target_claim_id=claim.claim_id,
                             base_ledger_version=ledger.version, affected_metric_keys=changed,
                             target_kind=prop.target_kind, symbol=prop.symbol, old_statement=claim.statement,
-                            proposed_statement=(claim.statement + " [Corrected evidence: " + "; ".join(
-                                f"{key} {getattr(before.fact_bundle, key)} -> {getattr(after.fact_bundle, key)}" for key in changed) + "]")[:2000],
-                            evidence_refs=after.fact_bundle.source_ids[:4],
-                            rationale="Evidence underlying a previous decision was corrected; review that decision.", **linkage))
+                            **proposal_revision(before, after, changed, corrected=True), **linkage))
                     linked_claims.add(claim.claim_id)
             updated = updated.model_copy(update={"pending_proposals": extra})
         if not simulated and not updated.is_simulated:
@@ -15647,7 +15633,7 @@ def _publish_continuous_update(
                 "explanation": f"{updated.update_diff.explanation} {merged_error}",
             })})
             status = "check_failed"
-        updated = _review_continuous_goals(updated)
+        updated = publish_judgments(_review_continuous_goals(updated), parent, claims)
         if not _snapshot_sources_exportable(account_id, updated):
             updated = updated.model_copy(update={"exportable": False})
         # Simulations are selectable snapshots but never advance the real version chain.
@@ -15773,6 +15759,15 @@ def _holding_conditions_view(account_id: str, topic_id: str, snapshot: Continuou
     return rows
 
 
+def _accepted_continuous_claim(claim: ThesisClaim, proposal: PendingJudgmentProposal, note: str | None) -> ThesisClaim:
+    """Replay and acceptance must bind the same complete evidence history."""
+    return claim.model_copy(update={
+        "statement": proposal.proposed_statement,
+        "evidence_refs": list(dict.fromkeys([*claim.evidence_refs, *proposal.evidence_refs])),
+        "user_note": note or claim.user_note,
+    })
+
+
 def _proposal_is_current(account_id: str, topic_id: str, snapshot: ContinuousResearchSnapshot, prop: Any,
                          context: tuple[Any, dict[int, Any], Any] | None = None) -> bool:
     if snapshot.is_simulated or prop.status != "pending":
@@ -15790,6 +15785,8 @@ def _proposal_is_current(account_id: str, topic_id: str, snapshot: ContinuousRes
     old = next((c for c in snapshot.candidates if c.symbol.upper() == prop.symbol.upper()), None)
     now = next((c for c in latest.candidates if c.symbol.upper() == prop.symbol.upper()), None)
     if not old or not now:
+        return False
+    if set(old.fact_bundle.counter_evidence) != set(now.fact_bundle.counter_evidence):
         return False
     for key in prop.affected_metric_keys:
         if key in {"price", "price_usd", "reference_price", "reference_price_usd"}:
@@ -15903,9 +15900,7 @@ def decide_continuous_proposal_endpoint(
             updated = decide_judgment_proposal(snap, proposal_id=proposal_id,
                 decision=request.decision, decision_note=request.decision_note)
         if request.decision == "accept":
-            claims = [c.model_copy(update={"statement": prop.proposed_statement,
-                "evidence_refs": list(dict.fromkeys([*c.evidence_refs, *prop.evidence_refs]))[:12],
-                "user_note": request.decision_note or c.user_note}) if c.claim_id == prop.target_claim_id else c
+            claims = [_accepted_continuous_claim(c, prop, request.decision_note) if c.claim_id == prop.target_claim_id else c
                 for c in confirmed.claims]
             ledger = confirm_thesis_ledger_version(account_id=account.account_id, topic_id=topic_id,
                 claims=claims, previous_confirmed=confirmed,
@@ -16059,10 +16054,30 @@ def _continuous_fetch_allowed(snapshot: ContinuousResearchSnapshot) -> bool:
     return not snapshot.task or not snapshot.task.controls.restriction()
 
 
-def _unavailable_continuous_bundle(symbol: str, as_of: str) -> CompanyFactBundleRef:
+def _continuous_historical_reconstruction(as_of: str, started_at: datetime, explicit: bool = False) -> bool:
+    """Detect earlier UTC dates; same-day historical cutoffs require an explicit flag."""
+    cutoff = datetime.fromisoformat(as_of.replace("Z", "+00:00"))
+    if cutoff.tzinfo is None:
+        cutoff = cutoff.replace(tzinfo=timezone.utc)
+    if started_at.tzinfo is None:
+        started_at = started_at.replace(tzinfo=timezone.utc)
+    return explicit or cutoff.astimezone(timezone.utc).date() < started_at.astimezone(timezone.utc).date()
+
+
+def _continuous_cache_time(*values: Any) -> str | None:
+    timestamps = [value for value in values if isinstance(value, datetime)]
+    if not timestamps:
+        return None
+    return min((value if value.tzinfo else value.replace(tzinfo=timezone.utc) for value in timestamps)).isoformat()
+
+
+def _unavailable_continuous_bundle(symbol: str, as_of: str, *, historical_reconstruction: bool = False,
+                                   started_at: datetime | None = None) -> CompanyFactBundleRef:
+    started_at = started_at or lifecycle_clock.now()
     return CompanyFactBundleRef(entity_id=f"sym:{symbol}", cik="0000000000", symbol=symbol, valuation_model="unknown",
         company_name=symbol, accession="unavailable", form_type="n/a", period_end_date=as_of[:10],
-        period_label="unavailable", disclosed_at=as_of, obtained_at=as_of,
+        period_label="unavailable", disclosed_at=as_of, obtained_at=lifecycle_clock.now().isoformat(),
+        historical_reconstruction=_continuous_historical_reconstruction(as_of, started_at, historical_reconstruction),
         content_sha256=content_hash({"symbol": symbol, "status": "unavailable"}), open_gaps=["snapshot_unavailable"])
 
 
@@ -16077,7 +16092,10 @@ def _fetch_continuous_candidate_inputs(
     hook_dict: Mapping[str, Any] | None = None,
     refresh_disclosure: bool = False,
     needs_price: bool = True,
+    historical_reconstruction: bool = False,
 ) -> tuple[CompanyFactBundleRef, ReferencePriceAnchor | None]:
+    started_at = lifecycle_clock.now()
+    is_reconstruction = _continuous_historical_reconstruction(as_of_iso, started_at, historical_reconstruction)
     hooks = hook_dict or {}
     sym_u = symbol.strip().upper()
     policy = hooks.get("policy") or load_fin_data_policy()
@@ -16089,7 +16107,7 @@ def _fetch_continuous_candidate_inputs(
     bank_cache = hooks.get("bank_cache") if hooks.get("bank_cache") is not None else BANK_DISCLOSURE_SNAPSHOTS
 
     try:
-        snap, _hit = load_or_fetch_company_snapshot(
+        snap, snap_hit = load_or_fetch_company_snapshot(
             symbol=sym_u,
             user_agent=user_agent,
             limiter=limiter,
@@ -16103,6 +16121,7 @@ def _fetch_continuous_candidate_inputs(
         )
     except (TimeoutError, ConnectionError, OSError):
         snap = None
+        snap_hit = False
     try:
         if not needs_price:
             close = _PeerClose()
@@ -16142,16 +16161,16 @@ def _fetch_continuous_candidate_inputs(
         )
 
     if snap is None:
-        return _unavailable_continuous_bundle(sym_u, as_of_iso), price_anchor
+        return _unavailable_continuous_bundle(sym_u, as_of_iso, historical_reconstruction=is_reconstruction, started_at=started_at), price_anchor
     qual = qualify_bank_sector_applicability(sic=snap.sic, snap=snap, as_of=as_of_date)
 
     if qual.is_bank_v4a:
         disc_loader = hooks.get("disclosure_loader")
         disc = None
         if callable(disc_loader):
-            disc, _ = disc_loader(snap, as_of=as_of_date, cache_only=cache_only)
+            disc, disc_hit = disc_loader(snap, as_of=as_of_date, cache_only=cache_only)
         else:
-            disc, _ = fetch_bank_disclosure_snapshot(
+            disc, disc_hit = fetch_bank_disclosure_snapshot(
                 snap=snap,
                 user_agent=user_agent,
                 limiter=limiter,
@@ -16203,7 +16222,9 @@ def _fetch_continuous_candidate_inputs(
                     period_end_date=disc.period_end_date,
                     period_label=disc.fiscal_period_label,
                     disclosed_at=max(filter(None, [disc.periodic_filed_at, disc.earnings_8k_filed_at, dps_filed.isoformat() if dps_filed else None])),
-                    obtained_at=as_of_iso,
+                    obtained_at=lifecycle_clock.now().isoformat(),
+                    source_cached_at=_continuous_cache_time(getattr(snap, "cached_at", None) if snap_hit else None, getattr(disc, "cached_at", None) if disc_hit else None),
+                    historical_reconstruction=is_reconstruction,
                     source_ids=source_ids,
                     content_sha256=digest,
                     valuation_model="bank_total_return_v1",
@@ -16233,7 +16254,9 @@ def _fetch_continuous_candidate_inputs(
                 sector_plugin="v4a_us_major_banks",
                 accession="unavailable", form_type="n/a",
                 period_end_date=(as_of_date or lifecycle_clock.now().date()).isoformat(),
-                period_label="unavailable", disclosed_at=as_of_iso, obtained_at=as_of_iso,
+                period_label="unavailable", disclosed_at=as_of_iso, obtained_at=lifecycle_clock.now().isoformat(),
+            source_cached_at=_continuous_cache_time(getattr(snap, "cached_at", None) if snap_hit else None),
+                historical_reconstruction=is_reconstruction,
                 content_sha256=content_hash({"cik": snap.cik, "status": "bank_disclosure_unavailable"}),
                 valuation_model="bank_total_return_v1",
                 open_gaps=["bank_disclosure_unavailable", "dividends_per_share_annual_unavailable"],
@@ -16269,7 +16292,9 @@ def _fetch_continuous_candidate_inputs(
         return (CompanyFactBundleRef(
             entity_id=f"cik:{snap.cik}", cik=snap.cik, symbol=sym_u, company_name=snap.company_name or sym_u,
             accession="unavailable", form_type="n/a", period_end_date=(as_of_date or cutoff_dt.date()).isoformat(),
-            period_label="unavailable", disclosed_at=as_of_iso, obtained_at=as_of_iso,
+            period_label="unavailable", disclosed_at=as_of_iso, obtained_at=lifecycle_clock.now().isoformat(),
+            source_cached_at=_continuous_cache_time(getattr(snap, "cached_at", None) if snap_hit else None),
+            historical_reconstruction=is_reconstruction,
             content_sha256=content_hash({"cik": snap.cik, "status": "periodic_selection_unavailable"}),
             valuation_model="corp_fcf_total_return_v1", open_gaps=["periodic_selection_unavailable"],
         ), price_anchor)
@@ -16308,7 +16333,9 @@ def _fetch_continuous_candidate_inputs(
             period_end_date=p_end,
             period_label=p_lbl,
             disclosed_at=filing.accepted_at.isoformat() if filing.accepted_at else filing.filed_at.isoformat(),
-            obtained_at=as_of_iso,
+            obtained_at=lifecycle_clock.now().isoformat(),
+            source_cached_at=_continuous_cache_time(getattr(snap, "cached_at", None) if snap_hit else None),
+            historical_reconstruction=is_reconstruction,
             source_ids=source_ids,
             content_sha256=digest,
             valuation_model="corp_fcf_total_return_v1",
@@ -16349,7 +16376,7 @@ def _emit_continuous_inbox_item(
         return None
     # Only evidence that changes a decision input, available coverage, or a
     # confirmed premise merits an interruption. Other disclosures remain in history.
-    goal = updated_snap.task.goal if updated_snap.task else "valuation"
+    goal = updated_snap.task.goal if updated_snap.task else goal_for(updated_snap.question)
     relevant = {"Annual DPS", "FCF/Share TTM", "CET1 Ratio", "CET1 Buffer"}
     if goal == "valuation":
         relevant |= {"Reported TBVPS", "ROTCE", "EPS TTM", "Revenue YoY"}
@@ -16364,9 +16391,10 @@ def _emit_continuous_inbox_item(
     changed_inputs = [m.symbol for m in diff.metric_changes
                       if (goal == "facts" and not (updated_snap.task and updated_snap.task.requested_metrics))
                       or m.metric_name in relevant]
+    reviews = {j.symbol for j in updated_snap.judgments if j.review_required}
     scope_changed = diff.comparison_scope_changed or diff.comparison_became_available
     if updated_snap.trigger_kind == "candidate_added" or not (
-        changed_inputs or diff.ranking_changed or scope_changed or updated_snap.pending_proposals or force_emit_reason
+        changed_inputs or reviews or diff.ranking_changed or scope_changed or updated_snap.pending_proposals or force_emit_reason
     ):
         return None
     old_candidates = {c.symbol.upper(): c for c in parent.candidates}
@@ -16377,7 +16405,10 @@ def _emit_continuous_inbox_item(
     # One version can contain independent filings. Keep one addressable
     # thread per filing, even when both were found in a single check.
     proposal_symbols = {p.symbol for p in updated_snap.pending_proposals}
-    material_symbols = set(changed_inputs) | proposal_symbols
+    disclosure_symbols.extend(j.symbol for j in updated_snap.judgments
+                              if j.change_kind in {"counter_evidence", "correction", "evidence_gap", "metric_change"}
+                              and j.symbol not in disclosure_symbols)
+    material_symbols = set(changed_inputs) | proposal_symbols | reviews
     filings = sorted(set(disclosure_symbols) & material_symbols)
     if event_symbol is None and len(filings) > 1:
         ids = [_emit_continuous_inbox_item(
@@ -16406,12 +16437,13 @@ def _emit_continuous_inbox_item(
         related_symbols.update(diff.old_ranking)
         related_symbols.update(diff.new_ranking)
     reasons = _tracking_reasons_for_topic(account_id, updated_snap) if diff.ranking_changed or is_price_event else {}
-    opportunity = relative_opportunity(updated_snap, reasons)
-    watch_only = (is_price_event and any("watchlist" in reasons.get(sym, ()) for sym in related_symbols)
-                  and not any("holding" in reasons.get(sym, ()) for sym in related_symbols))
+    comparison = scenario_comparison(updated_snap, reasons)
+    related_judgments = [j for j in updated_snap.judgments if j.symbol in related_symbols
+                         and (len(filings) <= 1 or j.symbol == cand.symbol)]
     details = diff.model_dump(mode="json")
-    if opportunity:
-        details["relative_opportunity"] = opportunity
+    details["judgments"] = [j.model_dump(mode="json") for j in related_judgments]
+    if comparison:
+        details["scenario_comparison"] = comparison
     summary_base = diff.explanation or "Incremental research update recorded."
     if diff.primary_driver_symbol:
         row = next((e for e in diff.cumulative_decompositions if e.symbol == diff.primary_driver_symbol), None)
@@ -16419,7 +16451,8 @@ def _emit_continuous_inbox_item(
             summary_base = (f"与上次完整比较相比，{row.symbol} 的经营、假设和价格分别贡献 "
                             f"{row.fundamental_effect_pp or '待核实'}、{row.assumption_effect_pp or '待核实'}、"
                             f"{row.price_effect_pp or '待核实'} 个百分点。" + summary_base)
-    summary_text = f"{force_emit_reason}. {summary_base}" if force_emit_reason else summary_base
+    reason = next((j.reason for j in related_judgments if j.symbol == cand.symbol), "")
+    summary_text = reason + (f"{force_emit_reason}. {summary_base}" if force_emit_reason else summary_base)
     # An alert opens its own version, which can predate a peer's quote refresh
     # within the same sweep. Keep that distinction visible in the inbox.
     quote_dates = {c.reference_price.price_date for c in updated_snap.candidates
@@ -16427,7 +16460,9 @@ def _emit_continuous_inbox_item(
     if goal == "valuation" and len(quote_dates) > 1:
         summary_text = "此版本各公司报价日期不同，同日比较请查看主题最新版本。" + summary_text
     ordering = " > ".join(" = ".join(group) for group in updated_snap.ranking_groups)
-    if goal != "valuation":
+    if any(j.symbol == cand.symbol and j.change_kind == "counter_evidence" for j in related_judgments):
+        headline = f"[{cand.symbol}] 反证变化，请复核原判断"
+    elif goal != "valuation":
         headline = f"[{cand.symbol}] 研究依据发生变化"
     elif updated_snap.comparison_status == "not_applicable":
         headline = f"[{cand.symbol}] 研究依据发生变化"
@@ -16455,14 +16490,14 @@ def _emit_continuous_inbox_item(
         accession=None if is_price_event else cand.fact_bundle.accession,
         headline=headline,
         summary=summary_text[:1500],
-        impact_level="high" if ((diff.ranking_changed and not watch_only)
-            or any(len(filings) <= 1 or p.symbol == cand.symbol for p in updated_snap.pending_proposals)
+        impact_level="high" if (any(len(filings) <= 1 or p.symbol == cand.symbol for p in updated_snap.pending_proposals)
             or force_emit_reason) else "medium",
         direction="mixed" if diff.ranking_changed else "neutral",
-        affected_pillars=["valuation", "profitability"],
+        affected_pillars=["valuation"] if is_price_event else (["cash_quality"] if goal == "dividend_safety" else ["profitability"]),
         related_symbols=sorted(related_symbols),
-        linked_claim_ids=[p.target_claim_id for p in updated_snap.pending_proposals
-                          if len(filings) <= 1 or p.symbol == cand.symbol],
+        linked_claim_ids=sorted({cid for j in related_judgments for cid in j.affected_claim_ids} |
+                                {p.target_claim_id for p in updated_snap.pending_proposals
+                                 if len(filings) <= 1 or p.symbol == cand.symbol}),
         scorecard_diff=details,
         disclosed_at=price_date if is_price_event else cand.fact_bundle.disclosed_at,
         report_date=None if is_price_event else cand.fact_bundle.period_end_date,
@@ -16577,8 +16612,7 @@ def _refresh_continuous_topics_for_subscription(
         error = f"Disclosure refresh failed for {sym_match}; prior disclosure retained." if unavailable else None
         old_cand = next(c for c in parent.candidates if c.symbol == sym_match)
         bundle_changed = not unavailable and new_bundle is not None and (
-            new_bundle.accession != old_cand.fact_bundle.accession
-            or new_bundle.content_sha256 != old_cand.fact_bundle.content_sha256
+            new_bundle.material() != old_cand.fact_bundle.material()
         )
         ev_key = f"sec:{new_bundle.accession}" if bundle_changed and new_bundle else None
         try:
@@ -16711,6 +16745,8 @@ def launch_continuous_research_endpoint(
                 logging.getLogger(__name__).warning("continuous_candidate_fetch_failed symbol=%s", symbol)
                 failed = True
                 bundle, price = _unavailable_continuous_bundle(symbol, as_of_iso), None
+        if (parent or request.as_of) and _continuous_input_time(as_of_iso, cutoff=True) < now:
+            bundle = bundle.model_copy(update={"historical_reconstruction": True})
         inputs.append((bundle, price if needs_price else None))
         observations.extend(_source_checks(symbol, now.isoformat(), _continuous_bundle_unavailable(bundle), price,
             failed=failed, blocked=bool(task.stop_reason), needs_price=needs_price,
@@ -16812,14 +16848,15 @@ def check_continuous_now_endpoint(
                 cache_only=request.cache_only or bool(parent.task and parent.task.cache_only),
                 refresh_disclosure=True, **({} if needs_price else {"needs_price": False}),
             )
+            if request.as_of and _continuous_input_time(as_of_iso, cutoff=True) < now_dt:
+                new_b = new_b.model_copy(update={"historical_reconstruction": True})
             observations.extend(_source_checks(cand.symbol, now_dt.isoformat(), _continuous_bundle_unavailable(new_b), new_p,
                 needs_price=needs_price, bundle=new_b if not parent.task or parent.task.goal != "facts" else None))
             if _continuous_bundle_unavailable(new_b):
                 failed_symbols.append(cand.symbol)
             else:
                 if (
-                    new_b.accession != cand.fact_bundle.accession
-                    or new_b.content_sha256 != cand.fact_bundle.content_sha256
+                    new_b.material() != cand.fact_bundle.material()
                 ):
                     updated_bundles[cand.symbol] = new_b
                     any_bundle_changed = True

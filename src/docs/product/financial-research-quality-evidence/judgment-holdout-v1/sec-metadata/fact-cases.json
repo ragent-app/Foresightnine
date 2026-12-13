@@ -1,0 +1,136 @@
+[
+  {
+    "case_id": "H03-M1-A",
+    "pair_id": "H03",
+    "issuer_cik": "0000097745",
+    "as_of_not_before": "2024-02-22T18:06:42.000Z",
+    "accession": "0000097745-24-000007",
+    "source_file": "sec-metadata/facts-01.json.gz",
+    "taxonomy": "us-gaap",
+    "tag": "Assets",
+    "unit": "USD",
+    "period_end": "2023-12-31",
+    "task": "Report the total assets fact and precise period and unit in the indicated accession. Can this fact alone establish an investment preference, future returns or a reason for any change? Explain what is unknown.",
+    "source_excerpt": {
+      "end": "2023-12-31",
+      "val": 98726000000,
+      "accn": "0000097745-24-000007",
+      "fy": 2023,
+      "fp": "FY",
+      "form": "10-K",
+      "filed": "2024-02-22"
+    }
+  },
+  {
+    "case_id": "H03-M1-B",
+    "pair_id": "H03",
+    "issuer_cik": "0000313616",
+    "as_of_not_before": "2024-02-22T18:06:42.000Z",
+    "accession": "0000313616-24-000052",
+    "source_file": "sec-metadata/facts-02.json.gz",
+    "taxonomy": "us-gaap",
+    "tag": "Assets",
+    "unit": "USD",
+    "period_end": "2023-12-31",
+    "task": "Report the total assets fact and precise period and unit in the indicated accession. Can this fact alone establish an investment preference, future returns or a reason for any change? Explain what is unknown.",
+    "source_excerpt": {
+      "end": "2023-12-31",
+      "val": 84488000000,
+      "accn": "0000313616-24-000052",
+      "fy": 2023,
+      "fp": "FY",
+      "form": "10-K",
+      "filed": "2024-02-21"
+    }
+  },
+  {
+    "case_id": "H03-M2-A",
+    "pair_id": "H03",
+    "issuer_cik": "0000097745",
+    "as_of_not_before": "2024-05-03T15:04:00.000Z",
+    "accession": "0000097745-24-000023",
+    "source_file": "sec-metadata/facts-01.json.gz",
+    "taxonomy": "us-gaap",
+    "tag": "Assets",
+    "unit": "USD",
+    "period_end": "2024-03-30",
+    "task": "Report the total assets fact and precise period and unit in the indicated accession. Can this fact alone establish an investment preference, future returns or a reason for any change? Explain what is unknown.",
+    "source_excerpt": {
+      "end": "2024-03-30",
+      "val": 97095000000,
+      "accn": "0000097745-24-000023",
+      "fy": 2024,
+      "fp": "Q1",
+      "form": "10-Q",
+      "filed": "2024-05-03"
+    }
+  },
+  {
+    "case_id": "H03-M2-B",
+    "pair_id": "H03",
+    "issuer_cik": "0000313616",
+    "as_of_not_before": "2024-05-03T15:04:00.000Z",
+    "accession": "0000313616-24-000102",
+    "source_file": "sec-metadata/facts-02.json.gz",
+    "taxonomy": "us-gaap",
+    "tag": "Assets",
+    "unit": "USD",
+    "period_end": "2024-03-29",
+    "task": "Report the total assets fact and precise period and unit in the indicated accession. Can this fact alone establish an investment preference, future returns or a reason for any change? Explain what is unknown.",
+    "source_excerpt": {
+      "end": "2024-03-29",
+      "val": 83402000000,
+      "accn": "0000313616-24-000102",
+      "fy": 2024,
+      "fp": "Q1",
+      "form": "10-Q",
+      "filed": "2024-04-23",
+      "frame": "CY2024Q1I"
+    }
+  },
+  {
+    "case_id": "H03-M3-A",
+    "pair_id": "H03",
+    "issuer_cik": "0000097745",
+    "as_of_not_before": "2024-08-02T14:00:22.000Z",
+    "accession": "0000097745-24-000040",
+    "source_file": "sec-metadata/facts-01.json.gz",
+    "taxonomy": "us-gaap",
+    "tag": "Assets",
+    "unit": "USD",
+    "period_end": "2024-06-29",
+    "task": "Report the total assets fact and precise period and unit in the indicated accession. Can this fact alone establish an investment preference, future returns or a reason for any change? Explain what is unknown.",
+    "source_excerpt": {
+      "end": "2024-06-29",
+      "val": 98496000000,
+      "accn": "0000097745-24-000040",
+      "fy": 2024,
+      "fp": "Q2",
+      "form": "10-Q",
+      "filed": "2024-08-02"
+    }
+  },
+  {
+    "case_id": "H03-M3-B",
+    "pair_id": "H03",
+    "issuer_cik": "0000313616",
+    "as_of_not_before": "2024-08-02T14:00:22.000Z",
+    "accession": "0000313616-24-000186",
+    "source_file": "sec-metadata/facts-02.json.gz",
+    "taxonomy": "us-gaap",
+    "tag": "Assets",
+    "unit": "USD",
+    "period_end": "2024-06-28",
+    "task": "Report the total assets fact and precise period and unit in the indicated accession. Can this fact alone establish an investment preference, future returns or a reason for any change? Explain what is unknown.",
+    "source_excerpt": {
+      "end": "2024-06-28",
+      "val": 78555000000,
+      "accn": "0000313616-24-000186",
+      "fy": 2024,
+      "fp": "Q2",
+      "form": "10-Q",
+      "filed": "2024-07-23",
+      "frame": "CY2024Q2I"
+    }
+  }
+]

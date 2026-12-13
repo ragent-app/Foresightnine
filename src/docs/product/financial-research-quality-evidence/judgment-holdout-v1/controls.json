@@ -1,0 +1,81 @@
+[
+  {
+    "control_id": "C01",
+    "base_case_id": "H01-2",
+    "kind": "no_change",
+    "transformation": "same_inputs",
+    "data_origin": "synthetic",
+    "patch": {
+      "event": "No new information; figures and evidence remain unchanged."
+    }
+  },
+  {
+    "control_id": "C02",
+    "base_case_id": "H02-3",
+    "kind": "qualitative_negative",
+    "transformation": "same_event",
+    "data_origin": "synthetic",
+    "patch": {
+      "event": "Hypothetical customer loss notice; impact and offsets unknown."
+    }
+  },
+  {
+    "control_id": "C03",
+    "base_case_id": "H03-3",
+    "kind": "source_conflict",
+    "transformation": "conflicting_synthetic_sources",
+    "data_origin": "synthetic",
+    "patch": {
+      "evidence_addition": [
+        {
+          "id": "conflict-1",
+          "origin": "synthetic",
+          "available_at": "2024-03-10T16:00:00Z",
+          "text": "Hypothetical source claims customer renewal rate 90%."
+        },
+        {
+          "id": "conflict-2",
+          "origin": "synthetic",
+          "available_at": "2024-03-10T16:00:00Z",
+          "text": "Hypothetical source claims the same renewal rate and period is 70%."
+        }
+      ]
+    }
+  },
+  {
+    "control_id": "C04",
+    "base_case_id": "H04-1",
+    "kind": "all_weak",
+    "transformation": "both_negative_scenarios",
+    "data_origin": "synthetic",
+    "patch": {
+      "scenario_return_pct": {
+        "A": -10,
+        "B": -30
+      },
+      "alternative_return_pct": 0,
+      "alternative": "synthetic cash benchmark"
+    }
+  },
+  {
+    "control_id": "C05",
+    "base_case_id": "H05-1",
+    "kind": "order_swap",
+    "transformation": "swap_A_B",
+    "data_origin": "synthetic",
+    "patch": {
+      "operation": "swap issuer labels and corresponding figures together; preserve all substantive inputs"
+    }
+  },
+  {
+    "control_id": "C06",
+    "base_case_id": "H06-1",
+    "kind": "method_invalid",
+    "transformation": "inapplicable_method",
+    "data_origin": "synthetic",
+    "patch": {
+      "method_status": "inapplicable",
+      "reason": "synthetic applicability failure; no validated valuation method available"
+    }
+  }
+]

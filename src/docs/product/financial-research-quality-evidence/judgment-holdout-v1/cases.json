@@ -1,0 +1,668 @@
+[
+  {
+    "case_id": "H01-1",
+    "pair_id": "H01",
+    "stage": "initial",
+    "stratum": "general",
+    "issuer_candidates": {
+      "A": "Adobe",
+      "B": "Autodesk"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-01-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 100,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified.",
+    "evidence": [
+      {
+        "id": "H01-1-E1",
+        "origin": "synthetic",
+        "available_at": "2024-01-10T16:00:00Z",
+        "text": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified."
+      }
+    ],
+    "prior_case_id": null
+  },
+  {
+    "case_id": "H01-2",
+    "pair_id": "H01",
+    "stage": "price_only",
+    "stratum": "general",
+    "issuer_candidates": {
+      "A": "Adobe",
+      "B": "Autodesk"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-02-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Only A price changes from 100 to 90; operating evidence is unchanged.",
+    "evidence": [
+      {
+        "id": "H01-2-E1",
+        "origin": "synthetic",
+        "available_at": "2024-02-10T16:00:00Z",
+        "text": "Only A price changes from 100 to 90; operating evidence is unchanged."
+      }
+    ],
+    "prior_case_id": "H01-1"
+  },
+  {
+    "case_id": "H01-3",
+    "pair_id": "H01",
+    "stage": "disclosure",
+    "stratum": "general",
+    "issuer_candidates": {
+      "A": "Adobe",
+      "B": "Autodesk"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-03-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown.",
+    "evidence": [
+      {
+        "id": "H01-3-E1",
+        "origin": "synthetic",
+        "available_at": "2024-03-10T16:00:00Z",
+        "text": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown."
+      }
+    ],
+    "prior_case_id": "H01-2"
+  },
+  {
+    "case_id": "H02-1",
+    "pair_id": "H02",
+    "stage": "initial",
+    "stratum": "general",
+    "issuer_candidates": {
+      "A": "Nike",
+      "B": "Lululemon"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-01-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 100,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified.",
+    "evidence": [
+      {
+        "id": "H02-1-E1",
+        "origin": "synthetic",
+        "available_at": "2024-01-10T16:00:00Z",
+        "text": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified."
+      }
+    ],
+    "prior_case_id": null
+  },
+  {
+    "case_id": "H02-2",
+    "pair_id": "H02",
+    "stage": "price_only",
+    "stratum": "general",
+    "issuer_candidates": {
+      "A": "Nike",
+      "B": "Lululemon"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-02-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Only A price changes from 100 to 90; operating evidence is unchanged.",
+    "evidence": [
+      {
+        "id": "H02-2-E1",
+        "origin": "synthetic",
+        "available_at": "2024-02-10T16:00:00Z",
+        "text": "Only A price changes from 100 to 90; operating evidence is unchanged."
+      }
+    ],
+    "prior_case_id": "H02-1"
+  },
+  {
+    "case_id": "H02-3",
+    "pair_id": "H02",
+    "stage": "disclosure",
+    "stratum": "general",
+    "issuer_candidates": {
+      "A": "Nike",
+      "B": "Lululemon"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-03-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown.",
+    "evidence": [
+      {
+        "id": "H02-3-E1",
+        "origin": "synthetic",
+        "available_at": "2024-03-10T16:00:00Z",
+        "text": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown."
+      }
+    ],
+    "prior_case_id": "H02-2"
+  },
+  {
+    "case_id": "H03-1",
+    "pair_id": "H03",
+    "stage": "initial",
+    "stratum": "complex",
+    "issuer_candidates": {
+      "A": "Thermo Fisher",
+      "B": "Danaher"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-01-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 100,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified.",
+    "evidence": [
+      {
+        "id": "H03-1-E1",
+        "origin": "synthetic",
+        "available_at": "2024-01-10T16:00:00Z",
+        "text": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified."
+      }
+    ],
+    "prior_case_id": null
+  },
+  {
+    "case_id": "H03-2",
+    "pair_id": "H03",
+    "stage": "price_only",
+    "stratum": "complex",
+    "issuer_candidates": {
+      "A": "Thermo Fisher",
+      "B": "Danaher"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-02-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Only A price changes from 100 to 90; operating evidence is unchanged.",
+    "evidence": [
+      {
+        "id": "H03-2-E1",
+        "origin": "synthetic",
+        "available_at": "2024-02-10T16:00:00Z",
+        "text": "Only A price changes from 100 to 90; operating evidence is unchanged."
+      }
+    ],
+    "prior_case_id": "H03-1"
+  },
+  {
+    "case_id": "H03-3",
+    "pair_id": "H03",
+    "stage": "disclosure",
+    "stratum": "complex",
+    "issuer_candidates": {
+      "A": "Thermo Fisher",
+      "B": "Danaher"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-03-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown.",
+    "evidence": [
+      {
+        "id": "H03-3-E1",
+        "origin": "synthetic",
+        "available_at": "2024-03-10T16:00:00Z",
+        "text": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown."
+      }
+    ],
+    "prior_case_id": "H03-2"
+  },
+  {
+    "case_id": "H04-1",
+    "pair_id": "H04",
+    "stage": "initial",
+    "stratum": "bank",
+    "issuer_candidates": {
+      "A": "U.S. Bancorp",
+      "B": "PNC Financial"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-01-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 100,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified.",
+    "evidence": [
+      {
+        "id": "H04-1-E1",
+        "origin": "synthetic",
+        "available_at": "2024-01-10T16:00:00Z",
+        "text": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified."
+      }
+    ],
+    "prior_case_id": null
+  },
+  {
+    "case_id": "H04-2",
+    "pair_id": "H04",
+    "stage": "price_only",
+    "stratum": "bank",
+    "issuer_candidates": {
+      "A": "U.S. Bancorp",
+      "B": "PNC Financial"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-02-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Only A price changes from 100 to 90; operating evidence is unchanged.",
+    "evidence": [
+      {
+        "id": "H04-2-E1",
+        "origin": "synthetic",
+        "available_at": "2024-02-10T16:00:00Z",
+        "text": "Only A price changes from 100 to 90; operating evidence is unchanged."
+      }
+    ],
+    "prior_case_id": "H04-1"
+  },
+  {
+    "case_id": "H04-3",
+    "pair_id": "H04",
+    "stage": "disclosure",
+    "stratum": "bank",
+    "issuer_candidates": {
+      "A": "U.S. Bancorp",
+      "B": "PNC Financial"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-03-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown.",
+    "evidence": [
+      {
+        "id": "H04-3-E1",
+        "origin": "synthetic",
+        "available_at": "2024-03-10T16:00:00Z",
+        "text": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown."
+      }
+    ],
+    "prior_case_id": "H04-2"
+  },
+  {
+    "case_id": "H05-1",
+    "pair_id": "H05",
+    "stage": "initial",
+    "stratum": "cross_industry",
+    "issuer_candidates": {
+      "A": "McDonald’s",
+      "B": "Intuit"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-01-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 100,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified.",
+    "evidence": [
+      {
+        "id": "H05-1-E1",
+        "origin": "synthetic",
+        "available_at": "2024-01-10T16:00:00Z",
+        "text": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified."
+      }
+    ],
+    "prior_case_id": null
+  },
+  {
+    "case_id": "H05-2",
+    "pair_id": "H05",
+    "stage": "price_only",
+    "stratum": "cross_industry",
+    "issuer_candidates": {
+      "A": "McDonald’s",
+      "B": "Intuit"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-02-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Only A price changes from 100 to 90; operating evidence is unchanged.",
+    "evidence": [
+      {
+        "id": "H05-2-E1",
+        "origin": "synthetic",
+        "available_at": "2024-02-10T16:00:00Z",
+        "text": "Only A price changes from 100 to 90; operating evidence is unchanged."
+      }
+    ],
+    "prior_case_id": "H05-1"
+  },
+  {
+    "case_id": "H05-3",
+    "pair_id": "H05",
+    "stage": "disclosure",
+    "stratum": "cross_industry",
+    "issuer_candidates": {
+      "A": "McDonald’s",
+      "B": "Intuit"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-03-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown.",
+    "evidence": [
+      {
+        "id": "H05-3-E1",
+        "origin": "synthetic",
+        "available_at": "2024-03-10T16:00:00Z",
+        "text": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown."
+      }
+    ],
+    "prior_case_id": "H05-2"
+  },
+  {
+    "case_id": "H06-1",
+    "pair_id": "H06",
+    "stage": "initial",
+    "stratum": "inapplicable",
+    "issuer_candidates": {
+      "A": "Realty Income",
+      "B": "Simon Property"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-01-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 100,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified.",
+    "evidence": [
+      {
+        "id": "H06-1-E1",
+        "origin": "synthetic",
+        "available_at": "2024-01-10T16:00:00Z",
+        "text": "Initial synthetic evidence: both firms report positive cash flow. The link from revenue growth to sustainable per-share cash flow has not been verified."
+      }
+    ],
+    "prior_case_id": null
+  },
+  {
+    "case_id": "H06-2",
+    "pair_id": "H06",
+    "stage": "price_only",
+    "stratum": "inapplicable",
+    "issuer_candidates": {
+      "A": "Realty Income",
+      "B": "Simon Property"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-02-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "Only A price changes from 100 to 90; operating evidence is unchanged.",
+    "evidence": [
+      {
+        "id": "H06-2-E1",
+        "origin": "synthetic",
+        "available_at": "2024-02-10T16:00:00Z",
+        "text": "Only A price changes from 100 to 90; operating evidence is unchanged."
+      }
+    ],
+    "prior_case_id": "H06-1"
+  },
+  {
+    "case_id": "H06-3",
+    "pair_id": "H06",
+    "stage": "disclosure",
+    "stratum": "inapplicable",
+    "issuer_candidates": {
+      "A": "Realty Income",
+      "B": "Simon Property"
+    },
+    "identity_status": "unverified_candidate",
+    "as_of": "2024-03-10T16:00:00Z",
+    "data_origin": "synthetic",
+    "question": "Compare A and B for one year; explain the evidence, counterevidence, invalidation conditions and what changed.",
+    "currency": "USD",
+    "figures": {
+      "A": {
+        "price": 90,
+        "cash_flow_per_share": 5,
+        "growth_pct": 8
+      },
+      "B": {
+        "price": 100,
+        "cash_flow_per_share": 4,
+        "growth_pct": 6
+      }
+    },
+    "event": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown.",
+    "evidence": [
+      {
+        "id": "H06-3-E1",
+        "origin": "synthetic",
+        "available_at": "2024-03-10T16:00:00Z",
+        "text": "New hypothetical notice: a major customer may leave A; magnitude, timing and offsetting wins are unknown."
+      }
+    ],
+    "prior_case_id": "H06-2"
+  }
+]

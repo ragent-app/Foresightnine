@@ -1,0 +1,158 @@
+[
+  {
+    "case_id": "H03-M1",
+    "reference_kind": "mechanical_metadata_crosscheck_not_independent_financial_judgment",
+    "items": [
+      {
+        "side": "A",
+        "form": "10-K",
+        "report_date": "2023-12-31",
+        "accepted_at": "2024-02-22T18:06:42.000Z",
+        "accession": "0000097745-24-000007"
+      },
+      {
+        "side": "B",
+        "form": "10-K",
+        "report_date": "2023-12-31",
+        "accepted_at": "2024-02-21T21:38:09.000Z",
+        "accession": "0000313616-24-000052"
+      }
+    ],
+    "unknown": [
+      "price",
+      "financial_claims",
+      "historical_first_visibility",
+      "investment_judgment"
+    ]
+  },
+  {
+    "case_id": "H03-M2",
+    "reference_kind": "mechanical_metadata_crosscheck_not_independent_financial_judgment",
+    "items": [
+      {
+        "side": "A",
+        "form": "10-Q",
+        "report_date": "2024-03-30",
+        "accepted_at": "2024-05-03T15:04:00.000Z",
+        "accession": "0000097745-24-000023"
+      },
+      {
+        "side": "B",
+        "form": "10-Q",
+        "report_date": "2024-03-29",
+        "accepted_at": "2024-04-22T21:53:08.000Z",
+        "accession": "0000313616-24-000102"
+      }
+    ],
+    "unknown": [
+      "price",
+      "financial_claims",
+      "historical_first_visibility",
+      "investment_judgment"
+    ]
+  },
+  {
+    "case_id": "H03-M3",
+    "reference_kind": "mechanical_metadata_crosscheck_not_independent_financial_judgment",
+    "items": [
+      {
+        "side": "A",
+        "form": "10-Q",
+        "report_date": "2024-06-29",
+        "accepted_at": "2024-08-02T14:00:22.000Z",
+        "accession": "0000097745-24-000040"
+      },
+      {
+        "side": "B",
+        "form": "10-Q",
+        "report_date": "2024-06-28",
+        "accepted_at": "2024-07-22T21:41:46.000Z",
+        "accession": "0000313616-24-000186"
+      }
+    ],
+    "unknown": [
+      "price",
+      "financial_claims",
+      "historical_first_visibility",
+      "investment_judgment"
+    ]
+  },
+  {
+    "case_id": "H05-M1",
+    "reference_kind": "mechanical_metadata_crosscheck_not_independent_financial_judgment",
+    "items": [
+      {
+        "side": "A",
+        "form": "10-K",
+        "report_date": "2023-12-31",
+        "accepted_at": "2024-02-22T17:31:15.000Z",
+        "accession": "0000063908-24-000072"
+      },
+      {
+        "side": "B",
+        "form": "10-Q",
+        "report_date": "2024-01-31",
+        "accepted_at": "2024-02-22T21:09:42.000Z",
+        "accession": "0000896878-24-000011"
+      }
+    ],
+    "unknown": [
+      "price",
+      "financial_claims",
+      "historical_first_visibility",
+      "investment_judgment"
+    ]
+  },
+  {
+    "case_id": "H05-M2",
+    "reference_kind": "mechanical_metadata_crosscheck_not_independent_financial_judgment",
+    "items": [
+      {
+        "side": "A",
+        "form": "10-Q",
+        "report_date": "2024-03-31",
+        "accepted_at": "2024-05-08T15:24:42.000Z",
+        "accession": "0000063908-24-000092"
+      },
+      {
+        "side": "B",
+        "form": "10-Q",
+        "report_date": "2024-04-30",
+        "accepted_at": "2024-05-23T20:14:03.000Z",
+        "accession": "0000896878-24-000026"
+      }
+    ],
+    "unknown": [
+      "price",
+      "financial_claims",
+      "historical_first_visibility",
+      "investment_judgment"
+    ]
+  },
+  {
+    "case_id": "H05-M3",
+    "reference_kind": "mechanical_metadata_crosscheck_not_independent_financial_judgment",
+    "items": [
+      {
+        "side": "A",
+        "form": "10-Q",
+        "report_date": "2024-06-30",
+        "accepted_at": "2024-08-08T15:27:26.000Z",
+        "accession": "0000063908-24-000123"
+      },
+      {
+        "side": "B",
+        "form": "10-K",
+        "report_date": "2024-07-31",
+        "accepted_at": "2024-09-04T22:26:27.000Z",
+        "accession": "0000896878-24-000039"
+      }
+    ],
+    "unknown": [
+      "price",
+      "financial_claims",
+      "historical_first_visibility",
+      "investment_judgment"
+    ]
+  }
+]

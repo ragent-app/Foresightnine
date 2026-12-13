@@ -1,3 +1,4 @@
+import { useInspector } from "../ui/media";
 import { BookOpen } from "lucide-react";
 import { CalculationPanel } from "./topic/CalculationPanel";
 import type { ResearchV2 } from "@foresightnine/contracts";
@@ -42,7 +43,7 @@ import { ThesisLedgerBar } from "./topic/ThesisLedgerBar";
 import { ContinuousComparisonView } from "./topic/ContinuousComparisonView";
 import { useContinuousSnapshots } from "../api/continuous";
 import { TopicContext, type FocusCitation, type LiveRun, type PanelState, type TopicView } from "./topic/context";
-import { AskBubble, InterruptedTurn, LiveTurn, TopicConclusion, TurnView, type AnswerTools, type TurnActions } from "./topic/Conversation";
+import { AskBubble, InterruptedTurn, LiveTurn, TurnView, type AnswerTools, type TurnActions } from "./topic/Conversation";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useTopics } from "../api/queries";
 import { appendInstruction, continueTurn as continueWaitingTurn, stopResearchTurn } from "../api/writes";
@@ -308,7 +309,7 @@ export function TopicPage() {
   const topicQuery = useTopic(topicId);
   const runs = useActiveRun(topicId);
   const turnStatuses = useTurnStatuses();
-  const inspector = useMedia(MEDIA.inspector);
+  const inspector = useInspector();
   const { setPanelOpen, requestNew, collapsed } = useLayout();
   const scrollRef = useRef<HTMLDivElement>(null);
   const liveTurnRef = useRef<HTMLElement>(null);
@@ -319,11 +320,7 @@ export function TopicPage() {
   const scrolled = useScrolledPast(scrollRef, 4);
 
   const [panel, setPanel] = useState<PanelState>(null);
-  const [pairRequested, setPairRequested] = useState(false);
-  const pairRoom = useMedia(MEDIA.pairable);
   const reading = panel?.kind === "calculation" || panel?.kind === "reader";
-  const paired = reading && pairRequested && pairRoom;
-  useEffect(() => { if (!reading) setPairRequested(false); }, [reading]);
   const [text, setText] = useState("");
   const [instructionBusy, setInstructionBusy] = useState(false);
   const [instructionError, setInstructionError] = useState<string | null>(null);
@@ -400,7 +397,12 @@ export function TopicPage() {
   const awaitingUser = progress.progress?.logical_status === "awaiting_user" && closedWaitingTurn !== progress.progress.operation_id;
   const logicalRunning = progress.progress?.logical_status === "running" || (!progress.progress && batchStatus?.logical_status === "running");
   const terminalLogical = progress.progress?.logical_status && progress.progress.logical_status !== "running";
-  const activeRun = terminalLogical ? null : runs.activeRun ?? (logicalRunning ? latestRun : null);
+  const candidateRun = terminalLogical ? null : runs.activeRun ?? (logicalRunning ? latestRun : null);
+  // A committed version can precede the final operation event. An old operation
+  // cannot receive instructions or cancel a turn once its answer is visible.
+  const committedRun = candidateRun && turns.some(turn => turn.operation_ids.includes(candidateRun.operation_id))
+    ? candidateRun : null;
+  const activeRun = committedRun ? null : candidateRun;
   const orphanRun =
     latestRun && ((!isActiveStatus(latestRun.status) && (latestRun.status === "failed" || latestRun.status === "cancelled")) || progress.progress?.logical_status === "failed" || progress.progress?.logical_status === "stopped")
       && topic && !turns.some((turn) => turn.operation_ids.includes(latestRun.operation_id))
@@ -414,13 +416,24 @@ export function TopicPage() {
     && topic && !turns.some((turn) => turn.operation_ids.includes(latestRun.operation_id))
     ? latestRun : null;
   const [settleExpired, setSettleExpired] = useState<string | null>(null);
-  const settlingRun = finishedUnsaved && settleExpired !== finishedUnsaved.operation_id ? finishedUnsaved : null;
+  const settlingRun = finishedUnsaved;
+  const syncId = committedRun?.operation_id ?? finishedUnsaved?.operation_id
+    ?? (activeRun && !progressMatches(activeRun.operation_id) ? activeRun.operation_id : null);
+  const [showSync, setShowSync] = useState(false);
   useEffect(() => {
-    if (!finishedUnsaved) return undefined;
-    const operationId = finishedUnsaved.operation_id;
-    const timer = window.setTimeout(() => setSettleExpired(operationId), 15000);
-    return () => window.clearTimeout(timer);
-  }, [finishedUnsaved?.operation_id]);
+    setShowSync(false);
+    setSettleExpired(null);
+    if (!syncId) return;
+    const refresh = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.runs(topicId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.topic(topicId) });
+      void queryClient.invalidateQueries({ queryKey: ["research-turn-statuses"] });
+    };
+    const hint = window.setTimeout(() => { setShowSync(true); refresh(); }, 800);
+    const retry = window.setTimeout(refresh, 3000);
+    const timer = window.setTimeout(() => setSettleExpired(syncId), 8000);
+    return () => { clearTimeout(hint); clearTimeout(retry); clearTimeout(timer); };
+  }, [syncId, topicId, queryClient]);
 
   // The first turn names the topic a few seconds after it starts: pick the title up as soon as the
   // progress reports it, and otherwise look again every few seconds while that turn runs.
@@ -449,7 +462,7 @@ export function TopicPage() {
   const sourcesQuery = useVersionSources(topicId, version?.version_id ?? null);
 
   useEffect(() => {
-    setPanelOpen((panel !== null && panel.kind !== "cite" && !reading) || orgDrawerOpen);
+    setPanelOpen((panel !== null && panel.kind !== "cite") || orgDrawerOpen);
     return () => setPanelOpen(false);
   }, [panel, reading, orgDrawerOpen, setPanelOpen]);
 
@@ -873,7 +886,7 @@ export function TopicPage() {
   const citations = useMemo(() => buildCitationIndex(content.claims ?? []), [content.claims]);
   const turnNumbers = useMemo(() => new Map(turns.map((turn) => [turn.turn_id, displayTurnNumber(turn)])), [turns]);
 
-  const locked = activeRun !== null || startTurn.isPending;
+  const locked = !!syncId || activeRun !== null || startTurn.isPending;
 
   /**
    * Adds a created source to the topic as a new version. A narrowed source selection keeps
@@ -970,8 +983,14 @@ export function TopicPage() {
   }, [topic, version, content, turns, citations, sources, activeRun, settlingRun, progress.progress, progress.events, progress.getStreamSnapshot, progress.subscribeStream, receipts, turnNumbers, topicId, inspector, locked, addToTopic, draft, setDraft, dirty, saveDraft, saveVersion.isPending, notify, evidence, setEvidence, squadDossier]);
   const cancelling = cancel.isPending || (cancel.isSuccess && cancel.variables?.operation_id === activeRun?.operation_id);
 
+  function clearSentText(sent: string) {
+    if (topicIdRef.current !== topicId) return;
+    setText(current => current.trim() === sent ? "" : current);
+    try { if (sessionStorage.getItem(draftKey)?.trim() === sent) sessionStorage.removeItem(draftKey); } catch {}
+  }
+  const waitingForTurn = squadStatus !== "running" && (!!syncId || !!activeRun && !progress.progress?.turn.turn_id);
   const send = () => {
-    if (snapshotUnresolved) return;
+    if (snapshotUnresolved || waitingForTurn || stoppingTurn || cancelling || startTurn.isPending) return;
     const question = text.trim();
     if (squadStatus === "running") {
       if (!question || steerBusy) return;
@@ -987,7 +1006,7 @@ export function TopicPage() {
           ...previous.filter((item) => item.sequence !== response.instruction.sequence),
           response.instruction,
         ]);
-        updateText("");
+        clearSentText(question);
         followLiveOutput();
       }).catch((error: unknown) => {
         if (topicIdRef.current !== topicId) return;
@@ -1004,7 +1023,7 @@ export function TopicPage() {
     if (activeRun) {
       const turnId = progress.progress?.turn.turn_id;
       if (!question || instructionBusy) return;
-      if (!turnId) { setInstructionError("正在取得研究轮次，请稍后发送；草稿已保留。"); return; }
+      if (!turnId) return;
       if ([...question].length > 4000) { setInstructionError("追加指令不能超过 4000 个字符。"); return; }
       setInstructionBusy(true); setInstructionError(null);
       void appendInstruction(topicId, turnId, question).then((receipt) => {
@@ -1036,8 +1055,7 @@ export function TopicPage() {
       setReceipts((previous) => [...previous.filter((item) => item.instruction_id !== receipt.instruction_id), receipt]);
       await continueWaitingTurn(topicId, latestRun.operation_id);
       setClosedWaitingTurn(snapshot.operation_id);
-      setText((current) => current.trim() === answer ? "" : current);
-      try { sessionStorage.removeItem(draftKey); } catch {}
+      clearSentText(answer);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.runs(topicId) }),
         queryClient.invalidateQueries({ queryKey: ["research-turn-statuses"] }),
@@ -1071,7 +1089,7 @@ export function TopicPage() {
     startTurn.mutate(body, {
       onSuccess: (response) => {
         setPendingContinue(null);
-        updateText("");
+        clearSentText(question);
         setFocus(null);
         const startResp = response as ResearchV2.ResearchStartResponse;
         if (startResp.run_mode === "earnings_squad") {
@@ -1302,6 +1320,21 @@ export function TopicPage() {
     || (isAutoRoutedSquadRun && !pendingAsk && !askedOp),
   );
   const showLiveTurn = live !== null && !liveCommitted && (!liveTerminal || settling) && !isLiveSquadRun;
+  const stopAction = live && activeRun && !liveTerminal && !liveCommitted ? (
+    <button type="button" className="stop-run" disabled={cancelling || stoppingTurn} aria-label="停止研究"
+      onClick={async () => {
+        const turnId = live.progress?.turn.turn_id;
+        if (!turnId) { cancel.mutate(live.operation); return; }
+        setStoppingTurn(true);
+        try {
+          await stopResearchTurn(topicId, turnId);
+          await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.runs(topicId) }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.topic(topicId) }),
+            queryClient.invalidateQueries({ queryKey: ["research-turn-statuses"] })]);
+        } catch (error) { if (topicIdRef.current === topicId) setInstructionError(describeError(error)); }
+        finally { setStoppingTurn(false); }
+      }}><Icon name="stop" size={12} fill="currentColor" />{stoppingTurn || cancelling ? "停止中" : "停止"}</button>
+  ) : null;
   const showPendingTurn = showLiveTurn || (!live && pendingAsk !== null);
   const auditAvailable = !continuousQuery.isPending && !pinnedSnapshotId && (!hasContinuousSnapshots || supplementOpen);
   const canUpgrade = !showSquadWorkspace && !hasContinuousSnapshots && turns.length > 0 && !locked;
@@ -1341,14 +1374,14 @@ export function TopicPage() {
       const distance = el.scrollHeight - top - el.clientHeight;
       if (scrolledUp) suppressScrollUntilRef.current = 0;
       if (Date.now() < suppressScrollUntilRef.current) {
-        if (distance <= 80) {
+        if (distance <= 64) {
           suppressScrollUntilRef.current = 0;
           nearBottomRef.current = true;
           setAwayFromLive(false);
         }
         return;
       }
-      const near = distance <= 80;
+      const near = distance <= 64;
       nearBottomRef.current = near;
       setAwayFromLive(!near);
     };
@@ -1547,7 +1580,6 @@ export function TopicPage() {
                   </div>
                 ) : null}
               </header>
-              {!pinnedSnapshotId ? <TopicConclusion turns={turns} /> : null}
               {hasContinuousSnapshots && continuousQuery.data ? (
                 <>
                   <ContinuousComparisonView
@@ -1655,6 +1687,7 @@ export function TopicPage() {
                   onDraftGrow={onDraftGrow}
                   continuing={continuingMode}
                   settling={settling}
+                  stopAction={!awayFromLive ? stopAction : null}
                   editedQuestion={continuingMode === "regenerate" && pendingContinue && lastTurn && pendingContinue.question !== lastTurn.question ? pendingContinue.question : null}
                   first={turns.length === 0}
                 />
@@ -1780,9 +1813,20 @@ export function TopicPage() {
         <TopicContext.Provider value={view}>
           <div className="dock">
             <div className="dock-inner">
-              {live && awayFromLive ? <LiveCapsule live={live} onJump={scrollToLive} /> : null}
+              {live && (awayFromLive || (!showLiveTurn && stopAction)) ? <div className="run-controls">
+                {awayFromLive && showLiveTurn ? <LiveCapsule live={live} onJump={scrollToLive} /> : null}{stopAction}
+              </div> : null}
+              {waitingForTurn && showSync && <div className="sync-note" role="status">
+                {settleExpired ? "正在确认研究状态" : activeRun ? "正在连接本轮研究" : "正在同步本轮结果"}{text.trim() ? "，草稿已保留" : ""}
+                {settleExpired && <button type="button" className="link" onClick={() => {
+                  void runs.refetch(); void topicQuery.refetch();
+                  void queryClient.invalidateQueries({ queryKey: ["research-turn-statuses"] });
+                }}>重新同步</button>}
+              </div>}
               {cancel.isError ? <span className="inline-error" role="alert">{describeError(cancel.error)}</span> : null}
               {progress.error && activeRun ? <span className="inline-error" role="alert">无法更新研究进度：{describeError(progress.error)}</span> : null}
+              {hasContinuousSnapshots && !pinnedSnapshotId && !activeRun && !awaitingUser && squadStatus !== "running" ?
+                <div className="meta">追问会关联发送时最新的真实研究判断版本；可在快照中切换历史版本后锁定追问。</div> : null}
               <Composer
                 ref={composerRef}
                 variant="dock"
@@ -1796,26 +1840,15 @@ export function TopicPage() {
                 label="追问"
                 placeholder={awaitingUser ? "补充这项信息…" : squadStatus === "running" ? "向 Lead 发送中场调度指令…" : activeRun ? "追加研究要求…" : pinnedSnapshotId ? `基于锁定快照 ${pinnedSnapshotId.slice(0, 12)} 提问…` : "继续追问…"}
                 submitLabel="发送"
-                disabled={startTurn.isPending && !activeRun && squadStatus !== "running"}
-                onStop={live ? () => {
-                  const turnId = live.progress?.turn.turn_id;
-                  if (!turnId) { if (live.progress) cancel.mutate(live.operation); else setInstructionError("正在取得研究轮次，请稍后停止。"); return; }
-                  setStoppingTurn(true);
-                  void stopResearchTurn(topicId, turnId).then(() => {
-                    void queryClient.invalidateQueries({ queryKey: queryKeys.runs(topicId) });
-                    void queryClient.invalidateQueries({ queryKey: queryKeys.topic(topicId) });
-                    void queryClient.invalidateQueries({ queryKey: ["research-turn-statuses"] });
-                  }).catch((error) => setInstructionError(describeError(error))).finally(() => setStoppingTurn(false));
-                } : undefined}
-                stopping={cancelling || stoppingTurn}
+
                 busy={startTurn.isPending || instructionBusy || steerBusy}
-                canSubmit={text.trim().length > 0}
+                canSubmit={!!text.trim() && !waitingForTurn && !cancelling && !stoppingTurn && !snapshotUnresolved}
                 tokens={tokens}
                 error={instructionError ?? (startTurn.isError && turns.length > 0 ? describeError(startTurn.error) : null)}
               />
             </div>
           </div>
-          {panel?.kind === "calculation" ? <CalculationPanel paired={paired} togglePair={() => setPairRequested(value => !value)} turnId={panel.turnId} calculationId={panel.calculationId} onClose={() => setPanel(null)} /> : null}
+          {panel?.kind === "calculation" ? <CalculationPanel turnId={panel.turnId} calculationId={panel.calculationId} onClose={() => setPanel(null)} /> : null}
           {panel?.kind === "record" ? (
             <RecordPanel
               tab={panel.tab}
@@ -1825,7 +1858,7 @@ export function TopicPage() {
               onClose={() => setPanel(null)}
             />
           ) : null}
-          {panel?.kind === "reader" ? <ReaderPanel paired={paired} key={`${panel.sourceId}:${panel.range?.join(":") ?? ""}`} sourceId={panel.sourceId} range={panel.range} locBadge={panel.locBadge ?? null} onBack={panel.back ? () => setPanel(panel.back ?? null) : undefined} onClose={() => setPanel(null)} /> : null}
+          {panel?.kind === "reader" ? <ReaderPanel key={`${panel.sourceId}:${panel.range?.join(":") ?? ""}`} sourceId={panel.sourceId} range={panel.range} locBadge={panel.locBadge ?? null} onBack={panel.back ? () => setPanel(panel.back ?? null) : undefined} onClose={() => setPanel(null)} /> : null}
           {panel?.kind === "cite" ? <CitationSheet n={panel.n} claimId={panel.claimId} citationIndex={panel.citationIndex} onClose={() => setPanel(null)} /> : null}
           {panel?.kind === "settings" ? (
             <ResearchSettingsPanel mode="topic" options={options} asOfIso={topic!.request.as_of ?? null} scope={topic!.request.scope ?? ""} sources={[...sources.values()]} onApply={setOptions} onClose={() => setPanel(null)} />

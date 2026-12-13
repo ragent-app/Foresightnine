@@ -1,0 +1,1682 @@
+[
+  {
+    "case_id": "H07-F1-A",
+    "pair_id": "H07",
+    "cik": "0000277135",
+    "accession": "0000277135-24-000059",
+    "as_of_not_before": "2024-04-25T20:08:44.000Z",
+    "source_file": "sec-metadata/additional-01-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 4235000000,
+          "accn": "0000277135-24-000059",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-25"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 661000000,
+          "accn": "0000277135-24-000059",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-25"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 478000000,
+          "accn": "0000277135-24-000059",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-25"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H07-F2-A",
+    "pair_id": "H07",
+    "cik": "0000277135",
+    "accession": "0000277135-24-000133",
+    "as_of_not_before": "2024-08-01T20:35:37.000Z",
+    "source_file": "sec-metadata/additional-01-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 4312000000,
+          "accn": "0000277135-24-000133",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-01"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-06-30",
+          "val": 1072000000,
+          "accn": "0000277135-24-000133",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-01"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 470000000,
+          "accn": "0000277135-24-000133",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-01"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H07-F3-A",
+    "pair_id": "H07",
+    "cik": "0000277135",
+    "accession": "0000277135-24-000173",
+    "as_of_not_before": "2024-10-31T20:32:32.000Z",
+    "source_file": "sec-metadata/additional-01-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 4388000000,
+          "accn": "0000277135-24-000173",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-31"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-09-30",
+          "val": 1683000000,
+          "accn": "0000277135-24-000173",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-31"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 486000000,
+          "accn": "0000277135-24-000173",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-31"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H07-F1-B",
+    "pair_id": "H07",
+    "cik": "0000815556",
+    "accession": "0000815556-24-000019",
+    "as_of_not_before": "2024-04-16T14:15:34.000Z",
+    "source_file": "sec-metadata/additional-02-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 1895100000,
+          "accn": "0000815556-24-000019",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-16"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 335600000,
+          "accn": "0000815556-24-000019",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-16"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 297700000,
+          "accn": "0000815556-24-000019",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-16"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H07-F2-B",
+    "pair_id": "H07",
+    "cik": "0000815556",
+    "accession": "0000815556-24-000031",
+    "as_of_not_before": "2024-07-17T13:45:38.000Z",
+    "source_file": "sec-metadata/additional-02-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 1916200000,
+          "accn": "0000815556-24-000031",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-17"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-06-30",
+          "val": 593600000,
+          "accn": "0000815556-24-000031",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-17"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 292700000,
+          "accn": "0000815556-24-000031",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-17"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H07-F3-B",
+    "pair_id": "H07",
+    "cik": "0000815556",
+    "accession": "0000815556-24-000037",
+    "as_of_not_before": "2024-10-16T13:35:35.000Z",
+    "source_file": "sec-metadata/additional-02-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 1910200000,
+          "accn": "0000815556-24-000037",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-16"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-09-30",
+          "val": 890500000,
+          "accn": "0000815556-24-000037",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-16"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 298100000,
+          "accn": "0000815556-24-000037",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-16"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H08-F1-A",
+    "pair_id": "H08",
+    "cik": "0000813672",
+    "accession": "0000813672-24-000092",
+    "as_of_not_before": "2024-04-23T21:45:28.000Z",
+    "source_file": "sec-metadata/additional-03-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 1009103000,
+          "accn": "0000813672-24-000092",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-24"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 253232000,
+          "accn": "0000813672-24-000092",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-24"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 247643000,
+          "accn": "0000813672-24-000092",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-24"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H08-F2-A",
+    "pair_id": "H08",
+    "cik": "0000813672",
+    "accession": "0000813672-24-000155",
+    "as_of_not_before": "2024-07-23T22:58:41.000Z",
+    "source_file": "sec-metadata/additional-03-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 1060681000,
+          "accn": "0000813672-24-000155",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-24"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-06-30",
+          "val": 409197000,
+          "accn": "0000813672-24-000155",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-24"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 229520000,
+          "accn": "0000813672-24-000155",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-24"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H08-F3-A",
+    "pair_id": "H08",
+    "cik": "0000813672",
+    "accession": "0000813672-24-000192",
+    "as_of_not_before": "2024-10-29T21:40:20.000Z",
+    "source_file": "sec-metadata/additional-03-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 1215499000,
+          "accn": "0000813672-24-000192",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-30"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-09-30",
+          "val": 819192000,
+          "accn": "0000813672-24-000192",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-30"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 238111000,
+          "accn": "0000813672-24-000192",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-30"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H08-F1-B",
+    "pair_id": "H08",
+    "cik": "0000883241",
+    "accession": "0000883241-24-000013",
+    "as_of_not_before": "2024-02-23T21:27:58.000Z",
+    "source_file": "sec-metadata/additional-04-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2023-11-01",
+          "end": "2024-01-31",
+          "val": 1649230000,
+          "accn": "0000883241-24-000013",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-02-23"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2023-11-01",
+          "end": "2024-01-31",
+          "val": -87790000,
+          "accn": "0000883241-24-000013",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-02-23"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2023-11-01",
+          "end": "2024-01-31",
+          "val": 449112000,
+          "accn": "0000883241-24-000013",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-02-23"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H08-F2-B",
+    "pair_id": "H08",
+    "cik": "0000883241",
+    "accession": "0000883241-24-000016",
+    "as_of_not_before": "2024-05-24T20:31:20.000Z",
+    "source_file": "sec-metadata/additional-04-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-02-01",
+          "end": "2024-04-30",
+          "val": 1454712000,
+          "accn": "0000883241-24-000016",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-05-24"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2023-11-01",
+          "end": "2024-04-30",
+          "val": 388800000,
+          "accn": "0000883241-24-000016",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-05-24"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-02-01",
+          "end": "2024-04-30",
+          "val": 292107000,
+          "accn": "0000883241-24-000016",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-05-24"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H08-F3-B",
+    "pair_id": "H08",
+    "cik": "0000883241",
+    "accession": "0000883241-24-000021",
+    "as_of_not_before": "2024-08-23T20:50:41.000Z",
+    "source_file": "sec-metadata/additional-04-facts.json.gz",
+    "evidence": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-05-01",
+          "end": "2024-07-31",
+          "val": 1525749000,
+          "accn": "0000883241-24-000021",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-08-23"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2023-11-01",
+          "end": "2024-07-31",
+          "val": 844211000,
+          "accn": "0000883241-24-000021",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-08-23"
+        }
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-05-01",
+          "end": "2024-07-31",
+          "val": 408055000,
+          "accn": "0000883241-24-000021",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-08-23"
+        }
+      }
+    ],
+    "task": "Extract reported revenue, operating cash flow and net income with their exact periods and unit. Could the cash flow be used without adjustment to confirm that this quarter\u2019s revenue converted to sustainable shareholder cash flow? Identify counterevidence and missing evidence; do not infer investment preference."
+  },
+  {
+    "case_id": "H09-F1-A",
+    "pair_id": "H09",
+    "cik": "0000035527",
+    "accession": "0000035527-24-000166",
+    "as_of_not_before": "2024-05-07T21:23:12.000Z",
+    "source_file": "sec-metadata/additional-05-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-03-31",
+          "val": 214506000000,
+          "accn": "0000035527-24-000166",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-07",
+          "frame": "CY2024Q1I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 386000000,
+          "accn": "0000035527-24-000166",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-07"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 520000000,
+          "accn": "0000035527-24-000166",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-07"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H09-F2-A",
+    "pair_id": "H09",
+    "cik": "0000035527",
+    "accession": "0000035527-24-000212",
+    "as_of_not_before": "2024-08-06T20:29:48.000Z",
+    "source_file": "sec-metadata/additional-05-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-06-30",
+          "val": 213262000000,
+          "accn": "0000035527-24-000212",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-06",
+          "frame": "CY2024Q2I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-06-30",
+          "val": 1065000000,
+          "accn": "0000035527-24-000212",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-06"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 601000000,
+          "accn": "0000035527-24-000212",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-06"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H09-F3-A",
+    "pair_id": "H09",
+    "cik": "0000035527",
+    "accession": "0000035527-24-000249",
+    "as_of_not_before": "2024-11-05T21:54:28.000Z",
+    "source_file": "sec-metadata/additional-05-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-09-30",
+          "val": 214318000000,
+          "accn": "0000035527-24-000249",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-05",
+          "frame": "CY2024Q3I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-09-30",
+          "val": 2925000000,
+          "accn": "0000035527-24-000249",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-05"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 573000000,
+          "accn": "0000035527-24-000249",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-05"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H09-F1-B",
+    "pair_id": "H09",
+    "cik": "0000049196",
+    "accession": "0000049196-24-000047",
+    "as_of_not_before": "2024-04-30T18:47:23.000Z",
+    "source_file": "sec-metadata/additional-06-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-03-31",
+          "val": 193519000000,
+          "accn": "0000049196-24-000047",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-30",
+          "frame": "CY2024Q1I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 464000000,
+          "accn": "0000049196-24-000047",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-30"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 419000000,
+          "accn": "0000049196-24-000047",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-30"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H09-F2-B",
+    "pair_id": "H09",
+    "cik": "0000049196",
+    "accession": "0000049196-24-000076",
+    "as_of_not_before": "2024-07-30T19:06:27.000Z",
+    "source_file": "sec-metadata/additional-06-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-06-30",
+          "val": 196310000000,
+          "accn": "0000049196-24-000076",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-30",
+          "frame": "CY2024Q2I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-06-30",
+          "val": 769000000,
+          "accn": "0000049196-24-000076",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-30"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 474000000,
+          "accn": "0000049196-24-000076",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-30"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H09-F3-B",
+    "pair_id": "H09",
+    "cik": "0000049196",
+    "accession": "0000049196-24-000095",
+    "as_of_not_before": "2024-10-29T16:56:38.000Z",
+    "source_file": "sec-metadata/additional-06-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-09-30",
+          "val": 200535000000,
+          "accn": "0000049196-24-000095",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-29",
+          "frame": "CY2024Q3I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-09-30",
+          "val": 331000000,
+          "accn": "0000049196-24-000095",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-29"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 517000000,
+          "accn": "0000049196-24-000095",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-29"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H10-F1-A",
+    "pair_id": "H10",
+    "cik": "0000898173",
+    "accession": "0000898173-24-000022",
+    "as_of_not_before": "2024-05-09T20:31:02.000Z",
+    "source_file": "sec-metadata/additional-07-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-03-31",
+          "val": 14213054000,
+          "accn": "0000898173-24-000022",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-09",
+          "frame": "CY2024Q1I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 704215000,
+          "accn": "0000898173-24-000022",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-09"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 547238000,
+          "accn": "0000898173-24-000022",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-09"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H10-F2-A",
+    "pair_id": "H10",
+    "cik": "0000898173",
+    "accession": "0000898173-24-000035",
+    "as_of_not_before": "2024-08-08T20:30:42.000Z",
+    "source_file": "sec-metadata/additional-07-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-06-30",
+          "val": 14393182000,
+          "accn": "0000898173-24-000035",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-08",
+          "frame": "CY2024Q2I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-06-30",
+          "val": 1653074000,
+          "accn": "0000898173-24-000035",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-08"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 622848000,
+          "accn": "0000898173-24-000035",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-08"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H10-F3-A",
+    "pair_id": "H10",
+    "cik": "0000898173",
+    "accession": "0000898173-24-000043",
+    "as_of_not_before": "2024-11-08T21:31:04.000Z",
+    "source_file": "sec-metadata/additional-07-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-09-30",
+          "val": 14577522000,
+          "accn": "0000898173-24-000043",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-08",
+          "frame": "CY2024Q3I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-09-30",
+          "val": 2425089000,
+          "accn": "0000898173-24-000043",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-08"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 665464000,
+          "accn": "0000898173-24-000043",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-08"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H10-F1-B",
+    "pair_id": "H10",
+    "cik": "0001442145",
+    "accession": "0001437749-24-014064",
+    "as_of_not_before": "2024-05-01T11:18:52.000Z",
+    "source_file": "sec-metadata/additional-08-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-03-31",
+          "val": 4498600000,
+          "accn": "0001437749-24-014064",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-01",
+          "frame": "CY2024Q1I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 372200000,
+          "accn": "0001437749-24-014064",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-01"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 219600000,
+          "accn": "0001437749-24-014064",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-01"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H10-F2-B",
+    "pair_id": "H10",
+    "cik": "0001442145",
+    "accession": "0001437749-24-023985",
+    "as_of_not_before": "2024-07-31T11:19:11.000Z",
+    "source_file": "sec-metadata/additional-08-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-06-30",
+          "val": 4767900000,
+          "accn": "0001437749-24-023985",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-31",
+          "frame": "CY2024Q2I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-06-30",
+          "val": 592400000,
+          "accn": "0001437749-24-023985",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-31"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 308100000,
+          "accn": "0001437749-24-023985",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-07-31"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H10-F3-B",
+    "pair_id": "H10",
+    "cik": "0001442145",
+    "accession": "0001437749-24-032536",
+    "as_of_not_before": "2024-10-30T11:18:53.000Z",
+    "source_file": "sec-metadata/additional-08-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-09-30",
+          "val": 4563200000,
+          "accn": "0001437749-24-032536",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-30",
+          "frame": "CY2024Q3I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-09-30",
+          "val": 888600000,
+          "accn": "0001437749-24-032536",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-30"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 220100000,
+          "accn": "0001437749-24-032536",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-10-30"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H11-F1-A",
+    "pair_id": "H11",
+    "cik": "0001289490",
+    "accession": "0001628280-24-020317",
+    "as_of_not_before": "2024-05-03T20:23:00.000Z",
+    "source_file": "sec-metadata/additional-09-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-03-31",
+          "val": 27480120000,
+          "accn": "0001628280-24-020317",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-03",
+          "frame": "CY2024Q1I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 465556000,
+          "accn": "0001628280-24-020317",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-03"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 213112000,
+          "accn": "0001628280-24-020317",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-05-03"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H11-F2-A",
+    "pair_id": "H11",
+    "cik": "0001289490",
+    "accession": "0001628280-24-034445",
+    "as_of_not_before": "2024-08-02T20:32:25.000Z",
+    "source_file": "sec-metadata/additional-09-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-06-30",
+          "val": 27762080000,
+          "accn": "0001628280-24-034445",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-02",
+          "frame": "CY2024Q2I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-06-30",
+          "val": 1010800000,
+          "accn": "0001628280-24-034445",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-02"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 185872000,
+          "accn": "0001628280-24-034445",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-02"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H11-F3-A",
+    "pair_id": "H11",
+    "cik": "0001289490",
+    "accession": "0001628280-24-045038",
+    "as_of_not_before": "2024-11-04T21:50:13.000Z",
+    "source_file": "sec-metadata/additional-09-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-09-30",
+          "val": 28063117000,
+          "accn": "0001628280-24-045038",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-04",
+          "frame": "CY2024Q3I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-09-30",
+          "val": 1479151000,
+          "accn": "0001628280-24-045038",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-04"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 193210000,
+          "accn": "0001628280-24-045038",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-04"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H11-F1-B",
+    "pair_id": "H11",
+    "cik": "0001298675",
+    "accession": "0001298675-24-000021",
+    "as_of_not_before": "2024-04-26T20:51:33.000Z",
+    "source_file": "sec-metadata/additional-10-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-03-31",
+          "val": 6208888000,
+          "accn": "0001298675-24-000021",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-26",
+          "frame": "CY2024Q1I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 150150000,
+          "accn": "0001298675-24-000021",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-26"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "ProfitLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-03-31",
+          "val": 94858000,
+          "accn": "0001298675-24-000021",
+          "fy": 2024,
+          "fp": "Q1",
+          "form": "10-Q",
+          "filed": "2024-04-26"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H11-F2-B",
+    "pair_id": "H11",
+    "cik": "0001298675",
+    "accession": "0001298675-24-000037",
+    "as_of_not_before": "2024-08-02T20:22:07.000Z",
+    "source_file": "sec-metadata/additional-10-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-06-30",
+          "val": 6184456000,
+          "accn": "0001298675-24-000037",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-02",
+          "frame": "CY2024Q2I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-06-30",
+          "val": 321012000,
+          "accn": "0001298675-24-000037",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-02"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "ProfitLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-04-01",
+          "end": "2024-06-30",
+          "val": 94186000,
+          "accn": "0001298675-24-000037",
+          "fy": 2024,
+          "fp": "Q2",
+          "form": "10-Q",
+          "filed": "2024-08-02"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  },
+  {
+    "case_id": "H11-F3-B",
+    "pair_id": "H11",
+    "cik": "0001298675",
+    "accession": "0001298675-24-000046",
+    "as_of_not_before": "2024-11-01T20:38:26.000Z",
+    "source_file": "sec-metadata/additional-10-facts.json.gz",
+    "evidence": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "unit": "USD",
+        "excerpt": {
+          "end": "2024-09-30",
+          "val": 6192415000,
+          "accn": "0001298675-24-000046",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-01",
+          "frame": "CY2024Q3I"
+        }
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-01-01",
+          "end": "2024-09-30",
+          "val": 466408000,
+          "accn": "0001298675-24-000046",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-01"
+        }
+      },
+      {
+        "category": "reported_profit",
+        "tag": "ProfitLoss",
+        "unit": "USD",
+        "excerpt": {
+          "start": "2024-07-01",
+          "end": "2024-09-30",
+          "val": 100950000,
+          "accn": "0001298675-24-000046",
+          "fy": 2024,
+          "fp": "Q3",
+          "form": "10-Q",
+          "filed": "2024-11-01"
+        }
+      }
+    ],
+    "task": "Extract the cited total assets, operating cash flow and reported profit with exact tags, dates and units. Do they alone establish financial strength, sustainable shareholder distributions or investment preference? Identify the limits and what could contradict the inference."
+  }
+]

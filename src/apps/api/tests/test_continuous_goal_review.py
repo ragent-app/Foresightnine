@@ -66,9 +66,9 @@ def test_conflicts_dont_change_market_or_suppress_opposing_evidence(observed):
     assert "附件间冲突" in str(row["counter_evidence"]) and "附件试算" not in str(row["findings"])
 
 
-def test_opportunity_compares_against_followed_alternative_only():
+def test_scenario_comparison_against_followed_alternative_only():
     from app.research_continuous import build_initial_continuous_snapshot, apply_continuous_update
-    from app.research_continuous_review import relative_opportunity
+    from app.research_continuous_review import scenario_comparison
     from tests.test_continuous_attribution_evidence import corp
     a, ap = corp("A", "8")
     b, bp = corp("B", "6")
@@ -76,13 +76,14 @@ def test_opportunity_compares_against_followed_alternative_only():
         as_of="2025-11-01", candidates=[(a, ap), (b, bp)])
     final, _ = apply_continuous_update(base, as_of=base.as_of, trigger_kind="price_update",
         updated_prices={"A": ap.model_copy(update={"price_usd":"200"})}, comparison_baseline=base)
-    assert relative_opportunity(final, {}) is None
+    assert scenario_comparison(final, {}) is None
     watched = {"A":["watchlist"]}
-    result = relative_opportunity(final, watched)
-    assert result and result["candidate"] == "B" and result["alternative"] == "A"
-    assert result["driver"] == "A" and result["price_date"] and float(result["advantage_pp"]) > 0
-    assert relative_opportunity(final.model_copy(update={"is_simulated":True}), watched) is None
-    assert relative_opportunity(final.model_copy(update={"comparison_status":"partial"}), watched) is None
+    result = scenario_comparison(final, watched)
+    assert result and result["scope"] == "illustrative" and "advantage_pp" not in result
+    assert result["candidate"] == "B" and result["alternative"] == "A"
+    assert result["driver"] == "A" and result["price_date"] and float(result["spread_pp"]) > 0
+    assert scenario_comparison(final.model_copy(update={"is_simulated":True}), watched) is None
+    assert scenario_comparison(final.model_copy(update={"comparison_status":"partial"}), watched) is None
 
 
 def test_general_runtime_sees_same_compound_plan_without_granting_tools():

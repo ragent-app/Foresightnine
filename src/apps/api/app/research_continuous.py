@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .research_judgments import ContinuousJudgment, LABELS, metric_sources, publish_judgments
 from .research_clock import us_equity_instant
 from .research_continuous_coverage import SourceCheck, price_state
 from .research_continuous_task import ContinuousTask, Goal, GoalResult, goal_for
@@ -85,6 +86,8 @@ class CompanyFactBundleRef(_FrozenContinuousModel):
     period_label: str = Field(min_length=1, max_length=64)
     disclosed_at: str = Field(min_length=4, max_length=64)
     obtained_at: str = Field(min_length=4, max_length=64)
+    source_cached_at: str | None = None
+    historical_reconstruction: bool = False
     revised_at: str | None = Field(default=None, max_length=64)
     source_ids: list[str] = Field(default_factory=list)
     content_sha256: str = Field(min_length=8, max_length=128)
@@ -109,6 +112,10 @@ class CompanyFactBundleRef(_FrozenContinuousModel):
     operating_margin_pct: str | None = None
     roic_pct: str | None = None
     exportable: bool = True
+
+    def material(self) -> dict[str, Any]:
+        """Collection metadata alone must not create an investment event."""
+        return self.model_dump(mode="json", exclude={"bundle_id", "obtained_at", "source_cached_at", "historical_reconstruction"})
 
 
 class ReferencePriceAnchor(_FrozenContinuousModel):
@@ -152,7 +159,7 @@ class HoldingPeriodScenario(_FrozenContinuousModel):
     price_return_pct: str
     dividend_yield_pct: str
     total_return_pct: str
-    formula_version: Literal["bank_total_return_v1", "corp_fcf_total_return_v1"] = "bank_total_return_v1"
+    formula_version: Literal["bank_total_return_v1", "corp_fcf_total_return_v1", "bank_total_return_v2", "corp_fcf_total_return_v2"] = "bank_total_return_v1"
 
 
 class SensitivityPoint(_FrozenContinuousModel):
@@ -224,6 +231,7 @@ class MetricChangeEntry(_FrozenContinuousModel):
     new_value: str | None = None
     unit: str = ""
     source_id: str | None = None
+    source_ids: list[str] = Field(default_factory=list)
     impact_note: str = ""
 
 
@@ -297,6 +305,7 @@ class PublishedComparison(_FrozenContinuousModel):
 
 
 class ContinuousResearchSnapshot(_FrozenContinuousModel):
+    judgments: list[ContinuousJudgment] = Field(default_factory=list)
     goal_results: list[GoalResult] = Field(default_factory=list)
     task: ContinuousTask | None = None
     schema_version: Literal["v1"] = "v1"
@@ -359,6 +368,7 @@ def compute_bank_holding_period_scenarios(
     currency: str = "USD",
     coe_pct: str = "10.0",
     terminal_g_pct: str = "3.0",
+    _raw_base_return: list[Decimal] | None = None,
 ) -> tuple[list[HoldingPeriodScenario], list[SensitivityPoint], list[str]]:
     """Deterministically compute 1Y total return scenarios: (Ending Price - Ref Price + Dividends) / Ref Price."""
     missing: list[str] = []
@@ -382,10 +392,12 @@ def compute_bank_holding_period_scenarios(
     if ref_price is None or ref_price <= 0 or not valid_price_status:
         missing.append("reference_price_usd")
 
-    ke_base = _dec(coe_pct) or Decimal("10.0")
-    g_base = _dec(terminal_g_pct) or Decimal("3.0")
-    if ke_base <= g_base:
+    ke_base = _dec(coe_pct)
+    g_base = _dec(terminal_g_pct)
+    if ke_base is None or g_base is None or ke_base <= 0 or ke_base <= g_base:
         missing.append("valid_cost_of_equity")
+    if rotce_base is not None and rotce_base <= 0:
+        missing.append("positive_rotce_model_applicability")
 
     ann_div = _dec(bundle.dividends_per_share_annual_usd)
     if ann_div is None or ann_div < 0:
@@ -396,7 +408,8 @@ def compute_bank_holding_period_scenarios(
 
     assert starting_tbvps is not None and rotce_base is not None and ref_price is not None and ann_div is not None
     div_rationale = f"Trailing four-quarter common dividends (${_q(ann_div, 2)}/yr) prorated for {horizon_months}m."
-    period_div = (ann_div * Decimal(horizon_months) / Decimal("12")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    raw_period_div = ann_div * Decimal(horizon_months) / Decimal("12")
+    period_div = raw_period_div.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     horizon_yrs = Decimal(horizon_months) / Decimal("12")
     scenario_specs: list[tuple[Literal["base", "downside", "upside"], Decimal, Decimal, Decimal, str]] = [
@@ -409,33 +422,50 @@ def compute_bank_holding_period_scenarios(
         ),
         (
             "downside",
-            max(Decimal("1.00"), rotce_base - Decimal("2.50")),
+            rotce_base - Decimal("2.50"),
             ke_base + Decimal("1.00"),
-            max(Decimal("1.50"), g_base - Decimal("0.50")),
+            g_base - Decimal("0.50"),
             "Downside stress (-250 bps ROTCE, +100 bps Ke, -50 bps g)",
         ),
         (
             "upside",
             rotce_base + Decimal("1.50"),
-            max(g_base + Decimal("1.00"), ke_base - Decimal("0.50")),
+            ke_base - Decimal("0.50"),
             g_base,
             "Upside case (+150 bps ROTCE, -50 bps Ke)",
         ),
     ]
 
+    for name, s_rotce, s_ke, s_g, _ in scenario_specs:
+        # The published two-decimal inputs must also leave a positive denominator.
+        if s_ke <= 0 or s_ke - s_g < Decimal("0.01") or _q(s_ke) == "0.00":
+            missing.append(f"{name}_valid_cost_of_equity")
+        if s_rotce <= 0:
+            missing.append(f"{name}_positive_rotce_model_applicability")
+        if raw_period_div > starting_tbvps * s_rotce / Decimal("100") * horizon_yrs:
+            missing.append(f"{name}_dividend_exceeds_modeled_earnings")
+        if starting_tbvps * (Decimal("1") + s_rotce / Decimal("100") * horizon_yrs) - raw_period_div <= 0:
+            missing.append(f"{name}_positive_ending_tbvps")
+    if missing:
+        return [], [], missing
+
     scenarios: list[HoldingPeriodScenario] = []
+    raw_base: Decimal | None = None
+    raw_returns: list[Decimal] = []
     for name, s_rotce, s_ke, s_g, rationale in scenario_specs:
         ptbv = max(Decimal("0.30"), (s_rotce - s_g) / (s_ke - s_g))
-        ptbv_q = Decimal(_q(ptbv, 2) or "1.00")
         # Retained earnings grow TBVPS while distributed cash dividends reduce ending TBVPS cleanly
         ending_tbvps = max(
             Decimal("0.01"),
-            starting_tbvps * (Decimal("1") + (s_rotce / Decimal("100")) * horizon_yrs) - period_div,
-        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        ending_px = (ending_tbvps * ptbv_q).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        px_ret = (((ending_px - ref_price) / ref_price) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        div_yld = ((period_div / ref_price) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        tot_ret = (((ending_px - ref_price + period_div) / ref_price) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            starting_tbvps * (Decimal("1") + (s_rotce / Decimal("100")) * horizon_yrs) - raw_period_div,
+        )
+        ending_px = ending_tbvps * ptbv
+        px_ret = (ending_px - ref_price) / ref_price * Decimal("100")
+        div_yld = raw_period_div / ref_price * Decimal("100")
+        tot_ret = (ending_px - ref_price + raw_period_div) / ref_price * Decimal("100")
+        raw_returns.append(tot_ret)
+        if name == "base":
+            raw_base = tot_ret
         scenarios.append(
             HoldingPeriodScenario(
                 scenario_name=name,
@@ -447,7 +477,7 @@ def compute_bank_holding_period_scenarios(
                 coe_pct=_q(s_ke, 2) or "10.00",
                 terminal_g_pct=_q(s_g, 2) or "3.00",
                 projected_ending_tbvps_usd=_q(ending_tbvps, 2) or "0.00",
-                target_ptbv_multiple=_q(ptbv_q, 2) or "1.00",
+                target_ptbv_multiple=_q(ptbv, 2) or "1.00",
                 multiple_rationale=rationale,
                 ending_price_usd=_q(ending_px, 2) or "0.00",
                 period_cash_dividends_per_share_usd=_q(period_div, 2) or "0.00",
@@ -455,24 +485,31 @@ def compute_bank_holding_period_scenarios(
                 price_return_pct=_q(px_ret, 2) or "0.00",
                 dividend_yield_pct=_q(div_yld, 2) or "0.00",
                 total_return_pct=_q(tot_ret, 2) or "0.00",
+                formula_version="bank_total_return_v2",
             )
         )
 
-    base_sc = scenarios[0]
-    base_ptbv = Decimal(base_sc.target_ptbv_multiple or "1.00")
+    if not (raw_returns[1] <= raw_returns[0] <= raw_returns[2]):
+        return [], [], ["scenario_direction_invalid"]
+
+    base_ptbv = max(Decimal("0.30"), (rotce_base - g_base) / (ke_base - g_base))
     grid: list[SensitivityPoint] = []
     for dr in (Decimal("-2.00"), Decimal("0.00"), Decimal("2.00")):
-        r_val = max(Decimal("1.00"), rotce_base + dr)
+        r_val = rotce_base + dr
+        if r_val <= 0:
+            return [], [], ["sensitivity_positive_rotce_model_applicability"]
+        if raw_period_div > starting_tbvps * r_val / Decimal("100") * horizon_yrs:
+            return [], [], ["sensitivity_dividend_exceeds_modeled_earnings"]
+        if starting_tbvps * (Decimal("1") + r_val / Decimal("100") * horizon_yrs) - raw_period_div <= 0:
+            return [], [], ["sensitivity_positive_ending_tbvps"]
         e_tbv = max(
             Decimal("0.01"),
-            starting_tbvps * (Decimal("1") + (r_val / Decimal("100")) * horizon_yrs) - period_div,
+            starting_tbvps * (Decimal("1") + (r_val / Decimal("100")) * horizon_yrs) - raw_period_div,
         )
         for dm in (Decimal("-0.25"), Decimal("0.00"), Decimal("0.25")):
             m_val = max(Decimal("0.30"), base_ptbv + dm)
-            e_px = (e_tbv * m_val).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            t_ret = (((e_px - ref_price + period_div) / ref_price) * Decimal("100")).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
+            e_px = e_tbv * m_val
+            t_ret = (e_px - ref_price + raw_period_div) / ref_price * Decimal("100")
             grid.append(
                 SensitivityPoint(
                     rotce_pct=_q(r_val, 2) or "0.00",
@@ -480,6 +517,8 @@ def compute_bank_holding_period_scenarios(
                     total_return_pct=_q(t_ret, 2) or "0.00",
                 )
             )
+    if _raw_base_return is not None and raw_base is not None:
+        _raw_base_return.append(raw_base)
     return scenarios, grid, []
 
 
@@ -489,6 +528,7 @@ def compute_corp_holding_period_scenarios(
     *,
     horizon_months: int = 12,
     currency: str = "USD",
+    _raw_base_return: list[Decimal] | None = None,
 ) -> tuple[list[HoldingPeriodScenario], list[SensitivityPoint], list[str]]:
     """Deterministically compute 1Y total return scenarios for non-financial corporates (FCF/EPS * exit multiple + DPS)."""
     missing: list[str] = []
@@ -525,44 +565,49 @@ def compute_corp_holding_period_scenarios(
     base_g = max(Decimal("-5.00"), min(Decimal("20.00"), raw_g)) if raw_g is not None else Decimal("6.00")
     base_mult_cap = Decimal("28.00") if basis == "fcf_per_share_ttm" else Decimal("25.00")
     slope = Decimal("0.60") if basis == "fcf_per_share_ttm" else Decimal("0.50")
-    base_mult = max(Decimal("10.00"), min(base_mult_cap, Decimal("12.00") + base_g * slope)).quantize(
+    raw_base_mult = max(Decimal("10.00"), min(base_mult_cap, Decimal("12.00") + base_g * slope))
+    base_mult = raw_base_mult.quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
 
     assert ann_div is not None
     div_rationale = f"Trailing annual dividends (${_q(ann_div, 2)}/yr) prorated for {horizon_months}m."
-    period_div = (ann_div * Decimal(horizon_months) / Decimal("12")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    raw_period_div = ann_div * Decimal(horizon_months) / Decimal("12")
+    period_div = raw_period_div.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     horizon_yrs = Decimal(horizon_months) / Decimal("12")
 
     specs: list[tuple[Literal["base", "downside", "upside"], Decimal, Decimal, str]] = [
         (
             "base",
             base_g,
-            base_mult,
+            raw_base_mult,
             f"Base {basis} growth {_q(base_g)}% at {base_mult}x exit multiple",
         ),
         (
             "downside",
             max(Decimal("-10.00"), base_g - Decimal("6.00")),
-            max(Decimal("8.00"), (base_mult * Decimal("0.80")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+            max(Decimal("8.00"), raw_base_mult * Decimal("0.80")),
             "Downside compression (-600 bps growth, -20% multiple)",
         ),
         (
             "upside",
             min(Decimal("25.00"), base_g + Decimal("4.00")),
-            min(Decimal("32.00"), (base_mult * Decimal("1.15")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+            min(Decimal("32.00"), raw_base_mult * Decimal("1.15")),
             "Upside expansion (+400 bps growth, +15% multiple)",
         ),
     ]
 
     scenarios: list[HoldingPeriodScenario] = []
+    raw_base: Decimal | None = None
     for name, g_pct, mult, rationale in specs:
         factor = Decimal(str((1.0 + float(g_pct) / 100.0) ** float(horizon_yrs)))
-        ending_metric = max(Decimal("0.01"), (start_metric * factor)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        ending_px = (ending_metric * mult).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        px_ret = (((ending_px - ref_price) / ref_price) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        div_yld = ((period_div / ref_price) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        tot_ret = (((ending_px - ref_price + period_div) / ref_price) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        ending_metric = max(Decimal("0.01"), start_metric * factor)
+        ending_px = ending_metric * mult
+        px_ret = (ending_px - ref_price) / ref_price * Decimal("100")
+        div_yld = raw_period_div / ref_price * Decimal("100")
+        tot_ret = (ending_px - ref_price + raw_period_div) / ref_price * Decimal("100")
+        if name == "base":
+            raw_base = tot_ret
         scenarios.append(
             HoldingPeriodScenario(
                 scenario_name=name,
@@ -580,7 +625,7 @@ def compute_corp_holding_period_scenarios(
                 price_return_pct=_q(px_ret, 2) or "0.00",
                 dividend_yield_pct=_q(div_yld, 2) or "0.00",
                 total_return_pct=_q(tot_ret, 2) or "0.00",
-                formula_version="corp_fcf_total_return_v1",
+                formula_version="corp_fcf_total_return_v2",
             )
         )
 
@@ -590,11 +635,9 @@ def compute_corp_holding_period_scenarios(
         fac = Decimal(str((1.0 + float(g_val) / 100.0) ** float(horizon_yrs)))
         em = max(Decimal("0.01"), start_metric * fac)
         for dm in (Decimal("-2.00"), Decimal("0.00"), Decimal("2.00")):
-            m_val = max(Decimal("8.00"), base_mult + dm)
-            e_px = (em * m_val).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            t_ret = (((e_px - ref_price + period_div) / ref_price) * Decimal("100")).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
+            m_val = max(Decimal("8.00"), raw_base_mult + dm)
+            e_px = em * m_val
+            t_ret = (e_px - ref_price + raw_period_div) / ref_price * Decimal("100")
             grid.append(
                 SensitivityPoint(
                     growth_pct=_q(g_val, 2) or "0.00",
@@ -602,6 +645,8 @@ def compute_corp_holding_period_scenarios(
                     total_return_pct=_q(t_ret, 2) or "0.00",
                 )
             )
+    if _raw_base_return is not None and raw_base is not None:
+        _raw_base_return.append(raw_base)
     return scenarios, grid, []
 
 
@@ -611,6 +656,7 @@ def compute_candidate_holding_period_scenarios(
     *,
     horizon_months: int = 12,
     currency: str = "USD",
+    _raw_base_return: list[Decimal] | None = None,
 ) -> tuple[list[HoldingPeriodScenario], list[SensitivityPoint], list[str]]:
     """Dispatch holding-period valuation to bank P/TBV-ROTCE or corporate FCF/EPS model."""
     if bundle.valuation_model == "unknown":
@@ -620,8 +666,8 @@ def compute_candidate_holding_period_scenarios(
         and (bundle.tbvps_reported_usd is not None or bundle.tbvps_xbrl_std_usd is not None or bundle.rotce_pct is not None or bundle.sector_plugin == "v4a_us_major_banks")
     )
     if is_bank_bundle:
-        return compute_bank_holding_period_scenarios(bundle, price_anchor, horizon_months=horizon_months, currency=currency)
-    return compute_corp_holding_period_scenarios(bundle, price_anchor, horizon_months=horizon_months, currency=currency)
+        return compute_bank_holding_period_scenarios(bundle, price_anchor, horizon_months=horizon_months, currency=currency, _raw_base_return=_raw_base_return)
+    return compute_corp_holding_period_scenarios(bundle, price_anchor, horizon_months=horizon_months, currency=currency, _raw_base_return=_raw_base_return)
 
 
 def _base_return(c: CandidateAssessment) -> Decimal | None:
@@ -911,7 +957,7 @@ def _assess_and_rank_candidates(
                 recommendation_tier=tier,
                 valuation_method=bundle.valuation_model,
                 valuation_basis=(scenarios[0].valuation_basis or scenarios[0].tbvps_basis) if scenarios else None,
-                assumption_provenance=({"revenue_growth": ("source_linked" if bundle.metric_provenance.get("revenue_yoy_pct", {}).get("source_id") else "provided_unverified") if bundle.revenue_yoy_pct is not None else "illustrative_default", "exit_multiple": "illustrative_formula"}
+                assumption_provenance=({"revenue_growth": "unverified_projection_from_historical_revenue" if bundle.revenue_yoy_pct is not None else "illustrative_default", "exit_multiple": "illustrative_formula"}
                     if bundle.valuation_model == "corp_fcf_total_return_v1" else
                     {"cost_of_equity": "illustrative_default", "terminal_growth": "illustrative_default"} if bundle.valuation_model == "bank_total_return_v1" else {}),
                 verification_reasons=([f"missing_input:{item}" for item in missing] +
@@ -940,8 +986,11 @@ def _assess_and_rank_candidates(
             continue
         peer = max(peers, key=lambda c: _base_return(c))
         peer_return = _base_return(peer)
-        scenario = next(s for s in candidate.scenarios if s.scenario_name == "base")
-        proceeds = Decimal(scenario.ending_price_usd) + Decimal(scenario.period_cash_dividends_per_share_usd)
+        raw_return = _raw_attribution_return(candidate.fact_bundle, candidate.reference_price, horizon_months)
+        ref_price = _dec(candidate.reference_price.price_usd) if candidate.reference_price else None
+        if raw_return is None or ref_price is None:
+            continue
+        proceeds = ref_price * (Decimal("1") + raw_return / Decimal("100"))
         if proceeds <= 0:
             continue
         def ret_at(cents: int) -> Decimal:
@@ -1027,7 +1076,7 @@ def build_initial_continuous_snapshot(
     )
     exportable = all(b.exportable and (p is None or p.exportable) for b, p in candidates)
     groups = _ranking_groups(assessed, comparison)
-    return ContinuousResearchSnapshot(
+    return publish_judgments(ContinuousResearchSnapshot(
         snapshot_id=snapshot_id,
         comparison_status=comparison.status,
         comparison_issues=comparison.issues,
@@ -1055,7 +1104,7 @@ def build_initial_continuous_snapshot(
         reused_operating_research=False,
         exportable=exportable,
         is_simulated=is_sim,
-    )
+    ))
 
 
 _PRICE_KEYS = {"price", "price_usd", "reference_price", "reference_price_usd"}
@@ -1119,47 +1168,43 @@ def _premise_value(candidate: CandidateAssessment, key: str) -> str:
     return f"${value}" if key.endswith("_usd") else str(value)
 
 
+def proposal_revision(before: CandidateAssessment, after: CandidateAssessment, keys: list[str],
+                      *, corrected: bool = False) -> dict[str, Any]:
+    """Describe a standalone replacement. The user's full original remains in old_statement."""
+    values = [f"{LABELS.get(k, '参考价' if k in _PRICE_KEYS else k)} {_premise_value(before, k)} -> {_premise_value(after, k)}"
+              for k in sorted(set(keys))]
+    price, operating = bool(set(keys) & _PRICE_KEYS), bool(set(keys) - _PRICE_KEYS)
+    refs = [after.reference_price.source_ref] if price and after.reference_price and after.reference_price.source_ref else []
+    if operating:
+        for key in sorted(set(keys) - _PRICE_KEYS):
+            refs.extend(metric_sources(after.fact_bundle, key) or after.fact_bundle.source_ids)
+    meaning = ("原经营前提需重新核实，在确认变化原因和持续性前保留意见。" if operating else
+               "原价格条件已触发，重新核对估值空间，经营依据未因报价而改变。")
+    if set(keys) & {"revenue_yoy_pct", "fcf_per_share_ttm_usd"}:
+        meaning = "合并营收与每股现金流的转化关系仍待核实，需排除业务构成、营运资本及股数变化的影响。"
+    prefix = f"{after.symbol} · " + ("更正后，" if corrected else "")
+    detail = "，".join(values)
+    if len(prefix + detail + meaning) > 1998:
+        detail = f"{values[0]} 等 {len(values)} 项条件变化，详见本版指标差异"
+    return {"proposed_statement": prefix + detail + "。" + meaning,
+            "evidence_refs": list(dict.fromkeys(refs)),
+            "rationale": ("此前决定所依赖的证据已更正。" if corrected else "已确认的观察条件触发。") + meaning}
+
+
 def _raw_attribution_return(bundle: CompanyFactBundleRef, anchor: ReferencePriceAnchor | None, horizon: int) -> Decimal | None:
-    """Recompute the base formula without intermediate currency or return rounding."""
-    if not anchor or anchor.status not in ("current_close", "historical_reference") or any(
-        gap.startswith("newer_earnings_release_pending_verification:") for gap in bundle.open_gaps
-    ):
-        return None
-    price = _dec(anchor.price_usd)
-    dividend = _dec(bundle.dividends_per_share_annual_usd)
-    if price is None or price <= 0 or dividend is None or dividend < 0:
-        return None
-    years = Decimal(horizon) / Decimal(12)
-    cash = dividend * years
-    if bundle.valuation_model == "bank_total_return_v1":
-        tbv = _dec(bundle.tbvps_reported_usd)
-        if tbv is None or tbv <= 0:
-            tbv = _dec(bundle.tbvps_xbrl_std_usd)
-        rotce = _dec(bundle.rotce_pct)
-        if tbv is None or tbv <= 0 or rotce is None:
-            return None
-        multiple = max(Decimal("0.30"), (rotce - Decimal(3)) / Decimal(7))
-        ending = max(Decimal("0.01"), tbv * (1 + rotce / 100 * years) - cash) * multiple
-    elif bundle.valuation_model == "corp_fcf_total_return_v1":
-        metric = _dec(bundle.fcf_per_share_ttm_usd)
-        fcf = metric is not None and metric > 0
-        if not fcf:
-            metric = _dec(bundle.eps_ttm_usd)
-        if metric is None or metric <= 0:
-            return None
-        growth = _dec(bundle.revenue_yoy_pct)
-        growth = max(Decimal(-5), min(Decimal(20), growth)) if growth is not None else Decimal(6)
-        multiple = max(Decimal(10), min(Decimal(28 if fcf else 25), Decimal(12) + growth * Decimal("0.60" if fcf else "0.50")))
-        factor = Decimal(str((1.0 + float(growth) / 100.0) ** float(years)))
-        ending = max(Decimal("0.01"), metric * factor) * multiple
-    else:
-        return None
-    return (ending - price + cash) / price * 100
+    """Use the validated scenario kernel before display rounding."""
+    raw: list[Decimal] = []
+    scenarios, _, gaps = compute_candidate_holding_period_scenarios(bundle, anchor, horizon_months=horizon, _raw_base_return=raw)
+    return raw[0] if scenarios and not gaps and raw else None
 
 
 def _attribution_unresolved(old: CandidateAssessment, new: CandidateAssessment) -> str | None:
     old_s = next((s for s in old.scenarios if s.scenario_name == "base"), None)
     new_s = next((s for s in new.scenarios if s.scenario_name == "base"), None)
+    if old_s is None or new_s is None:
+        return "inputs_not_recomputable"
+    if old_s.formula_version != new_s.formula_version:
+        return "valuation_method_changed"
     if old.fact_bundle.valuation_model != new.fact_bundle.valuation_model or (old_s and new_s and (old_s.valuation_basis, old_s.tbvps_basis) != (new_s.valuation_basis, new_s.tbvps_basis)):
         return "valuation_method_changed"
     if (old.fact_bundle.valuation_model == "corp_fcf_total_return_v1" and
@@ -1235,8 +1280,8 @@ def apply_continuous_update(
         # Repeated retrieval metadata alone does not change research; corrected
         # metrics, provenance, permissions and quality gaps do.
         bundle_changed = new_b is not None and (
-            new_b.model_dump(exclude={"bundle_id", "obtained_at"})
-            != old_c.fact_bundle.model_dump(exclude={"bundle_id", "obtained_at"})
+            new_b.material()
+            != old_c.fact_bundle.material()
         )
         price_changed = new_p is not None and (
             old_c.reference_price is None
@@ -1252,7 +1297,7 @@ def apply_continuous_update(
             or new_p.exportable != old_c.reference_price.exportable
             or new_p.is_simulated != old_c.reference_price.is_simulated
         )
-        final_b = new_b if new_b is not None else old_c.fact_bundle
+        final_b = new_b if bundle_changed else old_c.fact_bundle
         final_p = new_p if new_p is not None else old_c.reference_price
         reused_id = None if bundle_changed else (old_c.reused_from_snapshot_id or parent.snapshot_id)
         if not bundle_changed:
@@ -1319,9 +1364,9 @@ def apply_continuous_update(
             ov = getattr(old_c.fact_bundle, field_key)
             nv = getattr(new_c.fact_bundle, field_key)
             if ov != nv:
-                provenance = new_c.fact_bundle.metric_provenance.get(field_key, {})
-                cited_source = provenance.get("source_id")
-                if not cited_source:
+                cited_sources = metric_sources(new_c.fact_bundle, field_key)
+                cited_source = cited_sources[0] if len(cited_sources) == 1 else None
+                if not cited_sources and field_key not in new_c.fact_bundle.metric_provenance:
                     new_sources = [source for source in new_c.fact_bundle.source_ids if source not in old_c.fact_bundle.source_ids]
                     cited_source = new_sources[0] if len(new_sources) == 1 else None
                 metric_changes.append(
@@ -1331,7 +1376,7 @@ def apply_continuous_update(
                         old_value=ov,
                         new_value=nv,
                         unit=unit,
-                        source_id=cited_source,
+                        source_id=cited_source, source_ids=cited_sources or ([cited_source] if cited_source else []),
                         impact_note=f"Updated from {old_c.fact_bundle.period_label} to {new_c.fact_bundle.period_label}.",
                     )
                 )
@@ -1349,6 +1394,7 @@ def apply_continuous_update(
                 metric_changes.append(MetricChangeEntry(symbol=new_c.symbol, metric_name="Revenue TTM",
                     old_value=previous_value, new_value=current_value, unit="USD",
                     source_id=current_row.source_id if current_row else None,
+                    source_ids=metric_sources(new_c.fact_bundle, "revenue_ttm_usd"),
                     impact_note=f"{old_c.fact_bundle.period_label} → {new_c.fact_bundle.period_label}"))
         if goal != "valuation":
             continue
@@ -1358,6 +1404,8 @@ def apply_continuous_update(
         unresolved = _attribution_unresolved(old_c, new_c)
         held = new_c.fact_bundle.model_copy(update={"revenue_yoy_pct": old_c.fact_bundle.revenue_yoy_pct})
         operating_ret = _raw_attribution_return(held, old_c.reference_price, parent.horizon_months)
+        if any(value is None for value in (old_ret, operating_ret, mid_ret, new_ret)):
+            unresolved = unresolved or "inputs_not_recomputable"
         fund_eff = (operating_ret - old_ret) if not unresolved and operating_ret is not None and old_ret is not None else None
         assumption_eff = (mid_ret - operating_ret) if not unresolved and mid_ret is not None and operating_ret is not None else None
         px_eff = (new_ret - mid_ret) if not unresolved and (new_ret is not None and mid_ret is not None) else None
@@ -1417,6 +1465,7 @@ def apply_continuous_update(
     method_changed = False
     if baseline:
         baseline_map = {c.symbol.upper(): c for c in baseline.candidates}
+        raw_deltas: dict[str, Decimal] = {}
         for sym in sorted(new_map):
             old_c = baseline_map.get(sym)
             new_c = new_map[sym]
@@ -1429,11 +1478,13 @@ def apply_continuous_update(
             mid_ret = _raw_attribution_return(new_c.fact_bundle, old_c.reference_price, parent.horizon_months)
             held = new_c.fact_bundle.model_copy(update={"revenue_yoy_pct": old_c.fact_bundle.revenue_yoy_pct})
             operating_ret = _raw_attribution_return(held, old_c.reference_price, parent.horizon_months)
+            if None in (old_ret, new_ret, mid_ret, operating_ret):
+                unresolved = unresolved or "inputs_not_recomputable"
+            if not unresolved and old_ret is not None and new_ret is not None:
+                raw_deltas[sym] = new_ret - old_ret
             fund = operating_ret - old_ret if not unresolved and operating_ret is not None and old_ret is not None else None
             assumption = mid_ret - operating_ret if not unresolved and mid_ret is not None and operating_ret is not None else None
             price = new_ret - mid_ret if not unresolved and new_ret is not None and mid_ret is not None else None
-            if fund is None or price is None:
-                unresolved = unresolved or "inputs_not_recomputable"
             cumulative.append(DualPriceDecomposition(symbol=sym,
                 old_price_usd=old_c.reference_price.price_usd if old_c.reference_price else None,
                 new_price_usd=new_c.reference_price.price_usd if new_c.reference_price else None,
@@ -1446,12 +1497,9 @@ def apply_continuous_update(
         new_positions = {symbol: i for i, group in enumerate(new_groups) for symbol in group}
         for i, left in enumerate(cumulative):
             for right in cumulative[i + 1:]:
-                if left.old_base_return_pct is None or right.old_base_return_pct is None or left.new_facts_at_new_price_return_pct is None or right.new_facts_at_new_price_return_pct is None:
+                if left.symbol not in raw_deltas or right.symbol not in raw_deltas:
                     continue
-                def raw_for(candidate: CandidateAssessment) -> Decimal:
-                    return _raw_attribution_return(candidate.fact_bundle, candidate.reference_price, parent.horizon_months)  # type: ignore[return-value]
-                delta = (raw_for(new_map[left.symbol]) - raw_for(new_map[right.symbol])
-                         - raw_for(baseline_map[left.symbol]) + raw_for(baseline_map[right.symbol]))
+                delta = raw_deltas[left.symbol] - raw_deltas[right.symbol]
                 relative_changes.append({"left_symbol": left.symbol, "right_symbol": right.symbol, "change_pp": _q(delta, 2) or "0.00"})
                 old_order = old_positions.get(left.symbol, 0) - old_positions.get(right.symbol, 0)
                 new_order = new_positions.get(left.symbol, 0) - new_positions.get(right.symbol, 0)
@@ -1482,8 +1530,8 @@ def apply_continuous_update(
 
     reused_operating = not any(
         sym in upd_bundles and (sym not in old_map or
-            upd_bundles[sym].model_dump(exclude={"bundle_id", "obtained_at"}) !=
-            old_map[sym].fact_bundle.model_dump(exclude={"bundle_id", "obtained_at"}))
+            upd_bundles[sym].material() !=
+            old_map[sym].fact_bundle.material())
         for sym in new_map
     )
 
@@ -1524,15 +1572,7 @@ def apply_continuous_update(
             affected_metric_keys=sorted(changed),
             target_kind="holding_reason" if clm.get("kind") == "holding_reason" else "confirmed_thesis",
             symbol=symbol, old_statement=statement,
-            proposed_statement=(f"{statement} [Updated premises: " + "; ".join(
-                f"{metric} {_premise_value(old_c, metric)} -> {_premise_value(target_c, metric)}"
-                for metric in sorted(changed)) + "]")[:2000],
-            evidence_refs=list(dict.fromkeys([
-                *([target_c.reference_price.source_ref] if set(changed) & _PRICE_KEYS and target_c.reference_price
-                  and target_c.reference_price.source_ref else []),
-                *(target_c.fact_bundle.source_ids if set(changed) - _PRICE_KEYS else []),
-            ]))[:4],
-            rationale=f"Changed observable premise: {', '.join(sorted(changed))}.",
+            **proposal_revision(old_c, target_c, changed),
         ))
 
     expl_parts = []
@@ -1597,9 +1637,8 @@ def apply_continuous_update(
     )
 
     exportable = all(b.exportable and (p is None or p.exportable) for b, p, _ in raw_items)
-    # The diff contains original prices, and pending snapshots may include
-    # previously published rankings. Do not widen their export permission.
-    if not parent.exportable and (decompositions or prior):
+    # The prior statement can contain restricted facts even without a ranking or quote.
+    if not parent.exportable and (parent.judgments or decompositions or prior):
         exportable = False
 
     task = parent.task
@@ -1635,7 +1674,7 @@ def apply_continuous_update(
         exportable=exportable,
         is_simulated=is_sim,
     )
-    return new_snap, False
+    return publish_judgments(new_snap, parent, confirmed_claims), False
 
 
 def decide_judgment_proposal(
@@ -1687,6 +1726,7 @@ def build_pinned_snapshot_context(snapshot: ContinuousResearchSnapshot) -> dict[
     """Build strictly isolated point-in-time context for follow-up Q&A on a historical snapshot."""
     return {
         "snapshot_id": snapshot.snapshot_id,
+        "judgments": [row.model_dump(mode="json", exclude={"prior_statement", "affected_claim_ids"}) for row in snapshot.judgments],
         "goal_results": [row.model_dump(mode="json") for row in snapshot.goal_results],
         "version_id": snapshot.version_id,
         "as_of": snapshot.as_of,
@@ -1710,6 +1750,10 @@ def build_pinned_snapshot_context(snapshot: ContinuousResearchSnapshot) -> dict[
                 "period_label": c.fact_bundle.period_label,
                 "accession": c.fact_bundle.accession,
                 "disclosed_at": c.fact_bundle.disclosed_at,
+                "obtained_at": c.fact_bundle.obtained_at,
+                "source_cached_at": c.fact_bundle.source_cached_at,
+                "historical_reconstruction": c.fact_bundle.historical_reconstruction,
+                "metric_provenance": c.fact_bundle.metric_provenance,
                 "tbvps_reported_usd": c.fact_bundle.tbvps_reported_usd,
                 "tbvps_xbrl_std_usd": c.fact_bundle.tbvps_xbrl_std_usd,
                 "rotce_pct": c.fact_bundle.rotce_pct,
@@ -1726,6 +1770,7 @@ def build_pinned_snapshot_context(snapshot: ContinuousResearchSnapshot) -> dict[
                     else None
                 ),
                 "recommendation_tier": c.recommendation_tier,
+                "scenario_scope": "illustrative_only",
                 "valuation_method": c.valuation_method,
                 "valuation_basis": c.valuation_basis,
                 "assumption_provenance": c.assumption_provenance,
@@ -1748,7 +1793,8 @@ def build_pinned_snapshot_context(snapshot: ContinuousResearchSnapshot) -> dict[
                 "sensitivity_grid": [point.model_dump(mode="json") for point in c.sensitivity_grid],
                 "missing_inputs": list(c.missing_inputs),
                 "decisive_reasons": list(c.decisive_reasons),
-                "strongest_counterpoint": c.strongest_counterpoint,
+                "strongest_counterpoint": c.strongest_counterpoint if c.counter_evidence else None,
+                "risk_prompt": None if c.counter_evidence else c.strongest_counterpoint,
                 "source_ids": list(c.fact_bundle.source_ids),
             }
             for c in snapshot.candidates
@@ -1772,6 +1818,17 @@ def render_continuous_snapshot_markdown(
         f"- **Simulated Price Control**: `{snapshot.is_simulated}` | **Tracking**: `{snapshot.tracking_status}`",
         "",
     ]
+    if snapshot.comparison_status != "not_applicable":
+        lines.append("排序仅比较已列示假设下的情景回报，推荐度仍待核实。")
+    for j in snapshot.judgments:
+        lines.extend([f"## {j.symbol} · 本版判断（{'待核实' if j.recommendation_status == 'needs_verification' else '仅核对依据'}）",
+                      f"判断 `{j.judgment_id}` · 版本 `{j.version_id}` · 前版 `{j.previous_version_id or '无'}`",
+                      j.statement, j.reason, *([f"前版 · {j.prior_statement}"] if j.prior_statement and j.prior_statement != j.statement else []),
+                      *[f"- 假设 · {v}" for v in j.assumptions], *[f"- 反证 · {v}" for v in j.counter_evidence],
+                      *[f"- 待核实 · {v}" for v in j.gaps], *[f"- 观察 · {v}" for v in j.watch_conditions],
+                      "依据 · " + ("、".join(j.evidence_refs) or "缺失"), ""])
+        if j.operating_version_id and j.operating_version_id != j.version_id:
+            lines.append(f"经营依据沿用 `{j.operating_version_id}`")
     if snapshot.task:
         lines.extend(["## 研究依据", "、".join(snapshot.task.evidence_required), snapshot.task.stop_reason or ""])
     titles = {"valuation": "投资价值", "dividend_safety": "分红安全性", "facts": "事实核查"}
@@ -1814,7 +1871,7 @@ def render_continuous_snapshot_markdown(
             "## Update Summary",
             f"- **Status**: `{d.check_status}` | **Ranking Changed**: `{d.ranking_changed}` (`{_ranking_text(d.old_ranking_groups)}` -> `{_ranking_text(d.new_ranking_groups)}`)",
             f"- **Explanation**: {d.explanation}",
-            *[f"- **Changed metric**: {m.symbol} {m.metric_name}: {m.old_value or 'unavailable'} → {m.new_value or 'unavailable'} {m.unit}; source: `{m.source_id or 'unavailable'}`" for m in d.metric_changes],
+            *[f"- **Changed metric**: {m.symbol} {m.metric_name}: {m.old_value or 'unavailable'} → {m.new_value or 'unavailable'} {m.unit}; source: `{', '.join(m.source_ids) or m.source_id or 'unavailable'}`" for m in d.metric_changes],
             "",
         ])
         if d.dual_price_decompositions:
@@ -1848,7 +1905,9 @@ def render_continuous_snapshot_markdown(
     lines.append("## Candidates")
     for c in snapshot.candidates:
         source_line = f"- **Sources**: {', '.join(c.fact_bundle.source_ids) or 'unavailable'}"
-        provenance_lines = [f"- **Source location** ({name}): {details.get('source_id', 'unavailable')} · {details.get('location', 'unavailable')}" for name, details in c.fact_bundle.metric_provenance.items()]
+        source_line += (f" · 获取 {c.fact_bundle.obtained_at} · 缓存 {c.fact_bundle.source_cached_at or '未记录'}"
+                        + (" · 历史重建，不能证明当时已取得资料" if c.fact_bundle.historical_reconstruction else ""))
+        provenance_lines = [f"- **Source location** ({name}): {details.get('source_id') or details.get('source') or 'unavailable'} · {details.get('location') or ('SEC accessions: ' + details['accessions'] if details.get('accessions') else 'unavailable')}" for name, details in c.fact_bundle.metric_provenance.items()]
         if snapshot.task and snapshot.task.goal != "valuation":
             lines.extend([f"### {c.symbol} — {c.company_name}",
                           f"{c.fact_bundle.period_label} · {c.fact_bundle.accession}", source_line, *provenance_lines,
@@ -1885,7 +1944,7 @@ def render_continuous_snapshot_markdown(
             f"- **Next steps**: {'; '.join(c.verification_next_steps) or 'unavailable'}",
             f"- **Evidence independence**: {c.evidence_independence}",
             f"- **Reasons**: {"; ".join(c.decisive_reasons)}",
-            f"- **Counterpoint**: {c.strongest_counterpoint}",
+            f"- **{'Counterpoint' if c.counter_evidence else 'Risk prompt (unverified)'}**: {c.strongest_counterpoint}",
             f"- **Sensitivity**: {"; ".join(str(p.model_dump(exclude_none=True)) for p in c.sensitivity_grid) or "unavailable"}",
         ])
         if c.missing_inputs:

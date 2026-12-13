@@ -70,13 +70,14 @@ it("groups one filing, leaves the two decisions separate and links each revision
   expect(within(cards[1]!).getByText("标为已读")).toBeTruthy();
 });
 
-it("routes a read decision and a scenario opportunity to distinct destinations", async () => {
+it("routes a read decision and an illustrative comparison to distinct destinations", async () => {
   storeSession();
   const requests: string[] = [];
   const item = {inbox_item_id:"ev", symbol:"ALP", topic_id:"t",snapshot_id:"v2",source_channel:"peer_relative",
     review_state:"read",event_thread_key:"e",impact_level:"medium",pending_proposal_count:1,headline:"新比较",
     summary:"情景翻转",affected_pillars:[],linked_claim_ids:["c"],created_at:"2026-10-20T00:00:00Z",
-    scorecard_diff:{relative_opportunity:{candidate:"BET",alternative:"ALP",advantage_pp:"2.50",
+    scorecard_diff:{judgments:[{judgment_id:"j", version_id:"v2", symbol:"ALP", statement:"经营判断沿用", reason:"仅报价变化", review_required:false}],
+      scenario_comparison:{scope:"illustrative",candidate:"BET",alternative:"ALP",spread_pp:"2.50",
       horizon_months:12,price_date:"2026-10-20",driver:"ALP",invalid_if:"同日价格发生变化时重算。"}}};
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
@@ -90,6 +91,9 @@ it("routes a read decision and a scenario opportunity to distinct destinations",
   const row = within(await screen.findByRole("article"));
   fireEvent.click(row.getByText("查看影响与复核"));
   expect(requests.some(r => r.includes("pending_decision=true"))).toBe(true);
+  expect(row.getByText("查看判断版本与依据").getAttribute("href")).toBe("/research/t?snapshot=v2");
+  expect(row.getByText(/不代表投资优势或推荐度变化/)).toBeTruthy();
+  expect(row.getByText(/领先 2.50 个百分点/)).toBeTruthy();
   expect(row.getByText("查看本次比较").getAttribute("href")).toBe("/research/t?snapshot=v2");
   expect(row.getByText("管理持续跟踪").getAttribute("href")).toBe("/research/t#topic-tracking");
   expect(row.queryByText("标为已读")).toBeNull();

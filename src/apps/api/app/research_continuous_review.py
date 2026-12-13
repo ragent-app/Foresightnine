@@ -163,7 +163,7 @@ def review_goals(snapshot: ContinuousResearchSnapshot, sources: dict) -> Continu
     return snapshot.model_copy(update={"goal_results": results})
 
 
-def relative_opportunity(snapshot: ContinuousResearchSnapshot, tracking: dict[str, list[str]]) -> dict | None:
+def scenario_comparison(snapshot: ContinuousResearchSnapshot, tracking: dict[str, list[str]]) -> dict | None:
     """Offer a review of an existing comparison only if a followed alternative loses its lead."""
     from .research_continuous import _base_return
     diff = snapshot.update_diff
@@ -186,7 +186,7 @@ def relative_opportunity(snapshot: ContinuousResearchSnapshot, tracking: dict[st
             or not right.reference_price or not left.reference_price.price_date
             or left.reference_price.price_date != right.reference_price.price_date):
         return None
-    return {"candidate": target, "alternative": previous, "price_date": left.reference_price.price_date,
-            "horizon_months": snapshot.horizon_months, "advantage_pp": str(current - prior),
+    return {"scope": "illustrative", "candidate": target, "alternative": previous, "price_date": left.reference_price.price_date,
+            "horizon_months": snapshot.horizon_months, "spread_pp": str(current - prior),
             "driver": diff.primary_driver_symbol,
-            "invalid_if": "报价、经营底稿或估值假设更新后需重算。差距消失时，本次相对优势失效。"}
+            "invalid_if": "价格、经营资料或估值假设变化时重算。"}

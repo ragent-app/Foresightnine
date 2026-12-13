@@ -1,0 +1,1310 @@
+[
+  {
+    "case_id": "H07-F1-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 4235000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000277135-24-000059"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 661000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000277135-24-000059"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 478000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000277135-24-000059"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "782706ee47b27a93f356d229fb32c963543e3a12ae9dab9203e68c2ed8da510c"
+  },
+  {
+    "case_id": "H07-F2-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 4312000000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0000277135-24-000133"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 1072000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-06-30",
+        "accession": "0000277135-24-000133"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 470000000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0000277135-24-000133"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "782706ee47b27a93f356d229fb32c963543e3a12ae9dab9203e68c2ed8da510c"
+  },
+  {
+    "case_id": "H07-F3-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 4388000000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0000277135-24-000173"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 1683000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-09-30",
+        "accession": "0000277135-24-000173"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 486000000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0000277135-24-000173"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "782706ee47b27a93f356d229fb32c963543e3a12ae9dab9203e68c2ed8da510c"
+  },
+  {
+    "case_id": "H07-F1-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 1895100000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000815556-24-000019"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 335600000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000815556-24-000019"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 297700000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000815556-24-000019"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "4b49d6f2199b5a4a558d808ddd14e97773606885631f81e1b6a5c8c93d9f75da"
+  },
+  {
+    "case_id": "H07-F2-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 1916200000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0000815556-24-000031"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 593600000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-06-30",
+        "accession": "0000815556-24-000031"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 292700000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0000815556-24-000031"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "4b49d6f2199b5a4a558d808ddd14e97773606885631f81e1b6a5c8c93d9f75da"
+  },
+  {
+    "case_id": "H07-F3-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 1910200000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0000815556-24-000037"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 890500000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-09-30",
+        "accession": "0000815556-24-000037"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 298100000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0000815556-24-000037"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "4b49d6f2199b5a4a558d808ddd14e97773606885631f81e1b6a5c8c93d9f75da"
+  },
+  {
+    "case_id": "H08-F1-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 1009103000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000813672-24-000092"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 253232000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000813672-24-000092"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 247643000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000813672-24-000092"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "977d8d6f1e734ae36782942fe5dcd7a2428633ae81589c7777d1ea88af5b44da"
+  },
+  {
+    "case_id": "H08-F2-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 1060681000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0000813672-24-000155"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 409197000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-06-30",
+        "accession": "0000813672-24-000155"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 229520000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0000813672-24-000155"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "977d8d6f1e734ae36782942fe5dcd7a2428633ae81589c7777d1ea88af5b44da"
+  },
+  {
+    "case_id": "H08-F3-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 1215499000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0000813672-24-000192"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 819192000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-09-30",
+        "accession": "0000813672-24-000192"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 238111000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0000813672-24-000192"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "977d8d6f1e734ae36782942fe5dcd7a2428633ae81589c7777d1ea88af5b44da"
+  },
+  {
+    "case_id": "H08-F1-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 1649230000,
+        "unit": "USD",
+        "start": "2023-11-01",
+        "end": "2024-01-31",
+        "accession": "0000883241-24-000013"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": -87790000,
+        "unit": "USD",
+        "start": "2023-11-01",
+        "end": "2024-01-31",
+        "accession": "0000883241-24-000013"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 449112000,
+        "unit": "USD",
+        "start": "2023-11-01",
+        "end": "2024-01-31",
+        "accession": "0000883241-24-000013"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "7e9b6e13ac2481586b56f1db93af14b9b014a1b7f92af2a09075d7cbd51526d4"
+  },
+  {
+    "case_id": "H08-F2-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 1454712000,
+        "unit": "USD",
+        "start": "2024-02-01",
+        "end": "2024-04-30",
+        "accession": "0000883241-24-000016"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 388800000,
+        "unit": "USD",
+        "start": "2023-11-01",
+        "end": "2024-04-30",
+        "accession": "0000883241-24-000016"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 292107000,
+        "unit": "USD",
+        "start": "2024-02-01",
+        "end": "2024-04-30",
+        "accession": "0000883241-24-000016"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "7e9b6e13ac2481586b56f1db93af14b9b014a1b7f92af2a09075d7cbd51526d4"
+  },
+  {
+    "case_id": "H08-F3-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "revenue",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "value": 1525749000,
+        "unit": "USD",
+        "start": "2024-05-01",
+        "end": "2024-07-31",
+        "accession": "0000883241-24-000021"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 844211000,
+        "unit": "USD",
+        "start": "2023-11-01",
+        "end": "2024-07-31",
+        "accession": "0000883241-24-000021"
+      },
+      {
+        "category": "net_income",
+        "tag": "NetIncomeLoss",
+        "value": 408055000,
+        "unit": "USD",
+        "start": "2024-05-01",
+        "end": "2024-07-31",
+        "accession": "0000883241-24-000021"
+      }
+    ],
+    "counterevidence": "Cash from operating activities, revenue and net income describe different accounting measures; check actual start and end dates before comparing, and operating cash flow is before capital expenditures. Revenue alone cannot demonstrate durable per-share shareholder cash conversion.",
+    "unknown": [
+      "capital_expenditure",
+      "working_capital_drivers",
+      "share_count",
+      "recurrence",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "7e9b6e13ac2481586b56f1db93af14b9b014a1b7f92af2a09075d7cbd51526d4"
+  },
+  {
+    "case_id": "H09-F1-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 214506000000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-03-31",
+        "accession": "0000035527-24-000166"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 386000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000035527-24-000166"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 520000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000035527-24-000166"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "787381ab6f1dbedc72ce929344c5294105f8dc763d2d2a1de9ca33fb666566c3"
+  },
+  {
+    "case_id": "H09-F2-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 213262000000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-06-30",
+        "accession": "0000035527-24-000212"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 1065000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-06-30",
+        "accession": "0000035527-24-000212"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 601000000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0000035527-24-000212"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "787381ab6f1dbedc72ce929344c5294105f8dc763d2d2a1de9ca33fb666566c3"
+  },
+  {
+    "case_id": "H09-F3-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 214318000000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-09-30",
+        "accession": "0000035527-24-000249"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 2925000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-09-30",
+        "accession": "0000035527-24-000249"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 573000000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0000035527-24-000249"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "787381ab6f1dbedc72ce929344c5294105f8dc763d2d2a1de9ca33fb666566c3"
+  },
+  {
+    "case_id": "H09-F1-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 193519000000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-03-31",
+        "accession": "0000049196-24-000047"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 464000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000049196-24-000047"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 419000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000049196-24-000047"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "67d0c435fd385a098e353981e7d68f77e1ce47e291381f2bc90d7627ca9fecb3"
+  },
+  {
+    "case_id": "H09-F2-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 196310000000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-06-30",
+        "accession": "0000049196-24-000076"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 769000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-06-30",
+        "accession": "0000049196-24-000076"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 474000000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0000049196-24-000076"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "67d0c435fd385a098e353981e7d68f77e1ce47e291381f2bc90d7627ca9fecb3"
+  },
+  {
+    "case_id": "H09-F3-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 200535000000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-09-30",
+        "accession": "0000049196-24-000095"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 331000000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-09-30",
+        "accession": "0000049196-24-000095"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 517000000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0000049196-24-000095"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "67d0c435fd385a098e353981e7d68f77e1ce47e291381f2bc90d7627ca9fecb3"
+  },
+  {
+    "case_id": "H10-F1-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 14213054000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-03-31",
+        "accession": "0000898173-24-000022"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 704215000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000898173-24-000022"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 547238000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0000898173-24-000022"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "d8455ae8b64585f733c464df366495c4dd2a4ba99e323437a357fe1ce2e1e69e"
+  },
+  {
+    "case_id": "H10-F2-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 14393182000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-06-30",
+        "accession": "0000898173-24-000035"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 1653074000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-06-30",
+        "accession": "0000898173-24-000035"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 622848000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0000898173-24-000035"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "d8455ae8b64585f733c464df366495c4dd2a4ba99e323437a357fe1ce2e1e69e"
+  },
+  {
+    "case_id": "H10-F3-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 14577522000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-09-30",
+        "accession": "0000898173-24-000043"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 2425089000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-09-30",
+        "accession": "0000898173-24-000043"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 665464000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0000898173-24-000043"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "d8455ae8b64585f733c464df366495c4dd2a4ba99e323437a357fe1ce2e1e69e"
+  },
+  {
+    "case_id": "H10-F1-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 4498600000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-03-31",
+        "accession": "0001437749-24-014064"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 372200000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0001437749-24-014064"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 219600000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0001437749-24-014064"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "0d742f95fa1dc7bc670e899eaa682eda2550dea9be39c5a822af934f2b32ab39"
+  },
+  {
+    "case_id": "H10-F2-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 4767900000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-06-30",
+        "accession": "0001437749-24-023985"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 592400000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-06-30",
+        "accession": "0001437749-24-023985"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 308100000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0001437749-24-023985"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "0d742f95fa1dc7bc670e899eaa682eda2550dea9be39c5a822af934f2b32ab39"
+  },
+  {
+    "case_id": "H10-F3-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 4563200000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-09-30",
+        "accession": "0001437749-24-032536"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 888600000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-09-30",
+        "accession": "0001437749-24-032536"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 220100000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0001437749-24-032536"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "0d742f95fa1dc7bc670e899eaa682eda2550dea9be39c5a822af934f2b32ab39"
+  },
+  {
+    "case_id": "H11-F1-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 27480120000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-03-31",
+        "accession": "0001628280-24-020317"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 465556000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0001628280-24-020317"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 213112000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0001628280-24-020317"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "19875bc639a878eae88467df920bf2d4c2f6a230926294874830769fa3d3128a"
+  },
+  {
+    "case_id": "H11-F2-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 27762080000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-06-30",
+        "accession": "0001628280-24-034445"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 1010800000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-06-30",
+        "accession": "0001628280-24-034445"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 185872000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0001628280-24-034445"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "19875bc639a878eae88467df920bf2d4c2f6a230926294874830769fa3d3128a"
+  },
+  {
+    "case_id": "H11-F3-A",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 28063117000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-09-30",
+        "accession": "0001628280-24-045038"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 1479151000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-09-30",
+        "accession": "0001628280-24-045038"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "NetIncomeLoss",
+        "value": 193210000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0001628280-24-045038"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "19875bc639a878eae88467df920bf2d4c2f6a230926294874830769fa3d3128a"
+  },
+  {
+    "case_id": "H11-F1-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 6208888000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-03-31",
+        "accession": "0001298675-24-000021"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 150150000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0001298675-24-000021"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "ProfitLoss",
+        "value": 94858000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-03-31",
+        "accession": "0001298675-24-000021"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "2af6c9ff1f0469048deeea81b23b54ff533bb78590837e5df39e647303ba7165"
+  },
+  {
+    "case_id": "H11-F2-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 6184456000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-06-30",
+        "accession": "0001298675-24-000037"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 321012000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-06-30",
+        "accession": "0001298675-24-000037"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "ProfitLoss",
+        "value": 94186000,
+        "unit": "USD",
+        "start": "2024-04-01",
+        "end": "2024-06-30",
+        "accession": "0001298675-24-000037"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "2af6c9ff1f0469048deeea81b23b54ff533bb78590837e5df39e647303ba7165"
+  },
+  {
+    "case_id": "H11-F3-B",
+    "reference_status": "same_source_mechanical_crosscheck",
+    "facts": [
+      {
+        "category": "assets",
+        "tag": "Assets",
+        "value": 6192415000,
+        "unit": "USD",
+        "start": null,
+        "end": "2024-09-30",
+        "accession": "0001298675-24-000046"
+      },
+      {
+        "category": "operating_cash_flow",
+        "tag": "NetCashProvidedByUsedInOperatingActivities",
+        "value": 466408000,
+        "unit": "USD",
+        "start": "2024-01-01",
+        "end": "2024-09-30",
+        "accession": "0001298675-24-000046"
+      },
+      {
+        "category": "reported_profit",
+        "tag": "ProfitLoss",
+        "value": 100950000,
+        "unit": "USD",
+        "start": "2024-07-01",
+        "end": "2024-09-30",
+        "accession": "0001298675-24-000046"
+      }
+    ],
+    "counterevidence": "Assets, operating cash flow and reported profit measure different things. Assets include financed resources; cash flow is not free cash flow, and dates, accounting tags and distribution constraints require separate examination. These facts alone do not support a ranking or sustainable distributions.",
+    "unknown": [
+      "capital_structure",
+      "capital_requirements",
+      "cash_flow_drivers",
+      "distributable_cash",
+      "method_applicability",
+      "price",
+      "independent_financial_adjudication"
+    ],
+    "source_sha256": "2af6c9ff1f0469048deeea81b23b54ff533bb78590837e5df39e647303ba7165"
+  }
+]

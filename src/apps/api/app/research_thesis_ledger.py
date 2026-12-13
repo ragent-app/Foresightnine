@@ -491,6 +491,7 @@ def build_thesis_draft_from_continuous_snapshot(
     """Deterministically build a draft ``ThesisLedger`` from a ``ContinuousResearchSnapshot`` (0 LLM calls)."""
     snap_m = _to_mapping(snapshot)
     cands = snap_m.get("candidates") or []
+    judgments = {j["symbol"]: j for j in snap_m.get("judgments") or []}
     flips = snap_m.get("flip_conditions") or []
     claims: list[ThesisClaim] = []
 
@@ -503,7 +504,11 @@ def build_thesis_draft_from_continuous_snapshot(
         reasons = [str(r).strip() for r in (cm.get("decisive_reasons") or []) if isinstance(r, str) and r.strip()]
         stmt = f"{sym} · " + (" ".join(reasons[:2]) or "Evidence pending verification.")
         counter = str(cm.get("strongest_counterpoint") or "Valuation or operating trend deteriorates.").strip()
-        tier = str(cm.get("recommendation_tier") or "conditional")
+        judgment = judgments.get(sym)
+        if judgment:
+            stmt = f"{sym} · {judgment['statement']} {judgment['reason']}"
+            counter = " ".join(judgment["watch_conditions"]) or counter
+        tier = str(cm.get("recommendation_tier") or "needs_verification")
         stance: ThesisStance = "bull" if tier == "prefer" else ("cautious" if tier in ("conditional", "needs_verification") else "bear")
         sym_triggers: list[WatchTrigger] = []
         for f in flips:
@@ -532,6 +537,8 @@ def build_thesis_draft_from_continuous_snapshot(
             "tbvps_reported_usd", "rotce_pct", "cet1_pct", "cet1_buffer_bps",
             "fcf_per_share_ttm_usd", "eps_ttm_usd", "revenue_yoy_pct", "operating_margin_pct",
             "roic_pct", "dividends_per_share_annual_usd")
+        if judgment:
+            observed = judgment["metric_keys"]
         for key in observed:
             if fb.get(key) is not None:
                 sym_triggers.append(WatchTrigger(trigger_id=f"trg_{sym.lower()}_{key}", kind="disclosure_rule",
@@ -539,7 +546,7 @@ def build_thesis_draft_from_continuous_snapshot(
         sids = [str(s) for s in (fb.get("source_ids") or []) if isinstance(s, str) and s.strip()]
         claims.append(
             ThesisClaim(
-                claim_id=f"clm_cont_{sym.lower()}_{idx + 1}",
+                claim_id=f"clm_{judgment['judgment_id']}" if judgment else f"clm_cont_{sym.lower()}_{idx + 1}",
                 symbol=sym,
                 pillar="valuation" if goal == "valuation" else "cash_quality",
                 statement=stmt[:1400],
@@ -547,7 +554,7 @@ def build_thesis_draft_from_continuous_snapshot(
                 watch_triggers=sym_triggers,
                 invalidation_condition=counter[:1400],
                 status="active",
-                evidence_refs=sids[:6],
+                evidence_refs=judgment["evidence_refs"] if judgment else sids,
             )
         )
 
