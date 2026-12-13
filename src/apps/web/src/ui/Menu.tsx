@@ -1,11 +1,11 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { MEDIA, useCloseOnResize, useMedia } from "./media";
 
 export type MenuEntry =
-  | { key: string; label: string; icon?: IconName; onSelect: () => void; disabled?: boolean; destructive?: boolean }
+  | { key: string; label: string; icon?: IconName; onSelect: () => void; disabled?: boolean; destructive?: boolean; afterClose?: boolean }
   | "separator";
 
 interface MenuProps {
@@ -30,6 +30,24 @@ function useMenuOpen(props: MenuProps): [boolean, (open: boolean) => void] {
   return [open, setOpen];
 }
 
+/** An inline editor needs focus after Radix releases the sheet's focus trap. */
+function useSelection() {
+  const pending = useRef<(() => void) | null>(null);
+  return {
+    select(item: Exclude<MenuEntry, "separator">) {
+      if (item.afterClose) pending.current = item.onSelect;
+      else item.onSelect();
+    },
+    onCloseAutoFocus(event: Event) {
+      const action = pending.current;
+      if (!action) return;
+      event.preventDefault();
+      pending.current = null;
+      action();
+    },
+  };
+}
+
 /**
  * Spec §3.3 and §3.4 rule 6: a glass dropdown from 600px up, an iOS-style action sheet below.
  * DropdownMenu runs with modal={false}; modal menus mount react-remove-scroll, whose injected
@@ -43,6 +61,7 @@ export function Menu(props: MenuProps) {
 function DropdownVariant(props: MenuProps) {
   const { label, items, trigger, triggerClassName, align = "end" } = props;
   const [open, setOpen] = useMenuOpen(props);
+  const { select, onCloseAutoFocus } = useSelection();
   useCloseOnResize(open, () => setOpen(false));
   return (
     <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
@@ -50,12 +69,12 @@ function DropdownVariant(props: MenuProps) {
         <button type="button" className={triggerClassName} aria-label={label} title={label}>{trigger}</button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" align={align} sideOffset={6} collisionPadding={16} loop>
+        <DropdownMenu.Content onCloseAutoFocus={onCloseAutoFocus} className="menu" align={align} sideOffset={6} collisionPadding={16} loop>
           {items.map((item, index) =>
             item === "separator" ? (
               <DropdownMenu.Separator key={`sep-${index}`} />
             ) : (
-              <DropdownMenu.Item key={item.key} className={item.destructive ? "destructive" : undefined} disabled={item.disabled ?? false} onSelect={() => item.onSelect()}>
+              <DropdownMenu.Item key={item.key} className={item.destructive ? "destructive" : undefined} disabled={item.disabled ?? false} onSelect={() => select(item)}>
                 {item.icon ? <Icon name={item.icon} size={16} /> : null}
                 {item.label}
               </DropdownMenu.Item>
@@ -70,6 +89,7 @@ function DropdownVariant(props: MenuProps) {
 function ActionSheetVariant(props: MenuProps) {
   const { label, items, trigger, triggerClassName } = props;
   const [open, setOpen] = useMenuOpen(props);
+  const { select, onCloseAutoFocus } = useSelection();
   const entries = items.filter((item): item is Exclude<MenuEntry, "separator"> => item !== "separator");
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -78,7 +98,7 @@ function ActionSheetVariant(props: MenuProps) {
       </Dialog.Trigger>
       <Dialog.Portal>
         <div className="action-sheet-scrim" aria-hidden="true" />
-        <Dialog.Content className="action-sheet" aria-describedby={undefined}>
+        <Dialog.Content onCloseAutoFocus={onCloseAutoFocus} className="action-sheet" aria-describedby={undefined}>
           <Dialog.Title className="sr-only">{label}</Dialog.Title>
           <div className="group" role="menu" onKeyDown={event => {
             const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
@@ -97,7 +117,7 @@ function ActionSheetVariant(props: MenuProps) {
                 disabled={item.disabled}
                 onClick={() => {
                   setOpen(false);
-                  item.onSelect();
+                  select(item);
                 }}
               >
                 {item.label}

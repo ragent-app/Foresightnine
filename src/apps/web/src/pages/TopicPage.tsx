@@ -1,3 +1,4 @@
+import { BookOpen } from "lucide-react";
 import { CalculationPanel } from "./topic/CalculationPanel";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -18,7 +19,7 @@ import type { AvailableVersionSource, CreatedSource, ResearchInstruction } from 
 import { gapText } from "../lib/copy";
 import { saveJson } from "../lib/download";
 import { displayTurnNumber, formatDateTimeWithOffset } from "../lib/format";
-import { buildCitationIndex, claimRole, reviewEditsAfter, suggestionsFor, fullTopicTitle, topicTitle, versionWithTurn, type AnswerTab } from "../lib/research";
+import { buildCitationIndex, claimRole, reviewEditsAfter, suggestionsFor, topicTitle, versionWithTurn, type AnswerTab } from "../lib/research";
 import { buildVersionInput, draftProblem, isDirty, type ReviewDraft } from "../lib/review";
 import { ineligibility, INELIGIBLE_TEXT } from "../lib/sources";
 import { useLayout } from "../ui/AppLayout";
@@ -41,7 +42,7 @@ import { ThesisLedgerBar } from "./topic/ThesisLedgerBar";
 import { ContinuousComparisonView } from "./topic/ContinuousComparisonView";
 import { useContinuousSnapshots } from "../api/continuous";
 import { TopicContext, type FocusCitation, type LiveRun, type PanelState, type TopicView } from "./topic/context";
-import { InterruptedTurn, LiveTurn, TopicConclusion, TurnView, type AnswerTools, type TurnActions } from "./topic/Conversation";
+import { AskBubble, InterruptedTurn, LiveTurn, TopicConclusion, TurnView, type AnswerTools, type TurnActions } from "./topic/Conversation";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useTopics } from "../api/queries";
 import { appendInstruction, continueTurn as continueWaitingTurn, stopResearchTurn } from "../api/writes";
@@ -54,25 +55,24 @@ import { ReaderPanel } from "./topic/ReaderPanel";
 import { RecordPanel } from "./topic/RecordPanel";
 import { ReviewPanel, saveErrorText } from "./topic/ReviewPanel";
 
-/** The large title edited in place: Enter or leaving saves, Esc cancels; clearing restores the question. */
-function ReportTitle({ title, onEdit }: { title: string; onEdit: () => void }) {
+function TopicTitle({ title, onEdit }: { title: string; onEdit: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [long, setLong] = useState(false);
   const [expanded, setExpanded] = useState(false);
   useLayoutEffect(() => {
     const node = heading.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const measure = () => setLong(node.scrollHeight > 2 * parseFloat(getComputedStyle(node).lineHeight) + 1);
+    if (!node || typeof ResizeObserver === "undefined" || expanded) return;
+    const measure = () => setLong((node.firstElementChild ?? node).scrollWidth > node.clientWidth + 1);
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     measure();
     return () => observer.disconnect();
-  }, [title]);
-  return <>
-    <h1 ref={heading} className={expanded ? undefined : "brief-title"} tabIndex={-1} onDoubleClick={onEdit}>{title}</h1>
-    {long && <button type="button" className="link title-toggle" aria-expanded={expanded}
-      onClick={() => setExpanded(!expanded)}>{expanded ? "收起标题" : "展开完整标题"}</button>}
-  </>;
+  }, [title, expanded]);
+  return <h1 ref={heading} className="topic-title" onDoubleClick={onEdit}>
+    {long ? <button type="button" aria-expanded={expanded} onBlur={() => setExpanded(false)}
+      onKeyDown={event => { if (event.key === "Escape") setExpanded(false); }}
+      onClick={() => setExpanded(!expanded)}>{title}</button> : title}
+  </h1>;
 }
 
 function TitleEditor({ initial, onDone }: { initial: string; onDone: (title: string | null) => void }) {
@@ -271,7 +271,7 @@ export function TopicPage() {
   const callAuditDeepLink = searchParams.get("panel") === "call-audit";
   const selectedSnapshotId = searchParams.get("snapshot");
   const [supplementOpen, setSupplementOpen] = useState(false);
-  useEffect(() => { setSupplementOpen(false); }, [topicId, selectedSnapshotId]);
+  useEffect(() => { setSupplementOpen(callAuditDeepLink); }, [topicId, selectedSnapshotId, callAuditDeepLink]);
   const continuousQuery = useContinuousSnapshots(topicId, Boolean(topicId));
   const continuousLatestId = continuousQuery.data?.latest_snapshot_id ?? null;
   // Never substitute the latest version when a URL asks for an unresolved snapshot.
@@ -301,7 +301,7 @@ export function TopicPage() {
     },
     [setSearchParams, navigationState],
   );
-  const [attachedTrigger, setAttachedTrigger] = useState<AttachedSourceTrigger | null>(null);
+  const [attachedTrigger, setAttachedTrigger] = useState<(AttachedSourceTrigger & { topicId: string }) | null>(null);
   const topicIdRef = useRef(topicId);
   topicIdRef.current = topicId;
   const draftKey = `research-draft:${readSession()?.account.account_id ?? "anonymous"}:${topicId}`;
@@ -316,7 +316,7 @@ export function TopicPage() {
   const lastScrollTopRef = useRef(0);
   const suppressScrollUntilRef = useRef(0);
   const composerRef = useRef<ComposerHandle>(null);
-  const scrolled = useScrolledPast(scrollRef);
+  const scrolled = useScrolledPast(scrollRef, 4);
 
   const [panel, setPanel] = useState<PanelState>(null);
   const [pairRequested, setPairRequested] = useState(false);
@@ -455,6 +455,7 @@ export function TopicPage() {
 
   // Reset per-topic state when navigating between topics.
   useEffect(() => {
+    setAttachedTrigger(null);
     setPanel(null); setOrgDrawerOpen(false); setText((() => { try { return sessionStorage.getItem(draftKey) ?? ""; } catch { return ""; } })()); setReceipts([]); setInstructionBusy(false); setInstructionError(null); setClosedWaitingTurn(null); setFocus(null); setPendingAsk(null); setAskedOp(null); setPendingContinue(null); setAwayFromLive(false);
     nearBottomRef.current = true; lastScrollTopRef.current = 0; suppressScrollUntilRef.current = 0;
     setNotice(null); setOptions(DEFAULT_OPTIONS); setDraftState({}); setSendPrompt(null);
@@ -882,12 +883,13 @@ export function TopicPage() {
     const latest = topicQuery.data ? latestVersion(topicQuery.data) : null;
     if (!latest) throw new Error("topic_not_loaded");
     await attach.mutateAsync({ parentVersionId: latest.version_id, sourceIds: [source.source_id] });
-    setAttachedTrigger((prev) => ({ sourceIds: [source.source_id], seq: (prev?.seq ?? 0) + 1 }));
+    if (topicIdRef.current !== topicId) return;
+    setAttachedTrigger((prev) => ({ topicId, sourceIds: [source.source_id], seq: (prev?.seq ?? 0) + 1 }));
     const reason = ineligibility(source, topicQuery.data?.request.as_of ?? null);
     if (reason === null) setOptions((current) => (current.selectedSourceIds === null || current.selectedSourceIds.includes(source.source_id)
       ? current : { ...current, selectedSourceIds: [...current.selectedSourceIds, source.source_id] }));
     setNotice({ tone: "info", text: reason === null ? `${label}「${source.title}」。下一轮研究会读取它。` : `${label}「${source.title}」，但下一轮不会读取：${INELIGIBLE_TEXT[reason]}。` });
-  }, [attach, topicQuery.data]);
+  }, [attach, topicQuery.data, topicId]);
 
   const prefill = useCallback((value: string) => {
     setPanel(null);
@@ -1177,7 +1179,7 @@ export function TopicPage() {
   };
 
 
-  const title = topic ? fullTopicTitle(topic) : "";
+  const title = topic?.title?.trim() || (awaitingTitle && reportedTitle) || "研究对话";
   // The origin may have been deleted since; then it is named generically.
   const forkOrigin = topic?.forked_from ? topicList.data?.find((item) => item.topic_id === topic.forked_from!.topic_id) : undefined;
   const forkOriginTitle = forkOrigin ? topicTitle(forkOrigin) : "原研究";
@@ -1301,6 +1303,8 @@ export function TopicPage() {
   );
   const showLiveTurn = live !== null && !liveCommitted && (!liveTerminal || settling) && !isLiveSquadRun;
   const showPendingTurn = showLiveTurn || (!live && pendingAsk !== null);
+  const auditAvailable = !continuousQuery.isPending && !pinnedSnapshotId && (!hasContinuousSnapshots || supplementOpen);
+  const canUpgrade = !showSquadWorkspace && !hasContinuousSnapshots && turns.length > 0 && !locked;
   const isContinuingLastTurn =
     showLiveTurn
     && lastTurn !== null
@@ -1318,6 +1322,8 @@ export function TopicPage() {
     || (!isContinuingLastTurn ? pendingContinue?.question : "")
     || (turns.length === 0 ? topic?.request.question : "")
   ) ?? "";
+  const firstRun = showPendingTurn && Boolean(liveQuestion.trim()) && !turns.length
+    && !hasContinuousSnapshots && !showSquadWorkspace;
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -1460,7 +1466,21 @@ export function TopicPage() {
 
   return (
     <>
-      <Toolbar detail title={title} scrolled={scrolled}>
+      <Toolbar detail scrolled={scrolled} title={view && (renaming && topic ? (
+        <TitleEditor
+          initial={topic.title?.trim() || ""}
+          onDone={(next) => {
+            setRenaming(false);
+            const value = next?.trim();
+            if (next === null || value === (topic.title?.trim() ?? "")) return;
+            topicActions.update.mutate({ topicId, update: { title: value ?? "" } }, {
+              onError: (error) => setNotice({ tone: "error", text: `重命名失败：${describeError(error)}` }),
+            });
+          }}
+        />
+      ) : (
+        <TopicTitle key={title} title={title} onEdit={() => setRenaming(true)} />
+      ))}>
         <button
           type="button"
           className="icon-btn record-trigger"
@@ -1470,7 +1490,7 @@ export function TopicPage() {
           disabled={!view}
           onClick={() => setPanel(panel?.kind === "record" ? null : { kind: "record", tab: "claims" })}
         >
-          <Icon name="inspector" />
+          <BookOpen size={21} aria-hidden="true" />
         </button>
         <Menu
           label="更多操作"
@@ -1478,10 +1498,14 @@ export function TopicPage() {
           triggerClassName="icon-btn"
           items={[
             ...(collapsed && requestNew ? [{ key: "new", label: "新研究", onSelect: requestNew }] : []),
-            { key: "rename", label: "重命名", icon: "pen", onSelect: () => setRenaming(true), disabled: !view },
+            { key: "rename", label: "重命名", afterClose: true, icon: "pen", onSelect: () => setRenaming(true), disabled: !view },
             { key: "review", label: "复核与版本", icon: "check", onSelect: () => setPanel({ kind: "review" }) },
             { key: "settings", label: "研究设置", icon: "tune", onSelect: () => setPanel({ kind: "settings" }) },
-            { key: "add", label: "添加资料", icon: "plus", onSelect: () => setPanel({ kind: "add" }), disabled: locked || !version },
+            ...(!locked && version ? [{ key: "add", label: "添加资料", icon: "plus" as const, onSelect: () => setPanel({ kind: "add" }) }] : []),
+            ...(auditAvailable && view ? [{ key: "call-audit", label: "电话会核验", icon: "file" as const,
+              onSelect: () => setPanel({ kind: "call-audit" }) }] : []),
+            ...(canUpgrade ? [{ key: "squad", label: squadLaunching ? "正在启动…" : "升级为 6 阶段专家深度研究",
+              disabled: squadLaunching, onSelect: () => void handleLaunchSquad() }] : []),
             "separator",
             { key: "export", label: "导出完整记录（JSON）", icon: "download", onSelect: () => void exportVersion("full"), disabled: !version },
             { key: "metadata", label: "仅导出元数据", icon: "download", onSelect: () => void exportVersion("metadata"), disabled: !version },
@@ -1501,23 +1525,7 @@ export function TopicPage() {
             </div>
           ) : (
             <TopicContext.Provider value={view}>
-              <header className="large-title">
-
-                {renaming && topic ? (
-                  <TitleEditor
-                    initial={title}
-                    onDone={(next) => {
-                      setRenaming(false);
-                      const value = next?.trim();
-                      if (next === null || value === title || (!value && !topic.title)) return;
-                      topicActions.update.mutate({ topicId, update: { title: value ?? "" } }, {
-                        onError: (error) => setNotice({ tone: "error", text: `重命名失败：${describeError(error)}` }),
-                      });
-                    }}
-                  />
-                ) : (
-                  <ReportTitle key={title} title={title} onEdit={() => setRenaming(true)} />
-                )}
+              <header className="topic-context">
                 {/* Version and turn count live in 复核与版本; the header only names what needs attention. */}
                 {topic!.request.as_of || dirty || topic!.forked_from ? (
                   <div className="meta">
@@ -1531,7 +1539,7 @@ export function TopicPage() {
                     {dirty ? <button type="button" className="link meta-link unsaved" onClick={() => setPanel({ kind: "review" })}>有未保存的修改</button> : null}
                   </div>
                 ) : null}
-                {!pinnedSnapshotId && !turns.length && availableRecords.length > 0 ? (
+                {!firstRun && !pinnedSnapshotId && !turns.length && availableRecords.length > 0 ? (
                   <div className="record-links">
                     {availableRecords.map(({ tab, count, label }) => (
                       <button key={tab} className="link" onClick={() => setPanel({ kind: "record", tab })}>{count} {label}</button>
@@ -1570,19 +1578,9 @@ export function TopicPage() {
                   ) : null}
                 </>
               ) : null}
-              {!showSquadWorkspace && !hasContinuousSnapshots && turns.length > 0 && !activeRun && !locked ? (
-                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={squadLaunching}
-                    onClick={() => void handleLaunchSquad()}
-                  >
-                    {squadLaunching ? "正在启动…" : "升级为 6 阶段专家深度研究"}
-                  </button>
-                </div>
-              ) : null}
-              {(!continuousQuery.isPending && (!hasContinuousSnapshots || (!pinnedSnapshotId && supplementOpen))) ? <CallVerificationBar
+              {auditAvailable ? <CallVerificationBar
+                key={topicId}
+                onClosePanel={panel?.kind === "call-audit" ? () => setPanel(null) : undefined}
                 topicId={topicId}
                 sourceIds={version?.source_ids ?? []}
                 symbol={derivedSymbol}
@@ -1590,7 +1588,7 @@ export function TopicPage() {
                 asOfIso={topic!.request.as_of ?? null}
                 locked={locked}
                 initialExpanded={callAuditDeepLink}
-                attachedTrigger={attachedTrigger}
+                attachedTrigger={attachedTrigger?.topicId === topicId ? attachedTrigger : null}
                 onAddSources={() => setPanel({ kind: "add" })}
                 onInspectQuote={handleInspectQuote}
               /> : null}
@@ -1677,17 +1675,12 @@ export function TopicPage() {
               {showSquadWorkspace && !continuousQuery.isPending && (!hasContinuousSnapshots || supplementOpen) ? (
                 <div className="turn earnings-squad-workspace" data-testid="earnings-squad-workspace">
                   {turns.length === 0 && topic?.request.question ? (
-                    <div className="question-bubble" data-testid="squad-question-bubble">
-                      <p>{topic.request.question}</p>
-                    </div>
+                    <div data-testid="squad-question-bubble"><AskBubble text={topic.request.question} /></div>
                   ) : null}
                   {squadSteeringHistory.length > 0 ? (
-                    <div className="chips" aria-label="已下达调度指令">
-                      <span>已下达调度：</span>
+                    <div aria-label="已下达调度指令">
                       {squadSteeringHistory.map((item) => (
-                        <span key={item.instruction_id ?? `seq-${item.sequence}`} className="chart-badge is-updated">
-                          #{item.sequence} {item.text}
-                        </span>
+                        <AskBubble key={item.instruction_id ?? `seq-${item.sequence}`} text={item.text} />
                       ))}
                     </div>
                   ) : null}

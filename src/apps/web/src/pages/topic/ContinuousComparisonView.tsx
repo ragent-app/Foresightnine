@@ -1,3 +1,4 @@
+import { AskBubble } from "./Conversation";
 import { extent, MetricBar } from "../../ui/MetricBar";
 import { HoldingCondition } from "./HoldingCondition";
 import { useEffect, useState } from "react";
@@ -294,6 +295,7 @@ export function ContinuousComparisonView({
       className="continuous-comparison-panel"
       aria-label="持续研究多公司对比视图"
     >
+      {active.question && <AskBubble text={active.question} />}
       {history.latest_check_status === "check_failed" ? (
         <div
           className="callout"
@@ -319,7 +321,7 @@ export function ContinuousComparisonView({
         <div className="decision-head">
           <strong>{valuation ? active.candidates.length === 1 ? "公司投资价值研究" : "投资价值对比" : active.task?.goal === "facts" ? "披露事实核查" : "分红安全性研究"}</strong>
           <span>
-            {valuation ? `期限 ${active.horizon_months} 个月 · 计价 ${active.currency}` : active.question}
+            {valuation ? `期限 ${active.horizon_months} 个月 · 计价 ${active.currency}` : null}
             {multiCompany ? failed ? " · 本轮核查未完成" : ` · 情景排序 ${snapshotRanking(active)}` : null}
           </span>
           {active.is_simulated ? (

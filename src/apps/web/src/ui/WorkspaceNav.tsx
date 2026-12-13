@@ -1,10 +1,10 @@
 import { useLayout } from "./AppLayout";
-import { Bell, ChartColumnIncreasing, ChevronRight, Ellipsis, Layers, MessageCircle, Settings, SquarePen } from "lucide-react";
+import { Bell, ChartColumnIncreasing, ChevronRight, Ellipsis, Layers, MessageSquareText, Search, Settings, SquarePen } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useRadarHealth } from "../api/radar";
 
 const destinations = [
-  { to: "/research", title: "研究", icon: MessageCircle },
+  { to: "/research", title: "研究", icon: Search },
   { to: "/inbox", title: "更新", icon: Bell },
   { to: "/more", title: "更多", icon: Ellipsis },
 ];
@@ -14,7 +14,7 @@ const tools = [
   { to: "/settings", title: "设置", icon: Settings },
 ];
 
-const desktopDestinations = [...destinations.filter(item => item.to !== "/more"), ...tools.filter(item => item.to !== "/settings")];
+const desktopDestinations = [{ ...destinations[0]!, icon: MessageSquareText }, destinations[1]!, ...tools.filter(item => item.to !== "/settings")];
 
 export function MorePage() {
   return <div className="prefs tools-index">

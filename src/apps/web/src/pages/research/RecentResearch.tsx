@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTopics, useTurnStatuses } from "../../api/queries";
 import { fullTopicTitle } from "../../lib/research";
@@ -13,8 +13,8 @@ export function RecentResearch() {
   const next = ordered.find(item => active.get(item.topic_id) === "awaiting_user")
     ?? ordered.find(item => active.get(item.topic_id) === "running") ?? ordered[0]!;
   const state = active.get(next.topic_id);
-  return <Link to={"/research/" + encodeURIComponent(next.topic_id)} className="resume" data-active={state === "awaiting_user" || state === "running" || undefined}>
-    <span title={fullTopicTitle(next)}>{state === "awaiting_user" ? "等待补充" : state === "running" ? "研究中" : "继续研究"} · {fullTopicTitle(next)}</span>
-    <ArrowRight size={17} aria-hidden="true" />
+  return <Link to={"/research/" + encodeURIComponent(next.topic_id)} className="resume" title={fullTopicTitle(next)} data-active={state === "awaiting_user" || state === "running" || undefined}>
+    <span>{state === "awaiting_user" ? "等待补充" : state === "running" ? "研究中" : "继续上次研究"}</span>
+    <ChevronRight size={17} aria-hidden="true" />
   </Link>;
 }

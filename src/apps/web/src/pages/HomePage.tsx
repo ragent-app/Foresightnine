@@ -129,11 +129,11 @@ export function HomePage() {
 
   return (
     <>
-      <Toolbar scrolled={false} showNew={false} />
+      <Toolbar scrolled={false} showNew={false} title={<strong className="wordmark">ForesightNine</strong>} />
       <NetworkBanner />
       <div className="scroll" data-page="HomePage">
         <div ref={homeRef} className={hasDraft ? "home writing" : "home"}>
-          <h1>今天想研究什么？</h1>
+          <h1><span className="sun" aria-hidden="true" />今天想研究什么？</h1>
           <div className="prompts">
             {session ? <RecentResearch /> : null}
             <button type="button" onClick={() => {

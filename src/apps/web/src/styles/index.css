@@ -165,19 +165,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* .main is padded for the inspector, but absolute children center on its padding box. */
 .app.with-panel .net-banner { left: calc((100% - var(--panel-w) - 12px) / 2); max-width: calc(100% - var(--panel-w) - 44px); }
 .toolbar.scrolled { background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: none; }
-.toolbar .tb-title { flex: 1; min-width: 0; text-align: center; font-size: 14px; font-weight: 600; opacity: 0; transform: translateY(4px); transition: opacity 180ms var(--ease), transform 180ms var(--ease);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; }
-.toolbar.scrolled .tb-title { opacity: 1; transform: none; }
+.toolbar .tb-title { flex: 1; min-width: 0; text-align: center; padding: 0 6px; }
 .toolbar .when-collapsed { display: none; }
 .app.side-collapsed .toolbar .when-collapsed { display: inline-flex; }
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; }
 .col { max-width: 720px; margin: 0 auto; padding: calc(64px + env(safe-area-inset-top, 0px)) 28px 16px; }
 .net-banner { position: absolute; z-index: 6; top: calc(56px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px);
   border-radius: 10px; padding: 6px 12px; font-size: 14px; background: var(--warning-t); color: var(--warning); }
-
-/* large title */
-.large-title h1 { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; text-wrap: pretty; max-width: 30em; overflow-wrap: anywhere; }
-.large-title .meta { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 14px; }
 
 /* conversation */
 .turn { display: flex; flex-direction: column; gap: 14px; padding-top: 36px; }
@@ -443,7 +437,6 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
   .toolbar .when-collapsed, .app.side-collapsed .toolbar .when-collapsed { display: inline-flex; }
   .col, .prefs { padding: calc(56px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
   .prefs { padding-bottom: 64px; }
-  .large-title h1 { font-size: 24px; }
   .dock { padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
   .panel { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 88%; border-radius: 22px 22px 0 0; animation-name: sheet-up; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .panel header { padding-top: 20px; position: relative; }
@@ -483,7 +476,6 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 }
 /* phones */
 @media (max-width: 599px) {
-  .large-title h1 { font-size: 24px; } .large-title .meta { font-size: 12px; }
   .stat b { font-size: 24px; } .stats { gap: 6px 24px; }
   .claims li { grid-template-columns: 30px minmax(0, 1fr); font-size: 16px; }
   .suggest { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 8px; }
@@ -503,7 +495,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 }
 /* very small phones (320–359) */
 @media (max-width: 359px) {
-  .large-title h1 { font-size: 20px; } .ask { font-size: 16px; padding: 8px 14px; } .stat b { font-size: 20px; }
+  .ask { font-size: 16px; padding: 8px 14px; } .stat b { font-size: 20px; }
   .claims li { grid-template-columns: minmax(0, 1fr); gap: 0; } .claims li .role { display: block; }
   .toolbar { padding-left: 6px; padding-right: 6px; }
   .pt-row { grid-template-columns: 16px minmax(0, 1fr); gap: 3px 8px; }
@@ -511,7 +503,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 }
 /* landscape phones: short viewport */
 @media (max-height: 500px) and (orientation: landscape) {
-  .col { padding-top: calc(52px + env(safe-area-inset-top, 0px)); } .large-title h1 { font-size: 20px; }
+  .col { padding-top: calc(52px + env(safe-area-inset-top, 0px)); }
   .suggest { display: none; }
   .panel, .panel.medium, .panel.large { max-height: 94%; height: auto; }
   .live-turn { gap: 8px; }
@@ -928,8 +920,9 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .ask-wrap { align-self: flex-end; max-width: 80%; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .ask-wrap .ask { align-self: flex-end; max-width: 100%; }
 .ask-tools, .answer-tools { display: inline-flex; align-items: center; gap: 2px; }
-.ask-tools { opacity: 0; transition: opacity 120ms var(--ease); }
-.ask-wrap:hover .ask-tools, .ask-wrap:focus-within .ask-tools { opacity: 1; }
+.ask-tools { opacity: 0; pointer-events: none; transition: opacity 120ms var(--ease); }
+@media (hover: hover) { .ask-wrap:hover .ask-tools { opacity: 1; pointer-events: auto; } }
+.ask-wrap:focus-within .ask-tools { opacity: 1; pointer-events: auto; }
 .icon-btn.tool { width: 30px; height: 30px; color: var(--on-tertiary); }
 .icon-btn.tool:hover:not([disabled]), .icon-btn.tool[data-state="open"] { color: var(--on-surface); }
 .answer-tools { margin-left: auto; }
@@ -948,15 +941,12 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .forked-from a { color: inherit; }
 .regen-note { font-size: 14px; color: var(--on-tertiary); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 @media (pointer: coarse) {
-  .row-more, .ask-tools { opacity: 1; }
+  .row-more { opacity: 1; }
   .row-wrap .row { padding-right: 36px; }
   .icon-btn.tool { width: 36px; height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .row-more, .ask-tools { transition: none; } }
 @media (max-width: 899px) { .ask-wrap { max-width: 90%; } }
-.large-title .title-edit { width: 100%; margin: 0; padding: 0 0 2px; border: 0; border-bottom: 1.5px solid var(--primary); background: transparent; outline: none;
-  font: inherit; font-size: 28px; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; color: var(--on-surface); }
-@media (max-width: 899px) { .large-title .title-edit { font-size: 24px; } }
 /* Toasts center on the content column, not the window, while the sidebar is open beside it. */
 @media (min-width: 900px) { .app:not(.side-collapsed) .toasts { left: calc(50% + var(--side-w) / 2); } }
 /* Answer state and unreviewed draft: one quiet line each, the report itself reads as normal prose. */
@@ -1015,19 +1005,6 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 /* ==========================================================================
    Ragent_product-aligned Organization Graph (Circular Morandi Orbs + Frosted Badges)
    ========================================================================== */
-.question-bubble {
-  align-self: flex-end;
-  max-width: min(88%, 540px);
-  margin: 0 0 12px auto;
-  padding: 10px 14px;
-  border-radius: 16px;
-  background: var(--s-low);
-  color: var(--on-surface);
-  font-size: 14px;
-  line-height: 1.5;
-}
-.question-bubble p { margin: 0; }
-
 .org-graph-panel {
   border-radius: 18px;
   border: 0;
@@ -1341,7 +1318,6 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .live-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .live-head[disabled] { cursor: default; }
 .live-head .live-turn-title { font-size: 14px; font-weight: 600; color: var(--running); white-space: nowrap; }
-.live-head .live-phase { font-weight: 400; color: var(--on-variant); }
 .live-head > .i, .live-head > svg { color: var(--on-tertiary); flex: none; }
 .live-head:hover:not([disabled]) .live-turn-title { text-decoration: underline; text-underline-offset: 3px; }
 /* Site icons: small, overlapping, on a white disc so dark or transparent icons stay legible. */

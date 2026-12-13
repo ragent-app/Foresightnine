@@ -13,6 +13,7 @@ import {
   type CollisionSeverity,
   type GroundedQuoteRef,
 } from "../../api/callVerification";
+import { Panel } from "../../ui/Panel";
 import { showToast } from "../../ui/toast";
 import { CallVerificationPanel } from "./CallVerificationPanel";
 
@@ -29,6 +30,7 @@ export interface CallVerificationBarProps {
   asOfIso?: string | null;
   locked?: boolean;
   initialExpanded?: boolean;
+  onClosePanel?: (() => void) | undefined;
   attachedTrigger?: AttachedSourceTrigger | null;
   onAddSources: () => void;
   onInspectQuote: (quote: GroundedQuoteRef) => void;
@@ -79,6 +81,7 @@ export function CallVerificationBar({
   asOfIso,
   locked = false,
   initialExpanded = false,
+  onClosePanel,
   attachedTrigger = null,
   onAddSources,
   onInspectQuote,
@@ -429,11 +432,15 @@ export function CallVerificationBar({
   const isBusy = Boolean(runningOpId);
   const light = report ? LIGHT_META[report.overall_light] ?? LIGHT_META.info : null;
 
-  return (
+  // Stay mounted for cached reports, file recognition and running audits. A
+  // generic research question should never inherit an empty audit invitation.
+  if (!onClosePanel && !initialExpanded && !report && !isBusy && !errorMsg) return null;
+
+  const content = (
     <section className="v3a-wrap" aria-label="电话会 Q&A 核验与预期差" data-testid="call-verification-bar">
       <div className="peer-coord-bar v3a-bar">
         <div className="peer-coord-left">
-          <span className="peer-coord-tag">电话会核验</span>
+          {!onClosePanel && <strong>电话会核验</strong>}
           {report && light ? (
             <>
               <span className={light.cls}>{light.label}</span>
@@ -445,8 +452,9 @@ export function CallVerificationBar({
           ) : (
             <span className="peer-coord-muted">
               {safeSourceIds.length > 0
-                ? `已挂载 ${safeSourceIds.length} 份资料，可核验管理层表述、Q&A 回避与 10-Q 账本差异`
-                : "上传电话会纪要、PPTX 路演稿、字幕或卖方研报即可核验言行差异"}
+                ? `已添加 ${safeSourceIds.length} 份资料，可对照管理层表述与财报披露。`
+                : locked ? "研究结束后，可以添加电话会纪要或路演材料进行核验。"
+                : "添加电话会纪要、路演材料、字幕或研报，核对管理层表述与财报披露。"}
             </span>
           )}
         </div>
@@ -466,26 +474,21 @@ export function CallVerificationBar({
             </>
           ) : (
             <>
-              <button
-                type="button"
-                className="btn peer-coord-btn"
-                disabled={locked}
-                onClick={onAddSources}
-              >
-                追加材料
-              </button>
-              <button
-                type="button"
-                className={report ? "btn peer-coord-btn" : "btn primary peer-coord-btn"}
-                disabled={safeSourceIds.length === 0}
-                onClick={() => void startVerification({ expandOnComplete: true })}
-              >
-                {report ? "重新核验" : "开始核验"}
-              </button>
-              {report ? (
+              {!locked && (onClosePanel || expanded || !report) && (
+                <button type="button" className="link" onClick={onAddSources}>
+                  {safeSourceIds.length ? "追加材料" : "添加核验材料"}
+                </button>
+              )}
+              {safeSourceIds.length > 0 && (onClosePanel || expanded || !report) && (
+                <button type="button" className={report ? "link" : "btn primary"}
+                  onClick={() => void startVerification({ expandOnComplete: true })}>
+                  {report ? "重新核验" : "开始核验"}
+                </button>
+              )}
+              {report && !onClosePanel ? (
                 <button
                   type="button"
-                  className="btn peer-coord-btn"
+                  className="link"
                   aria-expanded={expanded}
                   onClick={() => setExpanded((v) => !v)}
                 >
@@ -554,7 +557,7 @@ export function CallVerificationBar({
         </div>
       ) : null}
 
-      {report && expanded ? (
+      {report && (expanded || onClosePanel) ? (
         <CallVerificationPanel
           report={report}
           markdown={markdown}
@@ -573,4 +576,7 @@ export function CallVerificationBar({
       ) : null}
     </section>
   );
+  return onClosePanel
+    ? <Panel title="电话会核验" onClose={onClosePanel}>{content}</Panel>
+    : content;
 }

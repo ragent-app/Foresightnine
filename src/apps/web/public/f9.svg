@@ -1,5 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="#211c14">
-  <rect width="48" height="48" rx="13" fill="#ffb21a"/>
-  <path d="M8 12h17l-4 5H13.5v5h6v5h-6v9H8z"/>
-  <path fill-rule="evenodd" d="M40 21a9.5 9.5 0 1 0-11.5 9.3L24 36h6.6l7.1-8.8A10 10 0 0 0 40 21zm-5.2 0a4.3 4.3 0 1 1-8.6 0 4.3 4.3 0 1 1 8.6 0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="amber" x2=".35" y2="1">
+      <stop stop-color="#ffbf31"/><stop offset="1" stop-color="#ffa317"/>
+    </linearGradient>
+    <clipPath id="disc"><circle cx="50" cy="50" r="50"/></clipPath>
+  </defs>
+  <path fill="url(#amber)" clip-path="url(#disc)" d="M0 0h100v45H0zM0 49h100v6H0zM0 59h100v5H0zM0 69h100v4H0zM0 79h100v3H0zM0 89h100v2H0zM0 98h100v2H0z"/>
 </svg>

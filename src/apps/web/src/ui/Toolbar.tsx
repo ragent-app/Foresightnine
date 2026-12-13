@@ -4,11 +4,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useLayout } from "./AppLayout";
 
 
-/**
- * Spec §3.1: transparent until the large title scrolls away, then glass with a small title.
- * The expand-sidebar and new-research buttons only show while the sidebar is collapsed or a drawer.
- */
-export function Toolbar({ title, scrolled, children, onNew, showNew = true, detail }: { onNew?: () => void; showNew?: boolean; detail?: boolean; title?: string; scrolled: boolean; children?: ReactNode }) {
+/** The centered title stays in the toolbar through all turns of a conversation. */
+export function Toolbar({ title, scrolled, children, onNew, showNew = true, detail }: { onNew?: () => void; showNew?: boolean; detail?: boolean; title?: ReactNode; scrolled: boolean; children?: ReactNode }) {
   const { toggleSide, requestNew, temporaryCollapse } = useLayout();
   const navigate = useNavigate();
   const location = useLocation();
@@ -23,7 +20,7 @@ export function Toolbar({ title, scrolled, children, onNew, showNew = true, deta
       {!temporaryCollapse && <button type="button" className={detail ? "icon-btn when-collapsed detail-side" : "icon-btn when-collapsed"} onClick={toggleSide} aria-label="展开侧栏" title="研究历史">
         <Menu size={21} />
       </button>}
-      <div className="tb-title" aria-hidden={!scrolled}>{title ?? ""}</div>
+      <div className="tb-title" aria-hidden={!title}>{title ?? ""}</div>
       {!detail && showNew ? <button type="button" className="icon-btn when-collapsed" onClick={onNew ?? requestNew} aria-label="新研究" title="新研究">
         <SquarePen size={20} />
       </button> : null}

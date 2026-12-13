@@ -1,3 +1,4 @@
+import "@fontsource/noto-serif-sc/700.css";
 import "./styles/index.css";
 import "./styles/workspace.css";
 import React from "react";

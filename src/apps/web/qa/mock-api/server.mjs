@@ -152,6 +152,7 @@ async function readJson(req) {
 // ---- Validation ---------------------------------------------------------------
 
 const RUN_KEYS = new Set([
+  "allow_auto_squad",
   "auto_fetch_official",
   "discover_sources",
   "focus_citation",
@@ -173,6 +174,7 @@ function validateRunRequest(body) {
   if (typeof body.parent_version_id !== "string" || !body.parent_version_id) {
     throw invalid("Field required.", "body/parent_version_id");
   }
+  if ("allow_auto_squad" in body && typeof body.allow_auto_squad !== "boolean") throw invalid("Input should be a boolean.", "body/allow_auto_squad");
   if ("auto_fetch_official" in body && typeof body.auto_fetch_official !== "boolean") throw invalid("Input should be a boolean.", "body/auto_fetch_official");
   if ("discover_sources" in body && body.discover_sources !== null && typeof body.discover_sources !== "boolean") throw invalid("Input should be a boolean.", "body/discover_sources");
   if ("question_override" in body && body.question_override !== null && typeof body.question_override !== "string") throw invalid("Input should be a string.", "body/question_override");

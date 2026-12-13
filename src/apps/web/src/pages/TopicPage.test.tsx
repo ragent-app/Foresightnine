@@ -146,7 +146,7 @@ describe("TopicPage", () => {
       return undefined;
     });
     renderTopic();
-    fireEvent.click(await screen.findByRole("button", { name: "查看计算与原文" }));
+    fireEvent.click(await screen.findByRole("button", { name: "核对计算与原文" }));
     const proof = within(await screen.findByRole("dialog", { name: "计算与原文" }));
     if (scenario === "permitted") {
       expect((await proof.findByText(QUOTE)).tagName).toBe("MARK");
@@ -307,9 +307,10 @@ describe("TopicPage", () => {
       return undefined;
     });
     renderTopic();
-    expect(await screen.findByRole("heading", { level: 1, name: "Northwind 收入增速" })).toBeTruthy();
+    const title = await screen.findByRole("heading", { level: 1, name: "Northwind 收入增速" });
+    expect(title.closest(".toolbar")).toBeTruthy();
     const first = screen.getByRole("region", { name: "第 1 轮" });
-    expect(within(first).getByText("Northwind 示例公司的收入增长有多快？")).toBeTruthy();
+    expect(within(first).getByText("Northwind 示例公司的收入增长有多快？").closest(".ask")).toBeTruthy();
     expect(within(first).getByRole("button", { name: "复制问题" })).toBeTruthy();
   });
 
@@ -326,7 +327,7 @@ describe("TopicPage", () => {
       return undefined;
     });
     renderTopic();
-    expect(await screen.findByRole("heading", { level: 1, name: "Northwind 示例公司的收入增长有多快？" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "研究对话" })).toBeTruthy();
     const turn2 = screen.getByRole("region", { name: "第 2 轮" });
     // Completion is shown only for a saved final answer.
     expect(within(turn2).queryByText("已完成")).toBeNull();
@@ -366,6 +367,29 @@ describe("TopicPage", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/continue"))).toBe(false);
   });
 
+  it("keeps optional research tools in the menu and opens an empty audit only on request", async () => {
+    const requests = mockApi(url => {
+      if (url.pathname.endsWith("/topics/t1")) return jsonResponse(topicWith([turn(1)]));
+      if (url.pathname.endsWith("/runs")) return jsonResponse([]);
+      if (url.pathname.endsWith("/call-audit/report")) return jsonResponse({ available: false });
+      return undefined;
+    });
+    renderTopic();
+    await screen.findByRole("region", { name: "第 1 轮" });
+    await waitFor(() => expect(requests.mock.calls.some(([url]) => String(url).includes("/call-audit/report"))).toBe(true));
+    expect(screen.queryByTestId("call-verification-bar")).toBeNull();
+    expect(screen.queryByRole("button", { name: /升级为/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    expect(await screen.findByRole("menuitem", { name: /专家深度研究/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "电话会核验" }));
+    const audit = await screen.findByRole("dialog", { name: "电话会核验" });
+    expect(within(audit).getByRole("button", { name: "添加核验材料" })).toBeTruthy();
+    expect(within(audit).queryByRole("button", { name: "开始核验" })).toBeNull();
+    fireEvent.click(within(audit).getByRole("button", { name: "关闭" }));
+    await waitFor(() => expect(screen.queryByTestId("call-verification-bar")).toBeNull());
+    expect(requests.mock.calls.some(([url]) => String(url).includes("/call-audit/run"))).toBe(false);
+  });
+
   it("locks the composer, renders inline LiveTurn, and turns send into stop while a run is active", async () => {
     mockApi((url) => {
       if (url.pathname === "/v2/research/topics/t1") return jsonResponse(topicWith([turn(1)]));
@@ -399,12 +423,11 @@ describe("TopicPage", () => {
     const liveRegion = screen.getByRole("region", { name: "第 2 轮" });
     // One status line (with the stage) and one line of what is happening now; counts, stages and
     // the model's notes are in the process panel the status line opens.
-    expect(within(liveRegion).getByText("正在研究")).toBeTruthy();
-    expect(within(liveRegion).getByText(/读资料/)).toBeTruthy();
+    expect(within(liveRegion).getByText("正在阅读资料")).toBeTruthy();
     expect(within(liveRegion).getByText("读取年报附注")).toBeTruthy();
     expect(within(liveRegion).queryByText(/发现 3 条线索/)).toBeNull();
     expect(within(liveRegion).queryByText("先检查年报附注中的收入明细。")).toBeNull();
-    fireEvent.click(within(liveRegion).getByRole("button", { name: /正在研究/ }));
+    fireEvent.click(within(liveRegion).getByRole("button", { name: /正在阅读资料/ }));
     const panel = await screen.findByRole("dialog");
     expect(await within(panel).findByText("先检查年报附注中的收入明细。")).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "关闭" }));
@@ -1065,7 +1088,7 @@ describe("TopicPage", () => {
       expect(await within(liveRegion).findByText("精读收入附注")).toBeTruthy();
       // Tool-level detail lives in the process panel, one click from the live turn.
       expect(await within(liveRegion).findByText("精读收入附注")).toBeTruthy();
-      fireEvent.click(within(liveRegion).getByRole("button", { name: /正在研究/ }));
+      fireEvent.click(within(liveRegion).getByRole("button", { name: /正在阅读资料/ }));
       const processPanel = await screen.findByRole("dialog");
       expect(await within(processPanel).findByText("发现 2 条线索（可用 1 · 受限 1）")).toBeTruthy();
       expect(within(processPanel).getAllByText("先通过 SSE 检索年报。")).toHaveLength(1);
@@ -1132,7 +1155,7 @@ describe("TopicPage", () => {
       const { container } = renderTopic();
       const liveRegion = await screen.findByRole("region", { name: "第 2 轮" });
       expect(await within(liveRegion).findByText("<img src=x onerror=alert(1)>")).toBeTruthy();
-      fireEvent.click(within(liveRegion).getByRole("button", { name: /正在研究/ }));
+      fireEvent.click(within(liveRegion).getByRole("button", { name: /正在查找资料/ }));
       const panel = await screen.findByRole("dialog");
       expect(await within(panel).findByText("<b>加粗不生效</b>")).toBeTruthy();
       expect(within(panel).getByText("<script>alert(2)</script>")).toBeTruthy();
@@ -1212,7 +1235,7 @@ describe("TopicPage", () => {
 
         // Raw model output is not on the page; it streams in the process panel the status line opens.
         expect(within(liveRegion).queryByText("模型思考过程 · 非正式结论")).toBeNull();
-        fireEvent.click(within(liveRegion).getByRole("button", { name: /正在研究/ }));
+        fireEvent.click(within(liveRegion).getByRole("button", { name: /正在梳理问题/ }));
         const panel = await screen.findByRole("dialog");
         expect(await within(panel).findByText("模型思考过程 · 非正式结论")).toBeTruthy();
         expect(within(panel).getByText("思考步骤A。思考步骤B。")).toBeTruthy();
@@ -2611,8 +2634,14 @@ describe("research turn instructions", () => {
     });
     renderTopic();
     await screen.findByText("研究问题");
+    expect(screen.queryByTestId("call-verification-bar")).toBeNull();
+    expect(screen.queryByRole("button", { name: "追问工具" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "发送" })).toBeNull();
+    expect(screen.getByRole("button", { name: "停止研究" })).toBeTruthy();
     const input = screen.getByRole("textbox", { name: "追问" }) as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "核对两端股数" } });
+    expect(screen.getByRole("button", { name: "发送" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "停止研究" })).toBeTruthy();
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     expect(attempts).toBe(0);
     fireEvent.keyDown(input, { key: "Enter" });
@@ -2993,7 +3022,7 @@ describe("research turn instructions", () => {
     fireEvent.click(screen.getByRole("button", { name: "发送" }));
     await waitFor(() => expect(steerBodies).toHaveLength(1));
     expect(steerBodies[0]?.["text"]).toBe("核查服务业务毛利率与 SBC 加回");
-    expect(await screen.findByText(/#1 核查服务业务毛利率与 SBC 加回/)).toBeTruthy();
+    expect(await screen.findByText(/核查服务业务毛利率与 SBC 加回/)).toBeTruthy();
 
     // Terminal SSE frame triggers dossier fetch and reveals locked EarningsDossierView.
     squadFinished = true;

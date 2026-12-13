@@ -189,7 +189,7 @@ async function check(browser, root, session, width, height) {
   assert.ok(await question.evaluate(node => node.scrollHeight === node.clientHeight));
   assert.equal((await metrics(page)).height, home.height + 24);
   if (mobile) {
-    assert.equal((await button("添加资料").boundingBox()).y, toolbar.y);
+    assert.ok(Math.abs((await button("添加资料").boundingBox()).y - toolbar.y) <= 1 / 64, "toolbar must stay fixed to within one layout unit");
     await page.setViewportSize({ width, height: height - 300 });
     await snap("compact");
     await question.fill("MSFT 和 AAPL 未来 2 年哪家更值得投资？" + "请详细比较两家公司的收入。".repeat(10));
@@ -313,10 +313,26 @@ async function check(browser, root, session, width, height) {
   await question.waitFor();
   assert.equal(await question.inputValue(), "");
   await page.goto(root + "/research/topic_northwind_growth");
-  const proof = button("查看计算与原文").last();
+  const proof = button("核对计算与原文").last();
   await proof.waitFor();
   const followUp = page.getByLabel("追问", { exact: true });
+  await page.evaluate(() => document.fonts.ready);
   await snap("report");
+  const lastQuestion = page.locator(".turn .ask").last();
+  assert.ok(await lastQuestion.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "show the entire question");
+  assert.ok(await page.locator(".answer-lead h2").last().evaluate(node =>
+    getComputedStyle(node).fontFamily.includes("Noto Serif SC")), "a distinct report heading");
+  if (mobile) await lastQuestion.tap();
+  else await lastQuestion.hover();
+  await button("编辑问题").click();
+  await page.locator(".ask-edit textarea").waitFor();
+  await button("取消").click();
+  await lastQuestion.waitFor();
+  await button("更多操作").click();
+  await page.getByRole("menuitem", { name: "重命名" }).click();
+  await page.waitForFunction(() => document.activeElement.matches(".title-edit"));
+  await page.keyboard.press("Escape");
+  await lastQuestion.waitFor();
   if (mobile) {
     const table = page.locator(".answer .md-table-scroll").last();
     assert.ok(await table.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "the example comparison should fit");
@@ -356,7 +372,7 @@ async function check(browser, root, session, width, height) {
     assert.ok(Math.abs((await followUp.boundingBox())[axis]-dock[axis]) <= 2, "follow-up moved on " + axis);
   }
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => document.activeElement.textContent.trim() === "查看计算与原文");
+  await page.waitForFunction(() => document.activeElement.textContent.trim() === "核对计算与原文");
   await proof.click();
   await button("定位到原文").first().click();
   await page.locator(".reader-text mark.on").waitFor();
@@ -393,7 +409,7 @@ async function check(browser, root, session, width, height) {
   assert.ok(Math.abs(restored - sourcePosition) <= 2, "return to the selected fact");
   await page.waitForFunction(() => document.activeElement.closest("[data-panel]")?.querySelector("h2")?.textContent === "计算与原文");
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => document.activeElement.textContent.trim() === "查看计算与原文");
+  await page.waitForFunction(() => document.activeElement.textContent.trim() === "核对计算与原文");
   await page.waitForTimeout(300);
   const shift = Math.abs((await proof.boundingBox()).y - anchor);
   console.log("Anchor shift", width, shift);
@@ -421,7 +437,7 @@ async function check(browser, root, session, width, height) {
     }
     await page.keyboard.press("Escape");
     await page.setViewportSize({width,height});
-    await page.waitForFunction(() => document.activeElement.textContent.trim() === "查看计算与原文");
+    await page.waitForFunction(() => document.activeElement.textContent.trim() === "核对计算与原文");
     assert.equal(await page.evaluate(() => localStorage.getItem("foresightnine.web.sidebar.v1")), null);
   }
   if (mobile) {
@@ -539,9 +555,91 @@ async function check(browser, root, session, width, height) {
     }
     assert.equal(await page.evaluate(() => localStorage.getItem("foresightnine.web.sidebar.v1")), null);
   }
+  await page.setViewportSize({width, height});
+  await checkRunningTurn(page, root, width, button, snap);
   await page.close();
   assert.deepEqual(errors, []);
   console.log({ width, home, dual });
+}
+
+// Exercise an active first question separately from the completed report fixture.
+async function checkRunningTurn(page, root, width, button, snap) {
+  const started = new Date(Date.now() - 50000).toISOString();
+  const questionText = "最近有什么财经新闻";
+  const activity = "央行政策与通胀是本周财经核心话题，检索美联储及主要央行公开资料。";
+  const topic = "/v2/research/topics/news";
+  const operation = {operation_id:"op_news", status:"running", created_at:started, updated_at:started, source_refs:[]};
+  await page.route("**/v2/research/topics/news**", async route => {
+    const key = new URL(route.request().url()).pathname.slice(topic.length);
+    const json = data => route.fulfill({json:data});
+    if (!key) return json({topic_id:"news", title:"最新财经新闻动态", created_at:started, updated_at:started,
+      request:{question:questionText,source_ids:[]}, versions:[{version_id:"news-v1",created_at:started,
+        created_by:"user",review:"draft",content:{},source_ids:[]}]});
+    if (key === "/runs") return json([{operation}]);
+    if (key.endsWith("/events")) return route.fulfill({status:405,json:{}});
+    if (key.endsWith("/progress")) return json({operation_id:operation.operation_id,operation_status:"running",
+      turn:{turn_id:"turn_news",index:1,question:questionText}, logical_status:"running",current_operation_id:operation.operation_id,
+      usage:{model_calls:1,search_calls:1,total_tokens:700}, instructions:[], started_at:started,updated_at:started,
+      current:{kind:"tool", name:"news_search", rationale:activity}, events:[],event_count:0,version_id:null});
+    if (key.endsWith("/sources")) return json([]);
+    return route.fallback();
+  });
+  await page.goto(root + "/research/news");
+  const progress = page.locator(".live-head");
+  await progress.waitFor();
+  await page.getByText(activity, {exact:true}).first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300);
+  await snap("running");
+  assert.equal(await page.locator(".large-title").count(), 0);
+  assert.equal(await page.locator(".toolbar .tb-title").getAttribute("aria-hidden"), "false");
+  assert.equal(await page.locator(".toolbar h1").innerText(), "最新财经新闻动态");
+  assert.equal(await page.locator(".ask").innerText(), questionText);
+  assert.equal(await page.locator(".live-turn-title").innerText(), "正在查找资料");
+  const sun = progress.locator(".research-sun");
+  const reflections = () => sun.evaluate(node => node.getAnimations({subtree:true}).map(animation => ({
+    target: animation.effect.target.localName, delay: animation.effect.getTiming().delay,
+  })));
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  const waves = await reflections();
+  assert.equal(waves.length, 6);
+  assert.ok(waves.every(wave => wave.target === "rect"), "only the reflections should move");
+  assert.equal(new Set(waves.map(wave => wave.delay)).size, waves.length);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.deepEqual(await reflections(), []);
+  await page.emulateMedia({reducedMotion:null});
+  console.log(width, "activity", await page.locator(".live-now-text").boundingBox(), "actions", await page.locator(".composer button").count());
+  assert.equal(await page.locator(".v3a-wrap").count(), 0, "a general question has no call-audit prompt");
+  assert.equal(await page.locator(".composer button").count(), 1);
+  await button("停止研究").waitFor();
+  assert.ok((await progress.boundingBox()).height >= 44);
+  const message = await page.locator(".turn-first .ask").boundingBox();
+  const step = await progress.boundingBox();
+  const gap = step.y - message.y - message.height;
+  assert.ok(gap >= 40 && gap <= 68, "reserve one line of actions between question and progress");
+  assert.ok(Math.abs(message.x + message.width - step.x - step.width) <= 1, "right-aligned user bubble");
+  assert.ok(await page.locator(".turn-first .ask").evaluate(node =>
+    getComputedStyle(node).backgroundColor !== "rgba(0, 0, 0, 0)" && getComputedStyle(node).fontWeight === "400"));
+  assert.ok(await page.locator(".live-now-text").evaluate(node => node.scrollHeight <= node.clientHeight + 1), "short progress must be readable");
+  await progress.click();
+  await page.locator("[data-panel]").waitFor();
+  await snap("steps");
+  await button("关闭").first().click();
+  await page.locator("[data-panel]").waitFor({state:"detached"});
+  const extra = page.getByRole("textbox", {name:"追问"});
+  await extra.fill("重点核对时间和原文");
+  await button("发送").waitFor();
+  await button("停止研究").waitFor();
+  await snap("instruction");
+  await button("更多操作").click();
+  await page.getByRole("menuitem", {name:"电话会核验"}).click();
+  await page.locator("[data-panel] .v3a-wrap").waitFor();
+  assert.equal(await page.locator(".v3a-wrap button:disabled").count(),0);
+  await button("关闭").first().click();
+  await page.locator("[data-panel]").waitFor({state:"detached"});
+  assert.equal(await extra.inputValue(), "重点核对时间和原文");
+  await extra.fill("");
+  assert.equal(await button("发送").count(), 0);
 }
 
 (async () => {

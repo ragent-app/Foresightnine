@@ -205,10 +205,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       ) : null}
       {textarea}
       <div className="bar">
-        {addButton}
+        {onStop && addDisabled ? null : addButton}
         {props.controls ?? (variant === "dock" && onAddSources ? null : settingsButton)}
         {stopButton}
-        {sendButton}
+        {onStop && !canSubmit ? null : sendButton}
       </div>
     </div>
   );

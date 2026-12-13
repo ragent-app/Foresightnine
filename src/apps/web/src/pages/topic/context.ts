@@ -15,6 +15,7 @@ export type PanelState =
   | { kind: "record"; tab: AnswerTab; turnKey?: string }
   | { kind: "reader"; back?: { kind: "calculation"; turnId: string; calculationId?: string }; sourceId: string; range: readonly [number, number] | null; locBadge?: string | null }
   | { kind: "settings" }
+  | { kind: "call-audit" }
   | { kind: "cite"; n: number; claimId: string; citationIndex: number }
   | { kind: "add"; initial?: AddSourceInitial }
   | { kind: "review" }

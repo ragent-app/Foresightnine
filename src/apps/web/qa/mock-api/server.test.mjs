@@ -161,7 +161,11 @@ describe("mock research API", () => {
 
   test("run to completion: 4 versions, 3 turns, contiguous events, idempotent replay", async () => {
     const a = (await call("GET", "/v2/research/topics")).json.find((t) => t.request.question.startsWith("Northwind"));
-    const { response, body, key } = await startRun(a.topic_id, { focus_citation: { claim_id: "C1", citation_index: 0 } });
+    const invalid = await startRun(a.topic_id, { allow_auto_squad: "false" });
+    assert.equal(invalid.response.status, 422);
+    const { response, body, key } = await startRun(a.topic_id, {
+      allow_auto_squad: false, focus_citation: { claim_id: "C1", citation_index: 0 },
+    });
     assert.equal(response.status, 202);
     const operation = response.json.operation;
     assert.equal(operation.status, "pending");

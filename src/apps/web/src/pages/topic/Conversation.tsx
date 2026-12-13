@@ -1,5 +1,5 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
-import { useCallback, useMemo, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useId, useMemo, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
 import type { ProgressEvent, RecoveryStatus } from "../../api/types";
 import { formulaLabel, gapText, isSystemReason, modelPhaseLabel, recoveryReasonLabel, reviewReasonText, toolLabel, turnReasonLabel, VERIFY_NOTE } from "../../lib/copy";
@@ -104,22 +104,12 @@ async function copyWithToast(text: string, done: string): Promise<boolean> {
 }
 
 /** Keep the verbatim prompt and its tools reachable, including with touch and keyboard. */
-function QuestionText({ text, children }: { text: string; children: ReactNode }) {
-  const [expanded, setExpanded] = useState(false);
-  if (text.length < 32 && !text.includes("\n")) return <div className="ask">{children}{text}</div>;
-  return <button type="button" className="ask long-question" aria-expanded={expanded}
-    onClick={() => setExpanded(value => !value)}>
-    <span>{children}{text}</span><Icon name={expanded ? "up" : "down"} size={16} />
-  </button>;
-}
-
 export function AskBubble({ text, focusLabel, tools }: { text: string; focusLabel?: string | null; tools?: ReactNode }) {
   return (
     <div className="ask-wrap">
-      <QuestionText text={text}>
-
-        {focusLabel ? <span className="focus-ref">{focusLabel}</span> : null}
-      </QuestionText>
+      <div className="ask" tabIndex={0} dir="auto">
+        {focusLabel ? <span className="focus-ref">{focusLabel}</span> : null}{text}
+      </div>
       <div className="ask-tools">
         {tools}
         <button type="button" className="icon-btn tool" aria-label="复制问题" title="复制问题" onClick={() => void copyWithToast(text, "已复制问题")}>
@@ -444,14 +434,14 @@ export function AnswerBlock({ turn, actions, tools, waiting = false }: { turn: R
             event.currentTarget.focus({ preventScroll: true });
             view.openPanel({ kind: "calculation", turnId: turn.turn_id });
           }}>
-            查看计算与原文 <Icon name="chev" size={15} />
+            核对计算与原文 <Icon name="chev" size={15} />
           </button>
           {items.calculations.some(calc => calc.legacy_unit_warning || calc.result_status === "mismatch") ?
             <span className="flag">部分计算待复核</span> : null}
         </div> : null}
         {items.calculations.length > 0 && <div id={"calculation-" + turn.turn_id} className="proof-slot" />}
         {rest ? (
-          <div className="report">
+          <div className={lead ? "report" : "report report-start"}>
             <MarkdownContent
               content={rest}
               variant="report"
@@ -630,7 +620,7 @@ export function TurnView({ turn, actions, first = false, tools, askTools, editin
         <AskBubble text={turn.question} focusLabel={focusLabel} tools={askTools} />
       )}
       {(turn.user_instructions ?? []).map((instruction) => (
-        <div key={instruction.instruction_id}><AskBubble text={instruction.text} /><span className="meta">{instructionReceiptLabel(instruction.status)}</span><InstructionDelivery instruction={instruction} /></div>
+        <div className="instruction" key={instruction.instruction_id}><AskBubble text={instruction.text} /><span className="meta">{instructionReceiptLabel(instruction.status)}</span><InstructionDelivery instruction={instruction} /></div>
       ))}
       <AnswerBlock turn={turn} actions={actions} tools={tools} waiting={waiting} />
     </section>
@@ -689,6 +679,29 @@ export function InterruptedTurn({ number, startedAt, question, status, actions, 
   );
 }
 
+/** The same silhouette as /f9.svg, with independently moving reflections. */
+function ResearchSun() {
+  const amber = useId();
+  const disc = `${amber}-disc`;
+  return (
+    <svg className="research-sun" viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <linearGradient id={amber} gradientUnits="userSpaceOnUse" x2="35" y2="100">
+          <stop stopColor="#ffbf31" /><stop offset="1" stopColor="#ffa317" />
+        </linearGradient>
+        <clipPath id={disc}><circle cx="50" cy="50" r="50" /></clipPath>
+      </defs>
+      <g fill={`url(#${amber})`}>
+        <path clipPath={`url(#${disc})`} d="M0 0h100v45H0z" />
+        {[49, 59, 69, 79, 89, 98].map((y, i) => (
+          <rect key={y} clipPath={`url(#${disc})`} y={y} width="100" height={Math.max(2, 6 - i)}
+            style={{ animationDelay: `${(i - 5) * 260}ms` }} />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
 /**
  * The only place a run's state shows while it works: one line (status, what has been found so far,
  * elapsed time) above the live timeline. Stopping lives in the composer's send button.
@@ -721,7 +734,11 @@ export function LiveTurn({ number, startedAt, question, live = null, sectionRef,
   // One status line and one line of what is happening; counts, stages and raw output are in the panel.
   const drafting = useHasDraft(live?.stream);
   const stages = useMemo(() => liveStages(events, current), [events, current]);
-  const phase = settling || isPending ? null : drafting ? "写报告" : stages.find((stage) => stage.state === "active")?.label ?? null;
+  const stage = stages.find(item => item.state === "active")?.key;
+  const activityTitle = drafting ? "正在撰写报告" : stage ? {
+    plan: "正在梳理问题", find: "正在查找资料", read: "正在阅读资料",
+    compute: "正在核对数据", write: "正在撰写与核验报告",
+  }[stage] : "正在研究";
   const note = useMemo(() => {
     for (const event of [...events].reverse()) if (event.kind === "model" && event.note?.trim()) return event.note.trim();
     return null;
@@ -738,7 +755,7 @@ export function LiveTurn({ number, startedAt, question, live = null, sectionRef,
     ? (isPending ? "排队中 · 交付已有成果" : "正在交付已有成果")
     : continuing === "continue"
       ? (isPending ? "排队中 · 继续研究" : "正在继续研究")
-      : (isPending ? "排队中" : "正在研究");
+      : (isPending ? "排队中" : activityTitle);
 
   return (
     <section
@@ -751,7 +768,7 @@ export function LiveTurn({ number, startedAt, question, live = null, sectionRef,
       {!isContinue && question ? <AskBubble text={question} /> : null}
       {continuing === "regenerate" && editedQuestion ? <AskBubble text={editedQuestion} /> : null}
       {(progress?.instructions ?? []).slice().sort((a, b) => a.sequence - b.sequence).map((instruction) => (
-        <div key={instruction.instruction_id}><AskBubble text={instruction.text} /><span className="meta">{instructionReceiptLabel(instruction.status)}</span></div>
+        <div className="instruction" key={instruction.instruction_id}><AskBubble text={instruction.text} /><span className="meta">{instructionReceiptLabel(instruction.status)}</span></div>
       ))}
       <div className="answer live-turn">
         <button
@@ -761,8 +778,8 @@ export function LiveTurn({ number, startedAt, question, live = null, sectionRef,
           disabled={!live}
           onClick={() => view.openPanel({ kind: "record", tab: "steps", turnKey: LIVE_TURN })}
         >
-          <span className="dot running" aria-hidden="true" />
-          <span className="live-turn-title">{statusTitle}{phase ? <span className="live-phase"> · {phase}</span> : null}</span>
+          <ResearchSun />
+          <span className="live-turn-title">{statusTitle}</span>
           <span className="grow" />
           {elapsed ? <span className="live-turn-time">{elapsed}</span> : null}
           {live ? <Icon name="chev" size={14} /> : null}
