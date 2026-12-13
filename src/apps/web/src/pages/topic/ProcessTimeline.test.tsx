@@ -316,7 +316,7 @@ describe("ProcessTimeline", () => {
 
     expect(screen.getAllByText("生成图表")).toHaveLength(2);
     expect(screen.getByText("Northwind 收入与利润率对比")).toBeTruthy();
-    expect(screen.getByText("柱线组合图 · 2 条序列 · 4 个数据点")).toBeTruthy();
+    expect(screen.getByTitle("柱线组合图 · 2 条序列 · 4 个数据点")).toBeTruthy();
     expect(screen.getByText("运行中暂存")).toBeTruthy();
     expect(screen.getByText("正在组装并校验图表数据与单位口径…")).toBeTruthy();
 
@@ -343,6 +343,6 @@ describe("ProcessTimeline", () => {
       },
     ];
     rerender(<ProcessTimeline events={causalEvent} live={false} />);
-    expect(screen.getByText("逻辑传导图 · 6 个节点 · 5 条传导关系")).toBeTruthy();
+    expect(screen.getByTitle("逻辑传导图 · 6 个节点 · 5 条传导关系")).toBeTruthy();
   });
 });

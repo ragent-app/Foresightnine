@@ -322,12 +322,13 @@ describe("SettingsPage", () => {
     for (const slot of ["资料取证", "研究规划", "反方审查", "报告撰写"]) {
       expect(screen.getByText(slot)).toBeTruthy();
     }
-    expect(screen.getAllByText(/沿用主模型/).length).toBe(4);
+    expect(screen.getAllByText(/沿用主模型/)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "配置 反方审查" }).getAttribute("aria-description")).toContain("沿用主模型");
 
     // Collapsing and expanding preserves clean summary.
     fireEvent.click(screen.getByRole("button", { name: "收起" }));
     expect(screen.queryByText("资料取证")).toBeNull();
-    expect(screen.getByText("沿用主模型")).toBeTruthy();
+    expect(screen.getByText("全部任务沿用主模型")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "展开" }));
     expect(screen.getByText("反方审查")).toBeTruthy();
 
@@ -348,7 +349,7 @@ describe("SettingsPage", () => {
     expect(screen.getByText(/Anthropic Messages · https:\/\/bear.example.com/)).toBeTruthy();
     expect(screen.getByText(/引用 env:BEAR_KEY/)).toBeTruthy();
     expect(screen.getByText("跨家族互审")).toBeTruthy();
-    expect(screen.getAllByText(/沿用主模型/).length).toBe(3);
+    expect(screen.getByText(/其余任务沿用主模型/)).toBeTruthy();
 
     // Configure fast_extractor alongside 反方审查.
     fireEvent.click(screen.getByRole("button", { name: "配置 资料取证" }));
@@ -366,7 +367,7 @@ describe("SettingsPage", () => {
 
     // Clearing the remaining slot sends clear_model_slots: true and restores all 4 fallbacks.
     fireEvent.click(screen.getByRole("button", { name: "清除 反方审查" }));
-    await waitFor(() => expect(screen.getAllByText(/沿用主模型/).length).toBe(4));
+    await waitFor(() => expect(screen.getByText(/全部任务沿用主模型/)).toBeTruthy());
 
     const putBodies = fetchMock.mock.calls
       .filter(([input, init]) => new URL(String(input)).pathname === "/v1/account/model-config" && init?.method === "PUT")

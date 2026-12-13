@@ -91,12 +91,13 @@ async function check(browser, root, session, width, height) {
     if (key.endsWith("/turn-statuses") || key.endsWith("/runs")) return json([]);
     if (key.endsWith("/radar/subscriptions")) return json([]);
     if (key.endsWith("/inbox")) return json({
-      items: Array.from({length:8}, (_, i) => ({
+      items: Array.from({length:14}, (_, i) => ({
         inbox_item_id: "fixture-" + i, topic_id: "topic_northwind_growth", headline: "测试更新 " + (i+1),
-        summary: "检查披露中的新增信息及其对原有判断的影响。", symbol: "TEST", source_channel: "v1_events",
-        impact_level: "high", review_state: "unread", affected_pillars: [], linked_claim_ids: [],
+        summary: i < 8 ? "检查披露中的新增信息及其对原有判断的影响。" : "各公司独立变化 " + i,
+        symbol: i < 8 ? "TEST" : "CO" + i, source_channel: "v1_events",
+        impact_level: i < 8 ? "high" : "medium", review_state: i < 8 ? "unread" : "read", affected_pillars: [], linked_claim_ids: [],
         created_at: "2026-12-01T00:00:00Z",
-      })), unread_count: 8, total_count: 8, pending_decision_count: 0,
+      })), unread_count: 8, total_count: 14, pending_decision_count: 0,
     });
     if (key.endsWith("/radar/health")) return json({ enabled_subscriptions: 1, healthy_count: 1, unread_inbox_count: 8, pending_decision_count: 0, error_count: 0 });
     if (key.endsWith("/continuous/snapshots")) return json({ latest_snapshot: null, snapshots: [] });
@@ -667,14 +668,21 @@ async function check(browser, root, session, width, height) {
     await page.locator(".chart-modal").getByRole("button", {name:"完整关系图"}).click();
     await graph.waitFor();
     const close = await button("关闭放大视图").boundingBox();
-    const csv = await page.locator(".chart-modal-actions .chart-tool-btn").last().boundingBox();
-    assert.ok(close.y + close.height <= csv.y || csv.x + csv.width <= close.x);
-    assert.ok(await graph.evaluate(n => n.scrollWidth <= n.clientWidth + 1));
+    const csv = await button("导出图表").boundingBox();
+    assert.ok(close.x + close.width < csv.x && Math.abs(close.y - csv.y) < 1);
+    assert.ok(await graph.locator(".cg-node-label").first().evaluate(n =>
+      parseFloat(getComputedStyle(n).fontSize) * n.getScreenCTM().a >= 14));
+    await snap("graph-detail");
     await page.getByLabel("定位节点").selectOption({index:1});
     await button("放大关系图").click();
     assert.ok(await graph.evaluate(n => n.scrollWidth > n.clientWidth));
     await button("适配").click();
+    assert.ok(await graph.evaluate(n => n.scrollWidth <= n.clientWidth + 1));
     await snap("graph");
+    await button("导出图表").click();
+    const csvDownload = page.waitForEvent("download");
+    await page.getByRole("menuitem",{name:"导出 CSV"}).click();
+    assert.match((await csvDownload).suggestedFilename(), /[.]csv$/);
     await button("关闭放大视图").click();
     await button("数据表").last().click();
     await page.locator(".graph-list tr[data-active=true]").first().waitFor();
@@ -685,6 +693,11 @@ async function check(browser, root, session, width, height) {
     await choice.waitFor();
     await snap("compare");
     if (width === 390) assert.ok((await page.locator(".peer-pair dd").first().boundingBox()).y <= 320);
+    assert.equal(await page.locator(".pair-basis").count(),1);
+    const company = await page.locator(".pair-head strong").boundingBox();
+    assert.ok(Math.abs(company.y - (await choice.boundingBox()).y) < 1);
+    assert.match(await page.locator(".pair-missing").first().innerText(), /企业价值/);
+    assert.equal(await page.locator(".peer-pair dd").allTextContents().then(values => values.some(value => value.endsWith("—"))),false);
     await choice.selectOption("INTC");
     const row = page.locator(".peer-pair dl > div").filter({hasText:"TTM 营收同比"});
     assert.match(await row.innerText(), /0.00%/);
@@ -749,10 +762,13 @@ async function check(browser, root, session, width, height) {
     await (mobile ? row.locator("summary") : row).click();
     if (!mobile) assert.equal(await page.locator("#inbox-reader h2").innerText(), "测试更新 6");
     const updates = page.locator(".tool-scroll");
-    await updates.evaluate(n => { n.scrollTop = n.scrollHeight; });
+    // Measure the actual departure position, with the clicked link in view even on a long list.
+    const evidenceLink = (mobile ? row : page.locator("#inbox-reader")).locator(".inbox-link-btn");
+    if (mobile) await evidenceLink.evaluate(n => n.scrollIntoView({block:"center", behavior:"instant"}));
+    else await updates.evaluate(n => { n.scrollTop = n.scrollHeight; });
     const before = await updates.evaluate(n => n.scrollTop);
     assert.ok(before > 0);
-    await (mobile ? row : page.locator("#inbox-reader")).locator(".inbox-link-btn").click();
+    await evidenceLink.click();
     await button("返回").click();
     if (mobile) {
       await page.locator(".event-detail[open]").waitFor();

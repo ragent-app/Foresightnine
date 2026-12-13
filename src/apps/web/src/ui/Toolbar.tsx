@@ -1,5 +1,6 @@
+import { Icon } from "./icons";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { ChevronLeft, Menu, SquarePen, X, WifiOff, CircleAlert } from "lucide-react";
+import { WifiOff, CircleAlert } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MEDIA, useMedia } from "./media";
 import { useLayout } from "./AppLayout";
@@ -15,9 +16,9 @@ export function Toolbar({ title, scrolled, children, onNew, showNew = true, deta
       {detail && <button type="button" className="icon-btn" aria-label="返回" title="返回" onClick={() => {
         if (location.state?.fromInbox || location.state?.fromWorkspace) navigate(-1);
         else navigate("/research", { replace: true });
-      }}><ChevronLeft size={24} /></button>}
+      }}><Icon name="back" size={24} /></button>}
       <button type="button" className="icon-btn when-collapsed" onClick={toggleSide} aria-label="展开侧栏" title="研究历史">
-        <Menu size={20} />
+        <Icon name="menu" size={22} />
       </button>
     </>
   );
@@ -27,7 +28,7 @@ export function Toolbar({ title, scrolled, children, onNew, showNew = true, deta
       <div className="tb-title" aria-hidden={!title}>{title}</div>
       <div className="bar-cluster material">
         {!detail && showNew && <button type="button" className="icon-btn when-collapsed" onClick={onNew ?? requestNew} aria-label="新研究" title="新研究">
-          <SquarePen size={20} />
+          <Icon name="compose" size={20} />
         </button>}
         {children}
       </div>
@@ -57,7 +58,7 @@ export function NetworkBanner() {
       <span role="status">更新状态暂不完整，已返回上次栏目。</span>
       <button type="button" className="icon-btn" aria-label="关闭更新提示" onClick={() => {
         navigate({pathname, search, hash}, { replace:true, state:{ ...state, landingNotice:false }, preventScrollReset:true });
-      }}><X size={17} /></button>
+      }}><Icon name="close" size={17} /></button>
     </div>
   );
 }

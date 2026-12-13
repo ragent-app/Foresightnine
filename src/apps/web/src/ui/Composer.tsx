@@ -147,14 +147,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   };
 
   const addButton = variant === "dock" && onAddSources && !(busy && addDisabled) ? (
-    <Menu label="追问工具" triggerClassName="icon-btn" align="start" trigger={<Icon name="plus" />}
+    <Menu label="追问工具" triggerClassName="icon-btn" align="start" trigger={<Icon name="plus" size={21} />}
       items={[
         { key: "add", label: "添加资料", icon: "plus", onSelect: onAddSources, disabled: !!addDisabled },
         { key: "settings", label: "研究设置", icon: "tune", onSelect: onOpenSettings },
       ]} />
   ) : onAddSources ? (
     <button type="button" className="icon-btn" onClick={onAddSources} disabled={addDisabled} aria-label="添加资料" title="添加资料">
-      <Icon name="plus" />
+      <Icon name="plus" size={21} />
     </button>
   ) : null;
   const settingsButton = (
@@ -164,7 +164,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   );
   const sendButton = (
     <button type="button" className={`icon-btn send${ready ? " ready" : ""}`} onClick={submit} disabled={!ready} aria-label={submitLabel} title={touchKeyboard ? submitLabel : `${submitLabel}（Enter）`}>
-      <Icon name="send" size={16} />
+      <Icon name="send" size={21} />
     </button>
   );
   const textarea = (

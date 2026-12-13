@@ -97,7 +97,7 @@ function samples(width) {
     compare:{".peer-title":large, ".peer-view .seg":segment,".pair-head strong":{height:44}, ".pair-head select":{height:44}, ".peer-pair dd":font(20,600,25)},
     holding:{".assets-page h1":large,".assets-page .seg":segment, ".holding-row input":field, ".holding-row select":field},
     confirm:{".confirm":{width:Math.min(width-32,mac?260:300)}, ".confirm h2":headline},
-    updates:{".inbox-header h1":large, ".event-title .inbox-headline":mac?font(15,600,20):font(20,600,25), ".event-row .inbox-summary":editor},
+    updates:{".inbox-header h1":large, ".event-title .inbox-headline":width>=1120?font(17,700,22):mac?font(15,600,20):font(20,600,25), ".event-row .inbox-summary":editor},
     settings:{".tools-index h1":large,".tool-row:not([aria-current])":{...row,height:mac?40:52,gap:16},
       ...(desktop ? {".tool-row[aria-current]":font(15,600,20)} : {})},
     sources:{".switch span":{height:28,width:64}, ".provider .btn":{height:mac?36:50}},

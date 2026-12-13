@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { Icon } from "../../ui/icons";
 import { researchRole } from "../../lib/researchRoles";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { EditableChoice } from "./EditableChoice";
@@ -574,9 +574,10 @@ export function ModelSection() {
             <div className="prow model-identity">
               <div className="grow">
                 <b>{data.model}</b>
-                <div className="meta">{PROTOCOL_LABEL[data.protocol ?? "openai_chat_completions"]}</div>
-                <div className="meta">{data.base_url}</div>
-                <div className="meta">密钥 {data.key_hint}{personal ? "" : " · 已保存，未使用"}</div>
+                <div className="meta">
+                  <span>{PROTOCOL_LABEL[data.protocol ?? "openai_chat_completions"]}</span>
+                  {!personal && " · 已保存，未使用"}
+                </div>
               </div>
               <button type="button" className="btn" onClick={openPrimaryPanel}>编辑</button>
             </div>
@@ -584,12 +585,12 @@ export function ModelSection() {
           {personal && !needsMessagesOptions && (
             <div className="prow">
               <span className="meta grow" role="status">{toolStatus}</span>
-              <button type="button" className="btn" onClick={() => void runTest(data)} disabled={test === "testing"}>验证研究工具</button>
+              <button type="button" className="btn" onClick={() => void runTest(data)} aria-label="验证研究工具" disabled={test === "testing"}>{test === "ready" ? "重新验证" : "验证"}</button>
             </div>
           )}
         </div>
         <p className="note inset">
-          密钥加密保存，仅用于调用模型，不随研究记录导出。切换到平台模型会保留配置。
+          密钥加密保存，切换模型会保留配置。
         </p>
         {save.isError && !confirmDelete && !panelOpen && editingSlot === null ? (
           <p className="inline-error" role="alert">{modelErrorText(save.error)}</p>
@@ -603,10 +604,11 @@ export function ModelSection() {
           <button
             type="button"
             className="link"
+            aria-label={slotsOpen ? "收起" : "展开"}
             aria-expanded={slotsOpen}
             onClick={() => setSlotsOpen((prev) => !prev)}
           >
-            {slotsOpen ? "收起" : "展开"}
+            <Icon name={slotsOpen ? "up" : "down"} size={16} />
           </button>
         </div>
         <div className="group-box">
@@ -615,12 +617,7 @@ export function ModelSection() {
           {data && !slotsOpen ? (
             <div className="prow">
               <div className="grow">
-                <b>{configuredSlotCount > 0 ? `已为 ${configuredSlotCount} 项任务指定模型` : "沿用主模型"}</b>
-                <div className="meta">
-                  {configuredSlotCount > 0
-                    ? `其他任务沿用主模型${activePrimaryModel ? `（${activePrimaryModel}）` : ""}`
-                    : `全部任务沿用主模型${activePrimaryModel ? `（${activePrimaryModel}）` : ""}`}
-                </div>
+                <b>{configuredSlotCount > 0 ? `已为 ${configuredSlotCount} 项任务指定模型` : "全部任务沿用主模型"}</b>
               </div>
               {slotSummary?.cross_family_bear_review ? <span className="role light support">跨家族互审已启用</span> : null}
             </div>
@@ -637,12 +634,13 @@ export function ModelSection() {
                   <div key={slot} className="role-row" data-slot={slot}>
                     <button type="button" className="role-destination"
                       aria-label={`${binding ? "修改" : "配置"} ${role}`}
+                      aria-description={binding ? binding.model ?? binding.deployment_ref ?? undefined : `沿用主模型 ${fallbackHint ?? ""}`}
                       onClick={() => openSlotPanel(slot)} disabled={save.isPending}>
                       <b>{role}</b>
                       <span className="role-choice" title={binding?.model ?? fallbackHint ?? undefined}>
-                        {binding ? binding.model ?? binding.deployment_ref : "沿用主模型"}
+                        {binding ? binding.model ?? binding.deployment_ref : null}
                       </span>
-                      <ChevronRight size={16} aria-hidden="true" />
+                      <Icon name="chev" size={16} aria-hidden="true" />
                     </button>
                     {binding && <div className="role-configured">
                       <span className="meta grow">
@@ -678,9 +676,9 @@ export function ModelSection() {
             </>
           ) : null}
         </div>
-        <p className="note inset">
-          未单独设置的任务沿用{personal ? "我的模型" : "平台模型"}。单独配置仅保存协议、地址、模型名称和凭据引用，不保存明文密钥。
-        </p>
+        {data && slotsOpen && configuredSlotCount < SLOT_META.length && (
+          <p className="note inset">{configuredSlotCount ? "其余任务" : "全部任务"}沿用主模型{activePrimaryModel ? `（${activePrimaryModel}）` : ""}</p>
+        )}
       </section>
 
       {data && saved ? <section className="settings-removal" aria-label="移除个人服务">

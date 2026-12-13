@@ -69,7 +69,7 @@ export function ResearchSettingsPanel(props: Props) {
         ) : (
           <input id={`${ids}-asof`} readOnly value={props.asOfIso ? formatDateTimeWithOffset(props.asOfIso) : "未设置"} />
         )}
-        <span className="help">只使用此时间之前公开的资料。{props.mode === "topic" ? "主题创建后不能修改。" : "留空表示不限制。"}</span>
+        <span className="help">仅用此前公开的资料。{props.mode === "topic" ? "主题创建后不能修改。" : "留空不限。"}</span>
       </div>
       <div className="list run-options">
         <div className="item">
@@ -80,7 +80,7 @@ export function ResearchSettingsPanel(props: Props) {
               <span />
             </label>
           </div>
-          <span className="meta">搜索结果只作为线索，获取原文后才能作为证据。</span>
+          <span className="meta">搜索提供线索，原文才可作证据。</span>
         </div>
         <div className="item">
           <div className="line"><span className="grow">自动获取官方资料</span>

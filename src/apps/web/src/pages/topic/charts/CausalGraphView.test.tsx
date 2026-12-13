@@ -183,7 +183,8 @@ describe("CausalGraphView & causalGraphLayout", () => {
     );
 
     const figure = screen.getByRole("figure", { name: "Northwind 盈利传导链与风险情景" });
-    expect(within(figure).getByText("含假设分支")).toBeTruthy();
+    expect(within(figure).getByText("含未核实假设或推演")).toBeTruthy();
+    expect(figure.querySelector(".chart-subtitle")).toBeNull();
     expect(figure.querySelector('[data-chart-engine="causal-svg"]')).toBeTruthy();
 
     // SVG export & CSV export

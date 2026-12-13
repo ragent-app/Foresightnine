@@ -96,7 +96,7 @@ export function AskBubble({ text, focusLabel, tools }: { text: string; focusLabe
       <div className="ask-tools">
         {tools}
         <button type="button" className="icon-btn tool" aria-label="复制问题" title="复制问题" onClick={() => void copyWithToast(text, "已复制问题")}>
-          <Icon name="copy" size={15} />
+          <Icon name="copy" size={18} />
         </button>
       </div>
     </div>
@@ -232,16 +232,19 @@ function StatLine({ calculations, turnId }: { calculations: readonly ResearchV2.
 }
 
 /** Usage and per-attempt accounting; shown in the record panel, not under the answer. */
-export function TurnUsage({ turn }: { turn: ResearchV2.ResearchTurn }) {
+export function TurnUsage({ turn, calls = [] }: { turn: ResearchV2.ResearchTurn; calls?: string[] }) {
   const usage = turn.usage;
   const duration = turnDurationMs(turn);
   const estimated = usage.reported_tokens == null && usage.usage_status === "partial_unknown";
   return (
-    <section className="turn-usage" aria-label="本轮用量">
+    <details className="turn-usage" open={estimated || Boolean(usage.unknown_usage_calls)}>
+      <summary>
+        本轮用量
+        {duration != null && duration >= 0 && <span className="meta">用时 {formatDuration(duration)}</span>}
+      </summary>
       <dl className="usage-facts">
         <div><dt>模型调用</dt><dd>{formatInteger(usage.model_calls)} 次</dd></div>
         {usage.search_calls > 0 ? <div><dt>搜索</dt><dd>{formatInteger(usage.search_calls)} 次</dd></div> : null}
-        {duration != null && duration >= 0 ? <div><dt>用时</dt><dd>{formatDuration(duration)}</dd></div> : null}
         <div>
           <dt>{usage.reported_tokens != null ? "已回执用量" : "总用量"}</dt>
           <dd>{estimated && "约 "}{formatInteger(usage.reported_tokens ?? usage.total_tokens)} Token</dd>
@@ -253,6 +256,9 @@ export function TurnUsage({ turn }: { turn: ResearchV2.ResearchTurn }) {
         </> : null}
       </dl>
       {estimated && <p className="note">部分调用用量未知，已按预留额度计入。</p>}
+      {calls.length > 0 && <ol aria-label="各次模型调用">
+        {calls.map((call, index) => <li className="meta" key={index}>{call}</li>)}
+      </ol>}
       {turn.attempts?.length ? (
         <Disclosure summary="每次执行的用量和成果">
           <ol>{turn.attempts.map((attempt, index) => (
@@ -270,7 +276,7 @@ export function TurnUsage({ turn }: { turn: ResearchV2.ResearchTurn }) {
           <p className="note">实际费用未取得供应商账单。</p>
         </Disclosure>
       ) : null}
-    </section>
+    </details>
   );
 }
 
@@ -544,7 +550,7 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
         <button type="button" className="foot-btn" onClick={openRecord}>
           {hosts.length > 0 ? <SiteIcons hosts={hosts} /> : null}
           本轮记录
-          <Icon name="chev" size={14} />
+          <Icon name="chev" size={16} />
         </button>
         <span className="grow" />
         <div className="answer-tools" role="group" aria-label="回答操作">
@@ -552,7 +558,7 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
           <button type="button" className="icon-btn tool" aria-label="复制回答" title="复制回答（Markdown，含来源）" onClick={() => void copyAnswer()}>
             <Icon name={copied ? "check" : "copy"} size={15} />
           </button>
-          <Menu label="更多回答操作" trigger={<Icon name="more" size={16} />} triggerClassName="icon-btn tool" items={copyMenu} />
+          <Menu label="更多回答操作" trigger={<Icon name="more" size={19} />} triggerClassName="icon-btn tool" items={copyMenu} />
         </div>
       </div>
       {!showOutcome ? followUps : null}
@@ -821,7 +827,7 @@ export function LiveTurn({ number, startedAt, question, live = null, sectionRef,
           <span className="live-turn-title">{statusTitle}</span>
           <span className="grow" />
           {elapsed ? <span className="live-turn-time">{elapsed}</span> : null}
-          {live ? <Icon name="chev" size={14} /> : null}
+          {live ? <Icon name="chev" size={16} /> : null}
         </button>
         {stopAction}
         </div>

@@ -1,5 +1,6 @@
+import { Icon } from "../ui/icons";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Github, BookOpen, ChevronRight, X } from "lucide-react";
+import { Github } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -73,7 +74,7 @@ function LocalAccount() {
 function ExampleReport() {
   return (
     <section className="sample-report" aria-label="示例研究报告">
-      <div><BookOpen size={17} /> 示例报告 · 虚构数据</div>
+      <div><Icon name="read" size={17} /> 示例报告 · 虚构数据</div>
       <h2>收入增长 20%，营业利润率却下降了</h2>
       <p>星河科技营业利润增长 8%，落后于收入增速。</p>
       <dl className="sample-metrics">
@@ -126,12 +127,12 @@ export function LoginPage() {
           if (open) navigate(location, { state: { ...location.state, sampleReport: true } });
           else if (preview) navigate(-1);
         }}>
-          <Dialog.Trigger className="sample-trigger">查看示例报告 <ChevronRight size={16} /></Dialog.Trigger>
+          <Dialog.Trigger className="sample-trigger">查看示例报告 <Icon name="chev" size={16} /></Dialog.Trigger>
           <Dialog.Portal>
             <div className="scrim" aria-hidden="true" />
             <Dialog.Content className="sample-dialog" aria-describedby={undefined}>
               <Dialog.Title className="sr-only">示例研究报告</Dialog.Title>
-              <Dialog.Close className="icon-btn close" aria-label="关闭示例报告"><X size={18} /></Dialog.Close>
+              <Dialog.Close className="icon-btn close" aria-label="关闭示例报告"><Icon name="close" size={18} /></Dialog.Close>
               <ExampleReport />
             </Dialog.Content>
           </Dialog.Portal>

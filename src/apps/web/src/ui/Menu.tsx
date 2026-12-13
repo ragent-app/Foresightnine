@@ -79,9 +79,9 @@ function DropdownVariant(props: MenuProps) {
               <DropdownMenu.Separator key={`sep-${index}`} />
             ) : (
               <DropdownMenu.Item key={item.key} className={item.destructive ? "destructive" : undefined} disabled={item.disabled ?? false} onSelect={() => select(item)}>
-                {item.icon ? <Icon name={item.icon} size={16} /> : null}
+                {item.icon ? <Icon name={item.icon} size={18} /> : null}
                 <span className="menu-label">{item.label}</span>
-                {item.selected ? <><span className="sr-only">（已选）</span><Icon name="check" size={16} /></> : null}
+                {item.selected ? <><span className="sr-only">（已选）</span><Icon name="check" size={18} /></> : null}
               </DropdownMenu.Item>
             ),
           )}
@@ -126,7 +126,7 @@ function ActionSheetVariant(props: MenuProps) {
                 }}
               >
                 <span className="menu-label">{item.label}</span>
-                {item.selected ? <><span className="sr-only">（已选）</span><Icon name="check" size={16} /></> : null}
+                {item.selected ? <><span className="sr-only">（已选）</span><Icon name="check" size={18} /></> : null}
               </button>
             ))}
           </div>

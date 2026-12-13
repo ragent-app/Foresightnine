@@ -110,7 +110,7 @@ function PanelHeader({ title, onClose, titleId, closeRef, grabber }: {
       {grabber}
       <h2 id={titleId} title={title}>{title}</h2>
       <button ref={closeRef} type="button" className="icon-btn close" onClick={onClose} aria-label="关闭">
-        <Icon name="close" size={16} />
+        <Icon name="close" size={20} />
       </button>
     </header>
   );
@@ -211,12 +211,15 @@ function SheetPanel(props: PanelProps) {
             {narrow && detents ? (
               <button type="button" className="grabber" onClick={() => setLarge((value) => !value)} aria-label={large ? "收起面板" : "展开面板"} />
             ) : null}
-            {props.commit && narrow ? <button ref={closeRef} type="button" className="btn plain" onClick={onClose}>取消</button> : null}
+            {narrow && <button ref={closeRef} type="button" className="icon-btn close material"
+              aria-label={props.commit ? "取消" : "关闭"} onClick={onClose}>
+              <Icon name="close" size={20} />
+            </button>}
             <Dialog.Title asChild><h2 title={title}>{title}</h2></Dialog.Title>
-            {props.commit ? (narrow ? props.commit : null) : (
+            {narrow ? props.commit : !props.commit && (
               <Dialog.Close asChild>
                 <button ref={closeRef} type="button" className="icon-btn close" aria-label="关闭">
-                  <Icon name="close" size={16} />
+                  <Icon name="close" size={20} />
                 </button>
               </Dialog.Close>
             )}

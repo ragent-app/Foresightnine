@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icons";
 import { createPortal } from "react-dom";
 import { useMedia } from "../ui/media";
 import { SourceCoverage } from "./SourceCoverage";
@@ -41,16 +42,34 @@ const STATE_LABELS: Record<string, string> = {
   dismissed_with_note: "已保留原判断",
 };
 
+const CHANNEL_LABELS: Record<string, string> = {
+  v1_events: "SEC 重大事件",
+  peer_relative: "同业估值偏离",
+  governance_audit: "治理与资本配置",
+  call_commitment_verify: "电话会承诺核验",
+  supply_chain_readthrough: "供应链读穿",
+};
+
+function eventDate(item: ChangeInboxItem) {
+  return (item.disclosed_at || formatDateTimeWithOffset(item.created_at)).slice(0, 10);
+}
+
 function InboxCard({
   item,
   reader,
   grouped,
+  sharedSummary,
+  sharedContext,
+  showQuestion,
   onDecide,
   busy,
 }: {
   item: ChangeInboxItem;
   reader: { node: HTMLElement | null; active: boolean; select: () => void } | null;
   grouped: boolean;
+  sharedSummary: boolean;
+  sharedContext: boolean;
+  showQuestion: boolean;
   onDecide: (action: "accept" | "keep_original" | "mark_read", note?: string) => void;
   busy: boolean;
 }) {
@@ -93,6 +112,7 @@ function InboxCard({
       ? `/research/${encodeURIComponent(item.topic_id)}?panel=call-audit`
       : null);
 
+  const question = item.topic_question !== item.headline ? item.topic_question : null;
   const preview = <>
           <span className="sr-only">查看影响与复核</span>
           <span className="event-title">
@@ -101,25 +121,12 @@ function InboxCard({
               {IMPACT_LABELS[item.impact_level] ?? item.impact_level}
             </span>
           </span>
-          {item.topic_question ? <span className="inbox-summary"><strong>{item.topic_question}</strong></span> : null}
-          <span className="inbox-summary">{item.summary}</span>
-          <span className="inbox-card-head">
+          {showQuestion && question && <span className="inbox-summary">{question}</span>}
+          {!sharedSummary && item.summary !== item.headline && <span className="inbox-summary">{item.summary}</span>}
+          <span className={sharedContext ? "sr-only" : "inbox-card-head"}>
             {item.symbol ? <strong className="inbox-symbol">{item.symbol}</strong> : null}
-            <span className="inbox-channel">
-              {item.source_channel === "v1_events"
-                ? "SEC 重大事件"
-                : item.source_channel === "peer_relative"
-                  ? "同业估值偏离"
-                  : item.source_channel === "governance_audit"
-                    ? "治理与资本配置"
-                    : item.source_channel === "call_commitment_verify"
-                      ? "电话会承诺核验"
-                      : item.source_channel === "supply_chain_readthrough"
-                        ? "供应链读穿"
-                        : "财报增量复核"}
-            </span>
             <time className="inbox-date" dateTime={item.disclosed_at || item.created_at}>
-              {item.disclosed_at ? item.disclosed_at.slice(0, 10) : formatDateTimeWithOffset(item.created_at).slice(0, 10)}
+              {eventDate(item)}
             </time>
             <span className={`${grouped ? "sr-only" : "inbox-state"} state-${item.review_state}`}>
               {STATE_LABELS[item.review_state] ?? item.review_state}
@@ -129,8 +136,44 @@ function InboxCard({
           {item.snapshot_id && item.pending_proposal_count ? <span className="flag">{item.pending_proposal_count} 项判断修改待决定</span> : null}
   </>;
   const body = <>
-        {item.disclosed_at ? <time className="inbox-date" dateTime={item.disclosed_at}>披露 {item.disclosed_at}</time>
-          : <time className="inbox-date" dateTime={item.created_at}>收录 {formatDateTimeWithOffset(item.created_at)}</time>}
+        {(reader || !showQuestion) && question && <p className="meta">{question}</p>}
+        {(reader || sharedSummary) && item.summary !== item.headline && <p className="event-lead">{item.summary}</p>}
+        <div className="event-context">
+          <div className="inbox-card-head event-byline">
+            <span className="inbox-channel">{CHANNEL_LABELS[item.source_channel] ?? "财报增量复核"}</span>
+            {item.disclosed_at ? <time className="inbox-date" dateTime={item.disclosed_at}>披露 {item.disclosed_at}</time>
+            : <time className="inbox-date" dateTime={item.created_at}>收录 {formatDateTimeWithOffset(item.created_at)}</time>}
+          </div>
+          <div className="event-tools">
+            {item.review_state === "unread" ? (
+              <button
+                type="button"
+                className="icon-btn" title="标为已读" aria-label="标为已读"
+                disabled={busy}
+                onClick={() => onDecide("mark_read")}
+              >
+                <Icon name="readMail" size={20} /><span className="sr-only">标为已读</span>
+              </button>
+            ) : null}
+            {item.topic_id ? (
+              <Link
+                className="inbox-link-btn" state={{ fromInbox: true }}
+                to={
+                  item.snapshot_id
+                    ? `/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.snapshot_id)}`
+                    : (v3aAuditUrl ?? `/research/${encodeURIComponent(item.topic_id)}`)
+                }
+              >
+                {item.source_channel === "call_commitment_verify"
+                  ? "查看核验面板"
+                  : item.snapshot_id
+                    ? "查看对应对比快照"
+                    : "查看依据"}
+                <Icon name="chev" size={15} />
+              </Link>
+            ) : null}
+          </div>
+        </div>
         {item.snapshot_id ? (
           <div className="revision-links">
             {item.pending_proposal_count == null
@@ -146,7 +189,7 @@ function InboxCard({
               </Link>{" "}{STATE_LABELS[old.review_state]} {old.user_decision_note}
             </div> : null)}
             {item.topic_id && item.parent_snapshot_id ? (
-              <> <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.parent_snapshot_id)}`}>查看原判断与依据 →</Link></>
+              <> <Link state={{ fromInbox: true }} to={`/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.parent_snapshot_id)}`}>查看原判断与依据 <Icon name="chev" size={15} /></Link></>
             ) : null}
           </div>
         ) : null}
@@ -168,7 +211,7 @@ function InboxCard({
         {item.source_channel === "peer_relative" && typeof item.scorecard_diff?.compare_url === "string" ? (
           <div className="inbox-quotes-wrap">
             <Link className="peer-coord-link" to={String(item.scorecard_diff.compare_url)}>
-              打开同业估值矩阵 →
+              打开同业估值矩阵 <Icon name="chev" size={15} />
             </Link>
           </div>
         ) : null}
@@ -185,7 +228,7 @@ function InboxCard({
               </button>
               {v3aAuditUrl ? (
                 <Link className="peer-coord-link" to={v3aAuditUrl}>
-                  打开电话会核验面板 →
+                  打开电话会核验面板 <Icon name="chev" size={15} />
                 </Link>
               ) : null}
             </div>
@@ -220,7 +263,7 @@ function InboxCard({
                 </button>
               ) : null}
               <Link className="peer-coord-link" to={scDiff.portfolio_url || "/portfolio"}>
-                查看组合敞口 →
+                查看组合敞口 <Icon name="chev" size={15} />
               </Link>
             </div>
             {scDiff.affected_holding_theses && scDiff.affected_holding_theses.length > 0 ? (
@@ -234,7 +277,7 @@ function InboxCard({
                   <li key={`sc-q-${idx}`} className="inbox-quote-item">
                     <strong>{q.role}</strong> · {q.accession} [{q.start}:{q.end}]{" "}
                     <a href={q.source_url} target="_blank" rel="noreferrer">
-                      SEC 原文 ↗
+                      SEC 原文 <Icon name="outbound" size={15} />
                     </a>
                     <blockquote>“{q.quote}”</blockquote>
                   </li>
@@ -348,33 +391,6 @@ function InboxCard({
               保留原判断
             </button>
           ) : null}
-          {item.review_state === "unread" ? (
-            <button
-              type="button"
-              className="btn plain"
-              disabled={busy}
-              onClick={() => onDecide("mark_read")}
-            >
-              标为已读
-            </button>
-          ) : null}
-          <span className="grow" />
-          {item.topic_id ? (
-            <Link
-              className="inbox-link-btn" state={{ fromInbox: true }}
-              to={
-                item.snapshot_id
-                  ? `/research/${encodeURIComponent(item.topic_id)}?snapshot=${encodeURIComponent(item.snapshot_id)}`
-                  : (v3aAuditUrl ?? `/research/${encodeURIComponent(item.topic_id)}`)
-              }
-            >
-              {item.source_channel === "call_commitment_verify"
-                ? "查看核验面板"
-                : item.snapshot_id
-                  ? "查看对应对比快照"
-                  : "查看依据"}
-            </Link>
-          ) : null}
         </div>
   </>;
   return (
@@ -384,10 +400,8 @@ function InboxCard({
           aria-controls="inbox-reader" onClick={reader.select}>{preview}</button>
         {reader.active && reader.node && createPortal(
           <div className="inbox-reading" key={item.inbox_item_id}>
-            <div className="inbox-card-head">{item.symbol} · {IMPACT_LABELS[item.impact_level]} · {STATE_LABELS[item.review_state]}</div>
+            <div className="inbox-card-head">{[item.symbol, IMPACT_LABELS[item.impact_level], STATE_LABELS[item.review_state]].filter(Boolean).join(" · ")}</div>
             <h2>{item.headline}</h2>
-            {item.topic_question && <p className="meta">{item.topic_question}</p>}
-            <p className="event-lead">{item.summary}</p>
             {body}
           </div>, reader.node)}
       </> : <details className="event-detail" open={expanded.has(item.inbox_item_id)} onToggle={event => {
@@ -566,13 +580,15 @@ export function InboxPage() {
 
   const hasErrors = (health.data?.error_count ?? 0) > 0 || (health.data?.degraded_count ?? 0) > 0;
 
+  const showHealth = manage || hasErrors || !inbox.data?.items.length;
+
   return (
     <div className="inbox-page updates" ref={listRef}>
       <header className="inbox-header">
         <h1 className="inbox-title">更新</h1>
-        <div className="inbox-header-actions">
-          <button type="button" className="back-link" aria-expanded={filters} onClick={() => setFilters(!filters)}>筛选</button>
-          <button type="button" className="back-link" aria-expanded={manage} onClick={() => setManage(!manage)}>管理监控</button>
+        <div className="inbox-header-actions bar-cluster material">
+          <button type="button" className="icon-btn" aria-label="筛选" title="筛选" aria-expanded={filters} onClick={() => setFilters(!filters)}><Icon name="filter" size={20} /></button>
+          <button type="button" className="icon-btn" aria-label="管理监控" title="管理监控" aria-expanded={manage} onClick={() => setManage(!manage)}><Icon name="bell" size={20} /></button>
         </div>
       </header>
       <section className={`radar-health-bar${hasErrors ? " has-warning" : ""}`} aria-label="监控健康状态">
@@ -582,7 +598,7 @@ export function InboxPage() {
           </div>
         ) : !health.data ? <span role="status">正在检查监控状态…</span> : (
           <div className="radar-health-stats">
-            <span>正在跟踪 <strong>{health.data.enabled_subscriptions}</strong> 家公司</span>
+            {(showHealth || !health.data.enabled_subscriptions) && <span>正在跟踪 <strong>{health.data.enabled_subscriptions}</strong> 家公司</span>}
             {(manage || hasErrors) && <span>正常 {health.data.healthy_count}</span>}
             {health.data.degraded_count > 0 ? <span className="health-warn">部分降级 {health.data.degraded_count}</span> : null}
             {health.data.error_count > 0 ? <span className="health-err">监控故障 {health.data.error_count}</span> : null}
@@ -590,7 +606,7 @@ export function InboxPage() {
               onClick={() => setStateFilter(stateFilter === "pending" ? "all" : "pending")}>
               待我决定 <strong>{inbox.data?.pending_decision_count ?? health.data.pending_decision_count ?? "—"}</strong></button>}
             {filters && <span>未读 <strong>{health.data.unread_inbox_count}</strong></span>}
-            {health.data.last_checked_at ? <span>最近检查 {formatDateTimeWithOffset(health.data.last_checked_at)}</span> : null}
+            {showHealth && health.data.last_checked_at ? <span>最近检查 {formatDateTimeWithOffset(health.data.last_checked_at)}</span> : null}
           </div>
         )}
       </section>
@@ -647,7 +663,7 @@ export function InboxPage() {
                 aria-label={`移除 ${s.symbol ?? s.cik}`}
                 onClick={() => mutations.deleteSubscription.mutate(s.subscription_id)}
               >
-                ×
+                <Icon name="close" size={16} />
               </button>
             </div>
           ))}
@@ -710,69 +726,85 @@ export function InboxPage() {
         ) : null}
         {groupDisclosures(inbox.data?.items ?? []).map(({ label, items, section }, index, groups) => {
           const grouped = items.length > 1;
+          const first = items[0]!.rows[0]!;
+          const sharedSummary = grouped && items.every(({ rows }) => rows[0]!.summary === first.summary);
+          const sharedContext = grouped && items.every(({ rows }) => {
+            const entry = rows[0]!;
+            return entry.symbol === first.symbol && Boolean(entry.disclosed_at) === Boolean(first.disclosed_at) &&
+              eventDate(entry) === eventDate(first);
+          });
+          const headlines = new Set(items.map(group => group.rows[0]!.headline));
           return <div key={items[0]!.key} className="event-run">
             {section !== groups[index - 1]?.section && <h2 className="inbox-headline">{section}</h2>}
-            {grouped && <div className="event-group">{label} · {items.length} 条</div>}
-            {items.map(({ key, rows }) => {
-              const cards = rows.map(item => (
-                <InboxCard
-                  key={item.inbox_item_id}
-                  item={item}
-                  grouped={grouped}
-                  reader={showReader ? {
-                    node: reader,
-                    active: item.inbox_item_id === active?.inbox_item_id,
-                    select: () => {
-                      memory.current.selected = item.inbox_item_id;
-                      select(item.inbox_item_id);
-                    },
-                  } : null}
-                  busy={mutations.decideInboxItem.isPending}
-                  onDecide={(action, user_note) => {
-                    const v3aObj =
-                      item.scorecard_diff && typeof item.scorecard_diff.v3a_call_collision === "object" && item.scorecard_diff.v3a_call_collision !== null
-                        ? (item.scorecard_diff.v3a_call_collision as { call_audit_url?: string | null })
-                        : null;
-                    const targetAuditUrl =
-                      v3aObj?.call_audit_url ||
-                      (item.topic_id && item.source_channel === "call_commitment_verify"
-                        ? `/research/${encodeURIComponent(item.topic_id)}?panel=call-audit`
-                        : null);
-                    mutations.decideInboxItem.mutate(
-                      {
-                        inboxItemId: item.inbox_item_id,
-                        action,
-                        ...(item.snapshot_id ? { expected_snapshot_id: item.snapshot_id } : { expected_version: item.expected_version ?? 0, expected_item_updated_at: item.updated_at }),
-                        ...(user_note !== undefined ? { user_note } : {}),
+            {grouped && <div className="event-group">
+              <span>{label} · {items.length} 条</span>
+              {sharedContext && <span>{[first.symbol, eventDate(first)].filter(Boolean).join(" · ")}</span>}
+            </div>}
+            <div className={grouped ? "event-group-items" : undefined}>
+              {items.map(({ key, rows }) => {
+                const cards = rows.map(item => (
+                  <InboxCard
+                    key={item.inbox_item_id}
+                    item={item}
+                    grouped={grouped}
+                    sharedSummary={sharedSummary}
+                    sharedContext={sharedContext}
+                    showQuestion={rows.length > 1 || headlines.size < items.length}
+                    reader={showReader ? {
+                      node: reader,
+                      active: item.inbox_item_id === active?.inbox_item_id,
+                      select: () => {
+                        memory.current.selected = item.inbox_item_id;
+                        select(item.inbox_item_id);
                       },
-                      {
-                        onSuccess: (res) => {
-                          showToast(
-                            res.new_ledger
-                              ? `已确认并将假设台账升级至 v${res.new_ledger.version}`
-                              : "已更新复核状态",
-                          );
-                          if (
-                            action === "accept" &&
-                            !item.has_confirmed_ledger &&
-                            item.source_channel === "call_commitment_verify" &&
-                            targetAuditUrl
-                          ) {
-                            navigate(targetAuditUrl);
-                          }
+                    } : null}
+                    busy={mutations.decideInboxItem.isPending}
+                    onDecide={(action, user_note) => {
+                      const v3aObj =
+                        item.scorecard_diff && typeof item.scorecard_diff.v3a_call_collision === "object" && item.scorecard_diff.v3a_call_collision !== null
+                          ? (item.scorecard_diff.v3a_call_collision as { call_audit_url?: string | null })
+                          : null;
+                      const targetAuditUrl =
+                        v3aObj?.call_audit_url ||
+                        (item.topic_id && item.source_channel === "call_commitment_verify"
+                          ? `/research/${encodeURIComponent(item.topic_id)}?panel=call-audit`
+                          : null);
+                      mutations.decideInboxItem.mutate(
+                        {
+                          inboxItemId: item.inbox_item_id,
+                          action,
+                          ...(item.snapshot_id ? { expected_snapshot_id: item.snapshot_id } : { expected_version: item.expected_version ?? 0, expected_item_updated_at: item.updated_at }),
+                          ...(user_note !== undefined ? { user_note } : {}),
                         },
-                        onError: (err) => showToast(describeError(err), { tone: "error" }),
-                      },
-                    );
-                  }}
-                />
-              ));
-              return <div key={key}>
-                {rows.length < 2 ? cards[0] : <details open className="event-detail">
-                <summary>{rows[0]?.symbol} · 同一份披露影响 {rows.length} 项研究</summary>
-                {cards}
-              </details>}</div>;
-            })}
+                        {
+                          onSuccess: (res) => {
+                            showToast(
+                              res.new_ledger
+                                ? `已确认并将假设台账升级至 v${res.new_ledger.version}`
+                                : "已更新复核状态",
+                            );
+                            if (
+                              action === "accept" &&
+                              !item.has_confirmed_ledger &&
+                              item.source_channel === "call_commitment_verify" &&
+                              targetAuditUrl
+                            ) {
+                              navigate(targetAuditUrl);
+                            }
+                          },
+                          onError: (err) => showToast(describeError(err), { tone: "error" }),
+                        },
+                      );
+                    }}
+                  />
+                ));
+                return <div key={key}>
+                  {rows.length < 2 ? cards[0] : <details open className="event-detail">
+                  <summary>{rows[0]?.symbol} · 同一份披露影响 {rows.length} 项研究</summary>
+                  {cards}
+                </details>}</div>;
+              })}
+            </div>
           </div>;
         })}
       </section>

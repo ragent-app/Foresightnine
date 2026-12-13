@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icons";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Menu } from "../ui/Menu";
 import { Panel } from "../ui/Panel";
@@ -5,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLaunchContinuousTopic } from "../api/continuous";
 import { useCreateResearch } from "../api/queries";
-import { ChartNoAxesColumn, ChevronDown, ChevronRight, FileSearch } from "lucide-react";
+import { ChartNoAxesColumn, FileSearch } from "lucide-react";
 import { hasResearchDraft, readDraft, saveDraft, freshDraft, type HomeDraft } from "./research/homeDraft";
 import { researchRange, tickerCodes, trackingRequest, validateRange } from "./research/range";
 import { RecentResearch } from "./research/RecentResearch";
@@ -182,7 +183,7 @@ export function HomePage() {
             tokens={busy ? [] : tokens}
             controls={busy ? null : <Menu
               label="研究方式"
-              trigger={<>{comparison ? "多股研究" : standard ? "标准研究" : "深度研究"}<ChevronDown size={15} aria-hidden="true" /></>}
+              trigger={<>{comparison ? "多股研究" : standard ? "标准研究" : "深度研究"}<Icon name="down" size={15} aria-hidden="true" /></>}
               align="start"
               triggerClassName="mode-picker"
               items={[
@@ -202,7 +203,7 @@ export function HomePage() {
             {busy ? null : comparison ? (
               <button className="range-summary" type="button" onClick={() => setPanel({ kind: "range" })}>
                 <span>{selected.join(" · ") || "选择公司"} · {explicitMonths === null && draft.months === null ? "默认 " : ""}{horizonMonths} 个月 · 标准{lookback ? " · 回看 " + lookback + " 个月" : ""}{/(分红|股息|dividend)/i.test(question) && /投资价值|投资|估值|investment/i.test(question) ? " · 分红与投资价值" : ""}{autoTrack ? " · 持续追踪" : ""}{prices ? " · 价格试算" : ""}</span>
-                <ChevronRight size={16} />
+                <Icon name="chev" size={16} />
               </button>
             ) : !standard ? <p className="mode-note">深度研究适用于单家美股财报，可能消耗更多额度。{entry === "compare" ? "多股设置已保留，本轮不使用。" : ""}</p>
               : detected && entry === "question" ? <button type="button" className="range-summary" onClick={() => patch({ entry: "auto" })}>已仅研究原问题 · 恢复识别</button> : null}

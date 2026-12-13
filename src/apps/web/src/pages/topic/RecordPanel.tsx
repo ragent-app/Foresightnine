@@ -280,9 +280,9 @@ function SourcesTab() {
     <>
       <div>
         <div className="gtitle">
-          <span className="grow">资料 · {rows.length}</span>
+          <span className="grow">{rows.length} 份资料</span>
           <button type="button" className="link" onClick={() => view.openPanel({ kind: "add" })} disabled={view.locked} title={view.locked ? "本轮研究进行中，结束后再添加" : undefined}>
-            <Icon name="plus" size={14} />添加资料
+            <Icon name="plus" size={18} />添加资料
           </button>
         </div>
         {query.isLoading ? <div className="skeleton line" /> : null}
@@ -300,17 +300,23 @@ function SourcesTab() {
               const canReextract = source.retrieval_method === "user_pdf" && Boolean(source.original_pdf_available) && Boolean(source.pdf_text_spacing_warning);
               return (
                 <div key={source.source_id} className="item">
-                  <span className="title">{site && <SiteIdentity host={site.host} />}{source.title}</span>
-                  <span className="meta">{sourceSummary(source)}</span>
+                  <div className="source-heading">
+                    <span className="title">{site && <SiteIdentity host={site.host} />}{source.title}</span>
+                    <button type="button" className="icon-btn" title="打开原文" aria-label="打开原文" aria-description={source.title}
+                      onClick={() => view.openPanel({ kind: "reader", sourceId: source.source_id, range: coverage.ranges[0] ?? null })}>
+                      <Icon name="read" size={21} />
+                    </button>
+                  </div>
+                  <span className="meta">{sourceSummary(source)}
+                    {coverage.totalCharacters && coverage.readCharacters < coverage.totalCharacters
+                      ? ` · 已读 ${Math.min(99, Math.round(coverage.readCharacters * 100 / coverage.totalCharacters))}%` : null}
+                  </span>
                   {sourceRestrictions(source) ? <span className="flag">{sourceRestrictions(source)}</span> : null}
                   {reason ? <span className="flag">下一轮不会读取：{INELIGIBLE_TEXT[reason]}</span> : null}
                   {source.pdf_text_spacing_warning ? (
                     <span className="flag">
                       {canReextract ? "PDF 提取的文字间距可能有误，可以换一种顺序重新提取。" : "PDF 提取的文字间距可能有误，可对照原始文档或保存后重新上传提取。"}
                     </span>
-                  ) : null}
-                  {coverage.totalCharacters && coverage.readCharacters < coverage.totalCharacters ? (
-                    <span className="meta">只读了其中 {Math.max(1, Math.round((coverage.readCharacters / coverage.totalCharacters) * 100))}%</span>
                   ) : null}
                   <Disclosure summary="详情">
                     <span className="meta">{sourceMeta(source)}</span>
@@ -321,11 +327,10 @@ function SourcesTab() {
                       {" · "}{VERIFICATION_LABEL[source.verification] ?? source.verification}
                     </span>
                   </Disclosure>
-                  <div className="actions-row">
-                    <button type="button" className="btn" onClick={() => view.openPanel({ kind: "reader", sourceId: source.source_id, range: coverage.ranges[0] ?? null })}>打开原文</button>
+                  {(canDownloadOriginal(source) || canReextract) && <div className="actions-row">
                     <DownloadOriginalButton source={source} />
                     {canReextract ? <ReextractButton source={source} /> : null}
-                  </div>
+                  </div>}
                 </div>
               );
             })}
@@ -556,7 +561,10 @@ function StepsTab({ turnKey, onTurn }: { turnKey: string | undefined; onTurn: (t
   const liveSelected = Boolean(selected === LIVE_TURN && view.live);
   const selectedTurn = liveSelected ? undefined : view.turns.find((turn) => turn.turn_id === selected);
   const events = liveSelected ? view.live!.events : parseTurnEvents(selectedTurn?.events);
-  const rows = stepRows(events);
+  // Keep the chronology of failures and substantive notes. Completed calls are itemized under usage.
+  const calls = selectedTurn ? stepRows(events.filter(event => event.kind === "model"))
+    .flatMap(row => row.kind === "model" ? [row.text] : []) : [];
+  const timeline = selectedTurn ? events.filter(event => event.kind !== "model" || event.note?.trim()) : events;
   const current = liveSelected ? view.live!.progress?.current ?? null : null;
   const stream = liveSelected ? view.live!.stream : undefined;
   const interimText = liveSelected ? formatInterimSummary(view.live!.progress?.interim) : "";
@@ -565,16 +573,16 @@ function StepsTab({ turnKey, onTurn }: { turnKey: string | undefined; onTurn: (t
     <>
       {options.length > 1 ? <Segmented label="选择轮次" options={options} value={selected} onChange={onTurn} /> : null}
       {interimText ? <p className="meta pt-interim-bar">{interimText}</p> : null}
-      {selectedTurn ? <TurnUsage turn={selectedTurn} /> : null}
+      {selectedTurn ? <TurnUsage key={`usage-${selected}`} turn={selectedTurn} calls={calls} /> : null}
       {selectedTurn ? <RequirementReviews turn={selectedTurn} /> : null}
-      {rows.length === 0 && !current ? (
+      {timeline.length === 0 && !current ? (
         liveSelected ? (
           <LiveEmptyOrStream stream={stream} idleText="正在等待研究过程输出…" inPanel />
         ) : (
           <p className="empty-note">这一轮还没有记录步骤。</p>
         )
       ) : (
-        <ProcessTimeline events={events} current={current} live={liveSelected} stream={stream} inPanel />
+        <ProcessTimeline key={`steps-${selected}`} events={timeline} current={current} live={liveSelected} stream={stream} inPanel />
       )}
       {hasInvalid ? <p className="note inset">{INVALID_NOTE}</p> : null}
     </>

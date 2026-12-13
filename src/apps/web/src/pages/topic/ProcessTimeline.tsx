@@ -225,10 +225,9 @@ function CreateChartSummaryView({ summary, live }: { summary: CreateChartSummary
   return (
     <div className="pt-summary">
       <div className="pt-sub-row">
-        <span className="pt-sub">{summary.title}</span>
+        <span className={live ? "pt-sub" : "pt-label"} title={detail}>{summary.title}</span>
         {live ? <span className="pt-staged">{LIVE_STAGED_TAG}</span> : null}
       </div>
-      <span className="meta">{detail}</span>
     </div>
   );
 }
@@ -260,11 +259,11 @@ function TimelineStepRow({ row, live, inPanel = false }: { row: StepRow; live: b
   if (row.kind === "model") {
     // Token accounting belongs to the record panel; under the answer a model step just says it ran.
     const failedCall = row.text.startsWith("模型调用失败");
-    const usageText = inPanel || failedCall ? row.text : null;
+    const usageText = (live && inPanel) || failedCall ? row.text : null;
     if (row.note) {
       return (
         <li className="pt-row pt-model-note">
-          <span className="pt-ic" aria-hidden="true"><Icon name="sparkles" size={14} /></span>
+          <span className="pt-ic" aria-hidden="true"><Icon name="sparkles" size={18} /></span>
           <div className="pt-main">
             <div className="pt-head">
               <span className="pt-note-label">{PROCESS_NOTE_LABEL}</span>
@@ -283,7 +282,7 @@ function TimelineStepRow({ row, live, inPanel = false }: { row: StepRow; live: b
     return (
       <li className={`pt-row pt-model${failed ? " is-error" : ""}`}>
         <span className="pt-ic" aria-hidden="true">
-          {failed ? <Icon name="alert" size={14} /> : <span className="pt-mini-dot" />}
+          {failed ? <Icon name="alert" size={18} /> : <span className="pt-mini-dot" />}
         </span>
         <div className="pt-main">
           <span className="pt-model-text">{usageText ?? row.text.split(" · ")[0]}</span>
@@ -292,14 +291,25 @@ function TimelineStepRow({ row, live, inPanel = false }: { row: StepRow; live: b
     );
   }
 
+  if (!live && row.tone === "support" && row.summary?.kind === "create_chart" && row.summary.title && !row.reason) {
+    return (
+      <li className="pt-row pt-tool">
+        <span className="pt-ic"><Icon name="barChart" size={19} /></span>
+        <div className="pt-main">
+          <span className="sr-only">{row.label} {row.rationale}</span>
+          <CreateChartSummaryView summary={row.summary} live={false} />
+        </div>
+      </li>
+    );
+  }
   const whyText = [row.rationale, row.reason].filter(Boolean).join(" · ");
   return (
     <li className="pt-row pt-tool">
-      <span className="pt-ic" aria-hidden="true"><Icon name={toolIcon(row.tool)} size={15} /></span>
+      <span className="pt-ic" aria-hidden="true"><Icon name={toolIcon(row.tool)} size={19} /></span>
       <div className="pt-main">
         <div className="pt-head">
           <span className="pt-label">{row.label}</span>
-          {row.status ? <span className={`role light ${row.tone}`}>{row.status}</span> : null}
+          {row.status && !(row.status === "完成" && row.summary) ? <span className={`role light ${row.tone}`}>{row.status}</span> : null}
         </div>
         {whyText ? <span className="pt-why">{whyText}</span> : null}
         {row.summary ? <ToolSummaryView summary={row.summary} live={live} /> : null}
@@ -376,7 +386,7 @@ export function ProcessTimeline({ events, current = null, live = false, stream, 
       {hiddenCount > 0 ? (
         <li className="pt-earlier">
           <button type="button" className="pt-earlier-btn" onClick={() => setShowAll(true)}>
-            {`展开前 ${hiddenCount} 步`}
+            {`展开前 ${hiddenCount} 步`}<Icon name="up" size={16} />
           </button>
         </li>
       ) : null}

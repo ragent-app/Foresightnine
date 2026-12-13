@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { Icon } from "../../ui/icons";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useSourceText } from "../../api/queries";
 import { answerBody, currentCalculations } from "../../lib/answerBody";
@@ -32,7 +32,7 @@ function FactExcerpt({ fact }: { fact: ResearchV2.ResearchFact }) {
       : text.isLoading ? <p role="status">正在读取原文…</p>
       : valid ? <>
         <blockquote><mark>{body.slice(start, end)}</mark></blockquote>
-        <button type="button" className="link" onClick={open}>定位到原文<ChevronRight size={16} aria-hidden="true" /></button>
+        <button type="button" className="link" onClick={open}>定位到原文<Icon name="chev" size={16} aria-hidden="true" /></button>
       </> : text.isError ? <p>暂时无法读取原文。<button className="link" onClick={() => void text.refetch()}>重试</button></p>
       : <p>原文暂时无法核对，或版本与定位不匹配。</p>}
   </div>;

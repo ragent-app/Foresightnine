@@ -1,3 +1,4 @@
+import { Icon } from "../../ui/icons";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../../api/http";
 import { useSourceText } from "../../api/queries";
@@ -178,9 +179,9 @@ export function ReaderPanel({
       footerClassName="split"
       footer={
         <div className="actions-row reader-steps">
-          <button type="button" className="btn" onClick={() => go(-1)} disabled={!length || cited.length === 0 || index === 0} title="上一处（K）">上一处</button>
+          <button type="button" className="icon-btn" aria-label="上一处" onClick={() => go(-1)} disabled={!length || cited.length === 0 || index === 0} title="上一处（K）"><Icon name="up" size={20} /></button>
           {length > 0 && cited.length > 0 && <span className="meta" role="status">{index < 0 ? "共" : (index + 1) + " /"} {cited.length}{index < 0 ? " 处" : ""}</span>}
-          <button type="button" className="btn" onClick={() => go(1)} disabled={!length || cited.length === 0 || index === cited.length - 1} title="下一处（J）">下一处</button>
+          <button type="button" className="icon-btn" aria-label="下一处" onClick={() => go(1)} disabled={!length || cited.length === 0 || index === cited.length - 1} title="下一处（J）"><Icon name="down" size={20} /></button>
           {source ? <DownloadOriginalButton source={source} /> : null}
         </div>
       }

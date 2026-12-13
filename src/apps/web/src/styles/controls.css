@@ -134,10 +134,11 @@ details > summary {
   padding-block:8px; font:var(--row); overflow-wrap:anywhere;
 }
 details > summary::after {
-  content:""; flex:none; width:8px; height:8px; margin:0 5px 0 auto;
-  border:solid var(--on-variant); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg);
+  content:""; flex:none; width:16px; height:16px; margin-left:auto;
+  background:var(--on-variant);
+  mask:url("./chevron.svg") center/contain no-repeat;
 }
-details[open] > summary::after { transform:rotate(45deg); }
+details[open] > summary::after { transform:rotate(90deg); }
 @media(prefers-reduced-motion:no-preference) {
   summary::after { transition:transform 180ms var(--ease); }
 }

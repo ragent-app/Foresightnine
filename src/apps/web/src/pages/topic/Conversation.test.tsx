@@ -35,6 +35,7 @@ describe("usage meta", () => {
     const usage = { model_calls: 3, search_calls: 0, total_tokens: 755987, usage_status: "partial_unknown" } as const;
     render(<TurnUsage turn={turn({ usage })} />);
     expect(screen.getByText("约 755,987 Token")).toBeTruthy();
+    expect(screen.getByText("本轮用量").closest("details")?.open).toBe(true);
     expect(screen.getByText(/部分调用用量未知，已按预留额度计入/)).toBeTruthy();
   });
 

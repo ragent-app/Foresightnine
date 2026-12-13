@@ -1,5 +1,5 @@
+import { Icon, type IconName } from "./icons";
 
-import { Bell, ChartColumnIncreasing, ChevronRight, Layers, Search, Settings } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useTabLens } from "./useTabLens";
 import { useRadarHealth } from "../api/radar";
@@ -16,11 +16,11 @@ const tabIcons = {
   assets: <path d="M10.85 1.8a2.6 2.6 0 0 1 2.3 0l8.6 4.25a1.27 1.27 0 0 1 0 2.3l-8.6 4.25a2.6 2.6 0 0 1-2.3 0l-8.6-4.25a1.27 1.27 0 0 1 0-2.3Zm-8.6 9.1 7.88 3.9a4.2 4.2 0 0 0 3.74 0l7.88-3.9a1.27 1.27 0 0 1 0 2.3l-8.6 4.25a2.6 2.6 0 0 1-2.3 0l-8.6-4.25a1.27 1.27 0 0 1 0-2.3Zm0 4.85 7.88 3.9a4.2 4.2 0 0 0 3.74 0l7.88-3.9a1.27 1.27 0 0 1 0 2.3l-8.6 4.25a2.6 2.6 0 0 1-2.3 0l-8.6-4.25a1.27 1.27 0 0 1 0-2.3Z" />,
 };
 
-const research = { tabIcon: tabIcons.research, to: "/research", title: "研究", icon: Search };
-const inbox = { tabIcon: tabIcons.inbox, to: "/inbox", title: "更新", icon: Bell };
-const compare = { tabIcon: tabIcons.compare, to: "/compare", title: "同业横评", icon: ChartColumnIncreasing };
-const assets = { tabIcon: tabIcons.assets, to: "/portfolio", title: "我的资产", icon: Layers };
-const settings = { to: "/settings", title: "设置", icon: Settings };
+const research = { tabIcon: tabIcons.research, to: "/research", title: "研究", icon: "search" as const };
+const inbox = { tabIcon: tabIcons.inbox, to: "/inbox", title: "更新", icon: "bell" as const };
+const compare = { tabIcon: tabIcons.compare, to: "/compare", title: "同业横评", icon: "barChart" as const };
+const assets = { tabIcon: tabIcons.assets, to: "/portfolio", title: "我的资产", icon: "layers" as const };
+const settings = { to: "/settings", title: "设置", icon: "settings" as const };
 const tools = [compare, assets, settings];
 const destinations = [research, inbox, { ...compare, title: "对比" }, { ...assets, title: "资产" }];
 const desktopDestinations = [inbox, compare, assets];
@@ -55,14 +55,14 @@ function TabGlass() {
   </>;
 }
 
-export function NavigationRow({ to, title, icon: Glyph, current }: {
-  to: string; title: string; icon: typeof Bell; current?: boolean;
+export function NavigationRow({ to, title, icon, current }: {
+  to: string; title: string; icon: IconName; current?: boolean;
 }) {
   return (
     <Link className="tool-row" aria-current={current ? "page" : undefined} to={to}>
-      <span className="row-icon"><Glyph size={21} aria-hidden="true" /></span>
+      <span className="row-icon"><Icon name={icon} size={21} /></span>
       <span className="grow">{title}</span>
-      <ChevronRight size={17} aria-hidden="true" />
+      <Icon name="chev" size={17} aria-hidden="true" />
     </Link>
   );
 }
@@ -86,10 +86,10 @@ export function WorkspaceNav({ mobile = false }: { mobile?: boolean }) {
   const lens = useTabLens(mobile ? destinations.findIndex(item => item.to === current) : -1);
   return <nav ref={mobile ? lens : undefined} className={mobile ? "bottom-nav material" : "workspace-nav"} aria-label={mobile ? "底部导航" : "工作区"}>
     {mobile && <TabGlass />}
-    {(mobile ? destinations : desktopDestinations).map(({ to, title, icon: Glyph }) => {
+    {(mobile ? destinations : desktopDestinations).map(({ to, title, icon }) => {
       return <Link draggable={mobile ? false : undefined} key={to} to={to} aria-current={current === to ? "page" : undefined}>
         <span className="nav-glyph" aria-hidden="true">
-          {!mobile && <Glyph size={21} strokeWidth={1.75} />}
+          {!mobile && <Icon name={icon} size={21} />}
         </span>
         <span className="destination-label">{title}</span>
         {to === "/inbox" && (health.isError || (current !== to && count)) ?

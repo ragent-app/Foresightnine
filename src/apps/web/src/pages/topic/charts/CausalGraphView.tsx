@@ -1,3 +1,4 @@
+import { Segmented } from "../../../ui/controls";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useRef, useLayoutEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import {
@@ -45,7 +46,9 @@ export function CausalGraphView({
   const [local, setLocal] = useState<GraphSelection>(null);
   const selected = selection === undefined ? local : selection;
   const setSelected = onSelect ?? setLocal;
-  const [zoom, setZoom] = useState(0);
+  // A fitted multi-column map makes text illegible on a phone. Start at native
+  // label size and let the user explicitly choose an overview.
+  const [zoom, setZoom] = useState(modal ? 1 : 0);
   const wrapper = useRef<HTMLDivElement>(null);
   const [needsPath, setNeedsPath] = useState(false);
   const [choice, setChoice] = useState<"path" | "map" | null>(null);
@@ -116,7 +119,7 @@ export function CausalGraphView({
     if (claimIds.length === 0) return null;
     return (
       <div className="cg-detail-claims">
-        <span className="meta">关联结论：</span>
+        <span className="sr-only">关联结论</span>
         {claimIds.map((cid, idx) => {
           const text = claimText?.(cid);
           return (
@@ -128,7 +131,7 @@ export function CausalGraphView({
               onClick={() => onSelectClaim?.(cid)}
             >
               <span>{text ? `${text.slice(0, 26)}${text.length > 26 ? "…" : ""}` : `定位结论 #${idx + 1} (${cid})`}</span>
-              <Icon name="chev" size={12} />
+              <Icon name="chev" size={16} />
             </button>
           );
         })}
@@ -146,10 +149,8 @@ export function CausalGraphView({
 
   return (
     <div ref={wrapper} data-view={path ? "path" : "map"} className={`cg-wrap${modal ? " is-modal" : ""}`} data-chart-engine="causal-svg">
-      <div className="graph-switch" role="group" aria-label="传导关系视图">
-        <button type="button" aria-pressed={path} onClick={() => setChoice("path")}>阅读路径</button>
-        <button type="button" aria-pressed={!path} onClick={() => setChoice("map")}>完整关系图</button>
-      </div>
+      <Segmented label="传导关系视图" value={path ? "path" : "map"} onChange={setChoice}
+        options={[{ value:"path", label:"阅读路径" }, { value:"map", label:"完整关系图" }]} />
       {path && focus && <div className="path-reader">
         {layout.nodes.length > 6 && <input type="search" aria-label="搜索节点" placeholder="搜索节点" value={query}
           onChange={event => setQuery(event.target.value)} />}
@@ -186,45 +187,24 @@ export function CausalGraphView({
           </section>;
         })}
       </div>}
-      <div className="cg-legend" aria-label="传导图图例">
-        <span className="cg-legend-item">
-          <span className="cg-swatch is-confirmed" aria-hidden="true" />
-          已核实节点
-        </span>
-        <span className="cg-legend-item">
-          <span className="cg-swatch is-assumption" aria-hidden="true" />
-          假设节点
-        </span>
-        <span className="cg-legend-item">
-          <span className="cg-swatch is-pos" aria-hidden="true" />
-          正向
-        </span>
-        <span className="cg-legend-item">
-          <span className="cg-swatch is-neg" aria-hidden="true" />
-          负向
-        </span>
-        <span className="cg-legend-item">
-          <span className="cg-swatch is-cond" aria-hidden="true" />
-          条件 / 不确定
-        </span>
-      </div>
-
       {modal && <div className="graph-controls" role="group" aria-label="关系图缩放">
         <select aria-label="定位节点" value={selected?.kind === "node" ? selected.id : ""}
           onChange={e => activateNode(e.target.value)}>
           <option value="" disabled>定位节点</option>
           {graph.nodes.map(node => <option key={node.id} value={node.id}>{node.label}</option>)}
         </select>
-        <button type="button" disabled={!zoom} onClick={() => setZoom(0)}>适配</button>
-        <button type="button" aria-label="缩小关系图" disabled={!zoom} onClick={() => setZoom(zoom - 1)}>−</button>
-        <button type="button" aria-label="放大关系图" disabled={zoom === 3} onClick={() => setZoom(zoom + 1)}>＋</button>
+        <div className="graph-zoom material">
+          <button type="button" aria-label="缩小关系图" disabled={!zoom} onClick={() => setZoom(zoom - 1)}><Icon name="minus" /></button>
+          <button type="button" aria-label="适配" title="适配" disabled={!zoom} onClick={() => setZoom(0)}><Icon name="maximize" /></button>
+          <button type="button" aria-label="放大关系图" disabled={zoom === 3} onClick={() => setZoom(zoom + 1)}><Icon name="plus" /></button>
+        </div>
       </div>}
       <div ref={viewport} className="cg-scroll" data-zoom={modal ? zoom : undefined}>
         <svg
           ref={svgRef}
           className="cg-svg"
-          width={layout.width}
-          height={layout.height}
+          width={layout.width * Math.max(1, zoom)}
+          height={layout.height * Math.max(1, zoom)}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
           role="img"
           aria-label={`${title} 逻辑传导图`}
@@ -383,6 +363,18 @@ export function CausalGraphView({
             })}
           </g>
         </svg>
+      </div>
+      <div className="cg-legend" aria-label="传导图图例">
+        {[
+          { show: graph.nodes.some(node => node.status === "confirmed"), kind: "confirmed", label: "已核实" },
+          { show: graph.nodes.some(node => node.status !== "confirmed"), kind: "assumption", label: "假设" },
+          { show: graph.edges.some(edge => edge.direction === "positive"), kind: "pos", label: "正向" },
+          { show: graph.edges.some(edge => edge.direction === "negative"), kind: "neg", label: "负向" },
+          { show: graph.edges.some(edge => !edge.direction || edge.direction === "conditional" || edge.direction === "uncertain"),
+            kind: "cond", label: "条件或不确定" },
+        ].map(({ show, kind, label }) => show && <span key={kind} className="cg-legend-item">
+          <span className={`cg-swatch is-${kind}`} aria-hidden="true" />{label}
+        </span>)}
       </div>
 
       <div className="cg-detail" aria-live="polite">

@@ -122,6 +122,33 @@ it("shares status only between consecutive matching updates and keeps critical r
   expect(cards.map(card => card.dataset.grouped === "true")).toEqual([true, true, false, false, false, false]);
   expect(within(cards[0]!).getByText("未读").classList.contains("sr-only")).toBe(true);
   expect(within(cards[2]!).getByText("已读", { selector: ".inbox-state" })).toBeTruthy();
-  fireEvent.click(within(cards[0]!).getByText("查看影响与复核"));
+  const summary = cards[0]!.querySelector("summary")!;
+  expect(summary.textContent).not.toContain("新证据");
+  expect(cards[0]!.closest(".event-run")!.querySelector(".event-group")!.textContent).toContain("2026-01-02");
+  fireEvent.click(summary);
+  expect(within(cards[0]!).getByText("新证据")).toBeTruthy();
   expect(writes).toEqual([]);
+});
+
+it("keeps distinct questions, dates, summaries and symbols even when headlines match", async () => {
+  storeSession();
+  const items = ["AAA", "BBB"].map((symbol, idx) => ({
+    symbol, inbox_item_id: symbol, headline: "公告修订", topic_question: "研究 " + symbol, summary: "影响 " + symbol,
+    review_state: "unread", impact_level: "high", source_channel: "v1_events", affected_pillars: [], linked_claim_ids: [],
+    created_at: `2026-01-0${idx + 1}T00:00:00Z`,
+  }));
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith("/health")) return jsonResponse({ enabled_subscriptions: 2, healthy_count: 2, unread_inbox_count: 2 });
+    return jsonResponse(path.endsWith("/inbox") ? { items, total_count: 2, unread_count: 2 } : []);
+  }));
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><InboxPage /></MemoryRouter></QueryClientProvider>);
+  const cards = await screen.findAllByRole("article");
+  items.forEach(({ symbol, summary, topic_question, created_at }, idx) => {
+    const preview = within(cards[idx]!.querySelector("summary")!);
+    expect(preview.getByText(symbol)).toBeTruthy();
+    expect(preview.getByText(created_at.slice(0, 10))).toBeTruthy();
+    expect(preview.getByText(summary)).toBeTruthy();
+    expect(preview.getByText(topic_question)).toBeTruthy();
+  });
 });

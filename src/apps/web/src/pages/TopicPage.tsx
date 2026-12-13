@@ -1,6 +1,5 @@
 import { Panel } from "../ui/Panel";
 import { useInspector } from "../ui/media";
-import { ArrowUpRight, BookOpen } from "lucide-react";
 import { CalculationPanel } from "./topic/CalculationPanel";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -1271,7 +1270,7 @@ export function TopicPage() {
     const tools: AnswerTools = {
       primary: (
         <button type="button" className="icon-btn tool" aria-label="重新生成" title="重新生成这一轮的回答" onClick={() => regenerate(turn, null)}>
-          <Icon name="regenerate" size={15} />
+          <Icon name="regenerate" size={18} />
         </button>
       ),
       menu: [
@@ -1506,7 +1505,7 @@ export function TopicPage() {
     <div className="answer-suggestions" role="group" aria-label="继续研究">
       {suggestions.map(item => (
         <button key={item.key} type="button" onClick={() => prefill(text.trim() ? text + "\n" + item.prefill : item.prefill)}>
-          {item.label}<ArrowUpRight aria-hidden="true" size={18} />
+          {item.label}<Icon name="outbound" aria-hidden="true" size={18} />
         </button>
       ))}
     </div>
@@ -1574,7 +1573,7 @@ export function TopicPage() {
           disabled={!view}
           onClick={() => setPanel(panel?.kind === "record" ? null : { kind: "record", tab: "claims" })}
         >
-          <BookOpen size={21} aria-hidden="true" />
+          <Icon name="read" size={21} aria-hidden="true" />
         </button>
         <Menu
           label="更多操作"
@@ -1797,7 +1796,7 @@ export function TopicPage() {
                           disabled={squadLaunching || squadStatus === "running"}
                           onClick={() => void handleLaunchSquad()}
                         >
-                          <Icon name="regenerate" size={14} />
+                          <Icon name="regenerate" size={18} />
                           {squadLaunching ? "正在启动…" : "重新运行 / 从检查点恢复"}
                         </button>
                       </div>

@@ -171,7 +171,8 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .link .i { flex: none; }
 .add-source { display:flex; flex-direction:column; gap:22px; }
 .dropzone { display:flex; flex-direction:column; align-items:center; gap:14px; padding:36px 18px; border-radius:22px; text-align:center; font:var(--row); color:var(--on-variant); background:var(--s-low); transition:background 160ms var(--ease); }
-.dropzone .i { color:var(--primary); width:36px; height:36px; }
+.dropzone > span { text-wrap:balance; }
+.dropzone .btn { gap:8px; color:var(--on-surface); }
 .dropzone.over { background:var(--accent-fill); }
 .file-row { display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:16px; background:var(--s-low); }
 .file-row > .i { color: var(--on-variant); flex: none; }
@@ -432,7 +433,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .chart-badge.is-updated { background: var(--fill-2); color: var(--on-variant); }
 .chart-proj-pill { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 6px; font:var(--supporting); font-weight:600; background: var(--warning-t); color: var(--warning); vertical-align: baseline; }
 
-.chart-tools, .chart-modal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; }
+.chart-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; }
 .chart-tool-btn { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 6px; padding: 3px 8px; min-height: 26px; font:var(--supporting); font-weight:600; color: var(--on-variant); background: transparent; cursor: pointer; white-space: nowrap; transition: background 120ms var(--ease), color 120ms var(--ease); }
 .chart-tool-btn { background: var(--fill-3); border-radius: 10px; }
 .chart-tool-btn:hover:not([disabled]) { background: var(--fill-2); color: var(--on-surface); }
@@ -549,7 +550,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 
 .chart-scrim { z-index: 41; }
 .chart-modal { position: fixed; z-index: 42; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(920px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); border-radius: 14px; padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 12px; outline: none; background: var(--glass-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--float); animation: fade-in 180ms var(--ease); overflow-y: auto; }
-.chart-modal-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+
 .chart-modal-body { min-width: 0; }
 
 @media (max-width: 599px) {

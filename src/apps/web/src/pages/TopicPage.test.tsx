@@ -1030,7 +1030,10 @@ describe("TopicPage", () => {
       const dialog = await screen.findByRole("dialog");
       fireEvent.click(within(dialog).getByRole("tab", { name: "过程" }));
       expect(within(dialog).getByText("旧版读取")).toBeTruthy();
-      expect(within(dialog).getByText("模型调用 · 400 输入 / 100 输出 Token")).toBeTruthy();
+      const calls = within(dialog).getByText("模型调用 · 400 输入 / 100 输出 Token");
+      expect(calls.closest("details")?.open).toBe(false);
+      fireEvent.click(within(dialog).getByText("本轮用量"));
+      expect(calls.closest("details")?.open).toBe(true);
     });
   });
 

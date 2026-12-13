@@ -1,3 +1,4 @@
+import { Icon } from "../../ui/icons";
 import { Fragment, useContext, useId, useMemo, useState } from "react";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import type { CoverageDocument, CoverageMapView, CoverageRow, ReconciliationCell, ReconciliationRow, ReconciliationView, TurnAttributionView } from "../../api/types";
@@ -6,7 +7,7 @@ import { formatInteger, formatNumberString } from "../../lib/format";
 import { parseAttributions, parseCoverageMap, parseReconciliation } from "../../lib/research";
 import { safeExternalHref } from "../../lib/markdownSafety";
 import { SiteIcon, SourceMark } from "../../ui/SiteIcon";
-import { ChevronDown, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import { TopicContext } from "./context";
 
 const BADGE_TONE: Readonly<Record<string, string>> = {
@@ -114,7 +115,7 @@ function SourceValue({ cell, active, panelId, toggle }: {
       </span>
       {date && <span className="ev-when">{cell.as_of ? "截至" : "发布于"} <time dateTime={date}>{sourceDate(date)}</time></span>}
       <MetricValue value={cell.display_value} />
-      <ChevronDown size={16} aria-hidden="true" />
+      <Icon name="down" size={16} aria-hidden="true" />
       {cell.low_ocr_confidence && <span className="role light review">OCR 置信度低</span>}
     </button>
   );

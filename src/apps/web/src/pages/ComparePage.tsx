@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icons";
 import { Segmented } from "../ui/controls";
 import { extent, MetricBar, plottingValue } from "../ui/MetricBar";
 import { useMedia } from "../ui/media";
@@ -246,7 +247,7 @@ export function ComparePage() {
       <header className="peer-header">
         <div>
           <h1 className="peer-title">同业横评</h1>
-          {!matrix ? <p className="peer-subtitle">选择 2–6 家美股公司，比较增长、盈利与估值。基础对比不消耗模型额度。</p> : null}
+          {!matrix ? <p className="peer-subtitle">选择 2–6 家美股公司。基础对比不消耗模型额度。</p> : null}
         </div>
         {matrix && <div className="peer-selection">
           <button type="button" className="link" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "收起配置" : "修改公司"}</button>
@@ -271,7 +272,7 @@ export function ComparePage() {
                 aria-label={`移除 ${sym}`}
                 onClick={() => handleRemoveTicker(sym)}
               >
-                ×
+                <Icon name="close" size={16} />
               </button>
             </span>
           ))}
@@ -328,7 +329,7 @@ export function ComparePage() {
                   aria-label={`删除 ${ug.name}`}
                   onClick={() => deleteGroupMutation.mutate(ug.group_id)}
                 >
-                  ×
+                  <Icon name="close" size={16} />
                 </button>
               </span>
             ))}
@@ -529,7 +530,13 @@ const groupedRows = (Object.keys(GROUP_TITLES) as MetricRowSpec["group"][]).map(
   group, rows: METRIC_ROWS.filter(row => row.group === group),
 }));
 
-function CompanyHeading({ c, hideName = false }: { c: PeerCompanyMetrics; hideName?: boolean }) {
+function companyBasis(c: PeerCompanyMetrics) {
+  return `${c.fiscal_period_label || c.period_basis} · ${c.accounting_standard}/${c.currency}`;
+}
+
+function CompanyHeading({ c, hideName = false, sharedBasis = false, sharedMissingPrice = false }: {
+  c: PeerCompanyMetrics; hideName?: boolean; sharedBasis?: boolean; sharedMissingPrice?: boolean;
+}) {
   return <>
     <div className="peer-th-sym">
       {!hideName && <span>{c.symbol}</span>}
@@ -537,13 +544,22 @@ function CompanyHeading({ c, hideName = false }: { c: PeerCompanyMetrics; hideNa
         {QUALITY_BADGE[c.quality_light].label}
       </span>
     </div>
-    <div className="peer-th-sub">
-      {c.fiscal_period_label || c.period_basis} · {c.accounting_standard}/{c.currency}
-    </div>
-    <div className="peer-th-sub">
-      {c.price_usd ? `$${c.price_usd} (${c.price_as_of_date ?? ""})` : "无行情"}
-    </div>
+    {!sharedBasis && <div className="peer-th-sub">{companyBasis(c)}</div>}
+    {!sharedMissingPrice && <div className="peer-th-sub">
+      {c.price_usd != null ? `$${c.price_usd}${c.price_as_of_date ? ` (${c.price_as_of_date})` : ""}` : "无行情"}
+    </div>}
   </>;
+}
+
+function comparisonGroups(matrix: PeerComparisonMatrix, primary: PeerCompanyMetrics, peer?: PeerCompanyMetrics) {
+  return groupedRows.map(({group, rows}) => {
+    // Only move rows with no information on either side. Zero is a reported value.
+    const missing = rows.filter(({key, unit}) =>
+      formatMetricCell(primary[key], unit) === "—" && primary.ranks[key] === undefined &&
+      formatMetricCell(peer ? peer[key] : matrix.peer_medians[key], unit) === "—" &&
+      (peer ? peer.ranks[key] === undefined : matrix.peer_metric_sample_counts?.[key] === undefined));
+    return { group, missing, visible: rows.filter(row => !missing.includes(row)) };
+  });
 }
 
 function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
@@ -553,6 +569,10 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
   const others = matrix.companies.filter(c => c !== primary);
   const [symbol, setSymbol] = useState(others[0]?.symbol ?? "");
   const peer = others.find(c => c.symbol === symbol);
+  const sharedBasis = Boolean(primary && peer && companyBasis(primary) === companyBasis(peer));
+  const sharedMissingPrice = Boolean(primary && peer && primary.price_usd == null && peer.price_usd == null);
+  const sharedHeader = { sharedBasis, sharedMissingPrice };
+  const pair = narrow && primary && !full ? comparisonGroups(matrix, primary, peer) : [];
   const wrap = useRef<HTMLElement>(null);
   const [position, setPosition] = useState(0);
   const updatePosition = () => {
@@ -571,31 +591,45 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
       ? <p className="peer-footnote" key={c.symbol}>{c.symbol} · {c.quality_notes.join("、")}</p> : null)}
     {narrow && primary && !full ? <section className="peer-pair" aria-label="双列对比">
       <div className="pair-head">
-        <div><strong><span className="sr-only">主公司 </span>{primary.symbol}</strong><CompanyHeading c={primary} hideName /></div>
+        <div><strong><span className="sr-only">主公司 </span>{primary.symbol}</strong><CompanyHeading c={primary} hideName {...sharedHeader} /></div>
         <div>
           <select aria-label="选择对照" value={symbol} onChange={event => setSymbol(event.target.value)}>
             {others.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
             <option value="">同业中位数</option>
           </select>
-          {peer ? <CompanyHeading c={peer} hideName /> : <small>按各指标有效样本计算</small>}
+          {peer ? <CompanyHeading c={peer} hideName {...sharedHeader} /> : <small>按各指标有效样本计算</small>}
         </div>
+        {(sharedBasis || sharedMissingPrice) && <span className="pair-basis">
+          {[sharedBasis && companyBasis(primary), sharedMissingPrice && "均无行情"].filter(Boolean).join(" · ")}
+        </span>}
       </div>
-      {groupedRows.map(({group, rows}) => <section key={group}>
-        <h3>{GROUP_TITLES[group]}</h3>
-        <dl>{rows.map(({key, unit, label}) => <div key={key}>
-          <dt>{label}</dt>
-          {[primary, peer].map(company => {
-            const rank = company?.ranks[key];
-            const delta = company?.vs_median[key];
-            const count = matrix.peer_metric_sample_counts?.[key];
-            return <dd key={company?.symbol ?? "median"}>
-              <span className="sr-only">{company?.symbol ?? "同业中位数"}</span>
-              {formatMetricCell(company ? company[key] : matrix.peer_medians[key], unit)}
-              {rank !== undefined ? <small>#{rank} {delta}</small> : !company && count !== undefined ? <small>{count} 个有效样本</small> : null}
-            </dd>;
-          })}
-        </div>)}</dl>
-      </section>)}
+      {pair.map(({group, visible}) => visible.length > 0 && (
+        <section key={group}>
+          <h3>{GROUP_TITLES[group]}</h3>
+          <dl>{visible.map(({key, unit, label}) => <div key={key}>
+            <dt>{label}</dt>
+            {[primary, peer].map(company => {
+              const rank = company?.ranks[key];
+              const delta = company?.vs_median[key];
+              const count = matrix.peer_metric_sample_counts?.[key];
+              return <dd key={company?.symbol ?? "median"}>
+                <span className="sr-only">{company?.symbol ?? "同业中位数"}</span>
+                {formatMetricCell(company ? company[key] : matrix.peer_medians[key], unit)}
+                {rank !== undefined ? <small>#{rank} {delta}</small> : !company && count !== undefined ? <small>{count} 个有效样本</small> : null}
+              </dd>;
+            })}
+          </div>)}</dl>
+        </section>
+      ))}
+      {pair.some(({missing}) => missing.length > 0) && <section className="pair-unavailable">
+        <h3>双方均缺失或不适用</h3>
+        {pair.map(({group, missing}) => missing.length > 0 && (
+          <p className="pair-missing" key={group}>
+            <strong>{GROUP_TITLES[group]}</strong>
+            {missing.map(row => row.label).join("、")}
+          </p>
+        ))}
+      </section>}
     </section> : <>
       {narrow && <div className="matrix-location">左右滑动 · {matrix.companies[position]?.symbol ?? "同业中位数"}　{position + 1} / {matrix.companies.length + 1}</div>}
       <section ref={wrap} onScroll={updatePosition} className="peer-table-wrap" tabIndex={0} aria-label="同业指标比较，可横向滚动">

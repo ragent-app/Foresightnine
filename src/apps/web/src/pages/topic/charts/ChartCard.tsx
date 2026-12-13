@@ -143,6 +143,14 @@ export function ChartCard({
   const modalSvgRef = useRef<SVGSVGElement>(null);
 
   const isCausalGraph = chart.chart_type === "causal_graph" && Boolean(chart.causal_graph);
+  // Remove only system labels already conveyed by the chart and its badges.
+  // Dates, provenance qualifiers and user-provided explanations stay intact.
+  const caption = chartSubtitle(chart.subtitle ?? "").split(" · ").filter(part => {
+    if (chart.is_simulated && part === "【模拟数据】") return false;
+    if (!isCausalGraph) return true;
+    if (/^(?:因果|逻辑)传导图(?:（\d+ 节点 \/ \d+ 条边）)?$/.test(part)) return false;
+    return !chart.has_projected_points || !["含未核实假设或推演传导", "含未核实假设", "含已核实引证与未核实假设"].includes(part);
+  }).join(" · ");
 
   const resolveSourceTitle = useMemo(
     () => sourceTitleProp ?? view?.sourceTitle ?? ((id: string) => id),
@@ -263,11 +271,11 @@ export function ChartCard({
               <h4 className="chart-title">{chart.title}</h4>
               {chart.is_simulated ? <span className="chart-badge is-sim">模拟数据</span> : null}
               {chart.has_projected_points ? (
-                <span className="chart-badge is-proj">{isCausalGraph ? "含假设分支" : "含推演点"}</span>
+                <span className="chart-badge is-proj">{isCausalGraph ? "含未核实假设或推演" : "含推演点"}</span>
               ) : null}
               {chart.replaces_chart_id ? <span className="chart-badge is-updated">已更新</span> : null}
             </div>
-            {chart.subtitle ? <p className="chart-subtitle">{chartSubtitle(chart.subtitle)}</p> : null}
+            {caption ? <p className="chart-subtitle">{caption}</p> : null}
           </div>
 
           <div className="chart-tools" role="toolbar" aria-label={`${chart.title} 图表操作`}>
@@ -350,40 +358,29 @@ export function ChartCard({
             <div className="scrim chart-scrim" aria-hidden="true" onClick={() => setZoomOpen(false)} />
             <Dialog.Content className="chart-modal glass" aria-describedby={undefined}>
               <div className="chart-modal-head">
-                <div className="chart-title-wrap">
-                  <div className="chart-title-row">
-                    <Dialog.Title asChild>
-                      <h3 className="chart-modal-title">{chart.title}</h3>
-                    </Dialog.Title>
-                    {chart.is_simulated ? <span className="chart-badge is-sim">模拟数据</span> : null}
-                    {chart.has_projected_points ? (
-                      <span className="chart-badge is-proj">{isCausalGraph ? "含假设分支" : "含推演点"}</span>
-                    ) : null}
-                  </div>
-                  {chart.subtitle ? <p className="chart-subtitle">{chartSubtitle(chart.subtitle)}</p> : null}
-                </div>
-                <Dialog.Close className="icon-btn close" aria-label="关闭放大视图">
-                  <Icon name="close" size={16} />
+                <Dialog.Close className="icon-btn close material" aria-label="关闭放大视图">
+                  <Icon name="close" size={20} />
                 </Dialog.Close>
+                <Dialog.Title asChild>
+                  <h3 className="chart-modal-title">{chart.title}</h3>
+                </Dialog.Title>
+                <Menu label="导出图表" triggerClassName="icon-btn material"
+                  trigger={<Icon name="download" size={20} />}
+                  items={[
+                    { key: "graphic", label: isCausalGraph ? "导出 SVG" : "导出 PNG",
+                      onSelect: () => isCausalGraph ? handleExportSvg(true) : void handleExportPng(true) },
+                    { key: "csv", label: "导出 CSV", onSelect: handleExportCsv },
+                  ]} />
               </div>
+              {(chart.is_simulated || chart.has_projected_points || caption) && <div className="chart-modal-context">
+                {chart.is_simulated && <span className="chart-badge is-sim">模拟数据</span>}
+                {chart.has_projected_points && <span className="chart-badge is-proj">
+                  {isCausalGraph ? "含未核实假设或推演" : "含推演点"}
+                </span>}
+                {caption && <span className="meta">{caption}</span>}
+              </div>}
               <div className="chart-modal-body">{renderGraphic("modal")}</div>
-              <div className="chart-modal-actions">
-                <button type="button" className="chart-tool-btn"
-                  onClick={() => isCausalGraph ? handleExportSvg(true) : void handleExportPng(true)}>
-                  <Icon name="download" size={14} />
-                  导出 {isCausalGraph ? "SVG" : "PNG"}
-                </button>
-                <button type="button" className="chart-tool-btn" onClick={handleExportCsv}>
-                  <Icon name="download" size={14} />
-                  导出 CSV
-                </button>
-              </div>
-              <div className="chart-foot">
-                {sourceLabels.length > 0 ? <span className="meta">来源：{sourceLabels.join("、")}</span> : null}
-                <span className="meta chart-foot-hint">
-                  {isCausalGraph ? "点击节点或连线可定位对应结论" : "点击图形数据点可直接打开原文对照"}
-                </span>
-              </div>
+              {sourceLabels.length > 0 && <div className="chart-foot meta">来源：{sourceLabels.join("、")}</div>}
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>

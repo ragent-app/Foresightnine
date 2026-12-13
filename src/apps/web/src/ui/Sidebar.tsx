@@ -1,4 +1,4 @@
-import { ChevronsUpDown, SquarePen } from "lucide-react";
+import { ChevronsUpDown } from "lucide-react";
 import { useLayout } from "./AppLayout";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -254,7 +254,7 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
         <span className="brand-mark" aria-hidden="true" />
         <Link className="grow brand-home" to="/research" aria-label="研究" onClick={onClose}><strong>ForesightNine</strong></Link>
         {!navigation && <button type="button" className="icon-btn" onClick={onToggle} aria-label="收起侧栏" title="收起侧栏">
-          <Icon name="sidebar" />
+          <Icon name="sidebar" size={21} />
         </button>}
       </div>
       {searching || filter ? (
@@ -278,7 +278,7 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
         </button>
       )}
       <button type="button" className="new-study" data-current={location.pathname === "/research" || undefined} aria-label="新研究" onClick={() => { onClose(); requestNew?.(); }}>
-        <SquarePen size={19} aria-hidden="true" />新研究
+        <Icon name="compose" size={21} aria-hidden="true" />新研究
       </button>
       {navigation && <WorkspaceNav />}
       <span className="history-label">{filter.trim() ? "搜索结果" : "最近研究"}</span>

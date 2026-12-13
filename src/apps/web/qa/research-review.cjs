@@ -163,6 +163,12 @@ async function surfaces(page, root, width, snap) {
   await press(turn.getByRole("button",{name:"本轮记录"}));
   const panel = page.locator(".panel");
   await panel.getByRole("tab",{name:"过程"}).waitFor();
+  if (width < 600) {
+    const close = await panel.locator("header .close").boundingBox();
+    const title = await panel.locator("header h2").boundingBox();
+    assert.ok(close.width >= 44 && close.height >= 44 && close.x < title.x);
+    assert.ok(Math.abs(title.x + title.width / 2 - width / 2) < 1);
+  }
   await page.waitForTimeout(320);
   for (const tab of ["结论","数字","资料","过程"]) {
     const button = panel.getByRole("tab",{name:tab,exact:true});
@@ -172,7 +178,16 @@ async function surfaces(page, root, width, snap) {
   }
   await panel.locator(".pt-list").waitFor();
   await page.waitForTimeout(280);
+  const usage = panel.locator(".turn-usage");
+  assert.equal(await usage.locator(".usage-facts").isVisible(), false);
+  assert.doesNotMatch(await panel.locator(".pt-list").innerText(),/输出 Token|条序列/);
+  await snap("steps-overview");
+  await press(usage.locator("summary"));
+  await usage.locator(".usage-facts").waitFor();
+  await page.waitForTimeout(250);
+  assert.match(await usage.innerText(),/输出 Token/);
   await snap("process");
+  await press(usage.locator("summary"));
   const rows = panel.locator(".pt-row");
   const steps = await rows.count();
   if (width < 600) {

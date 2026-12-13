@@ -250,6 +250,7 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
   };
 
   const disabled = busy || created !== null;
+  const permissionKeys = Object.keys(PERMISSION_LABEL) as (keyof SourcePermissionFlags)[];
   const togglePermission = (key: keyof SourcePermissionFlags) => setPermissions({ ...permissions, [key]: !permissions[key] });
 
   return (
@@ -271,7 +272,7 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
                 <Icon name="file" />
                 <span className="grow"><span className="title">{file.name}</span><span className="meta">{UPLOAD_KIND_LABEL[kind ?? "html"]} · {formatBytes(file.size)}{busy ? " · 正在添加…" : created ? " · 已上传" : ""}</span></span>
                 <button type="button" className="icon-btn close" aria-label="移除文件" disabled={disabled} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = ""; }}>
-                  <Icon name="close" size={14} />
+                  <Icon name="close" size={18} />
                 </button>
               </div>
             ) : (
@@ -281,10 +282,11 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
                 onDragLeave={() => setDragging(false)}
                 onDrop={onDrop}
               >
-                <Icon name="upload" size={22} />
-                <span>拖入 PDF、PPTX、DOCX、HTML、字幕或文本文件</span>
-                <button type="button" className="btn" onClick={() => fileInput.current?.click()}>选择文件</button>
-                <span className="meta">单个文件不超过 200 MB（PPTX/DOCX 限 25 MB）；PDF 自动按页读取与智能 OCR</span>
+                <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+                  <Icon name="upload" size={19} />选择文件
+                </button>
+                <span>PDF、网页、字幕、文本、PPTX、DOCX</span>
+                <span className="meta">每份 200 MB，PPTX / DOCX 限 25 MB</span>
               </div>
             )}
             <input ref={fileInput} type="file" accept=".pdf,.pptx,.docx,.html,.htm,.txt,.md,.markdown,.vtt,.srt,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/html,text/plain,text/markdown,text/vtt" hidden onChange={(event) => pickFile(event.target.files?.[0])} />
@@ -410,8 +412,8 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
 
         <div className="field">
           <details className="source-permissions">
-          <summary>使用权限 · {(Object.keys(PERMISSION_LABEL) as (keyof SourcePermissionFlags)[])
-            .filter(key => permissions[key]).map(key => PERMISSION_LABEL[key]).join("、")}</summary>
+          <summary>使用权限 · {permissionKeys.every(key => permissions[key]) ? "全部允许"
+            : permissionKeys.filter(key => permissions[key]).map(key => PERMISSION_LABEL[key]).join("、")}</summary>
           <div className="list">
             {(Object.keys(PERMISSION_HELP) as (keyof SourcePermissionFlags)[]).map((key) => (
               <label key={key} className="item check-row">

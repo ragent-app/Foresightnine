@@ -17,7 +17,6 @@
 .bar-cluster:last-child { justify-self:end; }
 .bar-cluster:empty { display:none; }
 .toolbar .icon-btn { width:var(--touch); height:var(--touch); }
-.toolbar svg { stroke-width:1.8; }
 .toolbar .tb-title { grid-column:2; min-width:0; padding-inline:6px; text-align:center; }
 .toolbar .topic-title,.toolbar .title-edit {
   display:block; width:100%; font:var(--navigation-title); margin:0; border:0;

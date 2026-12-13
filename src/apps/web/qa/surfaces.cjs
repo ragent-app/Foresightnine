@@ -199,9 +199,14 @@ async function surfaces(page, root, width, snap, output) {
   await capture("options");
   const editor = page.locator(".panel[data-editor]");
   assert.equal(await editor.getByRole("button",{name:"取消"}).count(),1);
-  assert.equal(await editor.locator(".close").count(),0);
+  assert.equal(await editor.getByRole("button",{name:"关闭",exact:true}).count(),0);
+  assert.equal(await editor.locator(".close").count(),width < 600 ? 1 : 0);
   if (width < 600) {
     assert.equal(await editor.locator("header button").count(),2);
+    const cancel = editor.getByRole("button",{name:"取消"});
+    assert.equal(await cancel.locator('[data-symbol="close"]').count(),1);
+    const box = await cancel.boundingBox();
+    assert.ok(box.x < width / 2 && box.height >= 44 && box.width >= 44);
     assert.equal(await editor.locator(".foot").count(),0);
   } else {
     const bounds = await editor.boundingBox();
@@ -247,6 +252,8 @@ async function surfaces(page, root, width, snap, output) {
   await tap(by("link","研究模型"));
   await by("button","编辑").waitFor();
   await capture("model");
+  assert.equal(await page.locator("[data-slot] .role-choice").allTextContents().then(items=>items.join("")),"");
+  assert.equal(await page.getByText(/沿用主模型/).count(),1);
   assert.equal(await page.locator(".model-identity b").count(),1);
   assert.deepEqual(await page.locator("[data-slot] b").allTextContents(),["资料取证","研究规划","反方审查","报告撰写"]);
   await page.locator("[data-page=SettingsPage]").evaluate(n=>n.scrollTop=n.scrollHeight);
@@ -272,6 +279,23 @@ async function surfaces(page, root, width, snap, output) {
   await go("/admin/keys");
   await capture("admin");
   await go("/inbox");
+  await page.locator(".event-row").nth(1).waitFor();
+  const firstRun = page.locator(".event-run").first();
+  assert.equal(await firstRun.locator(".event-row .inbox-summary").count(),0);
+  assert.equal(await firstRun.locator(".event-group").getByText(/TEST · 2026-12-01/).count(),1);
+  assert.equal(await firstRun.locator(".event-row .inbox-card-head").count(),0);
+  assert.equal(await page.locator(".event-run").last().locator(".event-row .inbox-summary").count(),6);
+  for (const name of ["筛选","管理监控"]) {
+    const button = by("button",name);
+    const icon = button.locator("svg[data-symbol]");
+    assert.equal(await icon.getAttribute("aria-hidden"),"true");
+    assert.equal(await icon.getAttribute("stroke-linecap"),"round");
+    assert.equal((await icon.boundingBox()).width,20);
+    assert.ok((await button.boundingBox()).height >= 44);
+    await tap(button);
+    assert.equal(await button.getAttribute("aria-expanded"),"true");
+    await tap(button);
+  }
   await tap(page.locator(".event-row").nth(1));
   if (width >= 1120) assert.equal(await page.locator("#inbox-reader h2").innerText(), "测试更新 2");
   await capture("event");

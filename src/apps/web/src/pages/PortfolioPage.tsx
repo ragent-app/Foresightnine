@@ -1,5 +1,6 @@
+import { Icon } from "../ui/icons";
 import { Segmented } from "../ui/controls";
-import { Layers, MoreHorizontal } from "lucide-react";
+import { Layers } from "lucide-react";
 import { Menu } from "../ui/Menu";
 import { MetricBar } from "../ui/MetricBar";
 import { localInputToIso } from "./research/options";
@@ -240,7 +241,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
             {saveMutation.isPending ? "保存中…" : "保存"}
           </button>
         </div>
-        <p className="note">保存为新版本{editVersion != null ? ` · 基于版本 ${editVersion}` : ""}</p>
+        {editVersion != null && <p className="note">基于版本 {editVersion}，另存为新版本</p>}
 
 
         {drafts.some(row => !row.is_watchlist) && <p className="asset-guide" id="weight-hint">权重留空表示未知，填 0 表示零仓位。</p>}
@@ -310,7 +311,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                 </label>
                 )}
                 <Menu label={`第 ${idx + 1} 行更多操作`} triggerClassName="btn plain remove-position"
-                  trigger={<MoreHorizontal size={20} aria-hidden="true" />}
+                  trigger={<Icon name="more" size={20} aria-hidden="true" />}
                   items={[{ key: "remove", destructive: true, label: "移除 " + (row.symbol || "此行"), onSelect: () => {
                     setRemoved(prev => [...prev, { row, index: idx }]);
                     setDrafts(prev => prev.filter(r => r.key !== row.key));
@@ -324,7 +325,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
             disabled={saveMutation.isPending}
             onClick={() => setDrafts((prev) => [...prev, newDraftRow()])}
           >
-            + 添加标的
+            <Icon name="plus" />添加标的
           </button>
             {removed.length ? <button className="link undo-row" type="button" onClick={() => {
               const {row, index} = removed[removed.length - 1]!;
@@ -461,7 +462,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                               <div>
                                 <strong>{ROLE_LABELS[q.role] ?? q.role}</strong> · {q.accession} [{q.start}:{q.end}]{" "}
                                 <a href={q.source_url} target="_blank" rel="noreferrer">
-                                  SEC 原文 ↗
+                                  SEC 原文 <Icon name="outbound" size={15} />
                                 </a>
                               </div>
                               <blockquote>“{q.quote}”</blockquote>

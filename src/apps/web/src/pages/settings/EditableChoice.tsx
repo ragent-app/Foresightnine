@@ -1,5 +1,5 @@
+import { Icon } from "../../ui/icons";
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from "react";
-import { Check, ChevronDown } from "lucide-react";
 
 type ChoiceProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "defaultValue"> & {
   id: string;
@@ -94,14 +94,14 @@ export function EditableChoice({ id, label, options, value, defaultValue, onValu
         onChange={e => { update(e.target.value); show(e.target.value.trim()); }} />
       {options.length > 0 && <button type="button" className="choice-toggle" aria-expanded={open}
         aria-label={(open ? "收起" : "展开") + label + "列表"} aria-controls={open ? listId : undefined}
-        onMouseDown={e => e.preventDefault()} onClick={() => show(open ? null : "")}><ChevronDown size={18} /></button>}
+        onMouseDown={e => e.preventDefault()} onClick={() => show(open ? null : "")}><Icon name="down" size={18} /></button>}
     </div>
     {open && <div ref={list} id={listId} role="listbox" aria-label={label + "列表"} className="choice-list">
       {matches.map((item, i) => <button key={item} type="button" role="option" tabIndex={-1} id={listId + "-" + i}
         aria-selected={text === item} data-active={i === active || undefined}
         onMouseDown={e => e.preventDefault()}
         onClick={() => { update(item); show(null); }}>
-        <span>{item}</span>{text === item && <Check size={17} aria-hidden />}
+        <span>{item}</span>{text === item && <Icon name="check" size={17} aria-hidden />}
       </button>)}
     </div>}
   </div>;
