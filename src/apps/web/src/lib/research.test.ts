@@ -389,6 +389,15 @@ describe("suggestionsFor", () => {
     ]);
   });
 
+  it("restores a timed-out question even when a review placeholder is listed first", () => {
+    const failed = turn("t1", {reason:"provider_timeout", report:"", question:"最近有什么财经新闻",
+      gaps:[{code:"model_reported",message:"A grounded answer requires independent semantic review."},
+        {code:"provider_timeout", message:"The model request timed out before completing a response."}]});
+    expect(suggestionsFor({turns:[failed]})).toEqual([
+      {key:"gap", label:"重新编辑问题", prefill:failed.question},
+    ]);
+  });
+
   it("suggests gap follow-up from the last turn only", () => {
     const content: ResearchContent = {
       turns: [turn("t1", { gaps: [{ code: "cancelled", message: "x" }] }), turn("t2", { gaps: [{ code: "no_progress", message: "y" }, { code: "cancelled", message: "z" }] })],

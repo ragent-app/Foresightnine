@@ -94,6 +94,7 @@ it("routes a read decision and an illustrative comparison to distinct destinatio
   render(<QueryClientProvider client={qc}><MemoryRouter><InboxPage /></MemoryRouter></QueryClientProvider>);
   fireEvent.click(await screen.findByRole("button", {name:/待我决定.*1/}));
   const row = within(await screen.findByRole("article"));
+  expect(row.getByText("2.50 个百分点").closest("summary")).toBeTruthy();
   fireEvent.click(row.getByText("查看影响与复核"));
   expect(requests.some(r => r.includes("pending_decision=true"))).toBe(true);
   expect(row.getByText("查看建议").getAttribute("href")).toBe("/research/t?snapshot=v2#snapshot-proposals");
@@ -130,7 +131,7 @@ it("shares status only between consecutive matching updates and keeps critical r
   expect(summary.textContent).not.toContain("新证据");
   expect(cards[0]!.closest(".event-run")!.querySelector(".event-group")!.textContent).toContain("2026-01-02");
   fireEvent.click(summary);
-  expect(within(cards[0]!).getByText("新证据")).toBeTruthy();
+  expect(cards[0]!.closest(".event-run")!.querySelector(".event-shared")!.textContent).toBe("新证据");
   expect(writes).toEqual([]);
 });
 
@@ -155,4 +156,28 @@ it("keeps distinct questions, dates, summaries and symbols even when headlines m
     expect(preview.getByText(summary)).toBeTruthy();
     expect(preview.getByText(topic_question)).toBeTruthy();
   });
+});
+
+it("shows actual spending changes before opening and never substitutes zero for an unknown exposure", async () => {
+  storeSession();
+  const row = {inbox_item_id:"s",symbol:"ALP",source_channel:"supply_chain_readthrough",
+    headline:"客户调整支出指引",summary:"影响范围尚未确认",affected_pillars:["growth"],direction:"mixed",
+    impact_level:"high",review_state:"unread",created_at:"2026-12-01T00:00:00Z",linked_claim_ids:[],
+    signal_envelope:{grounding_status:"needs_review"},scorecard_diff:{supply_chain_readthrough:{
+      active:true,kind:"guidance",previous_amount:"120",current_amount:"0",currency:"USD",unit:"million",
+    }}};
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith("/health")) return jsonResponse({enabled_subscriptions:1,healthy_count:1,unread_inbox_count:1});
+    return jsonResponse(path.endsWith("/inbox") ? {items:[row],total_count:1,unread_count:1} : []);
+  }));
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><MemoryRouter><InboxPage /></MemoryRouter></QueryClientProvider>);
+  const card = await screen.findByRole("article");
+  const summary = card.querySelector("summary")!;
+  expect(summary.textContent).toContain("120 → 0");
+  expect(summary.textContent).toContain("证据待复核");
+  fireEvent.click(summary);
+  expect(card.textContent).toContain("比例未知");
+  expect(card.textContent).not.toContain("实盘持仓 0%");
 });

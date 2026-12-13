@@ -23,6 +23,33 @@ describe("ComparePage", () => {
     expect(calls.toast).toHaveBeenCalledWith(expect.stringContaining("最多选择 6 家"), { tone: "error" });
   });
 
+  it("compares like periods and treats a missing or incomparable observation differently from zero", () => {
+    calls.compare.mockReset();
+    calls.compare.mockImplementationOnce((_request, callbacks) => callbacks.onSuccess({
+      primary_symbol:"AAPL", peer_medians:{ttm_revenue_yoy_pct:"1.85"}, comparability_warnings:[],
+      peer_metric_sample_counts:{ttm_revenue_yoy_pct:4},
+      companies:["AAPL","MSFT","NVDA","AMD","TSM"].map((symbol, i) => ({
+        symbol, ranks:{}, vs_median:{}, quality_light:"green", currency:"USD", accounting_standard:"US-GAAP",
+        period_basis:i === 4 ? "FY" : "TTM", market_cap_usd:i > 1 ? null : String((i+1)*1e9),
+        ttm_revenue_yoy_pct:["-8.2","3.7","0",null,"-8.2"][i],
+      })),
+    }));
+    render(<MemoryRouter initialEntries={["/compare?primary=AAPL&peers=MSFT,NVDA,AMD,TSM"]}><ComparePage /></MemoryRouter>);
+    const choice = screen.getByLabelText("选择对照");
+    expect(screen.getByText("MSFT 是 AAPL 的 2 倍")).toBeTruthy();
+    expect(screen.getByText("MSFT 高出 11.9 个百分点")).toBeTruthy();
+    fireEvent.change(choice,{target:{value:"NVDA"}});
+    expect(screen.getByText("NVDA 高出 8.2 个百分点")).toBeTruthy();
+    fireEvent.change(choice,{target:{value:"AMD"}});
+    expect(screen.getByText("没有可直接比较的指标")).toBeTruthy();
+    fireEvent.change(choice,{target:{value:"TSM"}});
+    expect(screen.getByText("财务口径不同，仅列原值")).toBeTruthy();
+    expect(screen.queryByText("两者相同")).toBeNull();
+    fireEvent.change(choice,{target:{value:""}});
+    expect(screen.getByText("中位数 高出 10.05 个百分点")).toBeTruthy();
+    expect(calls.compare).toHaveBeenCalledTimes(1);
+  });
+
   it("switches metrics locally and keeps missing data distinct from zero", () => {
     calls.compare.mockReset();
     calls.compare.mockImplementationOnce((_request, callbacks) => callbacks.onSuccess({

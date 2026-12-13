@@ -10,6 +10,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "rea
 import {
   buildWaterfallSeries,
   formatCompactAxisTick,
+  periodComparison,
   toChartNumber,
   withAlpha,
   type ChartTheme,
@@ -70,12 +71,16 @@ function buildOption(
   const isScatter = chart.chart_type === "scatter";
   const isWaterfall = chart.chart_type === "waterfall";
 
+  // Axis names repeat the legend when each series has its own labelled scale.
+  const repeatedNames = seriesList.length === 2 && leftAxis && rightAxis && !isScatter && !isWaterfall &&
+    [leftAxis,rightAxis].every(axis => seriesList.some(s =>
+      s.y_axis_id === axis.id && s.name === axisTitle(axis, chart.subtitle)));
   const yAxesConfig: NonNullable<EChartsOption["yAxis"]> = [];
   if (leftAxis) {
     yAxesConfig.push({
       type: "value",
       position: "left",
-      name: axisTitle(leftAxis, chart.subtitle),
+      name: repeatedNames ? "" : axisTitle(leftAxis, chart.subtitle),
       nameGap: 10,
       nameTextStyle: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font, align: "left" },
       axisLine: { show: false },
@@ -93,7 +98,7 @@ function buildOption(
     yAxesConfig.push({
       type: "value",
       position: "right",
-      name: axisTitle(rightAxis, chart.subtitle),
+      name: repeatedNames ? "" : axisTitle(rightAxis, chart.subtitle),
       nameGap: 10,
       nameTextStyle: { color: theme.onVariant, fontSize: theme.labelSize, fontFamily: theme.font, align: "right" },
       axisLine: { show: false },
@@ -351,7 +356,7 @@ function buildOption(
     grid: {
       left: 12,
       right: hasRight ? 14 : 12,
-      top: showLegend ? 54 : 30,
+      top: repeatedNames ? 40 : showLegend ? 54 : 30,
       bottom: chart.x_label ? 34 : 16,
       containLabel: true,
     },
@@ -415,6 +420,53 @@ function buildOption(
     series: seriesOptions,
   };
 
+  const pair = periodComparison(chart);
+  if (pair) {
+    // Two aligned plots keep a small rate change from crossing a bar on
+    // a completely unrelated scale. Preserve the point and series indices.
+    delete option.legend;
+    option.grid = [
+      { left:6, right:6, top:"19%", height:"28%" },
+      { left:6, right:6, top:"76%", height:"12%" },
+    ];
+    option.xAxis = pair.titles.map((_,gridIndex) => ({
+      type:"category" as const, gridIndex, data:pair.periods, boundaryGap:true,
+      axisTick:{show:false}, axisLine:{show:gridIndex === 0, lineStyle:{color:theme.separator}},
+      axisLabel:{show:gridIndex === 1, color:theme.onVariant, fontSize:theme.rowSize, fontFamily:theme.font},
+    }));
+    option.yAxis = pair.titles.map((name,gridIndex) => ({
+      type:"value" as const, gridIndex, name:richSafe(name), nameLocation:"end" as const,
+      nameGap:gridIndex === 0 ? 34 : 38, min:0, max:"dataMax",
+      nameTextStyle:{align:"left" as const, color:theme.onVariant, fontSize:theme.rowSize, fontFamily:theme.font},
+      splitLine:{show:false}, axisLine:{show:false}, axisLabel:{show:false}, axisTick:{show:false},
+    }));
+    seriesOptions.forEach((s,i) => {
+      s.xAxisIndex = i;
+      s.label = { show:true, position:"top", distance:7, color:theme.onSurface,
+        fontFamily:theme.font, fontSize:theme.rowSize + 2, fontWeight:600,
+        formatter: ({dataIndex}) => {
+          const label = pair.labels[i]?.[dataIndex] ?? "";
+          if (dataIndex !== 1) return label;
+          const values = chart.series![i]!.points;
+          const delta = Number(values[1]!.y) - Number(values[0]!.y);
+          return label + (delta > 0 ? " ↑" : delta < 0 ? " ↓" : "");
+        } };
+      if (s.type === "bar") {
+        s.barWidth = "38%";
+        s.barMaxWidth = 84;
+        const tint = theme.palette[0];
+        s.data = chart.series![i]!.points.map((p,index) => ({
+          value:Number(p.y), itemStyle:{borderRadius:[9,9,0,0],
+            color:{type:"linear" as const, x:0,y:0,x2:0,y2:1, colorStops:[
+              {offset:0,color:withAlpha(tint,index ? 1 : .58)},
+              {offset:1,color:withAlpha(tint,index ? .76 : .35)},
+            ]}},
+        }));
+      } else if (s.type === "line") {
+        s.itemStyle = {color:theme.palette[1],borderColor:theme.surface,borderWidth:2};
+      }
+    });
+  }
   return { option, lookup };
 }
 
@@ -508,6 +560,7 @@ const EChartsCanvasChart = forwardRef<ChartCanvasHandle, EChartsCanvasChartProps
     <div
       ref={containerRef}
       className={`chart-canvas chart-echarts-canvas${size === "modal" ? " is-modal" : ""}`}
+      data-periods={periodComparison(chart) ? "" : undefined}
       data-chart-engine="echarts"
     />
   );

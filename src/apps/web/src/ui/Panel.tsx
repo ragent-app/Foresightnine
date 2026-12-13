@@ -18,6 +18,7 @@ export interface PanelProps {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  headerAction?: ReactNode;
   /** A bounded editing task uses a modal with paired cancel and submit actions. */
   commit?: ReactNode;
   footerClassName?: string;
@@ -102,13 +103,13 @@ export function Panel(props: PanelProps) {
   return <InspectorPanel {...props} />;
 }
 
-function PanelHeader({ title, onClose, titleId, closeRef, grabber }: {
-  title: string; onClose: () => void; titleId?: string; closeRef: React.RefObject<HTMLButtonElement>; grabber?: ReactNode;
+function PanelHeader({ title, onClose, titleId, closeRef, headerAction }: {
+  title: string; onClose: () => void; titleId?: string; closeRef: React.RefObject<HTMLButtonElement>; headerAction?: ReactNode;
 }) {
   return (
     <header>
-      {grabber}
       <h2 id={titleId} title={title}>{title}</h2>
+      {headerAction}
       <button ref={closeRef} type="button" className="icon-btn close" onClick={onClose} aria-label="关闭">
         <Icon name="close" size={20} />
       </button>
@@ -165,7 +166,7 @@ function InspectorPanel(props: PanelProps) {
 
   return createPortal(
     <aside className="panel" role="complementary" aria-labelledby={titleId} data-panel="inspector" data-reading={props.reading}>
-      <PanelHeader title={title} onClose={onClose} titleId={titleId} closeRef={closeRef} />
+      <PanelHeader title={title} onClose={onClose} titleId={titleId} closeRef={closeRef} headerAction={props.headerAction} />
       <PanelInner {...props} />
     </aside>,
     document.body,
@@ -216,6 +217,7 @@ function SheetPanel(props: PanelProps) {
               <Icon name="close" size={20} />
             </button>}
             <Dialog.Title asChild><h2 title={title}>{title}</h2></Dialog.Title>
+            {props.headerAction}
             {narrow ? props.commit : !props.commit && (
               <Dialog.Close asChild>
                 <button ref={closeRef} type="button" className="icon-btn close" aria-label="关闭">

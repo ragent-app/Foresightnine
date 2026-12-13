@@ -13,17 +13,22 @@ async function checkTouchTabs(page, nav, settle) {
       x:first.x + first.width * (.5 + i), y:first.y + first.height / 2 + dy,
     }],
   });
-  const preview = index => page.waitForFunction(target => {
-    const bar = document.querySelector(".bottom-nav");
-    return Math.abs(Number(bar.style.getPropertyValue("--tab-position")) - target) < .01;
-  }, index);
+  // CDP can acknowledge touchMove before Chromium delivers the pointer event.
+  const preview = index => page.waitForFunction(expected => {
+    const lens = document.querySelector(".bottom-nav .tab-lens").getBoundingClientRect();
+    return Math.abs(lens.x + lens.width / 2 - expected) < 1;
+  }, first.x + first.width * (.5 + index), {timeout:1000});
   const history = () => page.evaluate(() => window.history.length);
   const before = await history();
-  // Drag slightly above the bar and off-centre, then release. It must
-  // already be centred before release, with the route still unchanged.
+  // Pass both sides of the same centre, then pause off-centre above the bar.
+  // Only releasing the finger should align the lens and change the route.
   await finger("touchStart",0);
-  for (let step = 1; step <= 5; step++) await finger("touchMove",1.84 * step / 5,-38 * step / 5);
-  await preview(2);
+  for (const offset of [.4, .84, 1.16, 1.84]) {
+    await finger("touchMove",offset,-20 * offset);
+    await preview(offset);
+  }
+  await page.waitForTimeout(350);
+  await preview(1.84);
   assert.equal(new URL(page.url()).pathname, "/research");
   await finger("touchEnd");
   await settleRoute("/compare");
@@ -43,7 +48,7 @@ async function checkTouchTabs(page, nav, settle) {
   assert.equal(await history(), before + 3);
   await finger("touchStart",2);
   await finger("touchMove",.12);
-  await preview(0);
+  await preview(.12);
   await finger("touchCancel");
   await settleRoute("/compare");
   assert.equal(await history(), before + 3);
@@ -152,6 +157,7 @@ async function surfaces(page, root, width, snap, output) {
       return elements.filter(el => el.getClientRects().length && !el.matches(".sr-only,[type=hidden]")).map(el => {
         const css = getComputedStyle(el), box = el.getBoundingClientRect();
         const kind = el.matches(".field input:not([type=checkbox],[type=radio],[type=file])") ? "input"
+          : el.matches(":is(.model-group .field,.protocol-row) > label") ? "rowLabel"
           : el.matches(".field > label:not(.check-row)") ? "label"
           : el.matches(".switch span") ? "track"
           : el.matches(".model-identity b") ? "identity"
@@ -167,6 +173,7 @@ async function surfaces(page, root, width, snap, output) {
     for (const el of result) {
       const expectations = {
         input:{font:mac?15:17, h:mac?36:52, radius:mac?"9px":"14px"},
+        rowLabel:{font:mac?15:17, weight:"400", line:mac?"20px":"22px"},
         label:{font:mac?15:17, weight:"600", line:mac?"20px":"22px"},
         section:{font:17, weight:mac?"700":"600"},
         track:{w:64,h:28},
@@ -297,10 +304,19 @@ async function surfaces(page, root, width, snap, output) {
   await tap(page.locator(".panel summary").filter({hasText:"预算"}));
   await page.locator(".panel .body").evaluate(el => el.scrollTop = el.scrollHeight);
   await capture("budget");
+  const searchLimit = page.getByLabel("搜索次数上限");
+  await searchLimit.fill("0");
+  assert.equal(await searchLimit.inputValue(),"0");
+  await searchLimit.fill("");
+  assert.equal(await searchLimit.getAttribute("placeholder"),"不设上限");
   await go("/research");
   await tap(by("button","添加资料"));
   await page.locator(".dropzone").waitFor();
   await capture("file");
+  assert.equal(await page.locator(".panel").getByLabel("标题",{exact:true}).count(),0);
+  await page.locator(".panel input[type=file]").setInputFiles({name:"示例年报.pdf",mimeType:"application/pdf",buffer:Buffer.from("fixture")});
+  assert.match(await page.locator(".panel").getByLabel("标题",{exact:true}).inputValue(),/示例年报/);
+  await tap(by("button","移除文件"));
   for (const [label,name] of [["文本","text"],["网址","url"],["SEC 数据","sec"]]) {
     await tap(by("tab",label));
     await capture(name);
@@ -311,6 +327,17 @@ async function surfaces(page, root, width, snap, output) {
       await body.fill("摘要");
       assert.match(await panel.innerText(), /2 字符/);
       await body.fill("");
+    }
+    if (name === "sec") {
+      const metric = by("combobox","财务指标");
+      await metric.fill("利润");
+      await tap(by("option","营业利润"));
+      assert.equal(await metric.inputValue(),"营业利润");
+      await tap(panel.locator("summary").filter({hasText:"申报口径"}));
+      assert.match(await panel.innerText(), /OperatingIncomeLoss/);
+      await metric.fill("CustomMetric");
+      await metric.blur();
+      assert.equal(await metric.inputValue(),"CustomMetric");
     }
     if (name === "url") {
       const input = panel.getByRole("textbox",{name:"网址",exact:true});
@@ -344,6 +371,13 @@ async function surfaces(page, root, width, snap, output) {
   await go("/settings");
   await tap(by("link","账户与使用量"));
   await capture("account");
+  const removal = page.locator(".account-removal");
+  assert.ok(!await removal.locator("input").isVisible());
+  await tap(removal.locator("summary"));
+  await removal.locator("input").fill("删除");
+  assert.ok(await removal.getByRole("button").isEnabled());
+  await tap(removal.locator("summary"));
+  await page.waitForFunction(() => document.querySelector(".account-removal input").value === "");
   if (width < 900) await tap(by("link","返回设置"));
   await tap(by("link","研究模型"));
   await by("button","编辑").waitFor();
@@ -351,6 +385,8 @@ async function surfaces(page, root, width, snap, output) {
   assert.equal(await page.locator("[data-slot] .role-choice").allTextContents().then(items=>items.join("")),"");
   assert.equal(await page.getByText("均用主模型").count(),1);
   assert.equal(await page.locator(".model-identity b").count(),1);
+  assert.equal(await page.locator("[data-slot]").count(),0);
+  await tap(by("button","展开"));
   assert.deepEqual(await page.locator("[data-slot] b").allTextContents(),["资料取证","研究规划","反方审查","报告撰写"]);
   await page.locator("[data-page=SettingsPage]").evaluate(n=>n.scrollTop=n.scrollHeight);
   await capture("slots");
@@ -362,18 +398,47 @@ async function surfaces(page, root, width, snap, output) {
   await tap(by("button","编辑"));
   await page.getByRole("button",{name:"展开模型列表"}).waitFor();
   await capture("modelEdit");
+  const protocol = page.locator(".panel select").first();
+  assert.ok(await protocol.evaluate(el => {
+    const s = getComputedStyle(el);
+    return s.borderTopWidth === "0px" && s.backgroundImage !== "none";
+  }));
+  if (await protocol.evaluate(el => getComputedStyle(el).appearance === "base-select")) {
+    // Chrome can carry the previous keyboard focus ring into a pointer-opened picker.
+    await tap(page.locator(".choice-entry input").first());
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Tab");
+    assert.ok(await page.locator(".choice-toggle").first().evaluate(el =>
+      document.activeElement === el && getComputedStyle(el).outlineStyle === "solid"));
+    await tap(protocol);
+    await page.waitForFunction(() => document.querySelector(".panel select").matches(":open"));
+    await page.waitForTimeout(200);
+    assert.ok(await protocol.locator("option").evaluateAll(options => options.every(el =>
+      getComputedStyle(el).outlineStyle === "none")), "touch after Tab clears the picker ring");
+    await snap("protocol");
+    await tap(protocol.locator("option:checked"));
+    await page.waitForFunction(() => !document.querySelector(".panel select").matches(":open"));
+  }
+  await tap(by("button","展开模型列表"));
+  await page.locator(".choice-list").waitFor();
+  await snap("choices");
+  await tap(page.locator(".choice-list [role=option]").first());
+  await page.locator(".choice-list").waitFor({state:"hidden"});
   await tap(page.locator(".panel summary").filter({hasText:"生成参数"}));
   await page.locator(".panel .body").evaluate(el => el.scrollTop = el.scrollHeight);
   await capture("generation");
   await go("/settings?tab=data");
   await page.locator(".provider").first().waitFor();
   await capture("data");
+  assert.equal(await page.locator(".provider.off").getByRole("button",{name:"测试"}).count(),0);
   await tap(by("button","设置 FMP 密钥"));
   await capture("key");
   await go("/settings?tab=appearance");
   await capture("appearance");
   await go("/admin/keys");
   await capture("admin");
+  await tap(page.locator(".key-editor summary").first());
+  assert.equal(await page.locator(".key-editor").getByRole("button",{name:"清除"}).count(),0);
   await go("/inbox");
   await page.locator(".event-row").nth(1).waitFor();
   const firstRun = page.locator(".event-run").first();
@@ -404,6 +469,29 @@ async function surfaces(page, root, width, snap, output) {
   if (width < 900) await tap(page.locator(".bottom-nav a[href='/portfolio']"));
   else await go("/portfolio");
   await capture("assets");
+  await page.route("**/v2/research/portfolio?*",route => route.fulfill({json:{
+    version:2,mode:"real",positions:["ALFA","BETA","GAMMA"].map((symbol,i)=>({
+      security_id:"US:"+symbol, symbol, company_name:["第一家示例公司","第二家示例公司","第三家示例公司"][i],
+      weight_pct:["45","0",null][i],is_watchlist:false,
+    })),
+  }}));
+  await page.goto(root+"/portfolio");
+  await by("button","编辑名单").waitFor();
+  assert.equal(await page.locator(".position .metric-bar").count(),2);
+  assert.match(await page.locator(".position-list").innerText(),/比例未知/);
+  await capture("positions");
+  await tap(by("button","编辑名单"));
+  if (width < 1081) await tap(page.locator(".holding-toggle").first());
+  await tap(page.locator(".holding-thesis summary").first());
+  await page.getByLabel("第 1 行持有理由").fill("核对现金流");
+  if (width < 1081) {
+    await tap(page.locator(".holding-toggle").nth(1));
+    assert.ok(!await page.getByLabel("第 1 行持有理由").isVisible());
+    await tap(page.locator(".holding-toggle").first());
+  }
+  assert.equal(await page.getByLabel("第 1 行持有理由").inputValue(),"核对现金流");
+  await snap("positionsEdit");
+  await tap(by("button","取消"));
   await go("/missing-page");
   await capture("missing");
   assert.ok(report.every(row => row.elements.length > 0));

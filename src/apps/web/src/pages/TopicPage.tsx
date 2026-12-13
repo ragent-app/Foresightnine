@@ -1221,13 +1221,14 @@ export function TopicPage() {
       .finally(() => setRestoring(false));
   };
 
+  const restrictFullExport = version?.source_ids?.some(id => sources.get(id)?.permissions.export === false);
   const exportVersion = async (kind: "full" | "metadata") => {
     if (!version) return;
     try {
       const data = kind === "full" ? await exportFull(topicId, version.version_id) : await exportMetadata(topicId, version.version_id);
       saveJson(data, `foresightnine-${topicId}-${version.version_id}${kind === "metadata" ? "-metadata" : ""}.json`);
     } catch (error) {
-      setNotice({ tone: "error", text: error instanceof ApiError && error.status === 403 ? "有资料不允许导出，无法导出完整记录。可以只导出元数据。" : describeError(error) });
+      setNotice({ tone: "error", text: error instanceof ApiError && error.status === 403 ? "无法导出完整记录。可以改为导出版本信息和统计。" : describeError(error) });
     }
   };
 
@@ -1911,8 +1912,9 @@ export function TopicPage() {
           </Panel>}
           {panel?.kind === "export" && <Panel title="导出" onClose={() => setPanel(null)}>
             <div className="topic-actions">
-              <button type="button" onClick={() => { setPanel(null); void exportVersion("full"); }}>导出完整记录（JSON）</button>
-              <button type="button" onClick={() => { setPanel(null); void exportVersion("metadata"); }}>仅导出元数据</button>
+              {restrictFullExport ? <p>部分资料不允许导出，无法下载完整记录。</p> :
+                <button type="button" onClick={() => { setPanel(null); void exportVersion("full"); }}>导出完整记录（JSON）</button>}
+              <button type="button" onClick={() => { setPanel(null); void exportVersion("metadata"); }}>导出版本信息和统计（JSON）</button>
             </div>
           </Panel>}
           {panel?.kind === "calculation" ? <CalculationPanel turnId={panel.turnId} calculationId={panel.calculationId} onClose={() => setPanel(null)} /> : null}

@@ -171,45 +171,48 @@ function MyModelPanel({ saved, onClose, onSaved }: { saved: ModelConfig | undefi
       onClose={onClose}
       commit={<button type="button" className="btn primary" onClick={submit} disabled={save.isPending || (touched && !valid)}>{save.isPending ? "正在保存…" : "保存"}</button>}
     >
-      <form ref={form} className="add-source" onSubmit={(event) => { event.preventDefault(); submit(); }} noValidate>
-        <div className="field">
-          <label htmlFor={`${ids}-protocol`}>协议</label>
-          <select id={`${ids}-protocol`} value={protocol} onChange={(event) => { setProtocol(event.target.value as ModelProtocol); setApiKey(""); }}>
-            {(Object.keys(PROTOCOL_LABEL) as ModelProtocol[]).map((value) => <option key={value} value={value}>{PROTOCOL_LABEL[value]}</option>)}
-          </select>
-          <span className="help">保存后会发送一条测试消息验证工具调用，服务商可能计费。</span>
+      <form ref={form} className="add-source model-form" onSubmit={(event) => { event.preventDefault(); submit(); }} noValidate>
+        <div className="model-group">
+          <div className="field protocol-row">
+            <label htmlFor={`${ids}-protocol`}>协议</label>
+            <select id={`${ids}-protocol`} value={protocol} onChange={(event) => { setProtocol(event.target.value as ModelProtocol); setApiKey(""); }}>
+              {(Object.keys(PROTOCOL_LABEL) as ModelProtocol[]).map((value) => <option key={value} value={value}>{PROTOCOL_LABEL[value]}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor={`${ids}-url`}>服务地址</label>
+            <input id={`${ids}-url`} type="url" inputMode="url" value={baseUrl} onChange={(event) => { if (baseUrl && !baseUrlProblem(baseUrl)) setApiKey(""); setBaseUrl(event.target.value); }} placeholder="https://api.example.com/v1"
+              autoCapitalize="off" spellCheck={false} aria-invalid={show(problems.baseUrl) ? true : undefined} />
+            {show(problems.baseUrl) && <span className="err">{problems.baseUrl}</span>}
+          </div>
+          <div className="field">
+            <label htmlFor={`${ids}-key`}>API Key</label>
+            <input id={`${ids}-key`} type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} autoComplete="off"
+              placeholder={personal?.key_hint && !needsKey ? `已保存 ${personal.key_hint}` : "输入 API Key"} aria-invalid={show(problems.apiKey) ? true : undefined} />
+            {show(problems.apiKey) ? <span className="err">{problems.apiKey}</span> : (
+              personal?.key_hint && needsKey && <span className="help">更换域名或协议后，请重新输入 API Key。</span>
+            )}
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor={`${ids}-url`}>服务地址</label>
-          <input id={`${ids}-url`} type="url" inputMode="url" value={baseUrl} onChange={(event) => { if (baseUrl && !baseUrlProblem(baseUrl)) setApiKey(""); setBaseUrl(event.target.value); }} placeholder="https://api.example.com/v1"
-            autoCapitalize="off" spellCheck={false} aria-invalid={show(problems.baseUrl) ? true : undefined} />
-          {show(problems.baseUrl) && <span className="err">{problems.baseUrl}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor={`${ids}-key`}>API Key</label>
-          <input id={`${ids}-key`} type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} autoComplete="off"
-            placeholder={personal?.key_hint && !needsKey ? `已保存 ${personal.key_hint} · 输入新值即可替换` : "输入 API Key"} aria-invalid={show(problems.apiKey) ? true : undefined} />
-          {show(problems.apiKey) ? <span className="err">{problems.apiKey}</span> : (
-            personal?.key_hint && needsKey && <span className="help">更换域名或协议后，请重新输入 API Key。</span>
-          )}
-        </div>
-        <div className="field">
-          <label htmlFor={`${ids}-model`}>模型名称</label>
-          <EditableChoice id={`${ids}-model`} label="模型" options={discovery.models.map(item => item.id)}
-            value={model} onValue={setModel} placeholder="服务商提供的模型 ID"
-            aria-invalid={show(problems.model) ? true : undefined} />
-          {discovery.message && <span className="help" role="status">{discovery.message}</span>}
-          {show(problems.model) ? <span className="err">{problems.model}</span> : null}
-        </div>
-        <div className="field" key={JSON.stringify([protocol, baseUrl, model])}>
-          <label htmlFor={`${ids}-effort`}>推理强度（effort）</label>
-          <EditableChoice id={`${ids}-effort`} name="effort" label="推理强度" placeholder="服务商默认"
-            defaultValue={messages && sameConnection ? personal.messages_options?.effort : savedParameters?.reasoning_effort}
-            options={discovery.efforts ?? (messages ? ["low", "medium", "high", "max"] : ["none", "minimal", "low", "medium", "high", "xhigh"])}
-            maxLength={64} pattern="[a-zA-Z0-9_\-]{1,64}" />
-          {model && !discovery.efforts?.length && <span className="help">
-            {discovery.efforts ? "服务商未列出档位，可手动输入或留空。" : "通用档位需验证，留空使用默认值。"}
-          </span>}
+        <div className="model-group">
+          <div className="field">
+            <label htmlFor={`${ids}-model`}>模型名称</label>
+            <EditableChoice id={`${ids}-model`} label="模型" options={discovery.models.map(item => item.id)}
+              value={model} onValue={setModel} placeholder="服务商提供的模型 ID"
+              aria-invalid={show(problems.model) ? true : undefined} />
+            {discovery.message && <span className="help" role="status">{discovery.message}</span>}
+            {show(problems.model) ? <span className="err">{problems.model}</span> : null}
+          </div>
+          <div className="field" key={JSON.stringify([protocol, baseUrl, model])}>
+            <label htmlFor={`${ids}-effort`}>推理强度<span className="sr-only">（effort）</span></label>
+            <EditableChoice id={`${ids}-effort`} name="effort" label="推理强度" placeholder="服务商默认"
+              defaultValue={messages && sameConnection ? personal.messages_options?.effort : savedParameters?.reasoning_effort}
+              options={discovery.efforts ?? (messages ? ["low", "medium", "high", "max"] : ["none", "minimal", "low", "medium", "high", "xhigh"])}
+              maxLength={64} pattern="[a-zA-Z0-9_\-]{1,64}" />
+            {model && !discovery.efforts?.length && <span className="help">
+              {discovery.efforts ? "服务商未列出档位，可手动输入或留空。" : "通用档位需验证，留空使用默认值。"}
+            </span>}
+          </div>
         </div>
         {messages ? <>
           <div className="field">
@@ -238,6 +241,7 @@ function MyModelPanel({ saved, onClose, onSaved }: { saved: ModelConfig | undefi
             </div>
           ))}
         </details>}
+        <p className="note">保存时将测试工具调用，服务商可能计费。</p>
         {save.isError ? <span className="inline-error" role="alert">{modelErrorText(save.error)}</span> : null}
         <button type="submit" hidden />
       </form>
@@ -322,7 +326,7 @@ function SlotPanel({
     >
       <form className="add-source" onSubmit={(event) => { event.preventDefault(); submit(); }} noValidate>
         <p className="note">{meta.note}</p>
-        <div className="field">
+        <div className="field protocol-row">
           <label htmlFor={`${ids}-protocol`}>协议</label>
           <select id={`${ids}-protocol`} value={protocol} onChange={(event) => setProtocol(event.target.value as ModelProtocol)}>
             {(Object.keys(PROTOCOL_LABEL) as ModelProtocol[]).map((value) => (
@@ -451,7 +455,7 @@ export function ModelSection() {
   const { setPanelOpen } = useLayout();
   const [panelOpen, setOpen] = useState(false);
   const [editingSlot, setEditingSlot] = useState<ModelSlot | null>(null);
-  const [slotsOpen, setSlotsOpen] = useState(true);
+  const [expandedSlots, setExpandedSlots] = useState<boolean | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [lastTest, setTest] = useState<{ revision: string | undefined; state: Exclude<TestState, null>; detail?: string | undefined } | null>(null);
   const testSequence = useRef(0);
@@ -494,6 +498,8 @@ export function ModelSection() {
   const configuredSlots = compactSlots(data?.model_slots);
   const configuredSlotCount = Object.keys(configuredSlots).length;
   const slotSummary = data?.model_slots_summary;
+  const slotsOpen = expandedSlots ?? configuredSlotCount > 0;
+  const needsReview = SLOT_META.some(({slot}) => slotSummary?.slots?.[slot]?.validation_errors?.length);
 
   const openPrimaryPanel = () => {
     save.reset();
@@ -560,7 +566,7 @@ export function ModelSection() {
             value={data?.mode ?? "platform"}
             onChange={switchTo}
           />
-          <p className="note">{personal ? "使用你的服务和密钥，费用由服务商结算。" : "平台模型按账户额度计费。"}</p>
+          <p className="note">{personal ? "由模型服务商计费。" : "平台模型按账户额度计费。"}</p>
         </div>
         <div className="group-box">
           {config.isLoading ? <div className="prow"><div className="skeleton line grow" /></div> : null}
@@ -575,10 +581,7 @@ export function ModelSection() {
             <div className="prow model-identity">
               <div className="grow">
                 <b>{data.model}</b>
-                <div className="meta">
-                  <span>{PROTOCOL_LABEL[data.protocol ?? "openai_chat_completions"]}</span>
-                  {!personal && " · 已保存，未使用"}
-                </div>
+                {!personal && <div className="meta">已保存，未使用</div>}
               </div>
               <button type="button" className="btn" onClick={openPrimaryPanel}>编辑</button>
             </div>
@@ -590,30 +593,24 @@ export function ModelSection() {
             </div>
           )}
         </div>
-        <p className="note inset">
-          密钥加密保存，切换模型会保留配置。
-        </p>
+
         {save.isError && !confirmDelete && !panelOpen && editingSlot === null ? (
           <p className="inline-error" role="alert">{modelErrorText(save.error)}</p>
         ) : null}
       </section>
 
+      <div className="group-box model-options">
       <section aria-label="按研究任务分配模型">
-        <div className="gtitle">
+        <button type="button" className="task-toggle" aria-expanded={slotsOpen}
+          aria-label={slotsOpen ? "收起" : "展开"} aria-description="按研究任务分配模型"
+          onClick={() => setExpandedSlots(!slotsOpen)}>
           <span>按研究任务分配模型</span>
           <span className="grow" />
           {data && !configuredSlotCount && <span className="meta">均用主模型</span>}
-          <button
-            type="button"
-            className="link"
-            aria-label={slotsOpen ? "收起" : "展开"}
-            aria-expanded={slotsOpen}
-            onClick={() => setSlotsOpen((prev) => !prev)}
-          >
-            <Icon name={slotsOpen ? "up" : "down"} size={16} />
-          </button>
-        </div>
-        <div className="group-box">
+          {needsReview && !slotsOpen && <span className="flag">配置待核对</span>}
+          <Icon name="chev" size={16} />
+        </button>
+        <div className="task-list">
           {config.isLoading ? <div className="prow"><div className="skeleton line grow" /></div> : null}
           {config.isError ? <div className="prow"><span className="meta">暂时无法读取任务配置。</span></div> : null}
           {data && !slotsOpen && configuredSlotCount > 0 ? (
@@ -683,10 +680,13 @@ export function ModelSection() {
         )}
       </section>
 
-      {data && saved ? <section className="settings-removal" aria-label="移除个人服务">
+      {data && saved ? <details className="settings-removal">
+        <summary>服务配置</summary>
+        <p>{PROTOCOL_LABEL[data.protocol ?? "openai_chat_completions"]}</p>
+        <p className="note">密钥加密保存，切换模型会保留配置。</p>
         <button type="button" className="btn plain" onClick={() => setConfirmDelete(true)} aria-label="删除">删除我的模型配置</button>
-        <p className="note inset">删除保存的地址、模型和密钥{personal ? "，并改用平台模型" : ""}。</p>
-      </section> : null}
+      </details> : null}
+      </div>
 
       {panelOpen ? (
         <MyModelPanel saved={data} onClose={() => setOpen(false)} onSaved={(next) => { testSequence.current++; setTest(null); if (!next.research_tools_verified_at) void runTest(next); }} />

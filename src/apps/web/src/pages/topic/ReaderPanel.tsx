@@ -1,18 +1,18 @@
+import { Highlighter, Info } from "lucide-react";
 import { Icon } from "../../ui/icons";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../../api/http";
 import { useSourceText } from "../../api/queries";
-import { PERMISSION_LABEL, VERIFICATION_LABEL } from "../../lib/copy";
-import { formatInteger } from "../../lib/format";
+import { PERMISSION_LABEL, PERMISSION_ORDER, retrievalMethodLabel, SOURCE_KIND_LABEL } from "../../lib/copy";
+import { formatDateTime, formatInteger } from "../../lib/format";
 import { prefersReducedMotion, useInspector } from "../../ui/media";
 import { Panel, useKeyShortcut } from "../../ui/Panel";
 import { useTopicView } from "./context";
-import { DownloadOriginalButton, Permissions, sourceMeta, sourceSummary, sourceRestrictions } from "./RecordPanel";
+import { DownloadOriginalButton } from "./RecordPanel";
 
 type Range = readonly [number, number];
 const CONTEXT = 2000;
 const STEP = 4000;
-const DEFAULT_CHECK = VERIFICATION_LABEL.numeric_and_location_match_semantics_not_verified ?? "";
 
 function inferPageLabel(
   documentPages: { method?: string; pages?: [number, number, string][] } | null | undefined,
@@ -72,6 +72,8 @@ export function ReaderPanel({
   }, [view.content, sourceId, range]);
 
   const initial = range ? cited.findIndex((span) => span[0] === range[0] && span[1] === range[1]) : -1;
+  const infoId = useId();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const inspector = useInspector();
@@ -94,7 +96,7 @@ export function ReaderPanel({
   // Scroll once per citation change, after the text window containing it has rendered.
   const markRef = useRef<HTMLElement>(null);
   const pendingScroll = useRef(true);
-  useEffect(() => { pendingScroll.current = true; }, [current, inspector, expanded, length]);
+  useEffect(() => { pendingScroll.current = true; }, [current, inspector, expanded, length, detailsOpen]);
   useEffect(() => {
     if (!pendingScroll.current || !markRef.current) return;
     pendingScroll.current = false;
@@ -102,8 +104,9 @@ export function ReaderPanel({
     if (!scroller) return;
     const mark = markRef.current.getBoundingClientRect();
     const offset = mark.top - scroller.getBoundingClientRect().top;
+    if (detailsOpen && offset >= 0 && offset + mark.height <= scroller.clientHeight) return;
     scroller.scrollBy?.({ top: offset - Math.max(12, (scroller.clientHeight - mark.height) / 2),
-      behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      behavior: prefersReducedMotion() || detailsOpen ? "instant" : "smooth" });
   });
 
   const go = (delta: number) => setIndex((value) => Math.min(cited.length - 1, Math.max(0, (value < 0 ? (delta > 0 ? -1 : cited.length) : value) + delta)));
@@ -160,10 +163,14 @@ export function ReaderPanel({
   const sha = text.data?.content_sha256 ?? source?.content_sha256 ?? "";
   const resolvedTitle = source?.title ?? text.data?.title ?? view.sourceTitle(sourceId);
   const effectiveLocBadge = (index === initial ? locBadge : null) ?? inferPageLabel(text.data?.document_pages, current ? current[0] : null);
-  const fallbackPerms = !source ? text.data?.permissions : undefined;
-  const restrictions = source ? sourceRestrictions(source) : fallbackPerms
-    ? (["store", "model_input", "display", "export"] as const)
-      .filter(k => !fallbackPerms[k]).map(k => `不可${PERMISSION_LABEL[k]}`).join("、") : null;
+  const permissions = source?.permissions ?? text.data?.permissions;
+  const denied = PERMISSION_ORDER.filter(key => permissions?.[key] === false || text.data?.permissions?.[key] === false);
+  const allowed = PERMISSION_ORDER.filter(key => permissions?.[key] && !denied.includes(key));
+  const method = source?.retrieval_method ?? text.data?.retrieval_method;
+  const origin = source ? SOURCE_KIND_LABEL[source.kind] ?? source.kind : "跨期资料";
+  const showSteps = length > 0 && cited.length > 0;
+  const toggleLabel = showAll ? "隐藏其他引用" : "显示全部引用";
+  const showContext = source?.is_simulated || effectiveLocBadge || currentOutOfBounds || detailsOpen;
   return (
     <Panel
       title={resolvedTitle}
@@ -172,50 +179,47 @@ export function ReaderPanel({
       onEscape={onBack}
       expanded={expanded && inspector}
       bodyClassName="source-reader"
-      tabs={<div className="reader-actions">
-        {onBack && <button type="button" className="back-link reader-back" onClick={onBack}>返回计算</button>}
-        {length > 0 && cited.length > 0 && <button type="button" className="link" aria-pressed={showAll}
-          onClick={() => setShowAll(!showAll)}>{showAll ? "隐藏其他引用" : "显示全部引用"}</button>}
-        {inspector && <button type="button" className="link" aria-pressed={expanded}
-          onClick={() => setExpanded(!expanded)}>{expanded ? "并排阅读" : "展开阅读"}</button>}
-      </div>}
-      footerClassName="split"
-      footer={
-        <div className="actions-row reader-steps">
-          <button type="button" className="icon-btn" aria-label="上一处" onClick={() => go(-1)} disabled={!length || cited.length === 0 || index === 0} title="上一处（K）"><Icon name="up" size={20} /></button>
-          {length > 0 && cited.length > 0 && <span className="meta" role="status">{index < 0 ? "共" : (index + 1) + " /"} {cited.length}{index < 0 ? " 处" : ""}</span>}
-          <button type="button" className="icon-btn" aria-label="下一处" onClick={() => go(1)} disabled={!length || cited.length === 0 || index === cited.length - 1} title="下一处（J）"><Icon name="down" size={20} /></button>
-          {source ? <DownloadOriginalButton source={source} /> : null}
-        </div>
-      }
-    >
-      <div className="list">
-        <div className="item">
-          {source ? <span className="meta">{sourceSummary(source)}</span> : text.data?.retrieval_method ? <span className="meta">跨期 / 账号级资料</span> : null}
-          {restrictions && <span className="flag">{restrictions}</span>}
-          {length > 0 && <span className="meta">
-            {effectiveLocBadge ? <><span className="v3a-loc-pill">{effectiveLocBadge}</span>{" "}</> : null}
-            {currentOutOfBounds
-              ? "引文字符偏移超出当前原文长度，已定位到文档起始处"
-              : current
-                ? DEFAULT_CHECK
-                : `共 ${cited.length} 处引用`}
-          </span>}
-          {(source || text.data || sha || current) && <details className="reader-hash">
-            <summary>资料详情</summary>
-            {current && <div>当前引文：字符 {current[0]}–{current[1]}</div>}
-            {source ? <span className="meta">{sourceMeta(source)}</span> : text.data?.retrieval_method ? <span className="meta">跨期 / 账号级资料 · {text.data.retrieval_method}</span> : null}
-            {source ? <Permissions source={source} /> : fallbackPerms ? (
-              <span className="meta">
-                {(["store", "model_input", "display", "export"] as const)
-                  .map((k) => `${PERMISSION_LABEL[k]}${fallbackPerms[k] ? "允许" : "禁止"}`)
-                  .join(" · ")}
-              </span>
-            ) : null}
-            {sha && <div>文件指纹 <span className="mono">sha256 {sha}</span></div>}
+      headerAction={<button type="button" className="icon-btn reader-toggle" aria-label="资料详情"
+        aria-expanded={detailsOpen} aria-controls={infoId} onClick={() => setDetailsOpen(open => !open)}>
+        <Info size={21} aria-hidden />
+      </button>}
+      tabs={<div className="reader-context" hidden={!showContext}>
+        {(source?.is_simulated || effectiveLocBadge) && <div className="reader-status">
+          {source?.is_simulated && <span className="flag">模拟数据</span>}
+          {effectiveLocBadge && <span>{effectiveLocBadge}</span>}
+        </div>}
+        <div className="reader-info" id={infoId} hidden={!detailsOpen}>
+          <dl>
+            <div><dt>来源</dt><dd>{origin}{method && " · " + retrievalMethodLabel(method)}</dd></div>
+            {source?.published_at && <div><dt>发布时间</dt><dd>{formatDateTime(source.published_at)}</dd></div>}
+            {source?.obtained_at && <div><dt>获取时间</dt><dd>{formatDateTime(source.obtained_at)}</dd></div>}
+            {current && <div><dt>当前引文</dt><dd>字符 {current[0]}–{current[1]}</dd></div>}
+            {!!length && current && !currentOutOfBounds && <div><dt>引文说明</dt><dd>高亮标出引用位置，原文是否支持结论仍需判断。</dd></div>}
+            {denied.length > 0 && <div><dt>使用限制</dt><dd>不可{denied.map(key => PERMISSION_LABEL[key]).join("、")}</dd></div>}
+            {allowed.length > 0 && <div><dt>允许</dt><dd>{allowed.map(key => PERMISSION_LABEL[key]).join("、")}</dd></div>}
+          </dl>
+          {sha && <details className="reader-fingerprint">
+            <summary>文件指纹</summary><code>SHA-256 {sha}</code>
           </details>}
+          {source && !forbidden && !mismatch && !denied.includes("export") && <DownloadOriginalButton source={source} />}
         </div>
-      </div>
+        {currentOutOfBounds && <p className="flag">引文位置超出原文范围，已定位到开头</p>}
+      </div>}
+      footerClassName="reader-actions"
+      footer={(showSteps || onBack || inspector) && <>
+        {onBack && <button type="button" className="back-link reader-back" onClick={onBack}><Icon name="back" size={16} />返回计算</button>}
+        {showSteps && <div className="reader-steps">
+          <button type="button" className="icon-btn" aria-label="上一处" onClick={() => go(-1)} disabled={index === 0} title="上一处（K）"><Icon name="up" size={20} /></button>
+          <span className="meta" role="status">{index < 0 ? "共" : (index + 1) + " /"} {cited.length}{index < 0 ? " 处" : ""}</span>
+          <button type="button" className="icon-btn" aria-label="下一处" onClick={() => go(1)} disabled={index === cited.length - 1} title="下一处（J）"><Icon name="down" size={20} /></button>
+        </div>}
+        {showSteps && <button type="button" className="icon-btn" aria-pressed={showAll} aria-label={toggleLabel}
+          title={toggleLabel} onClick={() => setShowAll(!showAll)}><Highlighter size={19} aria-hidden="true" /></button>}
+        {inspector && <button type="button" className="icon-btn" aria-pressed={expanded}
+          aria-label={expanded ? "并排阅读" : "展开阅读"} title={expanded ? "并排阅读" : "展开阅读"}
+          onClick={() => setExpanded(!expanded)}><Icon name={expanded ? "inspector" : "maximize"} size={20} /></button>}
+      </>}
+    >
       {text.isLoading ? <><div className="skeleton line" /><div className="skeleton line" /><div className="skeleton line short" /></> : null}
       {forbidden ? <p className="empty-note">这份资料不允许展示原文。</p> : null}
       {mismatch && !forbidden ? <p className="empty-note" role="alert">原文与当前版本不匹配，无法核对该处引用。</p> : null}

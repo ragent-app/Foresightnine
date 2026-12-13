@@ -45,7 +45,7 @@ details.review-entry:not([open]) { display:block; }
 .compact-amount { width:9em; }
 .date-input,.lookup-field { max-width:100%; flex:1 1 12em; }
 .positions-empty { justify-items:center; text-align:center; padding-block:clamp(32px,9vh,88px); }
-.positions-empty svg { color:var(--on-variant); margin-bottom:18px; }
+.positions-empty svg { color:var(--on-variant); }
 .positions-empty h2 { font:var(--kit-title-1-bold); }
 .positions-empty p { margin:10px 0 6px; color:var(--on-variant); font:var(--row); }
 .positions-empty > .btn { justify-self:center; }
@@ -131,7 +131,6 @@ details.review-entry:not([open]) { display:block; }
 .ed-dossier > .ed-section,
 .continuous-comparison-panel :is(.candidate,.snapshot-diff,.review-group,.decision-summary,.decision-risks,.lineage),
 .proof-detail .calc-proof,
-.panel .reader-text,
 .inbox-card > .event-detail,
 .inbox-reading,
 .peer-page .peer-controls-card,
@@ -153,9 +152,9 @@ details.review-entry:not([open]) { display:block; }
 }
 .answer .research-table,.answer .md-table-wrap:only-child { margin:0; }
 .turn .answer.live-turn { padding-block:12px 18px; }
-.proof-detail .calc-proof,.panel .reader-text { padding:16px; }
+.proof-detail .calc-proof { padding:16px; }
 .answer .answer-overview:has(.check-numbers) { padding-bottom:10px; }
-.assets-page .positions-empty { padding-block:clamp(32px,8vh,80px); }
+.assets-page .positions-empty { padding-block:24px; gap:12px; }
 .assets-page > :is(.scan,.history-risk),.peer-page .peer-visual { padding-block:8px; }
 .inbox-reading .inbox-actions,.inbox-card .inbox-actions { padding-bottom:0; }
 .ed-dossier .ed-section :is(.ed-valuation-grid .item,.ed-reverse-dcf,.callout,.callout-lite) {
@@ -249,6 +248,18 @@ details.review-entry:not([open]) { display:block; }
 .ev-checks > details[open] > summary { margin-bottom:var(--space-sm); }
 .ev-counter .ev-block { font:var(--editor); }
 .ev-views .ev-clock { color:var(--ev-secondary); font:var(--ev-caption); margin:0 0 16px; }
+.coverage-only .ev-coverage > summary { min-height:56px; }
+.ev-date-only { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; min-height:52px; font:var(--navigation-title); }
+.ev-date-only time { color:var(--ev-secondary); font:var(--row); font-variant-numeric:tabular-nums; }
+.ev-shared { display:grid; gap:var(--space-xs); margin-top:var(--space-md); }
+.ev-shared summary { min-height:44px; display:flex; align-items:center; }
+.ev-coverage[data-single][open] > summary [data-warning] { display:none; }
+.ev-asof li:only-child { grid-column:1/-1; }
+.ev-asof li:only-child:not(:has(.ev-age)) { grid-template-columns:1fr auto; align-items:baseline; }
+.ev-asof li:only-child:not(:has(.ev-age)) time { grid-column:2; grid-row:1; }
+.ev-asof li:only-child:not(:has(time)) .role { grid-column:2; grid-row:1; }
+.coverage-only .ev-coverage > summary::after { margin-inline-start:auto; }
+.coverage-only .ev-coverage[open] { padding-bottom:var(--section-pad); }
 .ev-asof { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ev-gap); }
 .ev-asof li { display:grid; align-content:start; gap:6px; }
 .ev-asof-k,.ev-age { color:var(--ev-secondary); font:var(--ev-caption); }
@@ -407,7 +418,8 @@ details.review-entry:not([open]) { display:block; }
 .ev-origin .link { display:inline-flex; align-items:center; min-height:44px; margin-right:16px; }
 .ev-views blockquote { margin:0 0 8px; line-height:1.5; }
 .ev-attribution { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-.ev-attribution a { display:inline-flex; align-items:center; gap:6px; }
+.coverage-only .ev-attribution { padding-top:6px; justify-content:space-between; font:var(--navigation-title); color:var(--on-surface); }
+.ev-attribution a { display:inline-flex; font:var(--row); color:var(--on-variant); min-width:0; min-height:44px; align-items:center; gap:6px; overflow-wrap:anywhere; }
 .source-mark { display:inline-flex; justify-content:center; align-items:center; vertical-align:middle; flex:none; min-width:20px; min-height:20px; }
 .source-mark .site-icon { height:20px; width:20px; box-shadow:none; border-radius:6px; }
 .source-mark .site-initial { font:var(--supporting); background:var(--fill-2); color:var(--on-variant); }

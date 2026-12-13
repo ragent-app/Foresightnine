@@ -35,7 +35,7 @@ async function check(browser, root, session, width, height) {
   const snap = async name => {
     await platform.check(page,name);
     assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
-    if (output && ["reader","proof"].includes(name)) await page.waitForTimeout(350);
+    if (output && ["reader","proof","proofOverview"].includes(name)) await page.waitForTimeout(350);
     if (output) await page.screenshot({ path: path.join(output, name + width + ".png") });
   };
   page.on("pageerror", error => errors.push(error.message));
@@ -300,6 +300,8 @@ async function check(browser, root, session, width, height) {
   await button("研究方式").click();
   await page.getByRole("menu").waitFor();
   await page.waitForTimeout(240);
+  assert.ok(await page.getByRole("menuitem").evaluateAll(items => items.every(item =>
+    getComputedStyle(item).outlineStyle === "none")), "pointer-opened menus have no focus ring");
   await snap("mode");
   if (width === 390 || width === 1440) {
     const cdp = await page.context().newCDPSession(page);
@@ -454,7 +456,26 @@ async function check(browser, root, session, width, height) {
   const lastAnswer = page.locator(".turn").last();
   // A report is readable in full on entry, without opening any disclosure.
   await lastAnswer.locator(".md-table-scroll").first().waitFor();
-  await lastAnswer.locator(".chart-card").first().waitFor();
+  const periodChart = lastAnswer.locator(".chart-card[data-periods]").first();
+  await periodChart.locator("canvas").first().waitFor();
+  assert.equal(await periodChart.locator(".chart-subtitle").count(), 0);
+  assert.match(await periodChart.locator(".chart-foot").innerText(), /截至 2026-08-05/);
+  await periodChart.evaluate(el => el.scrollIntoView({block:"center"}));
+  await snap("periods");
+  const documentLink = periodChart.locator(".chart-foot button.document-link");
+  assert.equal(await documentLink.count(),1);
+  assert.equal(await documentLink.locator("svg,.source-mark").count(),1);
+  assert.doesNotMatch(await periodChart.locator(".chart-foot").innerText(), /来源/);
+  await documentLink.click();
+  await page.locator(".reader-text").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-panel]").waitFor({state:"detached"});
+  await periodChart.getByRole("button", { name:"数据表",exact:true }).click();
+  await periodChart.locator("table").first().waitFor();
+  assert.match(await periodChart.innerText(), /31[.]07%/);
+  await periodChart.getByRole("button", { name:"图表",exact:true }).click();
+  await periodChart.locator("canvas").first().waitFor();
+  await lastAnswer.locator(".ask").evaluate(el => el.scrollIntoView({block:"center"}));
   await lastAnswer.locator(".claims.elevated").waitFor();
   assert.equal(await lastAnswer.getByRole("button", { name: "完整报告" }).count(), 0);
   const opening = lastAnswer.locator(".answer-lead");
@@ -472,11 +493,14 @@ async function check(browser, root, session, width, height) {
         return false;
       });
   }), "answer, tables, charts and findings have rounded surfaces independent of the question");
+  const working = lastAnswer.locator(".lead-workings");
+  assert.equal(await working.locator(".md-ratio").first().isVisible(),false);
+  await working.locator("summary").click();
   const reading = await opening.evaluate(node => {
     const [answer, detail] = node.querySelectorAll("p");
     const size = element => parseFloat(getComputedStyle(element).fontSize);
     const table = node.closest(".answer").querySelector(".md-table-scroll");
-    const arithmetic = Array.from(node.querySelectorAll(".md-ratio"));
+    const arithmetic = Array.from(node.closest(".answer-overview").querySelectorAll(".md-ratio"));
     return {
       answer: size(answer), body: size(detail),
       line: parseFloat(getComputedStyle(detail).lineHeight),
@@ -489,13 +513,15 @@ async function check(browser, root, session, width, height) {
   console.log("Reading", width, reading);
   assert.ok(reading.answer > reading.body);
   assert.deepEqual([reading.answer, reading.body, reading.line, reading.cell],
-    width < 900 ? [34,20,25,17] : [26,22,26,17], "platform report typography");
+    width < 900 ? [22,20,25,17] : [26,22,26,17], "platform report typography");
   assert.ok(reading.cell >= 17 && reading.space >= 24);
   assert.ok(reading.intact, "short parenthesized ratios fit on one line");
+  await working.locator("summary").click();
   const lastQuestion = page.locator(".turn .ask").last();
   assert.ok(await lastQuestion.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "show the entire question");
   assert.equal(await opening.locator("h2,h3,h4").count(), 0, "a standalone conclusion replaces the redundant report label");
-  assert.equal(await opening.locator(".md-prose > :first-child").innerText(), "营业利润率没有随收入一起提高。");
+  assert.equal(await opening.locator(".lead-reading > strong > span").innerText(),"31.07%");
+  assert.equal(await opening.locator(":scope > .md-prose > :first-child").innerText(), "营业利润率没有随收入一起提高。");
   if (mobile) await lastQuestion.tap();
   else await lastQuestion.hover();
   await button("编辑问题").click();
@@ -573,8 +599,11 @@ async function check(browser, root, session, width, height) {
   const measure = () => page.locator(".answer-lead").last().boundingBox();
   const beforeOpen = await measure();
   await proof.click();
-  await page.locator(".calc-input mark").first().waitFor();
+  await page.locator(".calc-input button.calc-fact").first().waitFor();
+  assert.equal(await page.locator(".calc-proof").first().locator(".document-link").count(),1);
+  await snap("proofOverview");
   assert.equal(await page.locator(".calc-proof").count(), 3);
+  await page.locator(".calc-method summary").first().click();
   await page.locator(".calc-proof .expression").first().waitFor();
   await snap("proof");
   const afterOpen = await measure();
@@ -600,15 +629,27 @@ async function check(browser, root, session, width, height) {
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.activeElement.matches(".check-numbers button"));
   await proof.click();
-  await button("定位到原文").first().click();
+  await page.locator(".calc-input button.calc-fact").first().click();
   await page.locator(".reader-text mark.on").waitFor();
   assert.equal(await page.locator("mark.cited").count(), 0);
   await snap("reader");
-  const info = page.locator(".reader-hash").filter({hasText:"当前引文"}).first();
-  const revealInfo = info.locator("summary");
-  assert.equal(await info.evaluate(el => el.open),false);
+  assert.ok(await page.locator(".reader-text mark.on").evaluate(el => {
+    const box = el.getBoundingClientRect(), reader = el.closest(".source-reader").getBoundingClientRect();
+    return box.top >= reader.top && box.bottom <= reader.bottom;
+  }), "the current quote should be visible without scrolling");
+  const info = page.locator(".reader-info");
+  const revealInfo = button("资料详情");
+  assert.ok(await info.isHidden());
+  assert.doesNotMatch(await page.locator("[data-panel]").innerText(), /语义未核验|不可导出|使用限制/);
   await revealInfo.click();
-  assert.match(await info.innerText(), /当前引文：字符 \d+–\d+/);
+  assert.match(await info.innerText(), /不可导出/);
+  assert.match(await info.innerText(), /高亮标出引用位置/);
+  assert.match(await info.innerText(), /当前引文\s+字符 \d+–\d+/);
+  const fingerprint = info.locator(".reader-fingerprint");
+  assert.ok(await fingerprint.locator("code").isHidden());
+  await fingerprint.locator("summary").click();
+  assert.match(await fingerprint.innerText(), /SHA-256 [a-f0-9]{64}/i);
+  await fingerprint.locator("summary").click();
   await snap("readerDetails");
   await revealInfo.click();
   const current = await page.locator("mark.on").innerText();
@@ -626,9 +667,9 @@ async function check(browser, root, session, width, height) {
     await page.locator('[data-panel=inspector]').waitFor();
   }
   await button("返回计算").click();
-  await page.locator(".calc-input mark").first().waitFor();
+  await page.locator(".calc-input button.calc-fact").first().waitFor();
   assert.equal(await page.locator(".calc-proof").count(), 3);
-  const lastSource = button("定位到原文").last();
+  const lastSource = page.locator(".calc-input button.calc-fact").last();
   // Measure at the click, after browser alignment and before React replaces the panel.
   await lastSource.evaluate(node => node.addEventListener("click", () => {
     window.sourcePositionAtClick = node.closest(".body").scrollTop;
@@ -649,6 +690,13 @@ async function check(browser, root, session, width, height) {
   const shift = Math.abs((await proof.boundingBox()).y - anchor);
   console.log("Anchor shift", width, shift);
   assert.ok(shift <= 2 && Math.abs((await proof.boundingBox()).x - original.x) <= 2);
+  await button("更多操作").click();
+  await page.getByRole("menuitem", {name:"导出",exact:true}).click();
+  await button("导出版本信息和统计（JSON）").waitFor();
+  assert.match(await page.locator("[data-panel]").innerText(), /部分资料不允许导出/);
+  assert.equal(await button("导出完整记录（JSON）").count(),0);
+  await page.keyboard.press("Escape");
+  await page.locator("[data-panel]").waitFor({state:"detached"});
   if (width === 1440) {
     await proof.click();
     for (const w of [1920,1680,1440,1392,1366,1328,1327,1280,1212,1211,1152,1151,1024,996,952,951,900,899,768]) {
@@ -713,6 +761,14 @@ async function check(browser, root, session, width, height) {
     const choice = page.getByLabel("选择对照");
     await choice.waitFor();
     await snap("compare");
+    assert.ok(await page.getByText("AMD 是 NVDA 的 2 倍").isVisible());
+    assert.ok(await page.getByText("AMD 高出 11.9 个百分点").isVisible());
+    const pairBars = page.locator(".pair-metric").last().locator(".metric-bar");
+    const [a, b] = await pairBars.evaluateAll(bars => bars.map(bar => {
+      const rect = bar.querySelectorAll("rect")[1].getBoundingClientRect();
+      return {left:rect.left, right:rect.right, zero:bar.querySelector("line").getBoundingClientRect().x};
+    }));
+    assert.ok(Math.abs(a.zero-b.zero) < 1 && Math.abs(a.right-a.zero) < 1 && Math.abs(b.left-b.zero) < 1);
     if (width === 390) assert.ok((await page.locator(".peer-pair dd").first().boundingBox()).y <= 320);
     assert.equal(await page.locator(".pair-basis").count(),1);
     const company = await page.locator(".pair-head strong").boundingBox();
@@ -726,8 +782,10 @@ async function check(browser, root, session, width, height) {
     await choice.selectOption("INTC");
     const row = page.locator(".peer-pair dl > div").filter({hasText:"TTM 营收同比"});
     assert.match(await row.innerText(), /0.00%/);
+    assert.ok(await row.getByText("INTC 高出 8.2 个百分点").isVisible());
     await choice.selectOption("TSM");
     assert.match(await row.innerText(), /—/);
+    assert.equal(await row.locator(".metric-bar").count(),0);
     await choice.selectOption("");
     assert.match(await row.innerText(), /1.85%/);
     await button("完整矩阵").click();
@@ -768,6 +826,9 @@ async function check(browser, root, session, width, height) {
     await button("开始同业对比").click();
     await page.locator(".peer-table").first().waitFor();
     await snap("desktopCompare");
+    await page.getByLabel("选择对照").selectOption("AVGO");
+    await page.getByText("AVGO 高出 19.3 个百分点").waitFor();
+    await page.getByLabel("选择对照").selectOption("AMD");
     assert.equal(await page.getByText(/均无行情/).count(),1);
     const values = page.locator(".peer-table tbody tr:not(.peer-group-row)");
     assert.equal(await values.count(),2);
@@ -1039,6 +1100,7 @@ async function checkRunningTurn(page, root, width, button, snap) {
     assert.equal(response.status, 200);
     const session = await response.json();
     for (const [width, height] of sizes) {
+      if (process.env.MAIN_WIDTHS && !process.env.MAIN_WIDTHS.split(",").includes(String(width))) continue;
       if (process.env.SURFACE_WIDTHS && !process.env.SURFACE_WIDTHS.split(",").includes(String(width))) continue;
       await check(browser, root, session, width, height);
     }

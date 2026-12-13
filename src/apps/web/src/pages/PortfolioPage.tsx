@@ -1,6 +1,5 @@
 import { Icon } from "../ui/icons";
-import { Segmented } from "../ui/controls";
-import { Layers } from "lucide-react";
+import { OptionalDate, Segmented } from "../ui/controls";
 import { Menu } from "../ui/Menu";
 import { MetricBar } from "../ui/MetricBar";
 import { localInputToIso } from "./research/options";
@@ -87,7 +86,9 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
   const [editing, setEditing] = useState(false);
   const [editVersion, setEditVersion] = useState<number | null>(null);
   const [removed, setRemoved] = useState<{row: DraftRow; index: number}[]>([]);
+  const [activeRow, setActiveRow] = useState<string | null>(null);
   const beginEdit = () => {
+    setActiveRow(null);
     setRemoved([]);
     setEditing(true);
     setEditVersion(portfolioQuery.data?.version ?? null);
@@ -215,136 +216,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
       {exposureQuery.isError ? <p role="alert" className="inline-error">风险数据暂不可用。<button className="btn" onClick={() => void exposureQuery.refetch()}>重试</button></p> : null}
       {exposureQuery.isPending && hasPortfolio ? <p role="status">正在读取风险数据…</p> : null}
       {appliedAsOf && exp && !exp.has_snapshot ? <p role="status">所选时间之前没有可用的组合记录。</p> : null}
-      {!unavailable && !editing ? <section className={hasPortfolio ? "position-list" : "position-list positions-empty"} aria-label="当前资产名单">
-        {hasPortfolio ? [true, false].map(watch => {
-          const items = portfolioQuery.data!.positions.filter(position => position.is_watchlist === watch);
-          return items.length ? <div key={String(watch)}>
-            <h2>{watch ? "观察名单" : "已有持仓"}</h2>
-            {items.map((item, i) => <div className="position" key={item.security_id + i}>
-              <span className="grow"><strong>{item.symbol || item.security_id}</strong> {item.company_name}
-                {item.holding_thesis ? <small>{item.holding_thesis}</small> : null}</span>
-              {!watch ? <span>{item.weight_pct == null ? "比例未知" : item.weight_pct + "%"}</span> : null}
-            </div>)}
-          </div> : null;
-        }) : <div><Layers size={36} strokeWidth={1.5} aria-hidden="true" /><p>关注公司披露，或记录已有持仓。</p></div>}
-        <button className={hasPortfolio ? "btn" : "btn primary"} type="button" onClick={beginEdit}>{hasPortfolio ? "编辑名单" : "添加公司"}</button>
-      </section> : null}
-      {editing ? <section
-        aria-label="持仓与观察名单维护"
-        className="holding-section"
-      >
-        <div className="hold-toolbar">
-          <button type="button" className="btn plain" disabled={saveMutation.isPending} onClick={() => setEditing(false)}>取消</button>
-          <h2>编辑名单</h2>
-          <button type="submit" form="edit-holdings" className="btn primary" aria-label={saveMutation.isPending ? "保存中…" : "保存组合版本"} disabled={unavailable || saveMutation.isPending || editVersion !== (portfolioQuery.data?.version ?? null)}>
-            {saveMutation.isPending ? "保存中…" : "保存"}
-          </button>
-        </div>
-        {editVersion != null && <p className="note">基于版本 {editVersion}，另存为新版本</p>}
-
-
-        {drafts.some(row => !row.is_watchlist) && <p className="asset-guide" id="weight-hint">权重留空表示未知，填 0 表示零仓位。</p>}
-        {editVersion !== (portfolioQuery.data?.version ?? null) ? <p className="inline-error" role="alert">当前记录已更新。请保留需要的修改，取消后重新编辑。</p> : null}
-        {guardNavigation ? <LeaveEditor saving={saveMutation.isPending} /> : null}
-        <form id="edit-holdings" onSubmit={handleSave}>
-          <fieldset className="holding-editor" disabled={saveMutation.isPending}>
-            {drafts.map((row, idx) => (
-              <div
-                key={row.key}
-                data-testid={`holding-row-${idx}`}
-                className={row.is_watchlist ? "holding-row watch" : "holding-row"}
-              >
-                <label>股票代码
-                <input
-                  required={Boolean(row.weight_pct || row.holding_thesis) && !row.security_id}
-                  type="text"
-                  aria-label={`第 ${idx + 1} 行标的`}
-                  placeholder="如 NVDA"
-                  value={row.symbol}
-                  onChange={(e) =>
-                    setDrafts((prev) =>
-                      prev.map((r) => (r.key === row.key ? { ...r, symbol: e.target.value, issuer_id: "", security_id: "", company_name: "" } : r)),
-                    )
-                  }
-                />
-                </label>
-                <label>持有状态
-                <select
-                  aria-label={`第 ${idx + 1} 行持有状态`}
-                  value={row.is_watchlist ? "watchlist" : "held"}
-                  onChange={(e) => setDrafts((prev) => prev.map((r) => r.key === row.key
-                    ? { ...r, is_watchlist: e.target.value === "watchlist" }
-                    : r))}
-                >
-                  <option value="watchlist">自选观察</option>
-                  <option value="held">已持有</option>
-                </select>
-                </label>
-                {!row.is_watchlist ? <label>权重<span className="weight-field"><input
-                  inputMode="decimal" aria-describedby="weight-hint"
-                  pattern="0*([0-9]{1,2}([.][0-9]+)?|100([.]0+)?|[.][0-9]+)"
-                  title="请输入 0 到 100 之间的百分比"
-                  type="text"
-                  aria-label={`第 ${idx + 1} 行权重`}
-                  placeholder="未知"
-                  value={row.weight_pct}
-                  onChange={(e) =>
-                    setDrafts((prev) =>
-                      prev.map((r) => (r.key === row.key ? { ...r, weight_pct: e.target.value } : r)),
-                    )
-                  }
-                /><span aria-hidden="true">%</span></span></label> : <span className="no-weight">不适用</span>}
-                {row.is_watchlist && !row.symbol.trim() && !row.holding_thesis && !row.security_id ? null : (
-                <label className="holding-thesis">{row.is_watchlist ? "观察理由" : "持有理由或关键前提"}
-                <input
-                  type="text"
-                  aria-label={`第 ${idx + 1} 行持有理由`}
-                  placeholder="可选"
-                  value={row.holding_thesis}
-                  onChange={(e) =>
-                    setDrafts((prev) =>
-                      prev.map((r) => (r.key === row.key ? { ...r, holding_thesis: e.target.value } : r)),
-                    )
-                  }
-                />
-                </label>
-                )}
-                <Menu label={`第 ${idx + 1} 行更多操作`} triggerClassName="btn plain remove-position"
-                  trigger={<Icon name="more" size={20} aria-hidden="true" />}
-                  items={[{ key: "remove", destructive: true, label: "移除 " + (row.symbol || "此行"), onSelect: () => {
-                    setRemoved(prev => [...prev, { row, index: idx }]);
-                    setDrafts(prev => prev.filter(r => r.key !== row.key));
-                  } }]} />
-                {row.is_watchlist && row.weight_pct.trim() ? <small role="status">保存后将移除 {row.weight_pct}% 权重，切回已持有可恢复。</small> : null}
-              </div>
-            ))}
-          <button
-            type="button"
-            className="btn plain add-position"
-            disabled={saveMutation.isPending}
-            onClick={() => setDrafts((prev) => [...prev, newDraftRow()])}
-          >
-            <Icon name="plus" />添加标的
-          </button>
-            {removed.length ? <button className="link undo-row" type="button" onClick={() => {
-              const {row, index} = removed[removed.length - 1]!;
-              setDrafts(prev => [...prev.slice(0, index), row, ...prev.slice(index)]);
-              setRemoved(prev => prev.slice(0, -1));
-            }}>撤销移除 {removed[removed.length - 1]?.row.symbol}</button> : null}
-            {mode === "real" ? (
-              <label className="watch-consent">
-                <span>保存后开启公司披露与供应链监控</span>
-                <span className="switch"><input role="switch"
-                  type="checkbox"
-                  checked={autoWatch}
-                  onChange={(e) => setAutoWatch(e.target.checked)}
-                /><span /></span>
-              </label>
-            ) : null}
-          </fieldset>
-        </form>
-      </section> : null}
-
+      {!editing && <>
       {appliedAsOf ? <p className="meta">以下为历史风险，截至 {formatDateTimeWithOffset(appliedAsOf)}。名单显示当前记录。</p> : null}
       {showRisk && exp ? <section className="exposure-summary" aria-label="组合暴露汇总">
         {[
@@ -366,17 +238,168 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
         <p role="status">存在比例未知的持仓；剩余比例不代表现金，暴露汇总仅包含已填写权重。</p>
       ) : null}
 
+      </>}
+      {!unavailable && !editing ? <section className={hasPortfolio ? "position-list" : "position-list positions-empty"} aria-label="当前资产名单">
+        {hasPortfolio ? [false, true].map(watch => {
+          const items = portfolioQuery.data!.positions.filter(position => position.is_watchlist === watch);
+          return items.length ? <div key={String(watch)}>
+            <h2>{watch ? "观察名单" : "已有持仓"}</h2>
+            {items.map((item, i) => <div className="position" key={item.security_id + i}>
+              <span className="grow"><strong>{item.symbol || item.security_id}</strong> {item.company_name}
+                {item.holding_thesis ? <small>{item.holding_thesis}</small> : null}</span>
+              {!watch ? <span className="position-weight">{item.weight_pct == null ? "比例未知" : item.weight_pct + "%"}
+                <MetricBar raw={item.weight_pct} scale={{ min:0, max:100 }} tone="reference" /></span> : null}
+            </div>)}
+          </div> : null;
+        }) : <div><Icon name="layers" size={28} aria-hidden="true" /><p>关注公司披露，或记录已有持仓。</p></div>}
+        <button className={hasPortfolio ? "btn" : "btn primary"} type="button" onClick={beginEdit}>{hasPortfolio ? "编辑名单" : "添加公司"}</button>
+      </section> : null}
+      {editing ? <section
+        aria-label="持仓与观察名单维护"
+        className="holding-section"
+      >
+        <div className="hold-toolbar">
+          <button type="button" className="btn plain" disabled={saveMutation.isPending} onClick={() => setEditing(false)}>取消</button>
+          <h2>编辑名单</h2>
+          <button type="submit" form="edit-holdings" className="btn primary" aria-label={saveMutation.isPending ? "保存中…" : "保存组合版本"} disabled={unavailable || saveMutation.isPending || editVersion !== (portfolioQuery.data?.version ?? null)}>
+            {saveMutation.isPending ? "保存中…" : "保存"}
+          </button>
+        </div>
+        {drafts.some(row => !row.is_watchlist) && <span className="sr-only" id="weight-hint">权重留空表示未知，填 0 表示零仓位。</span>}
+        {editVersion !== (portfolioQuery.data?.version ?? null) ? <p className="inline-error" role="alert">当前记录已更新。请保留需要的修改，取消后重新编辑。</p> : null}
+        {guardNavigation ? <LeaveEditor saving={saveMutation.isPending} /> : null}
+        <form id="edit-holdings" onSubmit={handleSave}>
+          <fieldset className="holding-editor" disabled={saveMutation.isPending}>
+            {drafts.length > 0 && <div className="holding-columns" aria-hidden="true">
+              <span>股票代码</span><span>持有状态</span><span>权重</span><span>理由或关键前提</span>
+            </div>}
+            {drafts.map((row, idx) => (
+              <div key={row.key} className="holding-entry">
+              {drafts.length > 1 && <button type="button" className="holding-toggle"
+                aria-expanded={activeRow === row.key} onClick={() => setActiveRow(activeRow === row.key ? null : row.key)}>
+                <b>{row.symbol || "新标的"}</b>
+                <span>{row.is_watchlist ? "自选观察" : row.weight_pct.trim() ? row.weight_pct + "%" : "已持有 · 比例未知"}</span>
+                <Icon name="down" size={18} />
+              </button>}
+              <div
+                onInvalid={event => {
+                  if (event.currentTarget.closest("form")?.querySelector(":invalid:not(fieldset)") === event.target)
+                    setActiveRow(row.key);
+                }}
+                data-testid={`holding-row-${idx}`}
+                className={row.is_watchlist ? "holding-row watch" : "holding-row"}
+              >
+                <label><span className="position-label">股票代码</span>
+                <input
+                  required={Boolean(row.weight_pct || row.holding_thesis) && !row.security_id}
+                  type="text"
+                  aria-label={`第 ${idx + 1} 行标的`}
+                  placeholder="如 NVDA"
+                  value={row.symbol}
+                  onChange={(e) =>
+                    setDrafts((prev) =>
+                      prev.map((r) => (r.key === row.key ? { ...r, symbol: e.target.value, issuer_id: "", security_id: "", company_name: "" } : r)),
+                    )
+                  }
+                />
+                </label>
+                <label><span className="position-label">持有状态</span>
+                <select
+                  aria-label={`第 ${idx + 1} 行持有状态`}
+                  value={row.is_watchlist ? "watchlist" : "held"}
+                  onChange={(e) => setDrafts((prev) => prev.map((r) => r.key === row.key
+                    ? { ...r, is_watchlist: e.target.value === "watchlist" }
+                    : r))}
+                >
+                  <option value="watchlist">自选观察</option>
+                  <option value="held">已持有</option>
+                </select>
+                </label>
+                {!row.is_watchlist ? <label><span className="position-label">权重</span><span className="weight-field"><input
+                  inputMode="decimal" aria-describedby="weight-hint"
+                  pattern="0*([0-9]{1,2}([.][0-9]+)?|100([.]0+)?|[.][0-9]+)"
+                  title="请输入 0 到 100 之间的百分比"
+                  type="text"
+                  aria-label={`第 ${idx + 1} 行权重`}
+                  placeholder="留空为未知"
+                  value={row.weight_pct}
+                  onChange={(e) =>
+                    setDrafts((prev) =>
+                      prev.map((r) => (r.key === row.key ? { ...r, weight_pct: e.target.value } : r)),
+                    )
+                  }
+                /><span aria-hidden="true">%</span></span></label> : <span className="no-weight">不适用</span>}
+                <details className="holding-thesis">
+                <summary aria-label={row.is_watchlist ? "观察理由" : "持有理由"}>
+                  <span className="position-label">{row.is_watchlist ? "观察理由" : "持有理由"}</span>
+                  <span className="thesis-value">{row.holding_thesis || "添加"}</span>
+                </summary>
+                <input
+                  type="text"
+                  aria-label={`第 ${idx + 1} 行持有理由`}
+                  placeholder="可选"
+                  value={row.holding_thesis}
+                  onChange={(e) =>
+                    setDrafts((prev) =>
+                      prev.map((r) => (r.key === row.key ? { ...r, holding_thesis: e.target.value } : r)),
+                    )
+                  }
+                />
+                </details>
+                <Menu label={`第 ${idx + 1} 行更多操作`} triggerClassName="btn plain remove-position"
+                  trigger={<Icon name="more" size={20} aria-hidden="true" />}
+                  items={[{ key: "remove", destructive: true, label: "移除 " + (row.symbol || "此行"), onSelect: () => {
+                    setRemoved(prev => [...prev, { row, index: idx }]);
+                    setDrafts(prev => prev.filter(r => r.key !== row.key));
+                  } }]} />
+                {row.is_watchlist && row.weight_pct.trim() ? <small role="status">保存后将移除 {row.weight_pct}% 权重，切回已持有可恢复。</small> : null}
+              </div>
+              </div>
+            ))}
+          <div className="holding-actions">
+          <button
+            type="button"
+            className="btn plain add-position"
+            disabled={saveMutation.isPending}
+            onClick={() => {
+              const row = newDraftRow();
+              setDrafts(prev => [...prev, row]);
+              setActiveRow(row.key);
+            }}
+          >
+            <Icon name="plus" />添加标的
+          </button>
+            {removed.length ? <button className="link undo-row" type="button" onClick={() => {
+              const {row, index} = removed[removed.length - 1]!;
+              setDrafts(prev => [...prev.slice(0, index), row, ...prev.slice(index)]);
+              setRemoved(prev => prev.slice(0, -1));
+            }}>撤销移除 {removed[removed.length - 1]?.row.symbol}</button> : null}
+            {mode === "real" ? (
+              <label className="watch-consent">
+                <span>保存后监控公司披露与供应链</span>
+                <span className="switch"><input role="switch"
+                  type="checkbox"
+                  checked={autoWatch}
+                  onChange={(e) => setAutoWatch(e.target.checked)}
+                /><span /></span>
+              </label>
+            ) : null}
+          </div>
+          </fieldset>
+        </form>
+        {editVersion != null && <p className="note">基于版本 {editVersion}，另存为新版本</p>}
+      </section> : null}
+
       {hasPortfolio || appliedAsOf || portfolioQuery.data ? <details className="history-risk"><summary>历史风险与版本{exp?.has_snapshot ? " · " + formatDateTimeWithOffset(exp.as_of) : ""}</summary><section
         aria-label="时点回放控制"
         className="action-line"
       >
         <label className="watch-consent">
           <span>历史时点（本地时间）</span>
-          <input
+          <OptionalDate id="portfolio-asof"
             type="datetime-local"
             value={asOfInput}
             onChange={(e) => setAsOfInput(e.target.value)}
-            className="date-input"
           />
         </label>
         <button type="button" className="btn" disabled={!localInputToIso(asOfInput)} onClick={() => setAppliedAsOf(localInputToIso(asOfInput))}>
@@ -427,7 +450,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                     </strong>
                     {rt ? (
                       <strong>
-                        {rt.customer_symbol ?? rt.customer_cik} → {rt.product} ({rt.kind} 变化{" "}
+                        {rt.customer_symbol ?? rt.customer_cik} → {rt.product} ({rt.kind === "guidance" ? "支出指引" : rt.kind} 变化{" "}
                         {rt.change_percent ? `${rt.change_percent}%` : rt.change})
                       </strong>
                     ) : null}
@@ -459,12 +482,13 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                           {rt.evidence_quotes.map((q) => (
                             <li key={`${q.role}-${q.evidence_id}`}>
                               <div>
-                                <strong>{ROLE_LABELS[q.role] ?? q.role}</strong> · {q.accession} [{q.start}:{q.end}]{" "}
+                                <strong>{ROLE_LABELS[q.role] ?? q.role}</strong>{" "}
                                 <a href={q.source_url} target="_blank" rel="noreferrer">
                                   SEC 原文 <Icon name="outbound" size={15} />
                                 </a>
                               </div>
                               <blockquote>“{q.quote}”</blockquote>
+                              <details><summary>引文位置</summary>{q.accession} · 字符 {q.start}–{q.end}</details>
                             </li>
                           ))}
                         </ul>
@@ -478,7 +502,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
         )}
       </section> : null}
 
-      <details className="scan"><summary>从年报查找供应商</summary><section
+      {!editing && <details className="scan"><summary>从年报查找供应商</summary><section
         aria-label="扫描客户 10-K 具名供应商"
       >
 
@@ -512,7 +536,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
             ))}
           </div>
         ) : null}
-      </section></details>
+      </section></details>}
     </div>
   );
 }

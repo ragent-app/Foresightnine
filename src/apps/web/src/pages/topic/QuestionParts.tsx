@@ -1,5 +1,7 @@
+import { DocumentLink } from "./DocumentLink";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { formulaLabel, PENDING_REVIEW_REASON, reviewReasonText } from "../../lib/copy";
+import { unansweredInterruption } from "../../lib/research";
 import { useTopicView } from "./context";
 
 const PART_STATUS = { answered: "已回答", partial: "部分回答", unresolved: "尚未完成" } as const;
@@ -29,9 +31,8 @@ function EvidenceLink({ reference, turnId }: { reference: ResearchV2.QuestionPar
         <p>同期收益率 · 标的 {benchmark.asset_aligned_return_percent}% · 基准 {benchmark.benchmark_aligned_return_percent}%</p> : null}
       {benchmark_selection_reason ? <p>基准选择 · {benchmark_selection_reason}</p> : null}
       {[source_id, benchmark_source_id].map((sid) => sid ? (
-        <button type="button" key={sid} className="link" onClick={() => view.openPanel({ kind: "reader", sourceId: sid, range: null })}>
-          {view.sourceTitle(sid)}
-        </button>
+        <DocumentLink key={sid} id={sid} title={view.sourceTitle(sid)}
+          onOpen={() => view.openPanel({ kind: "reader", sourceId: sid, range: null })} />
       ) : null)}
     </details>;
   }
@@ -52,9 +53,8 @@ function EvidenceLink({ reference, turnId }: { reference: ResearchV2.QuestionPar
     const sourceId = reference.source_id;
     const range = reference.character_start != null && reference.character_end != null
       ? [reference.character_start, reference.character_end] as const : null;
-    return <button type="button" className="link" onClick={() => view.openPanel({ kind: "reader", sourceId, range })}>
-      查看原文 · {view.sourceTitle(sourceId)}
-    </button>;
+    return <DocumentLink id={sourceId} title={view.sourceTitle(sourceId)}
+      onOpen={() => view.openPanel({ kind: "reader", sourceId, range })} />;
   }
   return null;
 }
@@ -70,7 +70,7 @@ export function QuestionParts({ turn, onlyMissing = false }: { turn: ResearchV2.
   // review findings, partial answers and references even after a provider error.
   const part = parts[0]!;
   if (single && !part.answer?.trim() && !part.references?.length &&
-      !turn.report && !turn.draft_report && turn.gaps?.some(gap => gap.code === "provider_error") &&
+      unansweredInterruption(turn) &&
       part.reason?.trim() === PENDING_REVIEW_REASON) return null;
   return (
     <section className="parts" aria-label="问题各部分的进展">

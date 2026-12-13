@@ -73,7 +73,7 @@ export function EditableChoice({ id, label, options, value, defaultValue, onValu
   return <div className="editable-choice" ref={root}
     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) show(null); }}
     onKeyDown={e => {
-      if (e.nativeEvent.isComposing || !matches.length) return;
+      if (props.disabled || e.nativeEvent.isComposing || !matches.length) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         if (!open) setQuery("");
@@ -90,15 +90,15 @@ export function EditableChoice({ id, label, options, value, defaultValue, onValu
       <input {...props} id={id} value={text} autoComplete="off" autoCapitalize="off" spellCheck={false}
         role="combobox" aria-expanded={open} aria-autocomplete="list" aria-controls={open ? listId : undefined}
         aria-activedescendant={open && matches[active] !== undefined ? listId + "-" + active : undefined}
-        onClick={() => { if (!open) show(""); }}
+        onClick={() => { if (!props.disabled && !open) show(""); }}
         onChange={e => { update(e.target.value); show(e.target.value.trim()); }} />
-      {options.length > 0 && <button type="button" className="choice-toggle" aria-expanded={open}
+      {options.length > 0 && <button type="button" className="choice-toggle" disabled={props.disabled} aria-expanded={open}
         aria-label={(open ? "收起" : "展开") + label + "列表"} aria-controls={open ? listId : undefined}
-        onMouseDown={e => e.preventDefault()} onClick={() => show(open ? null : "")}><Icon name="down" size={18} /></button>}
+        onMouseDown={e => e.preventDefault()} onClick={() => show(open ? null : "")}><Icon name="picker" size={18} /></button>}
     </div>
     {open && <div ref={list} id={listId} role="listbox" aria-label={label + "列表"} className="choice-list">
       {label === "模型" && <div className="meta choice-count" role="presentation">{matches.length} 个模型</div>}
-      {matches.map((item, i) => <button key={item} type="button" role="option" tabIndex={-1} id={listId + "-" + i}
+      {matches.map((item, i) => <button key={item} type="button" role="option" disabled={props.disabled} tabIndex={-1} id={listId + "-" + i}
         aria-selected={text === item} data-active={i === active || undefined}
         onMouseDown={e => e.preventDefault()}
         onClick={() => { update(item); show(null); }}>

@@ -193,6 +193,7 @@ describe("SettingsPage", () => {
     });
     renderSettings("/settings?tab=model");
     await screen.findByText(/已保存，未使用/);
+    fireEvent.click(screen.getByText("服务配置"));
     fireEvent.click(screen.getByRole("button", { name: "删除" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "删除" }));
@@ -221,6 +222,7 @@ describe("SettingsPage", () => {
     renderSettings("/settings?tab=data");
     const rows = await screen.findAllByText(/Market Data|Yahoo Finance/);
     expect(rows.length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByText("Market Data").closest(".prow")!.querySelector("summary")!);
     fireEvent.click(screen.getByRole("button", { name: "下移 Market Data" }));
     await waitFor(() => expect(bodyOf(fetchMock, "/v1/account/market-data-config", "PUT")).toBeTruthy());
     const body = bodyOf(fetchMock, "/v1/account/market-data-config", "PUT")!;
@@ -240,6 +242,7 @@ describe("SettingsPage", () => {
     renderSettings("/settings?tab=data");
     const row = (await screen.findByText("Tushare Pro (A-shares)")).closest(".prow") as HTMLElement;
     expect(screen.getByText(/未设 Token 时，可用已启用的免费 BaoStock/)).toBeTruthy();
+    fireEvent.click(row.querySelector("summary")!);
     fireEvent.click(within(row).getByRole("button", { name: "设置密钥" }));
     fireEvent.change(await screen.findByLabelText("Token"), { target: { value: "tushare-token-0123456789" } });
     expect(screen.getByText(/A 股（上交所、深交所、北交所）日线行情和财务数据/)).toBeTruthy();
@@ -318,6 +321,9 @@ describe("SettingsPage", () => {
     });
 
     renderSettings("/settings?tab=model");
+    await screen.findByText("均用主模型");
+    expect(screen.queryByText("资料取证")).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name:"展开"}));
     expect(await screen.findByText("资料取证")).toBeTruthy();
     expect(screen.getByText("按研究任务分配模型")).toBeTruthy();
     for (const slot of ["资料取证", "研究规划", "反方审查", "报告撰写"]) {

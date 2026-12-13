@@ -63,7 +63,7 @@
   border:0; border-radius:14px; cursor:pointer; font:var(--row);
   color:var(--on-surface); background:transparent; text-decoration:none;
 }
-.side :is(.search,.search-open) { border-radius:24px; margin:0 2px 16px; gap:3px; min-height:var(--field-h); background:var(--kit-input); border:1px solid var(--kit-input-border); color:var(--on-variant); }
+.side :is(.search,.search-open) { border-radius:24px; margin:0 2px 16px; gap:3px; min-height:var(--field-h); background:var(--kit-input); border:0; color:var(--on-variant); }
 .search input { flex:1; min-width:0; color:var(--on-surface); background:transparent; border:0; outline:none; }
 .search:has(:focus-visible) { outline:2px solid var(--focus-ring); }
 .workspace-nav { display:grid; gap:4px; }

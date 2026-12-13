@@ -35,7 +35,7 @@ export function Appearance() {
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* Keep the in-memory change. */ }
   };
   return <section aria-label="外观" className="appearance">
-    <div>
+    <div><span>外观主题</span>
       <Segmented<Theme> inline label="外观主题" options={[
         { value: "system", label: "跟随系统" }, { value: "light", label: "浅色" }, { value: "dark", label: "深色" },
       ]} value={choice.theme} onChange={theme => save({ theme })} />

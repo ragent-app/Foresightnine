@@ -48,6 +48,7 @@ async function surfaces(page, root, width, snap) {
     Object.assign(content, {turns:[turn],claims:[],facts:[],calculations:[],charts:[]});
     await route.fulfill({json:model});
   });
+  await timeoutReview(page, root + topic, width, snap);
   await page.goto(root + topic);
   await page.locator(".ev-coverage summary").waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -206,3 +207,65 @@ async function surfaces(page, root, width, snap) {
   console.log(width,"partial result, coverage, record tabs and draft focus passed");
 }
 module.exports={surfaces};
+
+// Saved news-only run with recorded numbers, no answer and unrequested categories.
+async function timeoutReview(page, url, width, snap) {
+  const endpoint = "**/v2/research/topics/topic_northwind_growth";
+  const { seed } = await import("./mock-api/fixtures.mjs");
+  const model = seed(new Date()).topics.find(t => t.topic_id === "topic_northwind_growth");
+  model.title = "最新财经新闻动态";
+  model.request.as_of = null;
+  const content = model.versions.at(-1).content;
+  const turn = content.turns.at(-1);
+  const question = "最近有什么财经新闻";
+  const facts = Array.from({length:14}, (_,i) => ({
+    ...content.facts[0], fact_id:"n"+i, turn_id:turn.turn_id, label:"示例记录 "+(i+1),
+  }));
+  const rows = ["market prices","financial statements","filings and official documents"].map(category => ({
+    category, status:"not_attempted",status_label:{zh:"未尝试"},
+    not_established:[`No ${category} were requested in this run; nothing is established for this category.`],
+  }));
+  rows.push({category:"news_web",label:{zh:"新闻与网页"},status:"obtained",status_label:{zh:"已取得"},
+    data_as_of:"2026-12-13",sources_obtained:1,not_established:[]});
+  Object.assign(turn, {
+    question, status:"partial", reason:"provider_timeout", lifecycle_status:"completed",
+    report:null, draft_report:null, claim_ids:[],fact_ids:facts.map(f=>f.fact_id), calculation_ids:[], chart_ids:[],table_ids:[],
+    question_parts:[{id:"result",question,status:"unresolved",reason:"A grounded answer requires independent semantic review.", references:[]}],
+    gaps:[{code:"provider_timeout",message:"The model request timed out before completing a response."}],
+    counter_evidence:null, reconciliation:null, coverage_map:{rows, research_clock:{utc_date:"2026-12-13"}, documents:[1,2,3].map(i => ({
+      source_id:"news"+i,title:"财经报道 "+i,origin:"data_provider",retrieval_method:"web_html",permissions:{display:true,export:true},
+    }))},
+    attributions:[{id:"gdelt",text:"Source: The GDELT Project (https://www.gdeltproject.org/)",url:"https://www.gdeltproject.org/"}],
+  });
+  Object.assign(content,{turns:[turn],facts,claims:[],calculations:[],charts:[],tables:[]});
+  const serve = route => route.fulfill({json:model});
+  await page.route(endpoint, serve);
+  await page.goto(url);
+  const answer = page.locator(".turn").last();
+  await answer.getByText("模型超时，未生成结论").waitFor();
+  const press = node => width < 600 ? node.tap() : node.click();
+  const link = answer.getByRole("link",{name:"The GDELT Project"});
+  assert.equal(await link.getAttribute("href"),"https://www.gdeltproject.org/");
+  assert.doesNotMatch(await answer.innerText(), /14 个数字|尚未通过独立核验|未尝试|Source:|https:|类有缺口|研究部分完成/);
+  const coverage = answer.locator(".ev-coverage");
+  assert.equal(await coverage.evaluate(el => el.open),false);
+  await page.waitForTimeout(450);
+  await snap("news-timeout");
+  await press(coverage.locator(":scope > summary"));
+  await coverage.getByText("新闻与网页").waitFor();
+  assert.equal(await coverage.locator(".ev-asof li").count(),1);
+  await press(coverage.getByText("3 份原始资料"));
+  await coverage.getByText("财经报道 3").waitFor();
+  await snap("news-coverage");
+  await press(answer.getByRole("button",{name:"查看数字"}));
+  const panel = page.locator(".panel");
+  await panel.getByText("数字 · 14").waitFor();
+  await press(panel.getByRole("button",{name:"关闭",exact:true}));
+  await panel.waitFor({state:"hidden"});
+  await press(answer.getByRole("button",{name:"重新编辑问题"}));
+  const composer = page.getByLabel("追问",{exact:true});
+  assert.equal(await composer.inputValue(),question);
+  await composer.fill("");
+  await page.unroute(endpoint,serve);
+  console.log(width,"timeout, attribution, requested coverage, 14 saved facts and original question passed");
+}

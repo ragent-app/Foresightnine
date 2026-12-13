@@ -164,6 +164,8 @@ export interface ChangeInboxItem {
     verbatim_quotes?: SignalQuoteView[];
     provenance?: { form?: string; sec_url?: string };
     grounding_status?: string;
+    fail_safe_triggered?: boolean;
+    evidence_completeness?: string;
   } | null;
   scorecard_diff?: Record<string, unknown> | null;
   review_state: InboxReviewState;

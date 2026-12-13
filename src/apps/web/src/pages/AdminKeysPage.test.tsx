@@ -33,6 +33,7 @@ describe("AdminKeysPage", () => {
     fireEvent.change(await screen.findByLabelText(/管理员口令/), { target: { value: "passphrase" } });
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/v1/admin/keys"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: /验证/ }));
+    fireEvent.click(await screen.findByText("管理密钥"));
     const input = await screen.findByLabelText("Exa 密钥") as HTMLInputElement;
     expect(screen.getByText(/环境变量/)).toBeTruthy();
     expect(screen.getByText(/••••abcd/)).toBeTruthy();

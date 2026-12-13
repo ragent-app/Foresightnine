@@ -149,7 +149,15 @@ button.item:hover { background: var(--hover); }
 .step.current .ic { color: var(--running); }
 .field { display:flex; flex-direction:column; gap:8px; min-width:0; }
 .field > label, .field > .lt { font:var(--row-strong); color:var(--on-surface); }
-.field input:focus, .field select:focus, .field textarea:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--primary); }
+/* Text inputs and programmatically focused menu items can match :focus-visible
+   after a tap. Keyboard navigation restores the normal ring before focus moves. */
+@media (forced-colors:none) and (prefers-contrast:no-preference) {
+  :root[data-pointer] :is(button,input,textarea,select,option,summary,[role=menuitem],[role=option],[role=menu]):focus {
+    outline:none;
+  }
+  :root[data-pointer] .search:has(input:focus) { outline:none; }
+}
+.field :is(input,textarea,select) { caret-color:var(--primary); }
 .field input[readonly], .field textarea[readonly] { color: var(--on-variant); }
 .field input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--error); }
 .grid2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 12px; }
@@ -170,7 +178,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .link[disabled] { opacity: .4; cursor: not-allowed; }
 .link .i { flex: none; }
 .add-source { display:flex; flex-direction:column; gap:22px; }
-.dropzone { display:flex; flex-direction:column; align-items:center; gap:14px; padding:36px 18px; border-radius:22px; text-align:center; font:var(--row); color:var(--on-variant); background:var(--s-low); transition:background 160ms var(--ease); }
+.dropzone { display:flex; flex-direction:column; align-items:center; gap:8px; padding:16px; border-radius:22px; text-align:center; font:var(--row); color:var(--on-variant); background:var(--s-low); transition:background 160ms var(--ease); }
 .dropzone > span { text-wrap:balance; }
 .dropzone .btn { gap:8px; color:var(--on-surface); }
 .dropzone.over { background:var(--accent-fill); }
@@ -232,6 +240,8 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .model-choice { display:grid; gap:12px; padding-block:18px; }
 .model-choice .seg { width:100%; }
 .model-choice .seg button { flex:1; }
+.model-source .prow { padding-block:8px; }
+.model-source .prow + .prow { margin-top:0; }
 .prow.model-identity b { font:var(--kit-title-2-bold); }
 .prow .meta { margin-top:4px; color:var(--on-variant); }
 .prow .btn:not(.primary,.danger) { color:var(--primary); background:transparent; padding-inline:8px; }
@@ -254,7 +264,14 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .role-configured { display:flex; align-items:center; gap:8px; flex-wrap:wrap; overflow-wrap:anywhere; padding-bottom:12px; }
 .role-row:first-child { padding-top:4px; }
 .role-row:last-child { padding-bottom:4px; }
+.quota-heading { display:grid; gap:8px; }
+.quota-heading .quota-remaining { font:var(--kit-title-1-bold); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .account-removal { margin-top:18px; }
+.account-removal summary,.removal-warning { color:var(--error); }
+.account-removal .prow { flex-direction:column; align-items:stretch; }
+.provider-tools { grid-column:2/-1; min-width:0; }
+.provider-tools summary,.key-editor summary { color:var(--primary); font:var(--row); }
+.prow.provider:not(:has(.order)) .provider-tools { grid-column-start:1; }
 @media(max-width:599px) {
   .prow:not(.provider) > .btn,.prow > .seg { margin-left:auto; }
   .prow:has(> .field) > .grow { flex-basis:100%; }
@@ -1141,12 +1158,9 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
   gap: 12px;
 }
 .inbox-empty {
-  padding: 36px 20px;
-  text-align: center;
-  border-radius: 12px;
-  background:var(--s-low);
-  color: var(--on-variant);
-  font:var(--supporting);
+  display:grid; justify-items:center; gap:12px; padding:24px var(--section-pad);
+  text-align:center; border-radius:var(--section-radius); text-wrap:pretty;
+  background:var(--section-fill); color:var(--on-variant); font:var(--editor);
 }
 .inbox-card {
   padding: 16px 18px;

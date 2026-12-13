@@ -1,0 +1,126 @@
+/* A choice of values uses paired chevrons. Navigation and disclosure use
+   the single trailing chevron. Keep the native select for form/AT support. */
+@media (forced-colors:none) {
+  :root body select:not([multiple]):not([size]) {
+    appearance:none;
+    cursor:pointer;
+    border:0;
+    padding-right:36px;
+    background-image:url("./picker.svg");
+    background-repeat:no-repeat;
+    background-size:18px 18px;
+    background-position:right 12px center;
+  }
+  :root body select:disabled { cursor:default; }
+  :root body select:enabled:active { background-color:var(--selected-fill); }
+  @supports (appearance:base-select) and selector(::picker(select)) {
+    :root body select:not([multiple]):not([size]),
+    :root body select:not([multiple]):not([size])::picker(select) { appearance:base-select; }
+    select:not([multiple]):not([size]) {
+      align-items:center;
+      min-width:0;
+      overflow-wrap:anywhere;
+    }
+    .peer-pair .pair-head select { display:flex; line-height:normal; }
+    select::picker-icon { display:none; }
+    select::picker(select) {
+      border:0;
+      border-radius:var(--menu-radius);
+      padding:6px;
+      margin-block:4px;
+      min-inline-size:0;
+      inline-size:max-content;
+      inset:auto;
+      position-area:bottom span-left;
+      position-try-order:normal;
+      position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline;
+      justify-self:end;
+      background:var(--surface-elevated);
+      color:var(--on-surface);
+      box-shadow:var(--float);
+      max-inline-size:calc(100vw - 32px);
+      max-block-size:min(22rem,50dvh);
+      overflow:auto;
+      overscroll-behavior:contain;
+    }
+    @media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) {
+      @supports (backdrop-filter:blur(1px)) {
+        select::picker(select) { background:var(--kit-menu); backdrop-filter:saturate(1.45) blur(24px); }
+      }
+    }
+    select option {
+      font:var(--row);
+      padding:6px 14px 6px 36px;
+      position:relative;
+      background:transparent;
+      min-block-size:var(--touch);
+      border-radius:14px;
+      gap:8px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      white-space:normal;
+      overflow-wrap:anywhere;
+      cursor:pointer;
+    }
+    select option::checkmark {
+      content:"";
+      position:absolute;
+      left:14px;
+      top:calc(50% - 8px);
+      width:6px;
+      height:12px;
+      border:solid currentColor;
+      border-width:0 2px 2px 0;
+      transform:rotate(45deg);
+    }
+    select option:disabled { color:var(--on-variant); cursor:default; }
+    select option:enabled:active,
+    :root:not([data-pointer]) select option:focus-visible { background:var(--selected-fill); }
+    @media (hover:hover) {
+      select option:enabled:hover { background:var(--hover); }
+    }
+    select option:focus-visible { outline-offset:-2px; }
+    @media (min-width:900px) and (pointer:fine) {
+      select option { min-block-size:28px; padding-block:4px; }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      select::picker(select) { animation:picker-in 160ms var(--ease); }
+    }
+  }
+}
+@keyframes picker-in {
+  from { opacity:0; transform:translateY(-3px); }
+  to { opacity:1; transform:none; }
+}
+
+/* Model configuration reads as two groups of labelled values. */
+.model-form .model-group {
+  padding:4px 14px; border-radius:20px; background:var(--section-fill); min-width:0;
+}
+.model-group .field,.field.protocol-row {
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:0 12px;
+  min-height:var(--row-h);
+}
+.model-group .field > label,.field.protocol-row > label { font:var(--row); }
+.model-group .field :is(input,select),.field.protocol-row select {
+  background-color:transparent; text-align:right; text-align-last:right; justify-content:flex-end;
+  padding-inline:0; color:var(--on-surface);
+}
+.model-group .field :is(.help,.err) { grid-column:1/-1; padding-bottom:8px; }
+.model-group .field:has(.choice-list) { display:flex; align-items:stretch; padding-block:12px; }
+.model-group .field:has(.choice-list) input { text-align:left; text-align-last:auto; padding-left:12px; }
+.model-group .field .choice-entry input { padding-right:26px; }
+.model-group .choice-toggle { right:-12px; }
+.model-group .choice-list { background:var(--surface-elevated); border-radius:14px; }
+.model-group .editable-choice:has(.choice-list) { margin-top:8px; background:transparent; }
+.model-group .choice-list button[aria-selected=true]:not([data-active],:active,:hover) { background:transparent; }
+.model-group .choice-list button svg { color:currentColor; }
+:root body .protocol-row select:not([multiple]):not([size]) {
+  width:100%; height:auto; padding-right:24px; background-position:right center; white-space:normal;
+}
+.model-form .note { margin:0; }
+@media (max-width:359px) {
+  .field.protocol-row { grid-template-columns:minmax(0,1fr); padding-top:12px; }
+  .field.protocol-row select { text-align:left; text-align-last:auto; justify-content:flex-start; }
+}

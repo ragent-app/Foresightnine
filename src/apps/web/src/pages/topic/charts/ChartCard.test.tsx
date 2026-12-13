@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { describe, expect, it, vi } from "vitest";
 import { TopicContext, type TopicView } from "../context";
 import { ChartCard } from "./ChartCard";
+import { periodComparison } from "./chartTheme";
 
 const COMBO_CHART: ResearchV2.ResearchChart = {
   chart_id: "chart-combo-1",
@@ -137,6 +138,22 @@ function makeTopicView(openPanel = vi.fn()): TopicView {
 }
 
 describe("ChartCard", () => {
+  it("labels aligned historical periods and keeps the original axes for incomplete or projected data", () => {
+    expect(periodComparison(COMBO_CHART)).toBeNull();
+    const bars = COMBO_CHART.series![0]!;
+    const rates = COMBO_CHART.series![1]!;
+    const bar = {...bars, points:[bars.points[0]!, {...bars.points[1]!, x:"FY2026", is_projected:false}]};
+    const base = {...COMBO_CHART, has_projected_points:false, series:[bar,rates]};
+    expect(periodComparison(base)).toBeNull();
+    const line = (x:string) => ({...rates, points:[rates.points[0]!, {...rates.points[0]!, x, y:"0", display_value:"0%"}]});
+    const chart = {...base, series:[bar,line("FY2026")]};
+    expect(periodComparison(chart)).toEqual({
+      titles:["总收入 · 百万美元","营业利润率"],
+      periods:["FY2025","FY2026"], labels:[["41,270","52,000"],["31.45%","0%"]],
+    });
+    expect(periodComparison({...base, series:[bar,line("FY2027")]})).toBeNull();
+  });
+
   it("renders title, subtitle, simulated/projected badges, lazy ECharts container, and toggles to data table with provenance links", async () => {
     const openPanel = vi.fn();
     const view = makeTopicView(openPanel);
@@ -150,7 +167,11 @@ describe("ChartCard", () => {
     expect(within(figure).getByText("模拟数据")).toBeTruthy();
     expect(within(figure).getByText("含推演点")).toBeTruthy();
     expect(within(figure).getByText("左轴：百万美元 · 右轴：%")).toBeTruthy();
-    expect(within(figure).getByText("来源：Northwind FY2026 年报、场景假设表（模拟）")).toBeTruthy();
+    expect(within(figure).queryByText(/^来源：/)).toBeNull();
+    expect(within(figure).getByRole("button",{name:"场景假设表（模拟）"})).toBeTruthy();
+    fireEvent.click(within(figure).getByRole("button",{name:"Northwind FY2026 年报"}));
+    expect(openPanel).toHaveBeenCalledWith({kind:"reader",sourceId:"src_annual",range:null});
+    openPanel.mockClear();
 
     await waitFor(
       () => expect(container.querySelector('[data-chart-engine="echarts"]')).toBeTruthy(),

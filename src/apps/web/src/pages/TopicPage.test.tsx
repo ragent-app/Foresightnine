@@ -175,7 +175,7 @@ describe("TopicPage", () => {
     const proof = within(await screen.findByRole("dialog", { name: "计算与原文" }));
     if (scenario === "permitted") {
       expect((await proof.findByText(QUOTE)).tagName).toBe("MARK");
-      expect(proof.getByText("定位到原文")).toBeTruthy();
+      expect(proof.getByRole("button", {name:"示例年报"})).toBeTruthy();
     } else {
       expect(await proof.findByText(scenario === "restricted" ? /未授权展示原文/ : /定位不匹配/)).toBeTruthy();
       expect(proof.queryByText(QUOTE)).toBeNull();

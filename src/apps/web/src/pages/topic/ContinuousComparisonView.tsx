@@ -1,3 +1,4 @@
+import { DocumentLink } from "./DocumentLink";
 import { AskBubble } from "./Conversation";
 import { extent, MetricBar } from "../../ui/MetricBar";
 import { HoldingCondition } from "./HoldingCondition";
@@ -448,7 +449,7 @@ export function ContinuousComparisonView({
             <div>观察条件：{judgment.watch_conditions.length ? judgment.watch_conditions.join("；") : "未列出"}</div>
             <div>证据：{judgment.evidence_refs.length ? judgment.evidence_refs.map((id, index) => <span key={id}>
               {index ? "、" : ""}{onOpenEvidence && sourceTitles?.has(id)
-                ? <button className="btn plain" type="button" onClick={() => onOpenEvidence(id)}>{sourceTitles.get(id)}</button> : id}
+                ? <DocumentLink id={id} title={sourceTitles.get(id)!} onOpen={() => onOpenEvidence(id)} /> : id}
             </span>) : "未提供引用"}</div>
             {judgment.operating_version_id && judgment.operating_version_id !== judgment.version_id &&
               history.snapshots.some(s => s.snapshot_id === judgment.operating_version_id) ?
@@ -625,8 +626,7 @@ export function ContinuousComparisonView({
             {row.gaps.map(gap => <div key={gap} className="meta">待核实 · {verificationReason(EVIDENCE_LABELS[gap] ?? gap)}</div>)}
             {row.citations.map(ref => <div key={ref.source_id + ref.character_start}>
               {onOpenEvidence && sourceTitles?.has(ref.source_id)
-                ? <button className="btn plain" type="button" onClick={() => onOpenEvidence(ref.source_id)}>
-                    核对附件 · {sourceTitles.get(ref.source_id)}</button> : "用户资料"}
+                ? <DocumentLink id={ref.source_id} title={sourceTitles.get(ref.source_id)!} onOpen={() => onOpenEvidence(ref.source_id)} /> : "用户资料"}
               {" · "}{ref.period_end} · {EVIDENCE_LABELS[ref.metric] ?? ref.metric} {ref.value} · 字符 {ref.character_start}–{ref.character_end}
             </div>)}
           </details>)}
@@ -741,8 +741,7 @@ export function ContinuousComparisonView({
                 {cand.fact_bundle.historical_reconstruction ? " · 历史回放：按截止时间筛选，不证明当时已取得" : " · 报告截止时间与实际取数时间分别记录"}
               </div>
               {onOpenEvidence && (cand.fact_bundle.source_ids ?? []).map(id => sourceTitles?.has(id) ?
-                <button type="button" className="btn plain" key={id}
-                  onClick={() => onOpenEvidence(id)}>查看原文 · {sourceTitles.get(id)}</button> : null)}
+                <DocumentLink key={id} id={id} title={sourceTitles.get(id)!} onOpen={() => onOpenEvidence(id)} /> : null)}
               {valuation ? <div className="candidate-value">
                 {!isHistoricalPinned && history.source_checks?.some(row => row.kind === "price" && row.symbol === cand.symbol && row.status !== "ok") && cand.reference_price?.price_usd
                   ? "上次有效价格（本次不可用）" : "参考价："}

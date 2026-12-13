@@ -5,6 +5,7 @@ import {
   UserRound,
   Monitor,
   CircleAlert,
+  TriangleAlert,
   CircleCheck,
   Database,
   Download,
@@ -62,6 +63,7 @@ const fallbackIcons = {
   database: Database,
   ok: CircleCheck,
   alert: CircleAlert,
+  warning: TriangleAlert,
   sparkles: Sparkles,
   library: Library,
   news: Newspaper,
@@ -88,6 +90,7 @@ const paths = {
   close: "m5.5 5.5 13 13m0-13-13 13",
   back: "m15.8 3.9-8.1 8.1 8.1 8.1",
   chev: "m8.3 4.7 7.3 7.3-7.3 7.3",
+  picker: "m6.5 9 5.5-5.5L17.5 9m-11 6 5.5 5.5 5.5-5.5",
   down: "m4.7 8.3 7.3 7.3 7.3-7.3",
   up: "m4.7 15.7 7.3-7.3 7.3 7.3",
 };

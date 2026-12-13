@@ -3,6 +3,38 @@ import { useEffect, useState } from "react";
 import { CAUSAL_DIRECTION_LABEL } from "../../../lib/copy";
 import { saveBlob } from "../../../lib/download";
 
+// Direct labels replace both numbered scales only when periods align and
+// every value, unit and series can be shown without abbreviation.
+export function periodComparison(chart: ResearchV2.ResearchChart) {
+  if (chart.chart_type !== "combo_bar_line" || chart.has_projected_points || chart.series?.length !== 2) return null;
+  const [bars, line] = chart.series;
+  if (!bars || !line || bars.mark !== "bar" || line.mark !== "line" ||
+    bars.y_axis_id !== "left" || line.y_axis_id !== "right" ||
+    bars.points.length !== 2 || line.points.length !== 2 ||
+    bars.points[0]?.x === bars.points[1]?.x || bars.points.some((p,i) => line.points[i]?.x !== p.x)) return null;
+  const titles: string[] = [];
+  const labels: string[][] = [];
+  for (const s of [bars,line]) {
+    const axis = chart.axes?.find(a => a.id === s.y_axis_id);
+    if (!axis?.unit || axis.label !== s.name || s.is_projected) return null;
+    const unit = axis.unit.replace("USD millions","百万美元").replace("USD billions","十亿美元").replace(/^percent$/,"%");
+    const title = s.name + (unit === "%" ? "" : " · " + unit);
+    if (title.length > 14) return null;
+    const values = [];
+    for (const p of s.points) {
+      const text = p.display_value.replace(/^USD ([0-9,.]+) (millions|billions)$/, (raw,n,scale) =>
+        axis.unit === "USD " + scale ? n : raw);
+      if (p.is_projected || !p.x || p.x.length > 10 || text.length > 8 ||
+        !/^[0-9,]+(?:[.][0-9]+)?%?$/.test(text) || (unit === "%") !== text.endsWith("%") ||
+        !p.y?.trim() || !Number.isFinite(Number(p.y)) || Number(p.y) !== Number(text.replace(/[,%]/g, ""))) return null;
+      values.push(text);
+    }
+    titles.push(title);
+    labels.push(values);
+  }
+  return {titles,labels,periods:bars.points.map(p => p.x)};
+}
+
 export interface ChartTheme {
   isDark: boolean;
   palette: readonly [string, string, string, string, string, string];

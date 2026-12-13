@@ -98,15 +98,21 @@ export function AdminKeysPage() {
         {keys.map((key) => <div className="prow stack" key={key.name}>
           <div><b title={key.provider_id}>{key.label}</b> <span className="meta">{key.category}{key.region ? ` · ${key.region}` : ""}</span>
             <div className="meta">{key.source === "db" ? "数据库" : key.source === "env" ? "环境变量" : "未设置"}{key.key_hint ? ` · ${key.key_hint}` : ""}{key.updated_at ? " · 更新于 " + date(key.updated_at) : ""}</div>
-            <div className="meta">{key.last_test ? `上次测试 ${key.last_test.ok ? "通过" : "未通过"} · ${date(key.last_test.at)}` : "尚未测试"}</div>
+            {key.configured && <div className={key.last_test?.ok === false ? "flag" : "meta"}>
+              {key.last_test ? `上次测试 ${key.last_test.ok ? "通过" : "未通过"} · ${date(key.last_test.at)}` : "尚未测试"}</div>}
             {key.notes ? <div className="meta">{key.notes}</div> : null}
             {externalUrl(key.signup_url) ? <a href={externalUrl(key.signup_url)} target="_blank" rel="noreferrer">注册</a> : null}{" "}
             {externalUrl(key.docs_url) ? <a href={externalUrl(key.docs_url)} target="_blank" rel="noreferrer">文档</a> : null}
           </div>
+          <details className="key-editor">
+          <summary>{key.configured ? "管理密钥" : "设置密钥"}</summary>
           <div className="field"><label htmlFor={`key-${key.name}`}>{key.label} 密钥</label><input id={`key-${key.name}`} type="password" autoComplete="off" spellCheck={false} value={values[key.name] ?? ""} onChange={(event) => setValues((old) => ({ ...old, [key.name]: event.target.value }))} /></div>
-          <div className="prow-actions"><button type="button" className="btn primary" disabled={busy || !values[key.name]} onClick={() => void action(key, "replace")}>替换</button><button type="button" className="btn" disabled={busy || !key.configured} onClick={() => void action(key, "test")}>测试</button><button type="button" className="btn danger" disabled={busy || key.source !== "db"} onClick={() => setClearing(key)}>清除</button></div>
+          <div className="prow-actions"><button type="button" className="btn primary" disabled={busy || !values[key.name]} onClick={() => void action(key, "replace")}>{key.configured ? "替换" : "保存"}</button>
+            {key.configured && <button type="button" className="btn" disabled={busy} onClick={() => void action(key, "test")}>测试</button>}
+            {key.source === "db" && <button type="button" className="btn danger" disabled={busy} onClick={() => setClearing(key)}>清除</button>}
+          </div></details>
         </div>)}
-      </div></section><section><div className="gtitle">审计记录</div><div className="group-box">{audit.length ? audit.map((entry, index) => <div className="prow" key={`${entry.at}-${index}`}><div className="grow"><b>{entry.action} · {entry.name}</b><div className="meta">{date(entry.at)} · {entry.actor} · {entry.result}</div></div></div>) : <div className="prow">暂无记录</div>}</div></section></> : null}
+      </div></section><details><summary>审计记录</summary><div className="group-box">{audit.length ? audit.map((entry, index) => <div className="prow" key={`${entry.at}-${index}`}><div className="grow"><b>{entry.action} · {entry.name}</b><div className="meta">{date(entry.at)} · {entry.actor} · {entry.result}</div></div></div>) : <div className="prow">暂无记录</div>}</div></details></> : null}
       {clearing ? <ConfirmDialog title="清除平台密钥？" description={`${clearing.label}：将清除数据库中的密钥。如果配置了环境变量，将回退到环境变量。`} onCancel={() => setClearing(null)} actions={[{ key: "clear", label: "清除", tone: "danger", disabled: busy, onSelect: () => void action(clearing, "clear") }]} /> : null}
     </div></div>
   </>;

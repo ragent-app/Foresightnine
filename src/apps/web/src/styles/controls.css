@@ -21,7 +21,7 @@
 .seg button { font:var(--supporting); white-space:nowrap; min-height:calc(var(--segment-h) - 4px); padding:0 13px; color:var(--on-variant); }
 .seg:not(.inline) button { flex:1 0 auto; }
 .seg button:is([aria-pressed=true],[aria-selected=true]) {
-  background:var(--surface-elevated); box-shadow:var(--raised); color:var(--on-surface); font-weight:600;
+  background:var(--surface-elevated); color:var(--on-surface); font-weight:600;
 }
 .seg button:focus-visible { outline-offset:-2px; }
 @media(hover:hover) {
@@ -36,26 +36,15 @@
 @media(prefers-reduced-motion:no-preference) {
   :is(.btn,.icon-btn,.seg button):enabled:active { transform:scale(.96); }
 }
-@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+@media(prefers-contrast:more),(forced-colors:active) {
   .seg button:is([aria-selected=true],[aria-pressed=true]) { outline:1px solid currentColor; outline-offset:-1px; }
 }
 
 /* The same field surface and focus treatment for settings, assets and search filters. */
 :is(.tool-scroll,.comparison-input,.continuous-comparison-panel,.task-tools,.holding-condition,.panel :where(.body),.v3a-field) :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),select),
 .field :is(input:not([type=checkbox],[type=radio]),textarea,select),.inbox-input,.inbox-select {
-  border:1px solid var(--kit-input-border); border-radius:var(--field-radius); background:var(--control-fill); min-height:var(--field-h);
+  border:0; border-radius:var(--field-radius); background:var(--control-fill); min-height:var(--field-h);
   padding:6px 12px; max-width:100%; min-width:0; font:var(--row); color:var(--on-surface);
-}
-@media(forced-colors:none) {
-  :is(.holding-row,.field,.snapshot-choice,.task-tools,.holding-condition,.panel .body,.history-risk) select:not([multiple]) {
-    appearance:none;
-    padding-right:32px;
-    background-image:linear-gradient(45deg,transparent 48%,currentColor 50% 68%,transparent 70%),
-                     linear-gradient(-45deg,transparent 48%,currentColor 50% 68%,transparent 70%);
-    background-size:6px 7px;
-    background-position:right 17px center,right 12px center;
-    background-repeat:no-repeat;
-  }
 }
 .field textarea { min-height:92px; resize:vertical; line-height:1.6; }
 .generation-fields .field { margin-top:18px; }
@@ -105,23 +94,52 @@
   .switch span { display:none; }
 }
 
+.date-entry { position:relative; display:grid; min-width:0; }
+.date-entry input { min-width:0; width:100%; }
+.date-entry input:focus + span { display:none; }
+.date-entry input:not(:focus):has(+ span) { color:transparent; }
+.date-entry > span { position:absolute; inset-inline-start:14px; top:50%; transform:translateY(-50%); color:var(--on-variant); pointer-events:none; font:var(--row); }
+.budget-list { display:grid; gap:4px; }
+.budget-list .budget-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(7rem,38%); align-items:center; gap:4px 8px; }
+.budget-list .budget-row input { text-align:end; font-variant-numeric:tabular-nums; }
+.budget-list .budget-row input:not(:focus):not([aria-invalid=true]) { background:transparent; }
+.budget-row .err { grid-column:1/-1; }
+@media (hover:hover) { .budget-row:hover { background:var(--fill-3); border-radius:var(--field-radius); } }
+.task-toggle { display:flex; flex-wrap:wrap; gap:6px; align-items:center; width:100%; min-height:var(--touch); padding:0; border:none; background:none; text-align:left; cursor:pointer; }
+.holding-toggle[aria-expanded=true] .i { transform:rotate(180deg); }
+.model-options .task-toggle,.model-options .settings-removal summary {
+  font:var(--row); min-height:max(var(--row-h),var(--touch)); margin:0; color:var(--on-surface);
+}
+.model-options .task-list:not(:empty) { padding-left:16px; }
+.model-options .task-toggle[aria-expanded=true] { font-weight:600; }
+.model-options .task-toggle .i { color:var(--on-variant); }
+.model-options .task-toggle[aria-expanded=true] .i { transform:rotate(90deg); }
+.model-options .settings-removal { margin:0; }
+.model-options .settings-removal[open] { padding-bottom:12px; }
+.model-options .task-list:empty { display:none; }
+.task-toggle .meta { font:var(--row); }
+.settings-removal summary { color:var(--on-variant); }
 .editable-choice { min-width:0; }
 .choice-entry { position:relative; }
 .field .choice-entry input { width:100%; padding-right:46px; }
 .choice-toggle {
   position:absolute; right:0; inset-block:0; width:44px; display:grid; place-items:center;
-  background:none; color:var(--on-surface); border:0; border-radius:var(--field-radius); cursor:pointer;
+  background:none; color:var(--on-variant); border:0; border-radius:var(--field-radius); cursor:pointer;
 }
-.choice-toggle[aria-expanded=true] svg { transform:rotate(180deg); }
+.choice-toggle[aria-expanded=true] { color:var(--on-surface); }
+.editable-choice:has(.choice-list) {
+  background:var(--control-fill); border-radius:var(--field-radius);
+}
+.field .editable-choice:has(.choice-list) input { background:transparent; }
 .choice-list {
-  margin-top:5px; max-height:clamp(88px,calc(var(--visible-height) * .9 - 232px),240px);
-  overflow:auto; overscroll-behavior:contain; background:var(--control-fill); border-radius:var(--field-radius);
+  padding:4px; max-height:clamp(88px,calc(var(--visible-height) * .9 - 232px),240px);
+  overflow:auto; overscroll-behavior:contain; border-radius:0 0 var(--field-radius) var(--field-radius);
 }
-.choice-count { padding:8px 12px; }
+.choice-count { padding:4px 8px; }
 .choice-list button {
   width:100%; min-height:44px; border:0; cursor:pointer; display:flex; gap:12px;
   align-items:center; justify-content:space-between; text-align:left; overflow-wrap:anywhere;
-  background:none; color:var(--on-surface); font:var(--row); padding:8px 12px;
+  background:none; color:var(--on-surface); font:var(--row); padding:8px; border-radius:calc(var(--field-radius) - 4px);
 }
 .choice-list button svg { color:var(--primary); flex:none; }
 .choice-list button:is([data-active],[aria-selected=true],:active) { background:var(--selected-fill); }
@@ -142,6 +160,15 @@ details > summary::after {
 details[open] > summary::after { transform:rotate(90deg); }
 @media(prefers-reduced-motion:no-preference) {
   summary::after { transition:transform 180ms var(--ease); }
+  :is(.task-toggle,.holding-toggle,.choice-toggle) .i { transition:transform 180ms var(--ease); }
+  :is(.task-toggle,.holding-toggle,.choice-toggle):active .i { scale:.9; }
+  :is(.settings-content,.holding-entry,.answer,.key-editor,.panel) details[open] > :not(summary) {
+    animation:disclose-content 180ms var(--ease);
+  }
+}
+@keyframes disclose-content {
+  from { opacity:.4; translate:0 -3px; }
+  to { opacity:1; translate:0 0; }
 }
 .run-options .line { align-items:center; gap:6px 12px; }
 .run-options .item { padding-block:12px; }

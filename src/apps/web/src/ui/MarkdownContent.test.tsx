@@ -68,6 +68,7 @@ describe("MarkdownContent", () => {
     fireEvent.click(screen.getByRole("button", { name: "复制表格" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("指标\tFY2025\tFY2026\t同比\n总收入\t$42.0B\t$130.5B\t+114.2%"));
 
+    fireEvent.click(screen.getByText("查看代码"));
     fireEvent.click(screen.getByRole("button", { name: "复制" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("growth = (130.5 / 42.0 - 1) * 100"));
 

@@ -80,14 +80,6 @@ export function useTabLens(index: number) {
       const first = tabs[0]!.getBoundingClientRect();
       return (event.clientX - first.left) / first.width - .5;
     };
-    // The middle half of each tab holds the lens on its centre. In the
-    // remaining space slide continuously across the boundary, including
-    // the partial colour/refraction of each glyph.
-    const magnet = (raw: number) => {
-      const tab = Math.round(raw);
-      const distance = raw - tab;
-      return tab + Math.sign(distance) * Math.max(0, Math.abs(distance) * 2 - .5);
-    };
     const down = (event: PointerEvent) => {
       if (!event.isPrimary) return;
       handledPointer = false;
@@ -106,7 +98,11 @@ export function useTabLens(index: number) {
       if (!press || press.id !== event.pointerId) return;
       if (!press.dragging && Math.abs(event.clientX - press.x) < 8) return;
       press.dragging = true;
-      move(magnet(position(event)));
+      // Track the finger directly, even while the lift spring is running.
+      // Only release chooses a centre and starts the horizontal spring.
+      x = goal = clamp(position(event));
+      velocity = 0;
+      paint();
     };
     const release = (event: PointerEvent) => {
       if (!press || press.id !== event.pointerId) return;

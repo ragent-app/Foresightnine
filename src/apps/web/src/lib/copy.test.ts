@@ -178,10 +178,10 @@ describe("calcChecks", () => {
       period_order_check: "not_checked",
     });
     expect(checks).toEqual([
-      { label: "输入不可核验", tone: "review" },
+      { label: "无法核对原始数值", tone: "review" },
       { label: "结果一致", tone: "support" },
       { label: "期间顺序未检查", tone: "review" },
-      { label: "期间粒度未确认", tone: "review" },
+      { label: "尚未确认各期时长是否一致", tone: "review" },
     ]);
   });
   it("does not show unlabelled machine states", () => {

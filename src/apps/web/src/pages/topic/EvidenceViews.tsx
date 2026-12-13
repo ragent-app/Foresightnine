@@ -233,6 +233,38 @@ function revealCheck(event: React.MouseEvent<HTMLElement>) {
   });
 }
 
+// Saved coverage contains a row for every possible category. Only suppress
+// the server's boilerplate, never an instrument-specific exception on that row.
+function coverageForDisplay(raw: unknown): CoverageMapView | null {
+  const coverage = parseCoverageMap(raw);
+  if (!coverage) return null;
+  const rows = coverage.rows.flatMap(row => {
+    const notes = [...new Set(row.not_established.map(note => note.trim()).filter(note =>
+      note && !(row.status === "not_attempted" &&
+        /^No .+ were requested in this run; nothing is established for this category\.$/.test(note))))];
+    if (row.status === "not_attempted" && !notes.length && !row.data_as_of && !row.sources_obtained) return [];
+    return [{ ...row, not_established: notes }];
+  });
+  return rows.length || coverage.documents.length ? { ...coverage, rows } : null;
+}
+
+// The saved UI payload exposes sentences, not the underlying reason codes.
+// Keep unfamiliar warnings verbatim and the technical reasons available.
+function CoverageNote({ text }: { text: string }) {
+  const unknownDates = text.match(/^Publication dates are unknown for (\d+) source\(s\);/);
+  if (unknownDates) return <span className="why">{unknownDates[1]} 份资料的发布日期不明</span>;
+  const unread = text.match(/^(\d+) acquired source\(s\) were never read;/);
+  if (unread) return <span className="why">{unread[1]} 份资料尚未阅读</span>;
+  const price = text.match(/^No exchange price data for (.+?): .+; its prices in this run come from news or other non-exchange sources\.$/);
+  const failures = text.match(/^(\d+) access\(es\) for .+ failed \(/);
+  const explanation = price ? `${price[1]} 的报价来自非交易所来源`
+    : failures ? `${failures[1]} 次资料获取失败`
+    : /^No .+ could be obtained \(.+; reasons: /.test(text) ? "查看获取原因" : null;
+  return explanation
+    ? <details className="why reader-hash"><summary>{explanation}</summary>{text}</details>
+    : <span className="why">{text}</span>;
+}
+
 function CoverageMapBlock({ coverage, standalone }: { coverage: CoverageMapView; standalone: boolean }) {
   const { rows, documents: docs, clock_date: clock } = coverage;
   if (!docs.length && !rows.length) return null;
@@ -242,13 +274,21 @@ function CoverageMapBlock({ coverage, standalone }: { coverage: CoverageMapView;
   const issues = docs.some(doc => docPagesNote(doc).length > 0 ||
     doc.origin?.endsWith("_unverified") || (doc.permissions && Object.values(doc.permissions).includes(false)));
   const warning = stale ? "数据已过期" : gaps.length ? `${gaps.length} 类有缺口` : issues ? "资料待检查" : null;
+  const single = rows.length === 1 ? rows[0] : null;
+  if (single?.status === "obtained" && single.data_as_of && !docs.length && !warning && !stalenessLabel(single) &&
+      (!clock || clock === single.data_as_of)) {
+    return <div className="ev-date-only">
+      <span>{single.label.zh || single.category}</span>
+      <time dateTime={single.data_as_of}>截至 {single.data_as_of}</time>
+    </div>;
+  }
   return (
-    <details className="ev-coverage" open={standalone || !!warning}>
+    <details className="ev-coverage" data-single={single ? "" : undefined} open={standalone || !!warning}>
       <summary onClick={revealCheck}>
         <strong>{dated ? "资料与日期" : "资料覆盖"}</strong>
         {warning && <span data-warning>{warning}</span>}
       </summary>
-      {dated && clock && <p className="ev-clock">研究日 {clock}</p>}
+      {dated && clock && rows.some(row => row.data_as_of && row.data_as_of !== clock) && <p className="ev-clock">研究日 {clock}</p>}
       {rows.length > 0 && <ul className="ev-asof" aria-label={dated ? "数据截至" : "各类资料"}>
         {rows.map(row => {
           const age = row.data_as_of && stalenessLabel(row);
@@ -258,43 +298,73 @@ function CoverageMapBlock({ coverage, standalone }: { coverage: CoverageMapView;
               <span className="ev-asof-k">{row.label.zh || row.category}</span>
               {row.data_as_of && <time dateTime={row.data_as_of}>{row.data_as_of}</time>}
               {age && <span className="ev-age" data-stale={age.stale || undefined} data-testid="staleness">{age.text}</span>}
-              {(!row.data_as_of || row.status !== "obtained") &&
+              {row.status !== "not_attempted" && (!row.data_as_of || row.status !== "obtained") &&
                 <span className={`role light ${tone}`}>{row.status_label.zh || row.status}</span>}
-              {row.not_established.map((statement, idx) => <span key={idx} className="why ev-not">{statement}</span>)}
+              {row.not_established.map(statement => <CoverageNote key={statement} text={statement} />)}
             </li>
           );
         })}
       </ul>}
-      {docs.length > 0 ? (
-        <ul className="ev-docs" aria-label="来源身份与覆盖">
-          {docs.map((doc) => (
-            <li key={doc.source_id}>
-              <span className="ev-title">{doc.title || doc.source_id}</span>
-              <span className="meta">{[SOURCE_ORIGINS[doc.origin ?? "unknown"] ?? "来源身份未知", ...docPagesNote(doc)].join(" · ")}</span>
-              {doc.permissions && Object.entries(doc.permissions).some(([, allowed]) => !allowed) && <span className="flag">
-                不可{Object.entries(doc.permissions).filter(([, allowed]) => !allowed).map(([key]) => PERMISSIONS[key] ?? key).join("、")}
-              </span>}
-              {(doc.ingestion_kind || doc.retrieval_method || doc.permissions) && <details className="reader-hash">
-                <summary>资料详情</summary>
-              <span className="meta">{[doc.ingestion_kind ? `入口：${INGESTION[doc.ingestion_kind] ?? "未知"}` : "", doc.retrieval_method ? `获取方式：${METHODS[doc.retrieval_method] ?? "未知"}` : "", doc.permissions ? `权限：${Object.entries(doc.permissions).filter(([, allowed]) => allowed).map(([key]) => PERMISSIONS[key] ?? key).join("、") || "无"}` : ""].filter(Boolean).join(" · ")}</span>
-              </details>}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {docs.length > 0 && <CoverageDocuments docs={docs} />}
     </details>
   );
+}
+
+function documentInfo(doc: CoverageDocument) {
+  const permissions = Object.entries(doc.permissions ?? {});
+  return {
+    identity: [SOURCE_ORIGINS[doc.origin ?? "unknown"] ?? "来源身份未知", ...docPagesNote(doc)].join(" · "),
+    restricted: permissions.filter(([, allowed]) => !allowed).map(([key]) => PERMISSIONS[key] ?? key).join("、"),
+    details: [
+      doc.ingestion_kind && INGESTION[doc.ingestion_kind],
+      doc.retrieval_method && METHODS[doc.retrieval_method],
+      doc.permissions && "权限：" + (permissions.filter(([, allowed]) => allowed).map(([key]) => PERMISSIONS[key] ?? key).join("、") || "无"),
+    ].filter(Boolean).join(" · "),
+  };
+}
+
+function DocumentInfo({ info }: { info: ReturnType<typeof documentInfo> }) {
+  return <>
+    <span className="meta">{info.identity}</span>
+    {(info.details || info.restricted) && <details className="reader-hash">
+      <summary>资料详情</summary>
+      {info.details && <span className="meta">{info.details}</span>}
+      {info.restricted && <div className="meta">不可{info.restricted}</div>}
+    </details>}
+  </>;
+}
+
+function CoverageDocuments({ docs }: { docs: CoverageDocument[] }) {
+  // A batch from the same provider often has identical origin and rights.
+  // Keep per-document exceptions, especially OCR and permission differences.
+  const info = docs.map(documentInfo);
+  const first = info[0]!;
+  const shared = docs.length > 1 && info.every(item => item.identity === first.identity &&
+    item.restricted === first.restricted && item.details === first.details) && !docs.some(doc => docPagesNote(doc).length);
+  const titles = <ul className="ev-docs" aria-label="来源身份与覆盖">
+    {docs.map((doc, index) => <li key={doc.source_id}>
+      <span className="ev-title">{doc.title || doc.source_id}</span>
+      {!shared && <DocumentInfo info={info[index]!} />}
+    </li>)}
+  </ul>;
+  return shared ? <div className="ev-shared">
+    <DocumentInfo info={first} />
+    <details><summary>{docs.length} 份原始资料</summary>{titles}</details>
+  </div> : titles;
 }
 
 export function AttributionLine({ items }: { items: readonly TurnAttributionView[] }) {
   if (items.length === 0) return null;
   return (
     <p className="note ev-attribution">
-      {ATTRIBUTION_NOTE_LABEL}：
+      <span aria-label={ATTRIBUTION_NOTE_LABEL}>新闻线索</span>
       {items.map(item => {
         const url = safeExternalHref(item.url);
+        const suffix = item.url && ` (${item.url})`;
+        const name = (suffix && item.text.endsWith(suffix) ? item.text.slice(0, -suffix.length) : item.text)
+          .replace(/^Source:\s*/i, "").trim();
         return url ? <a className="link" key={item.id} href={url.href} target="_blank" rel="noopener noreferrer">
-          <SiteIcon host={url.host} />{item.text}
+          <SiteIcon host={url.host} />{name || url.host}
         </a> : <span key={item.id}>{item.text}</span>;
       })}
     </p>
@@ -334,9 +404,10 @@ function CounterEvidenceView({ value }: { value: unknown }) {
   );
 }
 
-/** Whether a turn has any saved check views to fold under the answer. */
-export function hasEvidenceViews(turn: ResearchV2.ResearchTurn): boolean {
-  return Boolean(parseReconciliation(turn.reconciliation) || parseCoverageMap(turn.coverage_map) || counterEvidence(turn.counter_evidence));
+/** A single coverage disclosure needs no enclosing "核查" disclosure. */
+export function evidenceSection(turn: ResearchV2.ResearchTurn) {
+  if (parseReconciliation(turn.reconciliation) || counterEvidence(turn.counter_evidence)) return "checks";
+  return coverageForDisplay(turn.coverage_map) ? "coverage" : null;
 }
 
 /** One line worth reading next to the answer: stale data or a material mismatch between sources. */
@@ -352,16 +423,16 @@ export function evidenceAlert(turn: ResearchV2.ResearchTurn): string | null {
 }
 
 /** 数据截至、口径核对表、覆盖与缺口地图和来源署名，来自一轮研究保存的确定性视图。 */
-export function EvidenceViews({ turn, attribution = true }: { turn: ResearchV2.ResearchTurn; attribution?: boolean }) {
+export function EvidenceViews({ turn, attribution = true, coverageOnly = false }: { turn: ResearchV2.ResearchTurn; attribution?: boolean; coverageOnly?: boolean }) {
   const reconciliation = useMemo(() => parseReconciliation(turn.reconciliation), [turn.reconciliation]);
-  const coverage = useMemo(() => parseCoverageMap(turn.coverage_map), [turn.coverage_map]);
+  const coverage = useMemo(() => coverageForDisplay(turn.coverage_map), [turn.coverage_map]);
   const attributions = useMemo(() => parseAttributions(turn.attributions), [turn.attributions]);
   if (!reconciliation && !coverage && !counterEvidence(turn.counter_evidence) && (!attribution || attributions.length === 0)) return null;
   return (
     <div className="ev-views">
       {reconciliation && <ReconciliationTable view={reconciliation} />}
       <div className="ev-checks">
-        {coverage && <CoverageMapBlock coverage={coverage} standalone={!reconciliation} />}
+        {coverage && <CoverageMapBlock coverage={coverage} standalone={!reconciliation && !coverageOnly} />}
         <CounterEvidenceView value={turn.counter_evidence} />
       </div>
       {attribution ? <AttributionLine items={attributions} /> : null}

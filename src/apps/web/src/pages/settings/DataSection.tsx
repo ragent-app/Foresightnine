@@ -212,22 +212,26 @@ export function DataSection() {
           {query.isError ? <div className="prow"><span className="meta">数据源设置暂时无法加载。</span></div> : null}
           {providers.map((provider, index) => (
             <div key={provider.provider_id} className={`prow provider${provider.enabled ? "" : " off"}`}>
-              <span className="order" aria-hidden="true">{index + 1}</span>
+              {providers.length > 1 && <span className="order" aria-hidden="true">{index + 1}</span>}
               <div className="grow">
                 <b>{provider.display_name}</b>
-                <div className="meta">{keyStatus(provider)}{provider.enabled ? "" : " · 已停用"}</div>
+                <div className="meta">{provider.enabled ? keyStatus(provider) : "已停用"}</div>
+                {provider.enabled && <TestStatus state={tests[provider.provider_id] ?? null} />}
               </div>
-              <span className="prow-actions">
-                <TestStatus state={tests[provider.provider_id] ?? null} />
-                <button type="button" className="icon-btn" aria-label={`上移 ${provider.display_name}`} disabled={index === 0 || save.isPending} onClick={() => move(index, -1)}><Icon name="up" size={16} /></button>
-                <button type="button" className="icon-btn" aria-label={`下移 ${provider.display_name}`} disabled={index === providers.length - 1 || save.isPending} onClick={() => move(index, 1)}><Icon name="down" size={16} /></button>
-                <button type="button" className="btn" onClick={() => void test(provider.provider_id)} disabled={!usable(provider) || tests[provider.provider_id] === "testing"}>测试</button>
-                {provider.requires_key ? (
-                  <button type="button" className={`btn${!provider.personal_key_configured && !provider.platform_available ? " primary" : ""}`} onClick={() => openProviderPanel(provider.provider_id)}>
-                    {provider.personal_key_configured ? "更换密钥" : "设置密钥"}
-                  </button>
-                ) : null}
-              </span>
+              {(provider.requires_key || provider.enabled && (providers.length > 1 || usable(provider))) &&
+                <details className="provider-tools">
+                  <summary>{provider.requires_key && !provider.personal_key_configured && !provider.platform_available ? "密钥设置" : "管理来源"}</summary>
+                  <div className="prow-actions">
+                    {provider.enabled && providers.length > 1 && <>
+                      <button type="button" className="icon-btn" aria-label={`上移 ${provider.display_name}`} disabled={index === 0 || save.isPending} onClick={() => move(index, -1)}><Icon name="up" size={18} /></button>
+                      <button type="button" className="icon-btn" aria-label={`下移 ${provider.display_name}`} disabled={index === providers.length - 1 || save.isPending} onClick={() => move(index, 1)}><Icon name="down" size={18} /></button>
+                    </>}
+                    {usable(provider) && <button type="button" className="btn" onClick={() => void test(provider.provider_id)} disabled={tests[provider.provider_id] === "testing"}>测试</button>}
+                    {provider.requires_key && <button type="button" className="btn" onClick={() => openProviderPanel(provider.provider_id)}>
+                      {provider.personal_key_configured ? "更换密钥" : "设置密钥"}
+                    </button>}
+                  </div>
+                </details>}
               <label className="switch" title={provider.enabled ? "停用" : "启用"}>
                 <input type="checkbox" role="switch" checked={provider.enabled} disabled={save.isPending} onChange={() => toggle(provider)} aria-label={`启用 ${provider.display_name}`} />
                 <span aria-hidden="true" />

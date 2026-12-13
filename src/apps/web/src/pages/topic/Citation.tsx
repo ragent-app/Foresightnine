@@ -1,16 +1,10 @@
 import type { Citation } from "../../api/types";
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
-import { VERIFICATION_LABEL } from "../../lib/copy";
+import { DocumentLink } from "./DocumentLink";
 import { MEDIA, useCloseOnResize, useMedia } from "../../ui/media";
 import { Panel } from "../../ui/Panel";
 import { useTopicView } from "./context";
-
-const CITATION_CHECK = VERIFICATION_LABEL.numeric_and_location_match_semantics_not_verified ?? "数字与位置已核对，语义未核验";
-
-function Range({ citation }: { citation: Citation }) {
-  return <>字符 {citation.location.character_start}–{citation.location.character_end}</>;
-}
 
 /**
  * Spec §3.3 引用浮层 and §3.4 rule 7: a glass popover from 600px, a bottom sheet below.
@@ -42,11 +36,9 @@ export function CitationButton({ n, citation, claimId, citationIndex }: { n: num
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content className="pop" side="bottom" align="start" sideOffset={6} collisionPadding={16} aria-label={label}>
-          <span className="meta">{label} · {view.sourceTitle(citation.source_id)}</span>
           <q>{citation.quotation}</q>
-          <span className="meta"><Range citation={citation} /> · {CITATION_CHECK}</span>
+          <DocumentLink id={citation.source_id} title={view.sourceTitle(citation.source_id)} onOpen={openReader} />
           <div className="actions">
-            <button type="button" className="btn primary" onClick={openReader}>查看原文</button>
             <button type="button" className="btn" onClick={() => { setOpen(false); view.deepDive({ claimId, citationIndex, n }); }}>深挖这条引用</button>
           </div>
         </Popover.Content>
@@ -69,22 +61,12 @@ export function CitationSheet({ n, claimId, citationIndex, onClose }: { n: numbe
       onClose={onClose}
       bodyClassName="tight"
       footerClassName="stretch"
-      footer={
-        <>
-          <button type="button" className="btn lg" onClick={() => view.deepDive({ claimId, citationIndex, n })}>深挖这条引用</button>
-          <button
-            type="button"
-            className="btn primary lg"
-            onClick={() => view.openPanel({ kind: "reader", sourceId: citation.source_id, range: [citation.location.character_start, citation.location.character_end] })}
-          >
-            查看原文
-          </button>
-        </>
-      }
+      footer={<button type="button" className="btn lg" onClick={() => view.deepDive({ claimId, citationIndex, n })}>深挖这条引用</button>}
     >
-      <span className="meta">{view.sourceTitle(citation.source_id)} · <Range citation={citation} /></span>
       <q className="quote">{citation.quotation}</q>
-      <span className="meta">{CITATION_CHECK}</span>
+      <DocumentLink id={citation.source_id} title={view.sourceTitle(citation.source_id)}
+        onOpen={() => view.openPanel({ kind: "reader", sourceId: citation.source_id,
+          range: [citation.location.character_start, citation.location.character_end] })} />
     </Panel>
   );
 }

@@ -395,16 +395,16 @@ export function gapText(gap: { code: string; message: string }): string {
 }
 
 export const VERIFICATION_LABEL: Readonly<Record<string, string>> = {
-  numeric_and_location_match_semantics_not_verified: "数字与位置已核对，语义未核验",
+  numeric_and_location_match_semantics_not_verified: "已核对数字和引用位置，原文是否支持结论仍需判断",
   user_declared_not_verified: "来源信息由用户声明，未核验",
 };
 
 export const CALC_CHECK_LABEL: Readonly<Record<string, string>> = {
-  "input_status:unverifiable": "输入不可核验",
+  "input_status:unverifiable": "无法核对原始数值",
   "input_status:matched": "输入与原文一致",
   "result_status:matched": "结果一致",
   "period_order_check:not_checked": "期间顺序未检查",
-  "period_granularity_check:not_established": "期间粒度未确认",
+  "period_granularity_check:not_established": "尚未确认各期时长是否一致",
 };
 
 export type CalcCheckTone = "support" | "review" | "neutral";

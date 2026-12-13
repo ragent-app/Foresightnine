@@ -656,12 +656,24 @@ export function topicTitle(topic: ResearchTopic): string {
   return "文档概览";
 }
 
+const modelInterruptions = new Set([
+  "provider_error", "provider_timeout", "provider_transport_error", "provider_no_result",
+  "provider_output_truncated", "provider_context_limit", "incomplete_model_response",
+]);
+
+/** A failed request is actionable by editing the original question, not by asking about an error. */
+export function unansweredInterruption(turn: ResearchTurn) {
+  if (turn.report?.trim() || turn.draft_report?.trim()) return null;
+  return modelInterruptions.has(turn.reason) ? turn.reason
+    : turn.gaps?.find(gap => modelInterruptions.has(gap.code))?.code ?? null;
+}
+
 export function suggestionsFor(content: ResearchContent): { key: "gap" | "counter"; label: string; prefill: string }[] {
   const result: { key: "gap" | "counter"; label: string; prefill: string }[] = [];
   const turns = content.turns ?? [];
   const last = turns.at(-1);
   const firstGap = last?.gaps?.[0];
-  if (firstGap?.code === "provider_error" && last?.question.trim() && !last.report?.trim() && !last.draft_report?.trim()) {
+  if (last?.question.trim() && unansweredInterruption(last)) {
     // A transport error is not a research question. Restore the request for editing.
     result.push({ key: "gap", label: "重新编辑问题", prefill: last.question });
   } else if (firstGap) {

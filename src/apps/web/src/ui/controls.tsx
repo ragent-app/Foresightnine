@@ -45,6 +45,21 @@ export function Segmented<T extends string>({ options, value, onChange, label, i
   );
 }
 
+/** Keep native keyboard editing and date picker, with a localized idle value. */
+export function OptionalDate({ empty = "未设置", ...props }: {
+  id: string; type: "date" | "datetime-local"; value: string; disabled?: boolean; empty?: string;
+  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+}) {
+  return <span className="date-entry">
+    <input {...props} onClick={e => {
+      if (!props.value) {
+        try { e.currentTarget.showPicker?.(); } catch { /* Native editing remains available. */ }
+      }
+    }} />
+    {!props.value && <span aria-hidden="true">{empty}</span>}
+  </span>;
+}
+
 export function Disclosure({ summary, children, defaultOpen }: { summary: string; children: ReactNode; defaultOpen?: boolean }) {
   return (
     <details className="more" open={defaultOpen}>

@@ -8,7 +8,8 @@ import {
   DEFAULT_PERMISSIONS, FETCH_HELP, HKEX_RESTRICTION, documentHostNotice, fetchUrlProblem, fileToBase64, formatBytes, ineligibility, INELIGIBLE_TEXT, MAX_TEXT_CHARACTERS,
   MAX_LARGE_UPLOAD_BYTES, SEC_UNAVAILABLE, titleFromFilename, UPLOAD_KIND_LABEL, uploadKind, usesStreamingUpload, type UploadKind,
 } from "../../lib/sources";
-import { Disclosure, Segmented } from "../../ui/controls";
+import { EditableChoice } from "../settings/EditableChoice";
+import { Disclosure, OptionalDate, Segmented } from "../../ui/controls";
 import { Icon } from "../../ui/icons";
 import { Panel } from "../../ui/Panel";
 import { describeError } from "./errors";
@@ -44,11 +45,14 @@ const TAXONOMIES = [
 ] as const;
 
 // Common XBRL tags offered as suggestions only; any valid tag can be typed.
-const COMMON_TAGS = [
-  "Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "OperatingIncomeLoss", "NetIncomeLoss",
-  "EarningsPerShareDiluted", "Assets", "Liabilities", "StockholdersEquity", "CashAndCashEquivalentsAtCarryingValue",
-  "NetCashProvidedByUsedInOperatingActivities", "PaymentsToAcquirePropertyPlantAndEquipment",
-];
+const COMMON_TAGS = new Map([
+  ["营业收入", "Revenues"], ["合同收入（扣除代收税）", "RevenueFromContractWithCustomerExcludingAssessedTax"],
+  ["营业利润", "OperatingIncomeLoss"], ["净利润", "NetIncomeLoss"], ["稀释每股收益", "EarningsPerShareDiluted"],
+  ["总资产", "Assets"], ["总负债", "Liabilities"], ["股东权益", "StockholdersEquity"],
+  ["现金及现金等价物", "CashAndCashEquivalentsAtCarryingValue"],
+  ["经营活动现金流量净额", "NetCashProvidedByUsedInOperatingActivities"],
+  ["购建固定资产支出", "PaymentsToAcquirePropertyPlantAndEquipment"],
+]);
 const TAG_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 const UNIT_PATTERN = /^[A-Za-z0-9-]+$/;
 
@@ -115,8 +119,10 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
   const [secResult, setSecResult] = useState<{ candidates: SecIdentity[]; limitation: string } | null>(null);
   const [secError, setSecError] = useState<string | null>(null);
   const [company, setCompany] = useState<SecIdentity | null>(null);
-  const [tag, setTag] = useState("");
+  const [metric, setMetric] = useState("");
   const [taxonomy, setTaxonomy] = useState<(typeof TAXONOMIES)[number]["value"]>("us-gaap");
+  const suggestedTag = taxonomy === "us-gaap" ? COMMON_TAGS.get(metric.trim()) : undefined;
+  const tag = suggestedTag ?? metric;
   const [unit, setUnit] = useState("");
   const [filingBefore, setFilingBefore] = useState("");
   const [busy, setBusy] = useState(false);
@@ -273,7 +279,7 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
               <div className="file-row" aria-busy={busy}>
                 <Icon name="file" />
                 <span className="grow"><span className="title">{file.name}</span><span className="meta">{UPLOAD_KIND_LABEL[kind ?? "html"]} · {formatBytes(file.size)}{busy ? " · 正在添加…" : created ? " · 已上传" : ""}</span></span>
-                <button type="button" className="icon-btn close" aria-label="移除文件" disabled={disabled} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = ""; }}>
+                <button type="button" className="icon-btn close" aria-label="移除文件" disabled={disabled} onClick={() => { if (title === titleFromFilename(file.name)) setTitle(""); setFile(null); if (fileInput.current) fileInput.current.value = ""; }}>
                   <Icon name="close" size={18} />
                 </button>
               </div>
@@ -287,13 +293,12 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
                 <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
                   <Icon name="upload" size={19} />选择文件
                 </button>
-                <span>PDF、网页、字幕、文本、PPTX、DOCX</span>
-                <span className="meta">每份 200 MB，PPTX / DOCX 限 25 MB</span>
+                <span className="meta">PDF、网页、字幕、文本 ≤ 200 MB<br />PPTX、DOCX ≤ 25 MB</span>
               </div>
             )}
             <input ref={fileInput} type="file" accept=".pdf,.pptx,.docx,.html,.htm,.txt,.md,.markdown,.vtt,.srt,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/html,text/plain,text/markdown,text/vtt" hidden onChange={(event) => pickFile(event.target.files?.[0])} />
             {fileProblem ? <span className="inline-error" role="alert">{fileProblem}</span> : null}
-            <TitleField id={`${ids}-title`} value={title} onChange={setTitle} disabled={disabled} />
+            {file && <TitleField id={`${ids}-title`} value={title} onChange={setTitle} disabled={disabled} />}
             {kind === "pdf" ? (
               <div className="field">
                 <span className="lt">文字提取顺序</span>
@@ -370,15 +375,19 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
               )
             ) : null}
             <div className="field">
-              <label htmlFor={`${ids}-tag`}>数据项（XBRL 标签）</label>
-              <input id={`${ids}-tag`} list={`${ids}-tags`} value={tag} disabled={disabled} aria-invalid={tagProblem ? true : undefined} onChange={(event) => setTag(event.target.value)} placeholder="例如 Revenues" autoCapitalize="off" spellCheck={false} />
-              <datalist id={`${ids}-tags`}>{COMMON_TAGS.map((item) => <option key={item} value={item} />)}</datalist>
-              {tagProblem ? <span className="err">{tagProblem}</span> : <span className="help">获取这家公司历次申报中该数据项的数值。</span>}
+              <label htmlFor={`${ids}-tag`}>财务指标</label>
+              <EditableChoice id={`${ids}-tag`} label="指标" value={metric} onValue={setMetric}
+                options={taxonomy === "us-gaap" ? [...COMMON_TAGS.keys()] : []}
+                disabled={disabled} placeholder={taxonomy === "us-gaap" ? "搜索指标或输入 XBRL 标签" : "输入 XBRL 标签"}
+                aria-invalid={tagProblem ? true : undefined} />
+              {tagProblem && <span className="err">{tagProblem}</span>}
             </div>
+            <Disclosure summary={["申报口径", TAXONOMIES.find(t => t.value === taxonomy)?.label,unit,filingBefore].filter(Boolean).join(" · ")}>
+            {suggestedTag && <p className="note">XBRL · {suggestedTag}</p>}
             <div className="grid2">
               <div className="field">
                 <label htmlFor={`${ids}-tax`}>分类标准</label>
-                <select id={`${ids}-tax`} value={taxonomy} disabled={disabled} onChange={(event) => setTaxonomy(event.target.value as typeof taxonomy)}>
+                <select id={`${ids}-tax`} value={taxonomy} disabled={disabled} onChange={(event) => { if (suggestedTag) setMetric(suggestedTag); setTaxonomy(event.target.value as typeof taxonomy); }}>
                   {TAXONOMIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </select>
               </div>
@@ -390,8 +399,9 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
             </div>
             <div className="field">
               <label htmlFor={`${ids}-before`}>只取此日期前的申报（可选）</label>
-              <input id={`${ids}-before`} type="date" value={filingBefore} disabled={disabled} onChange={(event) => setFilingBefore(event.target.value)} />
+              <OptionalDate id={`${ids}-before`} type="date" value={filingBefore} disabled={disabled} onChange={(event) => setFilingBefore(event.target.value)} />
             </div>
+            </Disclosure>
           </>
         ) : null}
 
@@ -400,17 +410,17 @@ export function AddSourcesPanel({ asOfIso, onAdded, onClose, initial, locked = f
           <summary>公开与修订时间{asOfIso ? "（请填写）" : "（可选）"}</summary>
           <div className="field">
             <label htmlFor={`${ids}-published`}>公开时间{asOfIso ? "" : "（可选）"}</label>
-            <input id={`${ids}-published`} type="datetime-local" value={publishedAt} disabled={disabled} onChange={(event) => setPublishedAt(event.target.value)} />
+            <OptionalDate id={`${ids}-published`} type="datetime-local" value={publishedAt} disabled={disabled} onChange={(event) => setPublishedAt(event.target.value)} />
             <span className="help">{asOfIso ? "这个研究设置了截止时间，需要填写公开时间才能读取这份资料。" : "用来区分资料何时公开、何时获取。"}</span>
             <Disclosure summary="事件时间和修订时间">
               <div className="grid2">
                 <div className="field">
                   <label htmlFor={`${ids}-event`}>事件时间</label>
-                  <input id={`${ids}-event`} type="datetime-local" value={eventAt} disabled={disabled} onChange={(event) => setEventAt(event.target.value)} />
+                  <OptionalDate id={`${ids}-event`} type="datetime-local" value={eventAt} disabled={disabled} onChange={(event) => setEventAt(event.target.value)} />
                 </div>
                 <div className="field">
                   <label htmlFor={`${ids}-revised`}>修订时间</label>
-                  <input id={`${ids}-revised`} type="datetime-local" value={revisedAt} disabled={disabled} onChange={(event) => setRevisedAt(event.target.value)} />
+                  <OptionalDate id={`${ids}-revised`} type="datetime-local" value={revisedAt} disabled={disabled} onChange={(event) => setRevisedAt(event.target.value)} />
                 </div>
               </div>
             </Disclosure>

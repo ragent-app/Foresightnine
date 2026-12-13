@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import type { AvailableVersionSource } from "../../api/types";
 import { formatDateTimeWithOffset } from "../../lib/format";
 import { ineligibility, INELIGIBLE_TEXT, MAX_SOURCES_PER_RUN } from "../../lib/sources";
-import { Disclosure, Segmented } from "../../ui/controls";
+import { Disclosure, OptionalDate, Segmented } from "../../ui/controls";
 import { Panel } from "../../ui/Panel";
 import { BUDGET_FIELDS, budgetError, optionsValid, type RunOptions } from "./options";
 
@@ -49,9 +49,7 @@ export function ResearchSettingsPanel(props: Props) {
       </p>
       <section className="run-depth" aria-label="研究深度">
         <Segmented label="研究深度模式" options={DEPTH} value={options.depthTier} onChange={(depthTier) => setOptions({ ...options, depthTier })} />
-        <p className="note">{options.depthTier === "standard"
-          ? "适合日常提问和多家公司对比。"
-          : "适合单家美股财报，进一步核查盈利质量、估值与风险。"}</p>
+        {options.depthTier !== "standard" && <p className="note">适合单家美股财报，进一步核查盈利质量、估值与风险。</p>}
       </section>
       <div className="field">
         <label htmlFor={`${ids}-scope`}>研究范围与期望成果</label>
@@ -64,11 +62,12 @@ export function ResearchSettingsPanel(props: Props) {
       <div className="field">
         <label htmlFor={`${ids}-asof`}>截止时间</label>
         {props.mode === "new" ? (
-          <input id={`${ids}-asof`} type="datetime-local" value={topic.asOf} onChange={(event) => setTopic({ ...topic, asOf: event.target.value })} />
+          <OptionalDate id={`${ids}-asof`} empty="不限" type="datetime-local" value={topic.asOf} onChange={(event) => setTopic({ ...topic, asOf: event.target.value })} />
         ) : (
           <input id={`${ids}-asof`} readOnly value={props.asOfIso ? formatDateTimeWithOffset(props.asOfIso) : "未设置"} />
         )}
-        <span className="help">仅用此前公开的资料。{props.mode === "topic" ? "主题创建后，研究范围和截止时间不可修改。" : "留空不限。"}</span>
+        {props.mode === "topic" ? <span className="help">主题创建后，研究范围和截止时间不可修改。</span> :
+          topic.asOf && <span className="help">仅用此前公开的资料。</span>}
       </div>
       <div className="list run-options">
         <div className="item">
@@ -96,12 +95,12 @@ export function ResearchSettingsPanel(props: Props) {
           autoFetch={options.autoFetch === "auto" && options.selectedSourceIds?.length !== 0} sources={props.sources} asOfIso={props.asOfIso} selected={options.selectedSourceIds} onChange={(selectedSourceIds) => setOptions({ ...options, selectedSourceIds })} />
       ) : null}
       <Disclosure summary="预算（可选）" defaultOpen={BUDGET_FIELDS.some(({ key }) => options.budget[key] !== "")}>
-        <div className="grid2">
+        <div className="budget-list">
           {BUDGET_FIELDS.map((field) => {
             const error = budgetError(field.key, options.budget[field.key]);
             const id = `${ids}-${field.key}`;
             return (
-              <div className="field" key={field.key}>
+              <div className="field budget-row" key={field.key}>
                 <label htmlFor={id}>{field.label}</label>
                 <input
                   id={id}
@@ -117,7 +116,7 @@ export function ResearchSettingsPanel(props: Props) {
             );
           })}
         </div>
-        <p className="note">留空表示不设上限；0 表示该项额度为零。单次请求超时和供应商限制仍然有效。</p>
+        <p className="note">留空按提示处理，填 0 表示零额度。请求超时与服务商限制仍有效。</p>
       </Disclosure>
     </Panel>
   );

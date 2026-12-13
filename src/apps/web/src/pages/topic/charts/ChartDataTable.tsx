@@ -1,3 +1,4 @@
+import { DocumentLink } from "../DocumentLink";
 import { useRef } from "react";
 import { useTableLayout } from "../../../ui/useTableLayout";
 import type { ResearchV2 } from "@foresightnine/contracts";
@@ -158,15 +159,8 @@ export function ChartDataTable({
                     {projected ? <span className="chart-proj-pill">推演</span> : null}
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      className="link chart-src-btn"
-                      title={label}
-                      onClick={() => onSelectProvenance(point.provenance)}
-                    >
-                      <span>{sourceTitle(point.provenance.source_id)}</span>
-                      <Icon name="chev" size={13} />
-                    </button>
+                    <DocumentLink id={point.provenance.source_id} title={sourceTitle(point.provenance.source_id)}
+                      hint={label} onOpen={() => onSelectProvenance(point.provenance)} />
                   </td>
                 </tr>
               );
@@ -205,15 +199,8 @@ export function ChartDataTable({
                       {projected ? <span className="chart-proj-pill">推演</span> : null}
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="link chart-src-btn"
-                        title={label}
-                        onClick={() => onSelectProvenance(point.provenance)}
-                      >
-                        <span>{sourceTitle(point.provenance.source_id)}</span>
-                        <Icon name="chev" size={13} />
-                      </button>
+                      <DocumentLink id={point.provenance.source_id} title={sourceTitle(point.provenance.source_id)}
+                        hint={label} onOpen={() => onSelectProvenance(point.provenance)} />
                     </td>
                   </tr>
                 );

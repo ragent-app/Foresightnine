@@ -6,7 +6,7 @@ import { useCreateCalculation, useRecalculate, useVersionSources } from "../../a
 import { downloadSourceOriginal, useResearchCapabilities, useSecAvailable, useWebFetchAvailable } from "../../api/sources";
 import type { AvailableVersionSource, ResearchClaim } from "../../api/types";
 import {
-  CALC_NOTE, calcChecks, formatInterimSummary, INVALID_NOTE, LEAD_NOTE, PERMISSION_LABEL, PERMISSION_ORDER, retrievalMethodLabel, SOURCE_KIND_LABEL, VERIFICATION_LABEL,
+  CALC_NOTE, CALC_CHECK_LABEL, calcChecks, formatInterimSummary, INVALID_NOTE, LEAD_NOTE, PERMISSION_LABEL, PERMISSION_ORDER, retrievalMethodLabel, SOURCE_KIND_LABEL, VERIFICATION_LABEL,
 } from "../../lib/copy";
 import { saveBlob } from "../../lib/download";
 import { formatDateTime, formatInteger, formatQuantity } from "../../lib/format";
@@ -176,9 +176,9 @@ export function sourceSummary(source: AvailableVersionSource): string {
     .filter(Boolean).join(" · ");
 }
 
-/** Only what the reader cannot do with a source is worth a line; full permissions are in its details. */
+/** Show limits that affect reading or reuse here. Export rights are in details and the export panel. */
 export function sourceRestrictions(source: AvailableVersionSource): string | null {
-  const denied = PERMISSION_ORDER.filter((key) => !source.permissions[key]).map((key) => PERMISSION_LABEL[key]);
+  const denied = PERMISSION_ORDER.filter((key) => key !== "export" && !source.permissions[key]).map((key) => PERMISSION_LABEL[key]);
   return denied.length ? `不可${denied.join("、")}` : null;
 }
 
@@ -405,14 +405,14 @@ function NumbersTab() {
               const quantity = formatQuantity(calc.value, calc.unit, calc.currency);
               const turn = view.turnNumber(calc.turn_id);
               const superseded = !current.has(calc.calculation_id);
-              const problems = calcChecks(calc).filter((check) => check.label === "输入不可核验");
+              const inputProblem = calc.input_status === "unverifiable";
               return (
                 <div key={calc.calculation_id} className={superseded ? "item superseded" : "item"}>
                   <div className="line">
                     <div className="grow">
                       {calculationTitle(calc)}
                       <div className="meta">{[turn ? `第 ${turn} 轮` : "你添加", superseded ? "已被后面的计算更正" : ""].filter(Boolean).join(" · ")}</div>
-                      {problems.map((check) => <div key={check.label} className="flag">{check.label}</div>)}
+                      {inputProblem && <div className="flag">{CALC_CHECK_LABEL["input_status:unverifiable"]}</div>}
                     </div>
                     <div className="right"><div className="value lg">{quantity.value}</div>{quantity.unit ? <div className="meta">{quantity.unit}</div> : null}</div>
                   </div>
@@ -427,7 +427,7 @@ function NumbersTab() {
                           </button>
                         ) : <span key={input.fact_id} className="meta">{[input.value, input.period].filter(Boolean).join(" · ")}</span>;
                       })}
-                      {calcChecks(calc).map((check) => <span key={check.label} className={`role light ${check.tone}`}>{check.label}</span>)}
+                      {calcChecks(calc).filter(check => check.label !== CALC_CHECK_LABEL["input_status:unverifiable"]).map((check) => <span key={check.label} className={`role light ${check.tone}`}>{check.label}</span>)}
                     </div>
                   </Disclosure>
                   {calc.legacy_unit_warning ? <RecalculateRow index={index} /> : null}

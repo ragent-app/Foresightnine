@@ -172,6 +172,9 @@
     --side-row:40px;
     --alert-w:260px;
     --segment-fill:var(--kit-fill);
+    /* Desktop kit inputs match the paper. Use the neutral field fill on
+       ungrouped editors so they stay identifiable without an outline. */
+    --control-fill:var(--kit-field);
   }
 }
 @media(max-width:600px) {

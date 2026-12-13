@@ -1,13 +1,12 @@
 import { ResearchSun } from "../../ui/ResearchSun";
 import { useTableLayout } from "../../ui/useTableLayout";
-import { TriangleAlert } from "lucide-react";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useCallback, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
 import type { ProgressEvent, RecoveryStatus, ResearchClaim } from "../../api/types";
-import { formulaLabel, gapText, isSystemReason, modelPhaseLabel, recoveryReasonLabel, reviewReasonText, toolLabel, turnReasonLabel, VERIFY_NOTE } from "../../lib/copy";
+import { formulaLabel, gapText, isSystemReason, modelPhaseLabel, PENDING_REVIEW_REASON, recoveryReasonLabel, reviewReasonText, toolLabel, turnReasonLabel, VERIFY_NOTE } from "../../lib/copy";
 import { displayTurnNumber, formatClock, formatDuration, formatInteger, formatQuantity, turnStamp } from "../../lib/format";
-import { answerSummary, claimRole, parseAttributions, parseTurnEvents, partialSummary, ROLE_LABEL, toolStepCount, turnCharts, turnContent, turnDurationMs } from "../../lib/research";
+import { answerSummary, claimRole, parseAttributions, parseTurnEvents, partialSummary, ROLE_LABEL, toolStepCount, turnCharts, turnContent, turnDurationMs, unansweredInterruption } from "../../lib/research";
 import { Disclosure } from "../../ui/controls";
 import { Icon } from "../../ui/icons";
 import { ClaimRefContext, extractReferencedChartIds, extractReferencedTableIds, MarkdownContent, type ClaimRefs } from "../../ui/MarkdownContent";
@@ -17,7 +16,7 @@ import { showToast } from "../../ui/toast";
 import { answerMarkdown, markdownToPlain } from "../../lib/answerCopy";
 import { copyText } from "../../lib/clipboard";
 import { CitationButton } from "./Citation";
-import { AttributionLine, EvidenceViews, evidenceAlert, hasEvidenceViews } from "./EvidenceViews";
+import { AttributionLine, EvidenceViews, evidenceAlert, evidenceSection } from "./EvidenceViews";
 import { answerBody, cellText, columnHeader, draftNote, keyCalculations, shortPeriod, tableLayout } from "../../lib/answerBody";
 import { ChartCard } from "./charts/ChartCard";
 import { LiveDraftPreview, useHasDraft } from "./LiveStreamView";
@@ -362,6 +361,42 @@ function reportOpening(lead: string): string | null {
   return sentence + "\n\n" + detail.trimStart();
 }
 
+// Only separate arithmetic paired explicitly with a reported percentage.
+// Leave rich prose, references and the source used for export untouched.
+export function leadFigures(opening: string): ({
+  text: string;
+  figures: { value: string; formula: string }[];
+} & ({ value?: never } | {
+  value: string;
+  estimate: string | undefined;
+  basis: string | undefined;
+  comparison: string;
+  change: string | undefined;
+})) | null {
+  const lines = opening.split("\n\n");
+  const detail = lines[1];
+  if (lines.length !== 2 || !detail || /[\[\]<>\n]/.test(detail)) return null;
+  const figures: { value: string; formula: string }[] = [];
+  const text = detail.replace(/\*\*([+−-]?\d+(?:\.\d+)?[%％])\*\*[ \t]*[（(]([+−-]?[\d,.]+ *\/ *[+−-]?[\d,.]+)[）)]/g,
+    (_, value: string, formula: string) => {
+      figures.push({value,formula});
+      return "**" + value + "**";
+    });
+  if (figures.length < 2) return null;
+  const fallback = { text: lines[0] + "\n\n" + text, figures };
+  // Promote a pair only when the writer supplied both labels, amounts and
+  // calculations in order. Never invent a date, direction, or change.
+  if (figures.length !== 2 || /[\\|]/.test(detail)) return fallback;
+  const pair = /^(按[^，。*]{1,20}计算，)?([^，。,*]{1,32}?) *(约)?为? *\*\*([^*]+)\*\*[，,] *([^，。,*]{1,24}?) *(约)?为? *\*\*([^*]+)\*\*(?:[，,] *(.+)|。?)$/.exec(text);
+  if (!pair || pair[4] !== figures[0]?.value || pair[7] !== figures[1]?.value) return fallback;
+  return {
+    ...fallback, text: lines[0] + "\n\n" + pair[2],
+    basis: pair[1]?.slice(0,-1), value: figures[0]!.value, estimate: pair[3],
+    comparison: pair[5] + (pair[6] ?? "") + " **" + pair[7] + "**",
+    change: pair[8],
+  };
+}
+
 const CONCLUSION_MARK = /^\s*(?:\*\*|__)?\s*(?:核心判断|结论|总结|核心结论|一句话结论|Bottom line|Conclusion|Summary)\s*(?:\*\*|__)?\s*[:：]/i;
 
 function ReviewSection({ label, open, onToggle, children }: {
@@ -400,16 +435,18 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
   const events = useMemo(() => parseTurnEvents(turn.events), [turn.events]);
   const parts = turn.question_parts ?? [];
   const [partsOpen, setPartsOpen] = useState(!reportText);
-  const checks = hasEvidenceViews(turn);
+  const checks = useMemo(() => evidenceSection(turn), [turn]);
   const hosts = useMemo(() => sourceHosts(events), [events]);
   const alert = useMemo(() => evidenceAlert(turn), [turn]);
   const attributions = useMemo(() => parseAttributions(turn.attributions), [turn.attributions]);
   const { lead, rest } = useMemo(() => splitLead(reportText), [reportText]);
   const opening = !partial && !isDraft && !waiting && rest ? reportOpening(lead) : null;
 
+  const metrics = opening ? leadFigures(opening) : null;
   const supporting = items.claims.filter((claim) => claimRole(claim) === "support");
   const elevated = items.claims.filter((claim) => claimRole(claim) !== "support");
-  const evidenceOpen = view.evidence.get(turn.turn_id) ?? !reportText;
+  const coverageOnly = !supporting.length && checks === "coverage";
+  const evidenceOpen = coverageOnly || (view.evidence.get(turn.turn_id) ?? !reportText);
   const hasEvidence = supporting.length > 0 || checks;
   const evidenceLabel = supporting.length ? "依据 " + supporting.length : "核查";
 
@@ -450,14 +487,18 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
   );
 
   const missing = parts.filter((part) => part.status !== "answered").length;
-  const limits = limitLines(turn);
+  const interruption = unansweredInterruption(turn);
+  const noAnswer = !body && !items.claims.length && !parts.some(part => part.answer?.trim() || part.references?.length);
+  const timeout = partial && noAnswer && !waiting && lifecycle === "completed" && interruption === "provider_timeout";
+  const limits = limitLines(turn, timeout, !!interruption && noAnswer);
   const hasLimits = limits.lines.length > 0 || Boolean(limits.notes);
   const showParts = body ? missing > 0 : parts.length > 0;
   const showOutcome = partial && !body && !waiting && (lifecycle === "completed" || lifecycle === "stopped")
-    && (missing > 0 || turn.gaps?.some(gap => gap.code === "provider_error"));
+    && (missing > 0 || !!interruption);
   const groundedParts = parts.filter(part => part.answer?.trim() && part.references?.length).length;
   const hasResults = groundedParts + items.facts.length + items.calculations.length + items.claims.length > 0;
-  const summary = !body && partial && !items.claims.length && (!showOutcome || hasResults)
+  const numbersOnly = showOutcome && noAnswer && items.facts.length > 0 && !items.calculations.length;
+  const summary = !body && partial && !items.claims.length && !numbersOnly && (!showOutcome || hasResults)
     ? partialSummary({ facts: items.facts.length, calculations: items.calculations.length, claims: 0, groundedParts })
     : null;
   const progress = <>
@@ -477,7 +518,7 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
       window.setTimeout(() => setCopied(false), 1500);
     }
   };
-  const openRecord = () => view.openPanel({ kind: "record", tab: hosts.length > 0 ? "sources" : recordTab, turnKey: turn.turn_id });
+  const openRecord = () => view.openPanel({ kind: "record", tab: !numbersOnly && hosts.length > 0 ? "sources" : recordTab, turnKey: turn.turn_id });
   const copyMenu: MenuEntry[] = [
     { key: "plain", label: "复制为纯文本", icon: "copy", onSelect: () => void copyWithToast(markdownToPlain(markdown()), "已复制回答") },
     { key: "question", label: "复制问题", icon: "copy", onSelect: () => void copyWithToast(turn.question, "已复制问题") },
@@ -489,7 +530,7 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
     <div className="answer">
       {showOutcome ? (
         <section className="turn-outcome" aria-label="本轮结果">
-          <h3>{lifecycle === "stopped" ? "已停止" : hasResults ? "研究部分完成" : "研究未完成"}</h3>
+          <h3>{timeout ? "模型超时，未生成结论" : lifecycle === "stopped" ? "已停止" : hasResults ? "研究部分完成" : "研究未完成"}</h3>
           {summary ? <p>{summary}</p> : null}
           {progress}
           {followUps}
@@ -500,18 +541,29 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
         <div className="answer-overview">
           {lead ? (
             <div className="report answer-lead" data-statement={opening ? "" : undefined}>
-              <MarkdownContent content={opening ?? lead} variant="report" />
+              <MarkdownContent content={metrics?.text ?? opening ?? lead} variant="report" />
+              {metrics?.value && <div className="lead-reading">
+                <strong>{metrics.estimate && <small>{metrics.estimate}</small>}<span>{metrics.value}</span></strong>
+                <MarkdownContent content={metrics.comparison} variant="report" />
+                {metrics.change && <MarkdownContent content={metrics.change} variant="report" />}
+              </div>}
             </div>
           ) : null}
-          {!inlineTableIds.size && !trailingTables.length && !/^\s*\|.+\|/m.test(reportText) ?
+          {!metrics && !inlineTableIds.size && !trailingTables.length && !/^\s*\|.+\|/m.test(reportText) ?
             <StatLine calculations={keyCalculations(items.calculations, reportText || null)} turnId={turn.turn_id} /> : null}
-          {items.calculations.length > 0 && <div className="check-numbers">
-            <button type="button" className="back-link" onClick={event => {
+          {(metrics || items.calculations.length > 0) && <div className="check-numbers">
+            {metrics && <details className="lead-workings">
+              <summary>计算过程</summary>
+              {metrics.value && metrics.basis && <p>{metrics.basis}</p>}
+              {metrics.figures.map(({value,formula}, index) =>
+                <div key={index}><b>{value}</b><span className="md-ratio">{formula}</span></div>)}
+            </details>}
+            {items.calculations.length > 0 && <button type="button" className="back-link" onClick={event => {
               event.currentTarget.focus({ preventScroll: true });
               view.openPanel({ kind: "calculation", turnId: turn.turn_id });
             }}>
-              {issues.length ? <span className="proof-alert"><TriangleAlert size={16} aria-hidden="true" />{issueLabel}</span> : "核对计算与原文"} <Icon name="chev" size={15} />
-            </button>
+              {issues.length ? <span className="proof-alert"><Icon name="warning" size={16} aria-hidden="true" />{issueLabel}</span> : "核对计算与原文"} <Icon name="chev" size={15} />
+            </button>}
           </div>}
         </div>
         {rest ? (
@@ -538,7 +590,7 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
       <ClaimList claims={elevated} showRole className="claims elevated" />
       <GapCallout turn={turn} actions={actions} tone={partial ? "partial" : "completed"} />
       {alert && !evidenceOpen ? <p className="note evidence-alert">{alert}<button type="button" className="link" onClick={() => view.setEvidence(turn.turn_id, true)}>查看核查</button></p> : null}
-      <AttributionLine items={attributions} />
+      {!coverageOnly && <AttributionLine items={attributions} />}
       {!lifecycle && partialNotes ? <PartialNotesBlock notes={partialNotes} /> : null}
       {!showOutcome && (showParts || hasLimits) ? (
         <ReviewSection label={missing ? `还差 ${missing} 项` : showParts ? "问题进展" : "限制"}
@@ -546,7 +598,12 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
           {progress}
         </ReviewSection>
       ) : null}
-      {hasEvidence ? (
+      {coverageOnly ? (
+        <section className="review-section coverage-only">
+          <AttributionLine items={attributions} />
+          <EvidenceViews turn={turn} attribution={false} coverageOnly />
+        </section>
+      ) : hasEvidence ? (
         <ReviewSection label={evidenceLabel} open={evidenceOpen} onToggle={() => view.setEvidence(turn.turn_id, !evidenceOpen)}>
           {supporting.length > 0 ? (
             <>
@@ -561,7 +618,7 @@ export function AnswerBlock({ turn, actions, tools, followUps, waiting = false }
       <div className="answer-foot">
         <button type="button" className="foot-btn" onClick={openRecord}>
           {hosts.length > 0 ? <SiteIcons hosts={hosts} /> : null}
-          本轮记录
+          {numbersOnly ? "查看数字" : "本轮记录"}
           <Icon name="chev" size={16} />
         </button>
         <span className="grow" />
@@ -583,10 +640,13 @@ function statedLimit(turn: ResearchV2.ResearchTurn): ResearchV2.ResearchGap | un
   return (turn.gaps ?? []).find((gap) => gap.code === "model_reported" && gap.message.trim() && !isSystemReason(gap.message));
 }
 
-function limitLines(turn: ResearchV2.ResearchTurn): { lines: string[]; notes: string } {
+function limitLines(turn: ResearchV2.ResearchTurn, timeoutInTitle: boolean, noAnswerToReview: boolean): { lines: string[]; notes: string } {
   if (turn.lifecycle_status !== "completed" && turn.lifecycle_status !== "stopped") return { lines: [], notes: "" };
   const stated = statedLimit(turn);
-  const lines = [...new Set((turn.gaps ?? []).filter((gap) => gap !== stated).map((gap) => gapText(gap)).filter(Boolean))];
+  const remaining = (turn.gaps ?? []).filter(gap => gap !== stated
+    && !(timeoutInTitle && gap.code === "provider_timeout")
+    && !(noAnswerToReview && gap.code === "model_reported" && gap.message.trim() === PENDING_REVIEW_REASON));
+  const lines = [...new Set(remaining.map(gapText).filter(Boolean))];
   // The server's own progress summary repeats the counts and stop reason already listed.
   const notes = turn.partial_notes?.trim() ?? "";
   return { lines, notes: notes.startsWith("部分结果已保留") ? "" : notes };

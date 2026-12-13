@@ -2,7 +2,16 @@ import { render, screen } from "@testing-library/react";
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { GapCallout, TurnUsage } from "./Conversation";
+import { GapCallout, TurnUsage, leadFigures } from "./Conversation";
+
+it("separates labelled rates without recomputing, reordering or stripping citations", () => {
+  const lead = "两期差异很小。\n\n本年约为 **0%**（0 / 100），去年 **-1%**（-1 / 100）。";
+  expect(leadFigures(lead)).toMatchObject({value:"0%",comparison:"去年 **-1%**",figures:[
+    {value:"0%",formula:"0 / 100"},{value:"-1%",formula:"-1 / 100"},
+  ]});
+  expect(leadFigures(lead + "[[claim:C1]]")).toBeNull();
+  expect(leadFigures("结果。\n\n**1%**（1 / 100）")).toBeNull();
+});
 
 const NOW = "2026-11-20T00:00:00Z";
 

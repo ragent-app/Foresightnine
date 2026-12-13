@@ -34,16 +34,16 @@ function Usage() {
         {summary.isError ? <div className="prow"><span className="meta">用量暂时无法加载。</span></div> : null}
         {data ? (
           <div className="prow stack">
-            <div className="line">
+            <div className="quota-heading">
               <b className="grow">{PLAN_LABEL[data.plan] ?? data.plan}{data.entitlement_status !== "active" ? <span className="flag">（{data.entitlement_status}）</span> : null}</b>
-              <strong className="value">剩余 {formatInteger(data.quota_remaining)} Token</strong>
+              <strong className="quota-remaining">剩余 {formatInteger(data.quota_remaining)} Token</strong>
             </div>
             <UsageBar consumed={data.quota_consumed} reserved={data.quota_reserved} limit={data.quota_limit} />
             <span className="meta">
               已用 {formatInteger(data.quota_consumed)} / {formatInteger(data.quota_limit)} Token
               {data.quota_reserved > 0 ? ` · 进行中的研究预留 ${formatInteger(data.quota_reserved)}` : ""}
-              {data.quota_resets_at ? ` · ${formatDateTime(data.quota_resets_at)} 重置` : ""}
             </span>
+            {data.quota_resets_at && <span className="meta">{formatDateTime(data.quota_resets_at)} 重置</span>}
           </div>
         ) : null}
       </div>
@@ -85,12 +85,14 @@ export function AccountSection() {
         </div>
       </section>
       <Usage />
-      <section className="account-removal" aria-label="删除账户">
+      <details className="account-removal" onToggle={event => {
+        if (!event.currentTarget.open) { setConfirm(""); setError(null); }
+      }}>
+        <summary>删除账户</summary>
         <div className="group-box">
           <div className="prow">
             <div className="grow">
-              <b>删除账户</b>
-              <div className="meta">研究、资料和版本会一并删除，无法恢复。输入“{CONFIRM_WORD}”后才能确认。</div>
+              <div className="removal-warning">研究、资料和版本会一并删除，无法恢复。输入“{CONFIRM_WORD}”后才能确认。</div>
             </div>
             <div className="field">
               <label className="sr-only" htmlFor={`${ids}-confirm`}>输入“{CONFIRM_WORD}”确认</label>
@@ -100,7 +102,7 @@ export function AccountSection() {
           </div>
         </div>
         {error ? <p className="inline-error" role="alert">{error}</p> : null}
-      </section>
+      </details>
     </>
   );
 }

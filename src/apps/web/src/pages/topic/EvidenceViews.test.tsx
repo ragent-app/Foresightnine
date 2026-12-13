@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { parseCoverageMap, parseReconciliation } from "../../lib/research";
 import { toolIcon } from "../../ui/icons";
 import { TopicContext, type TopicView } from "./context";
-import { EvidenceViews, evidenceAlert, stalenessLabel } from "./EvidenceViews";
+import { EvidenceViews, evidenceAlert, evidenceSection, stalenessLabel } from "./EvidenceViews";
 import { ProcessTimeline } from "./ProcessTimeline";
 
 const reconciliation = {
@@ -48,8 +48,33 @@ describe("EvidenceViews", () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it("does not count unrequested categories but retains real exceptions on the same row", () => {
+    const placeholder = "No market prices were requested in this run; nothing is established for this category.";
+    const exception = "No exchange price data for TEST: no exchange price series was obtained for it; its prices in this run come from news or other non-exchange sources.";
+    const run = (notes: string[]) => turn({coverage_map:{rows:[{
+      category:"market_prices", label:{zh:"行情价格"}, status:"not_attempted", status_label:{zh:"未尝试"},
+      not_established:notes,
+    }]}});
+    expect(evidenceSection(run([placeholder]))).toBeNull();
+    const {container,rerender} = render(<EvidenceViews turn={run([placeholder])} />);
+    expect(container.firstChild).toBeNull();
+    rerender(<EvidenceViews turn={run([placeholder,exception])} />);
+    expect(screen.queryByText("未尝试")).toBeNull();
+    expect(screen.queryByText(placeholder)).toBeNull();
+    expect(screen.getByText("TEST 的报价来自非交易所来源")).toBeTruthy();
+    expect(screen.getByText(exception)).toBeTruthy();
+  });
+
+  it("keeps permission exceptions attached to the affected document", () => {
+    const first = {...coverage.documents[0]!, pages:null};
+    const second = {...first,source_id:"d2",title:"季报",permissions:{...first.permissions,export:true}};
+    render(<EvidenceViews turn={turn({coverage_map:{rows:[],documents:[first,second]}})} />);
+    expect(screen.getByText("不可导出").closest("li")?.textContent).toContain("年报");
+    expect(screen.getByText("季报").closest("li")?.textContent).not.toContain("不可导出");
+  });
+
   it("renders data-as-of with staleness, the reconciliation table, the coverage map and the GDELT attribution", () => {
-    render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{enabled:false}}})}><EvidenceViews turn={turn({ reconciliation: {...reconciliation,rows:[...reconciliation.rows].reverse()}, coverage_map: coverage, attributions: [{ id: "gdelt", text: "Source: The GDELT Project", url: "https://www.gdeltproject.org/" }] })} /></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{enabled:false}}})}><EvidenceViews turn={turn({ reconciliation: {...reconciliation,rows:[...reconciliation.rows].reverse()}, coverage_map: coverage, attributions: [{ id: "gdelt", text: "Source: The GDELT Project (https://www.gdeltproject.org/)", url: "https://www.gdeltproject.org/" }] })} /></QueryClientProvider>);
     const asOf = screen.getByLabelText("数据截至");
     expect(within(asOf).getByText("2026-11-17")).toBeTruthy();
     expect(within(asOf).getByTestId("staleness").textContent).toBe("已落后 2 个交易日");
@@ -71,10 +96,10 @@ describe("EvidenceViews", () => {
     expect(screen.getByLabelText("来源身份与覆盖").textContent).toContain("监管披露");
     expect(screen.getByLabelText("来源身份与覆盖").textContent).toContain("模型使用");
     const documents = screen.getByLabelText("来源身份与覆盖");
-    expect(within(documents).getByText("不可导出").closest("details.reader-hash")).toBeNull();
+    expect(within(documents).getByText("不可导出").closest("details")?.open).toBe(false);
     expect(within(documents).getByText(/权限：保存/).closest("details")?.open).toBe(false);
     expect(within(table).getAllByText(/只对照已记录/)).toHaveLength(1);
-    const link = screen.getByRole("link", { name: "Source: The GDELT Project" });
+    const link = screen.getByRole("link", { name: "The GDELT Project" });
     expect(link.getAttribute("href")).toBe("https://www.gdeltproject.org/");
     expect(link.getAttribute("rel")).toContain("noopener");
   });

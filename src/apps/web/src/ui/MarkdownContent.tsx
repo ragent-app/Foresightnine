@@ -362,7 +362,12 @@ function buildComponents(variant: MarkdownVariant): Components {
       const measure = variant === "report" && !className && /^[+−-]?[0-9][0-9,.]*[ ]?(?:%|pp|bps|个百分点|基点)$/i.test(value);
       return <code className={measure ? "measurement" : className}>{children}</code>;
     },
-    pre: ({ children }) => <MarkdownCodeBlock showCopy={allowCopy}>{children}</MarkdownCodeBlock>,
+    pre: ({ children }) => {
+      const block = <MarkdownCodeBlock showCopy={allowCopy}>{children}</MarkdownCodeBlock>;
+      const code = Children.toArray(children)[0];
+      return isReport && isValidElement<{className?: string}>(code) && /\blanguage-(python|py|sql|r|julia)\b/i.test(code.props.className ?? "")
+        ? <details className="report-code"><summary>查看代码</summary>{block}</details> : block;
+    },
   };
 }
 

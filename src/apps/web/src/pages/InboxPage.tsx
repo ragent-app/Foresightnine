@@ -90,6 +90,11 @@ function InboxCard({
     item.scorecard_diff && typeof item.scorecard_diff.supply_chain_readthrough === "object" && item.scorecard_diff.supply_chain_readthrough !== null
       ? (item.scorecard_diff.supply_chain_readthrough as {
           active?: boolean;
+          kind?: string;
+          previous_amount?: string;
+          current_amount?: string;
+          currency?: string;
+          unit?: string;
           affected_weight_pct?: string;
           affected_security_ids?: string[];
           affected_holding_theses?: string[];
@@ -113,18 +118,36 @@ function InboxCard({
       : null);
 
   const question = item.topic_question !== item.headline ? item.topic_question : null;
+  const spendChange = scDiff && scDiff.active !== false && scDiff.previous_amount != null &&
+    scDiff.current_amount != null && scDiff.currency && scDiff.unit
+    ? <span className="event-delta">{scDiff.kind === "guidance" ? "客户支出指引" : "客户支出"}{" "}
+        <b>{scDiff.previous_amount} → {scDiff.current_amount}</b> {scDiff.currency} {scDiff.unit}
+      </span> : null;
+  const exposure = scDiff?.affected_weight_pct == null ? "比例未知" : scDiff.affected_weight_pct + "%";
+  const impact = [
+    ...item.affected_pillars.map(p => PILLAR_LABELS[p]).filter(Boolean),
+    ({positive:"正面影响",negative:"负面影响",mixed:"影响不一",neutral:""})[item.direction],
+  ].filter(Boolean).join(" · ");
+  const review = item.signal_envelope?.grounding_status === "needs_review" ||
+    item.signal_envelope?.fail_safe_triggered || item.signal_envelope?.evidence_completeness === "insufficient_in_excerpt";
   const preview = <>
           <span className="sr-only">查看影响与复核</span>
           <span className="event-title">
-            <span className="inbox-headline">{item.headline}</span>
+            <span className="inbox-headline">{!sharedContext && item.symbol && !item.headline.includes(item.symbol)
+              ? <span className="event-symbol">{item.symbol} </span> : null}{item.headline}</span>
             <span className={`${grouped ? "sr-only" : "inbox-impact"} impact-${item.impact_level}`}>
               {IMPACT_LABELS[item.impact_level] ?? item.impact_level}
             </span>
           </span>
+          {opportunity?.candidate && opportunity.alternative && opportunity.spread_pp != null &&
+            <span className="event-delta">基准情景 · {opportunity.candidate} 对 {opportunity.alternative} <b>{opportunity.spread_pp} 个百分点</b></span>}
+          {spendChange}
+          {scDiff?.active === false && <span className="event-impact">已撤回 · 风险解除</span>}
+          {impact && !spendChange && scDiff?.active !== false && <span className="event-impact">{impact}</span>}
+          {review && <span className="flag">证据待复核</span>}
           {showQuestion && question && <span className="inbox-summary">{question}</span>}
           {!sharedSummary && item.summary !== item.headline && <span className="inbox-summary">{item.summary}</span>}
           <span className={sharedContext ? "sr-only" : "inbox-card-head"}>
-            {item.symbol ? <strong className="inbox-symbol">{item.symbol}</strong> : null}
             <time className="inbox-date" dateTime={item.disclosed_at || item.created_at}>
               {eventDate(item)}
             </time>
@@ -137,7 +160,7 @@ function InboxCard({
   </>;
   const body = <>
         {(reader || !showQuestion) && question && <p className="meta">{question}</p>}
-        {(reader || sharedSummary) && item.summary !== item.headline && <p className="event-lead">{item.summary}</p>}
+        {reader && item.summary !== item.headline && <p className="event-lead">{item.summary}</p>}
         <div className="event-context">
           <div className="inbox-card-head event-byline">
             <span className="inbox-channel">{CHANNEL_LABELS[item.source_channel] ?? "财报增量复核"}</span>
@@ -245,8 +268,8 @@ function InboxCard({
             <div className="v3a-inbox-strip">
               <span className="inbox-pillar-chip">
                 {scDiff.active === false
-                  ? `已撤回 / 风险解除（涉及 ${scDiff.affected_weight_pct ?? "0"}%）`
-                  : `影响实盘持仓 ${scDiff.affected_weight_pct ?? "0"}%（${(scDiff.affected_security_ids ?? []).join("、")}）`}
+                  ? `已撤回 / 风险解除（涉及 ${exposure}）`
+                  : `影响实盘持仓 ${exposure}（${(scDiff.affected_security_ids ?? []).join("、")}）`}
               </span>
               {scDiff.evidence_quotes && scDiff.evidence_quotes.length > 0 ? (
                 <button
@@ -270,7 +293,7 @@ function InboxCard({
               <ul className="inbox-quotes-list">
                 {scDiff.evidence_quotes.map((q, idx) => (
                   <li key={`sc-q-${idx}`} className="inbox-quote-item">
-                    <strong>{q.role}</strong> · {q.accession} [{q.start}:{q.end}]{" "}
+                    <details><summary>引文位置</summary>{[q.role, q.accession, `字符 ${q.start}–${q.end}`].filter(Boolean).join(" · ")}</details>
                     <a href={q.source_url} target="_blank" rel="noreferrer">
                       SEC 原文 <Icon name="outbound" size={15} />
                     </a>
@@ -282,7 +305,7 @@ function InboxCard({
           </div>
         ) : null}
 
-        {item.affected_pillars.length > 0 ? (
+        {(reader || scDiff || item.affected_pillars.some(p => !PILLAR_LABELS[p])) && item.affected_pillars.length > 0 ? (
           <div className="inbox-pillars">
             {item.affected_pillars.map((p) => (
               <span key={p} className="inbox-pillar-chip">
@@ -294,7 +317,7 @@ function InboxCard({
 
         {item.skeptic_dissent ? (
           <div className="skeptic-callout">
-            <strong>反方保留意见（Skeptic）：</strong>
+            <strong>反方意见</strong>
             <span>{item.skeptic_dissent}</span>
           </div>
         ) : null}
@@ -397,6 +420,8 @@ function InboxCard({
           <div className="inbox-reading" key={item.inbox_item_id}>
             <div className="inbox-card-head">{[item.symbol, IMPACT_LABELS[item.impact_level], STATE_LABELS[item.review_state]].filter(Boolean).join(" · ")}</div>
             <h2>{item.headline}</h2>
+            {spendChange}
+            {review && <span className="flag">证据待复核</span>}
             {body}
           </div>, reader.node)}
       </> : <details className="event-detail" open={expanded.has(item.inbox_item_id)} onToggle={event => {
@@ -450,6 +475,7 @@ export function InboxPage() {
   const [impactFilter, setImpactFilter] = useState(memory.current.impact);
   const [symbolFilter, setSymbolFilter] = useState(memory.current.symbol);
   const [manage, setManage] = useState(false);
+  const subscriptionInput = useRef<HTMLInputElement>(null);
   const [filters, setFilters] = useState(false);
   const filtered = stateFilter !== "all" || impactFilter !== "all" || Boolean(symbolFilter.trim());
   const [newSymbol, setNewSymbol] = useState("");
@@ -625,7 +651,7 @@ export function InboxPage() {
             onChange={(e) => setNewSymbol(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) handleAddSub(); }}
             placeholder="输入美股代码或 CIK（如 NVDA）"
-            aria-label="添加监控公司"
+            ref={subscriptionInput} aria-label="添加监控公司"
           />
           <button
             type="button"
@@ -715,14 +741,19 @@ export function InboxPage() {
             {health.isError || subs.isError || hasErrors ? "当前列表为空，部分监控状态尚未核实。"
               : !health.data ? "正在核对监控状态…"
               : stateFilter !== "all" || impactFilter !== "all" || symbolFilter.trim() ? "没有符合当前筛选条件的记录。"
-              : !health.data.enabled_subscriptions ? "还没有开启监控。打开「管理监控」添加公司，跟踪后续披露。"
+              : !health.data.enabled_subscriptions ? <>还没有开启监控。
+                {!manage && <button type="button" className="btn primary" onClick={() => {
+                  setManage(true);
+                  requestAnimationFrame(() => subscriptionInput.current?.focus());
+                }}>添加监控公司</button>}</>
               : "目前没有需要显示的变化。"}
           </div>
         ) : null}
         {groupDisclosures(inbox.data?.items ?? []).map(({ label, items, section }, index, groups) => {
           const grouped = items.length > 1;
           const first = items[0]!.rows[0]!;
-          const sharedSummary = grouped && items.every(({ rows }) => rows[0]!.summary === first.summary);
+          const sharedSummary = grouped && !!first.summary &&
+            items.every(({ rows }) => rows.every(row => row.summary === first.summary && row.headline !== first.summary));
           const sharedContext = grouped && items.every(({ rows }) => {
             const entry = rows[0]!;
             return entry.symbol === first.symbol && Boolean(entry.disclosed_at) === Boolean(first.disclosed_at) &&
@@ -735,6 +766,8 @@ export function InboxPage() {
               <span>{label} · {items.length} 条</span>
               {sharedContext && <span>{[first.symbol, eventDate(first)].filter(Boolean).join(" · ")}</span>}
             </div>}
+            {sharedSummary
+              ? <p className="event-shared">{first.summary}</p> : null}
             <div className={grouped ? "event-group-items" : undefined}>
               {items.map(({ key, rows }) => {
                 const cards = rows.map(item => (

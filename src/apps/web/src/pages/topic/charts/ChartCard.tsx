@@ -15,6 +15,7 @@ import {
 import { saveBlob } from "../../../lib/download";
 import { Menu } from "../../../ui/Menu";
 import { Icon } from "../../../ui/icons";
+import { DocumentLink } from "../DocumentLink";
 import { TopicContext } from "../context";
 import { CausalGraphView, type GraphSelection } from "./CausalGraphView";
 import { ChartDataTable } from "./ChartDataTable";
@@ -22,6 +23,7 @@ import {
   exportPngFromDataUrl,
   exportSvgElement,
   formatChartCsv,
+  periodComparison,
   useChartTheme,
   type ChartTheme,
 } from "./chartTheme";
@@ -145,8 +147,10 @@ export function ChartCard({
   const isCausalGraph = chart.chart_type === "causal_graph" && Boolean(chart.causal_graph);
   // Remove only system labels already conveyed by the chart and its badges.
   // Dates, provenance qualifiers and user-provided explanations stay intact.
+  const paired = periodComparison(chart);
   const caption = chartSubtitle(chart.subtitle ?? "").split(" · ").filter(part => {
     if (chart.is_simulated && part === "【模拟数据】") return false;
+    if (paired && chart.axes?.some(axis => part === chartSubtitle((axis.id === "right" ? "右轴：" : "左轴：") + axis.unit))) return false;
     if (!isCausalGraph) return true;
     if (/^(?:因果|逻辑)传导图(?:（\d+ 节点 \/ \d+ 条边）)?$/.test(part)) return false;
     return !chart.has_projected_points || !["含未核实假设或推演传导", "含未核实假设", "含已核实引证与未核实假设"].includes(part);
@@ -224,12 +228,13 @@ export function ChartCard({
     [chart.chart_id, chart.title, theme.surface, view],
   );
 
-  const sourceLabels = useMemo(() => {
+  const documents = useMemo(() => {
     const ids = chart.source_ids && chart.source_ids.length > 0
       ? chart.source_ids
       : [...new Set((chart.series ?? []).flatMap((s) => s.points.map((p) => p.provenance.source_id)))];
-    return ids.map((id) => resolveSourceTitle(id));
-  }, [chart.series, chart.source_ids, resolveSourceTitle]);
+    return [...new Set(ids)].map(id => <DocumentLink key={id} id={id} title={resolveSourceTitle(id)}
+      onOpen={view || onSelectProvenance ? () => handleSelectProvenance({source_id:id}) : undefined} />);
+  }, [chart.series, chart.source_ids, resolveSourceTitle, view, onSelectProvenance, handleSelectProvenance]);
 
   const renderGraphic = (size: "card" | "modal") => {
     if (isCausalGraph) {
@@ -264,7 +269,7 @@ export function ChartCard({
 
   return (
     <>
-      <figure className="chart-card" role="figure" aria-label={chart.title}>
+      <figure className="chart-card" data-periods={paired ? "" : undefined} role="figure" aria-label={chart.title}>
         <div className="chart-head">
           <div className="chart-title-wrap">
             <div className="chart-title-row">
@@ -275,14 +280,14 @@ export function ChartCard({
               ) : null}
               {chart.replaces_chart_id ? <span className="chart-badge is-updated">已更新</span> : null}
             </div>
-            {caption ? <p className="chart-subtitle">{caption}</p> : null}
+            {caption && !paired ? <p className="chart-subtitle">{caption}</p> : null}
           </div>
 
           <div className="chart-tools" role="toolbar" aria-label={`${chart.title} 图表操作`}>
             <Segmented<ViewMode> inline label="视图切换" value={mode} onChange={setMode}
               options={[
-                {value:"chart",label:"图表",icon:<Icon name="barChart" size={15} />},
-                {value:"table",label:"数据表",icon:<Icon name="table" size={15} />},
+                {value:"chart",label:"图表"},
+                {value:"table",label:"数据表"},
               ]} />
             <Menu
               label="图表操作"
@@ -318,7 +323,7 @@ export function ChartCard({
                 if (index == null) return;
                 event.preventDefault();
                 setPinned(points[Math.min(points.length - 1, Math.max(0, index))]!.point);
-              }}>{renderGraphic("card")}</div> : renderGraphic("card")
+              }}>{renderGraphic("card")}<span className="chart-key-help">方向键切换读数</span></div> : renderGraphic("card")
           ) : (
             <ChartDataTable
               selection={selection}
@@ -338,16 +343,12 @@ export function ChartCard({
         </div>
 
         <figcaption className="chart-foot">
-          {sourceLabels.length > 0 ? (
-            <span className="meta">来源：{sourceLabels.join("、")}</span>
-          ) : null}
+          {paired && caption && <span className="meta">{caption}</span>}
+          {documents.length > 0 && <div className="chart-documents">{documents}</div>}
           {currentPoint && mode === "chart" ? <div className="chart-pinned">
             <span>{currentPoint.label}</span>
             <button type="button" className="link" onClick={() => handleSelectProvenance(currentPoint.point.provenance)}>定位原文</button>
-          </div> : mode === "table" ? <span className="meta chart-foot-hint">点选数值定位原文</span>
-            : !isCausalGraph && chart.chart_type !== "price_series" && <span className="meta chart-foot-hint">
-              {points.length ? <>点选数据查看读数<span className="chart-keys">，方向键切换</span></> : "点选数据查看原文"}
-            </span>}
+          </div> : null}
         </figcaption>
       </figure>
 
@@ -380,7 +381,7 @@ export function ChartCard({
                 {caption && <span className="meta">{caption}</span>}
               </div>}
               <div className="chart-modal-body">{renderGraphic("modal")}</div>
-              {sourceLabels.length > 0 && <div className="chart-foot meta">来源：{sourceLabels.join("、")}</div>}
+              {documents.length > 0 && <div className="chart-documents">{documents}</div>}
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
