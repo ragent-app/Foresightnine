@@ -15,7 +15,7 @@ import { ApiError } from "../api/http";
 import { readSession } from "../auth/session";
 import { useActiveRun, useAttachSources, useCancelRun, useContinueTurn, useRecoverTurn, useRecoveryStatus, useReextractPdf, useRunProgress, useSaveVersion, useStartTurn, useTopic, useTopicActions, useTurnStatuses, useVersionSources } from "../api/queries";
 import { acceptFindings, exportFull, exportMetadata, isActiveStatus, latestVersion, restoreVersion } from "../api/research";
-import type { AvailableVersionSource, CreatedSource, ResearchInstruction } from "../api/types";
+import type { AvailableVersionSource, CreatedSource, ResearchContent, ResearchInstruction } from "../api/types";
 import { gapText } from "../lib/copy";
 import { saveJson } from "../lib/download";
 import { displayTurnNumber, formatDateTimeWithOffset } from "../lib/format";
@@ -391,7 +391,7 @@ export function TopicPage() {
 
   const topic = topicQuery.data;
   const version = topic ? latestVersion(topic) : null;
-  const content: ResearchV2.ResearchContent = version?.content ?? {};
+  const content: ResearchContent = version?.content ?? {};
   const turns = content.turns ?? [];
   const lastTurn = turns[turns.length - 1] ?? null;
   const latestRun = runs.latestRun;

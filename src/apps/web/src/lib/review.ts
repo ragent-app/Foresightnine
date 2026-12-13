@@ -1,11 +1,12 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
+import type { ResearchClaim } from "../api/types";
 
 // M4 review: the user's unsaved changes are kept as a patch over the latest
 // version and applied only when saving, so a new turn or an added source does
 // not discard them. Saving always creates a new version (POST …/versions).
 
 export type ReviewState = ResearchV2.ResearchVersion["review"];
-export type ClaimRoleInput = ResearchV2.ResearchClaim["role"];
+export type ClaimRoleInput = ResearchClaim["role"];
 
 export interface ClaimEdit {
   text: string;
@@ -22,7 +23,7 @@ export interface ReviewDraft {
 
 export const EMPTY_DRAFT: ReviewDraft = {};
 
-function claimChanged(claim: ResearchV2.ResearchClaim, edit: ClaimEdit | undefined): boolean {
+function claimChanged(claim: ResearchClaim, edit: ClaimEdit | undefined): boolean {
   return edit !== undefined && (edit.text.trim() !== claim.text || edit.role !== claim.role);
 }
 
@@ -87,8 +88,8 @@ export function buildVersionInput(version: ResearchV2.ResearchVersion, draft: Re
 
 export interface ClaimChange {
   claimId: string;
-  before: ResearchV2.ResearchClaim | null;
-  after: ResearchV2.ResearchClaim | null;
+  before: ResearchClaim | null;
+  after: ResearchClaim | null;
 }
 
 export interface VersionDiff {

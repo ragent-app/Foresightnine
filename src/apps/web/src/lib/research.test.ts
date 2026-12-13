@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { ResearchV2 } from "@foresightnine/contracts";
-import type { ProgressEvent } from "../api/types";
+import type { Citation, ProgressEvent, ResearchClaim, ResearchContent } from "../api/types";
 import {
   ROLE_LABEL, answerSummary, buildCitationIndex, claimRole, parseTurnEvents, partialSummary, readCoverage, sanitizeProgressEvent, stepRows,
   suggestionsFor, toolStepCount, topicTitle, turnCharts, turnContent, turnDurationMs,
 } from "./research";
 
-const cite = (source_id: string, start: number, end: number): ResearchV2.Citation => ({
+const cite = (source_id: string, start: number, end: number): Citation => ({
   source_id, quotation: "q", location: { character_start: start, character_end: end },
 });
-const claim = (claim_id: string, extra: Partial<ResearchV2.ResearchClaim> = {}): ResearchV2.ResearchClaim => ({
+const claim = (claim_id: string, extra: Partial<ResearchClaim> = {}): ResearchClaim => ({
   claim_id, role: "support", text: claim_id, ...extra,
 });
 const turn = (turn_id: string, extra: Partial<ResearchV2.ResearchTurn> = {}): ResearchV2.ResearchTurn => ({
@@ -278,7 +278,7 @@ describe("buildCitationIndex", () => {
 });
 
 describe("turnContent", () => {
-  const content: ResearchV2.ResearchContent = {
+  const content: ResearchContent = {
     claims: [claim("c1", { turn_id: "t1" }), claim("c2", { turn_id: "t2" }), claim("c3", { turn_id: "t1" })],
     facts: [{ fact_id: "f1", turn_id: "t2" } as ResearchV2.ResearchFact, { fact_id: "f2", turn_id: "t1" } as ResearchV2.ResearchFact],
     calculations: [{ calculation_id: "k1", turn_id: "t1" } as ResearchV2.ResearchCalculation],
@@ -312,7 +312,7 @@ describe("partialSummary", () => {
 });
 
 describe("answerSummary", () => {
-  const content: ResearchV2.ResearchContent = {
+  const content: ResearchContent = {
     claims: [claim("c1", { turn_id: "t1" }), claim("c2", { turn_id: "t1" })],
     facts: [{ fact_id: "f1", turn_id: "t1" } as ResearchV2.ResearchFact],
     calculations: [{ calculation_id: "k1", turn_id: "t1" } as ResearchV2.ResearchCalculation, { calculation_id: "k2", turn_id: "t1" } as ResearchV2.ResearchCalculation],
@@ -347,7 +347,7 @@ describe("turnDurationMs", () => {
 });
 
 describe("readCoverage", () => {
-  const content: ResearchV2.ResearchContent = {
+  const content: ResearchContent = {
     turns: [
       turn("t1", { read_ranges: [{ source_id: "s1", character_start: 100, character_end: 200 }, { source_id: "s2", character_start: 0, character_end: 50 }, { source_id: "s1", character_start: 0, character_end: 40 }] }),
       turn("t2", { read_ranges: [{ source_id: "s1", character_start: 150, character_end: 300 }, { source_id: "s1", character_start: 40, character_end: 60 }] }),
@@ -382,7 +382,7 @@ describe("topicTitle", () => {
 
 describe("suggestionsFor", () => {
   it("suggests gap follow-up from the last turn only", () => {
-    const content: ResearchV2.ResearchContent = {
+    const content: ResearchContent = {
       turns: [turn("t1", { gaps: [{ code: "cancelled", message: "x" }] }), turn("t2", { gaps: [{ code: "no_progress", message: "y" }, { code: "cancelled", message: "z" }] })],
     };
     expect(suggestionsFor(content)).toEqual([
@@ -391,12 +391,12 @@ describe("suggestionsFor", () => {
     expect(suggestionsFor({ turns: [turn("t1", { gaps: [{ code: "cancelled", message: "x" }] }), turn("t2")] })).toEqual([]);
   });
   it("suggests counter evidence when a support claim exists", () => {
-    const content: ResearchV2.ResearchContent = { claims: [claim("c1"), claim("c2", { role: "counterargument" })], turns: [turn("t1")] };
+    const content: ResearchContent = { claims: [claim("c1"), claim("c2", { role: "counterargument" })], turns: [turn("t1")] };
     expect(suggestionsFor(content)).toEqual([{ key: "counter", label: "寻找反方证据", prefill: "请寻找与当前主要结论相反的证据，并说明它们的强度。" }]);
     expect(suggestionsFor({ claims: [claim("c2", { role: "counterargument" })] })).toEqual([]);
   });
   it("returns both in order", () => {
-    const content: ResearchV2.ResearchContent = { claims: [claim("c1")], turns: [turn("t1", { gaps: [{ code: "x", message: "m" }] })] };
+    const content: ResearchContent = { claims: [claim("c1")], turns: [turn("t1", { gaps: [{ code: "x", message: "m" }] })] };
     expect(suggestionsFor(content).map((s) => s.key)).toEqual(["gap", "counter"]);
   });
 });
@@ -456,7 +456,7 @@ describe("V1 chart event parsing & turnCharts", () => {
     const c1 = { chart_id: "c1", turn_id: "t1", chart_type: "bar", title: "C1", axes: [], series: [] } as ResearchV2.ResearchChart;
     const c2 = { chart_id: "c2", turn_id: "t1", chart_type: "line", title: "C2", axes: [], series: [] } as ResearchV2.ResearchChart;
     const c3 = { chart_id: "c3", turn_id: "t2", chart_type: "price_series", title: "C3", axes: [], series: [] } as ResearchV2.ResearchChart;
-    const content: ResearchV2.ResearchContent = { charts: [c1, c2, c3] };
+    const content: ResearchContent = { charts: [c1, c2, c3] };
 
     expect(turnCharts(content, turn("t1", { chart_ids: ["c2", "missing", "c1", "c2"] })).map((c) => c.chart_id)).toEqual(["c2", "c1"]);
     expect(turnCharts(content, turn("t2")).map((c) => c.chart_id)).toEqual(["c3"]);

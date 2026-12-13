@@ -1,4 +1,4 @@
-import type { ResearchV2 } from "@foresightnine/contracts";
+import type { ResearchClaim } from "../../api/types";
 import { useId, useState } from "react";
 import { ApiError } from "../../api/http";
 import { CREATED_BY_LABEL, REVIEW_LABEL } from "../../lib/copy";
@@ -29,7 +29,7 @@ export function saveErrorText(error: unknown): string {
   return error instanceof ApiError && error.status === 409 ? CONFLICT_TEXT : describeError(error);
 }
 
-function roleText(claim: ResearchV2.ResearchClaim | null): string {
+function roleText(claim: ResearchClaim | null): string {
   if (!claim) return "";
   return ROLE_LABEL[claim.role === "counterargument" ? "counter" : "support"];
 }

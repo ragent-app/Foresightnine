@@ -1,3 +1,10 @@
+import type { ResearchV2 } from "@foresightnine/contracts";
+
+// Use the response shape when the schema generates distinct input and output types.
+export type ResearchContent = ResearchV2.ResearchVersion["content"];
+export type ResearchClaim = NonNullable<ResearchContent["claims"]>[number];
+export type Citation = NonNullable<ResearchClaim["citations"]>[number];
+
 // Types for endpoints that are not in the generated contract. Each mirrors backend code.
 
 // apps/api/app/research_progress.py build_progress

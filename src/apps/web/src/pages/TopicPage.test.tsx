@@ -1,6 +1,7 @@
 // Load the route module during collection, outside the DOM interaction timeouts.
 import "./TopicPage";
 import type { ResearchV2 } from "@foresightnine/contracts";
+import type { ResearchClaim } from "../api/types";
 import { MEDIA } from "../ui/media";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -26,7 +27,7 @@ function turn(index: number, overrides: Partial<ResearchV2.ResearchTurn> = {}): 
   };
 }
 
-function topicWith(turns: ResearchV2.ResearchTurn[], claims: ResearchV2.ResearchClaim[] = []): ResearchV2.ResearchTopic {
+function topicWith(turns: ResearchV2.ResearchTurn[], claims: ResearchClaim[] = []): ResearchV2.ResearchTopic {
   return {
     topic_id: "t1", owner_id: "acc_1", created_at: NOW, updated_at: NOW,
     request: { question: "Northwind 示例公司的收入增长有多快？", source_ids: ["s1"] },
@@ -109,7 +110,7 @@ async function openReview() {
   fireEvent.click(await screen.findByRole("menuitem", { name: "复核与版本" }));
 }
 
-const CLAIMS: ResearchV2.ResearchClaim[] = [
+const CLAIMS: ResearchClaim[] = [
   { claim_id: "C1", role: "support", text: "总收入为 48,612 百万美元。", turn_id: "turn_2", citations: [{ source_id: "s1", quotation: QUOTE, location: { character_start: START, character_end: END } }] },
   { claim_id: "C2", role: "counterargument", text: "利润率没有提高。", turn_id: "turn_2", challenges_claim_ids: ["C1"], citations: [{ source_id: "s1", quotation: QUOTE, location: { character_start: START, character_end: END } }] },
 ];
@@ -1996,7 +1997,7 @@ describe("TopicPage", () => {
       let streamCtrl: ReadableStreamDefaultController<Uint8Array> | null = null;
       const body = new ReadableStream<Uint8Array>({ start(c) { streamCtrl = c; } });
 
-      const richClaim: ResearchV2.ResearchClaim = {
+      const richClaim: ResearchClaim = {
         claim_id: "C_MD",
         role: "support",
         text: "**云服务收入**由 $42.0B 增至 `$130.5B`",

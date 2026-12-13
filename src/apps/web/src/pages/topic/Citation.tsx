@@ -1,4 +1,4 @@
-import type { ResearchV2 } from "@foresightnine/contracts";
+import type { Citation } from "../../api/types";
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
 import { VERIFICATION_LABEL } from "../../lib/copy";
@@ -8,7 +8,7 @@ import { useTopicView } from "./context";
 
 const CITATION_CHECK = VERIFICATION_LABEL.numeric_and_location_match_semantics_not_verified ?? "数字与位置已核对，语义未核验";
 
-function Range({ citation }: { citation: ResearchV2.Citation }) {
+function Range({ citation }: { citation: Citation }) {
   return <>字符 {citation.location.character_start}–{citation.location.character_end}</>;
 }
 
@@ -16,7 +16,7 @@ function Range({ citation }: { citation: ResearchV2.Citation }) {
  * Spec §3.3 引用浮层 and §3.4 rule 7: a glass popover from 600px, a bottom sheet below.
  * The popover is non-modal (Radix Popover modal mounts a CSP-blocked scroll lock).
  */
-export function CitationButton({ n, citation, claimId, citationIndex }: { n: number; citation: ResearchV2.Citation; claimId: string; citationIndex: number }) {
+export function CitationButton({ n, citation, claimId, citationIndex }: { n: number; citation: Citation; claimId: string; citationIndex: number }) {
   const view = useTopicView();
   const tablet = useMedia(MEDIA.tablet);
   const [open, setOpen] = useState(false);

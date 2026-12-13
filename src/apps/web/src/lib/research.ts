@@ -1,5 +1,8 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
 import type {
+  Citation,
+  ResearchClaim,
+  ResearchContent,
   CoverageDocument,
   CoverageMapView,
   CoverageRow,
@@ -19,13 +22,10 @@ import type {
 import { gapText, MODEL_FAILURE_LABEL, toolLabel, toolReasonLabel, toolStatusLabel } from "./copy";
 import { formatInteger } from "./format";
 
-type ResearchContent = ResearchV2.ResearchContent;
 type ResearchTurn = ResearchV2.ResearchTurn;
-type ResearchClaim = ResearchV2.ResearchClaim;
 type ResearchFact = ResearchV2.ResearchFact;
 type ResearchCalculation = ResearchV2.ResearchCalculation;
 type ResearchChart = ResearchV2.ResearchChart;
-type Citation = ResearchV2.Citation;
 type ResearchTopic = ResearchV2.ResearchTopic;
 
 const RATIONALE_LIMIT = 300;

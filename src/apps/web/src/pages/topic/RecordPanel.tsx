@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { ApiError } from "../../api/http";
 import { useCreateCalculation, useRecalculate, useVersionSources } from "../../api/queries";
 import { downloadSourceOriginal, useResearchCapabilities, useSecAvailable, useWebFetchAvailable } from "../../api/sources";
-import type { AvailableVersionSource } from "../../api/types";
+import type { AvailableVersionSource, ResearchClaim } from "../../api/types";
 import {
   CALC_NOTE, calcChecks, formatInterimSummary, INVALID_NOTE, LEAD_NOTE, PERMISSION_LABEL, PERMISSION_ORDER, retrievalMethodLabel, SOURCE_KIND_LABEL, VERIFICATION_LABEL,
 } from "../../lib/copy";
@@ -53,7 +53,7 @@ const ROLE_OPTIONS: { value: ClaimRoleInput; label: string }[] = [
   { value: "counterargument", label: "反方" },
 ];
 
-function ClaimEditor({ claim, onDone }: { claim: ResearchV2.ResearchClaim; onDone: () => void }) {
+function ClaimEditor({ claim, onDone }: { claim: ResearchClaim; onDone: () => void }) {
   const view = useTopicView();
   const id = claim.claim_id!;
   const existing = view.draft.claims?.[id];

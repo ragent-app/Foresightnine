@@ -1,7 +1,7 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { useCallback, useId, useMemo, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
-import type { ProgressEvent, RecoveryStatus } from "../../api/types";
+import type { ProgressEvent, RecoveryStatus, ResearchClaim } from "../../api/types";
 import { formulaLabel, gapText, isSystemReason, modelPhaseLabel, recoveryReasonLabel, reviewReasonText, toolLabel, turnReasonLabel, VERIFY_NOTE } from "../../lib/copy";
 import { displayTurnNumber, formatClock, formatDuration, formatInteger, formatQuantity, turnStamp } from "../../lib/format";
 import { answerSummary, claimRole, parseAttributions, parseTurnEvents, partialSummary, ROLE_LABEL, stepRows, toolStepCount, turnCharts, turnContent, turnDurationMs } from "../../lib/research";
@@ -262,7 +262,7 @@ export function TurnUsage({ turn }: { turn: ResearchV2.ResearchTurn }) {
   );
 }
 
-function ClaimList({ claims, showRole, className = "claims" }: { claims: readonly ResearchV2.ResearchClaim[]; showRole: boolean; className?: string }) {
+function ClaimList({ claims, showRole, className = "claims" }: { claims: readonly ResearchClaim[]; showRole: boolean; className?: string }) {
   const view = useTopicView();
   if (claims.length === 0) return null;
   return (

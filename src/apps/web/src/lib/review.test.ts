@@ -1,16 +1,17 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
+import type { ResearchClaim, ResearchContent } from "../api/types";
 import { describe, expect, it } from "vitest";
 import { buildVersionInput, diffIsEmpty, diffVersions, draftProblem, isDirty, pendingClaimEdits } from "./review";
 
 const CITATION = { source_id: "s1", quotation: "Revenue 100.", location: { character_start: 0, character_end: 12 } };
-const C1: ResearchV2.ResearchClaim = { claim_id: "C1", role: "support", text: "收入为 100。", turn_id: "t1", citations: [CITATION] };
-const C2: ResearchV2.ResearchClaim = { claim_id: "C2", role: "counterargument", text: "利润率下降。", turn_id: "t1", citations: [CITATION] };
+const C1: ResearchClaim = { claim_id: "C1", role: "support", text: "收入为 100。", turn_id: "t1", citations: [CITATION] };
+const C2: ResearchClaim = { claim_id: "C2", role: "counterargument", text: "利润率下降。", turn_id: "t1", citations: [CITATION] };
 const FACT: ResearchV2.ResearchFact = {
   fact_id: "F1", turn_id: "t1", label: "总收入", value: "100", unit: "millions", currency: "USD", period: "FY2026", source_id: "s1",
   quotation: "Revenue 100.", character_start: 0, character_end: 12, location: { character_start: 0, character_end: 12 }, verification: "x",
 };
 
-function version(id: string, content: ResearchV2.ResearchContent, extra: Partial<ResearchV2.ResearchVersion> = {}): ResearchV2.ResearchVersion {
+function version(id: string, content: ResearchContent, extra: Partial<ResearchV2.ResearchVersion> = {}): ResearchV2.ResearchVersion {
   return { version_id: id, created_at: "2026-11-19T00:00:00Z", review: "draft", note: "", content, source_ids: ["s1"], ...extra };
 }
 

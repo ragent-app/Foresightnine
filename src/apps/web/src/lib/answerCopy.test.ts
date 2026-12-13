@@ -1,6 +1,6 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { describe, expect, it } from "vitest";
-import type { AvailableVersionSource } from "../api/types";
+import type { AvailableVersionSource, ResearchClaim } from "../api/types";
 import { answerMarkdown, markdownToPlain, tableMarkdown } from "./answerCopy";
 import { buildCitationIndex } from "./research";
 
@@ -14,7 +14,7 @@ function source(id: string, title: string, exportable: boolean, simulated = fals
   } as AvailableVersionSource;
 }
 
-const CLAIMS: ResearchV2.ResearchClaim[] = [
+const CLAIMS: ResearchClaim[] = [
   { claim_id: "C1", role: "support", text: "收入 100。", turn_id: "t1", citations: [{ source_id: "s1", quotation: "Revenue was 100.", location: { character_start: 0, character_end: 16 } }] },
   { claim_id: "C2", role: "support", text: "利润 20。", turn_id: "t1", citations: [{ source_id: "s2", quotation: "Profit was 20.", location: { character_start: 5, character_end: 19 } }] },
   { claim_id: "C3", role: "counterargument", text: "增速放缓。", turn_id: "t1", citations: [{ source_id: "s1", quotation: "Growth slowed.", location: { character_start: 20, character_end: 34 } }] },

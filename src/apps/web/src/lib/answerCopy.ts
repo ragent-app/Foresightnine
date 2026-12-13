@@ -1,9 +1,9 @@
 import type { ResearchV2 } from "@foresightnine/contracts";
 import { answerBody, draftNote } from "./answerBody";
-import type { AvailableVersionSource } from "../api/types";
+import type { AvailableVersionSource, ResearchClaim } from "../api/types";
 import { claimRole, ROLE_LABEL, type CitationIndex } from "./research";
 
-type Claim = ResearchV2.ResearchClaim;
+type Claim = ResearchClaim;
 type Citation = NonNullable<Claim["citations"]>[number];
 
 export interface AnswerCopyContext {
