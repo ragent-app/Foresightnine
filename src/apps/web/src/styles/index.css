@@ -152,10 +152,19 @@ button.item:hover { background: var(--hover); }
 /* Text inputs and programmatically focused menu items can match :focus-visible
    after a tap. Keyboard navigation restores the normal ring before focus moves. */
 @media (forced-colors:none) and (prefers-contrast:no-preference) {
-  :root[data-pointer] :is(button,input,textarea,select,option,summary,[role=menuitem],[role=option],[role=menu]):focus {
+  :root[data-pointer] :is(button,a[href],input,textarea,select,option,summary,[tabindex],[role=menuitem],[role=option],[role=menu]):focus {
     outline:none;
   }
-  :root[data-pointer] .search:has(input:focus) { outline:none; }
+  :root[data-pointer] .search:has(input:focus),
+  :root[data-pointer] .switch input:focus + span { outline:none; }
+
+  /* Use the shape of the control itself, including focus returned from a menu. */
+  :root:not([data-pointer]) :is(.row-more,.side .row,.icon-btn,.menu [role=menuitem],.action-sheet button):focus-visible {
+    outline:none;
+    background-color:var(--focus-fill);
+  }
+  :root:not([data-pointer]) .row-more:focus-visible { color:var(--on-surface); }
+  :root:not([data-pointer]) .search:has(input:focus-visible) { outline:none; background:var(--focus-fill); }
 }
 .field :is(input,textarea,select) { caret-color:var(--primary); }
 .field input[readonly], .field textarea[readonly] { color: var(--on-variant); }
@@ -215,7 +224,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .claim-actions { display: flex; gap: 12px; flex: none; padding: 11px 14px 0 0; }
 .claim-actions .link { font:var(--supporting); font-weight:600; color: var(--on-surface); }
 .item.editing { gap: 10px; }
-.item.editing textarea { border: 0; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--primary); border-radius: 10px; min-height: 96px; padding: 8px 11px; width: 100%; font:var(--editor); resize: vertical; outline: none; }
+.item.editing textarea { border: 0; background: var(--selected-fill); border-radius: 10px; min-height: 96px; padding: 8px 11px; width: 100%; font:var(--editor); resize: vertical; outline: none; }
 .item .line .role.light { margin-left: 8px; }
 .diff { list-style: none; margin: 4px 0 2px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; border-radius: 10px; background: var(--fill-3); font:var(--supporting); }
 .diff li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; overflow-wrap: anywhere; }
@@ -527,7 +536,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .cg-node.status-assumption .cg-node-box { stroke: var(--warning); stroke-dasharray: 5 3; fill: var(--warning-t); }
 .cg-node.status-invalidated { opacity: 0.58; }
 .cg-node.status-invalidated .cg-node-box { stroke: var(--separator); stroke-dasharray: 2 3; }
-.cg-node:hover .cg-node-box, .cg-node:focus-visible .cg-node-box, .cg-node.is-selected .cg-node-box { stroke: var(--primary); stroke-width: 2; }
+.cg-node:hover .cg-node-box, .cg-node:focus-visible .cg-node-box, .cg-node.is-selected .cg-node-box { stroke: var(--focus-ring); stroke-width: 2; }
 .cg-node-cat { font-size: 10.5px; font-weight: 600; fill: var(--on-tertiary); }
 .cg-node.cat-macro .cg-node-cat { fill: var(--chart-4); }
 .cg-node.cat-industry .cg-node-cat { fill: var(--chart-1); }
@@ -546,15 +555,15 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .cg-edge.dir-conditional .cg-edge-line { stroke: var(--warning); stroke-dasharray: 6 4; }
 .cg-edge.dir-uncertain .cg-edge-line { stroke: var(--on-tertiary); stroke-dasharray: 2 4; }
 .cg-edge.is-unverified .cg-edge-line { opacity: 0.72; }
-.cg-edge:hover .cg-edge-line, .cg-edge:focus-visible .cg-edge-line, .cg-edge.is-selected .cg-edge-line { stroke: var(--primary); stroke-width: 2.5; }
+.cg-edge:hover .cg-edge-line, .cg-edge:focus-visible .cg-edge-line, .cg-edge.is-selected .cg-edge-line { stroke: var(--focus-ring); stroke-width: 2.5; }
 .cg-arrow-head.is-positive { fill: var(--chart-pos); }
 .cg-arrow-head.is-negative { fill: var(--chart-neg); }
 .cg-arrow-head.is-conditional { fill: var(--warning); }
 .cg-arrow-head.is-uncertain { fill: var(--on-tertiary); }
-.cg-arrow-head.is-selected { fill: var(--primary); }
+.cg-arrow-head.is-selected { fill: var(--focus-ring); }
 
 .cg-edge-pill-bg { fill: var(--surface); stroke: var(--separator); stroke-width: 0.75; }
-.cg-edge.is-selected .cg-edge-pill-bg { stroke: var(--primary); }
+.cg-edge.is-selected .cg-edge-pill-bg { stroke: var(--focus-ring); }
 .cg-edge-pill-text { font-size: 10.5px; fill: var(--on-variant); }
 .cg-edge-claim-count { font-size: 9.5px; font-weight: 600; fill: var(--counter); }
 .cg-edge-unverified-tag { font-size: 9.5px; font-weight: 500; fill: var(--warning); }
@@ -612,7 +621,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .claim-ref { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin: 0 2px; border-radius: 999px;
   background: var(--fill-2); color: var(--on-variant); font:var(--supporting); font-weight: 600; vertical-align: 2px; text-decoration: none;
   font-variant-numeric: tabular-nums; transition: background 120ms var(--ease), color 120ms var(--ease); }
-.claim-ref:hover, .claim-ref:focus-visible { background: var(--amber); color: var(--on-primary); }
+.claim-ref:hover, .claim-ref:focus-visible { background: var(--focus-fill); color: var(--on-surface); }
 .claims.elevated { gap: 12px; margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--fill-3); }
 .claims.elevated li { grid-template-columns: 52px minmax(0, 1fr); font:var(--row); }
 .claims.elevated .role { font:var(--supporting); }
@@ -647,14 +656,17 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 /* Research actions: row menus, bubble and answer tools, toasts. Tools stay out of sight until hover/focus;
    touch devices have no hover, so there they are always shown. */
 .row-wrap { position: relative; border-radius: 10px; -webkit-touch-callout: none; }
-.row-wrap .row { -webkit-user-select: none; user-select: none; }
+.row-wrap .row { -webkit-touch-callout:none; -webkit-user-select: none; user-select: none; }
 .row-more { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent;
   color: var(--on-variant); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; transition: opacity 120ms var(--ease), background 120ms var(--ease); }
 .row-more:hover, .row-more[data-state="open"] { background: var(--fill-2); color: var(--on-surface); }
 .row-wrap:hover .row-more, .row-wrap:focus-within .row-more, .row-wrap.menu-open .row-more { opacity: 1; }
 .row-wrap:hover .row, .row-wrap:focus-within .row, .row-wrap.menu-open .row { padding-right: 36px; }
 .row-wrap.menu-open .row { background: var(--hover); }
-.row-wrap .row-edit { width: 100%; min-height: 36px; border: 0; border-radius: 10px; padding: 7px 10px; font:var(--supporting); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--primary); outline: none; }
+.row-wrap .row-edit { width: 100%; min-height: 36px; border: 0; border-radius: 10px; padding: 7px 10px; font:var(--supporting); background: var(--selected-fill); outline: none; }
+@media (prefers-contrast:more), (forced-colors:active) {
+  :is(.item.editing textarea,.row-wrap .row-edit):focus-visible { outline:2px solid var(--focus-ring); outline-offset:-2px; }
+}
 .ask-wrap { align-self: flex-end; max-width: 80%; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .ask-tools, .answer-tools { display: inline-flex; align-items: center; gap: 2px; }
 .ask-tools { opacity: 0; pointer-events: none; transition: opacity 120ms var(--ease); }
@@ -662,7 +674,7 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .ask-wrap:focus-within .ask-tools { opacity: 1; pointer-events: auto; }
 .answer-tools { margin-left: auto; }
 .answer-foot > .grow { flex: 1 1 0; min-width: 0; }
-.ask-edit { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 20px; background: var(--fill-3); box-shadow: inset 0 0 0 1.5px var(--primary); }
+.ask-edit { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 20px; background: var(--selected-fill); }
 .ask-edit textarea { border: 0; background: transparent; resize: none; outline: none; min-height: 48px; font:var(--editor); }
 .ask-edit .actions-row { justify-content: flex-end; }
 .toasts { position: fixed; left: 50%; bottom: calc(112px + var(--system-bottom)); transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
@@ -675,8 +687,9 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .forked-from a { color: inherit; }
 .regen-note { font:var(--supporting); color: var(--on-tertiary); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 @media (pointer: coarse) {
-  .row-more { opacity: 1; }
-  .row-wrap .row { padding-right: 36px; }
+  .row-more { opacity:1; right:0; width:44px; height:44px; }
+  .row-more[data-state="open"] { background:transparent; }
+  .side .row-wrap .row { padding-right:44px; -webkit-user-drag:none; }
 }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .row-more, .ask-tools { transition: none; } }
 @media (max-width: 899px) { .ask-wrap { max-width: 90%; } }

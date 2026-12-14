@@ -17,7 +17,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { fullTopicTitle, topicTitle } from "../lib/research";
 import { StatusDot } from "./controls";
 import { Icon } from "./icons";
-import { Menu, type MenuEntry } from "./Menu";
+import { Menu, type MenuEntry, type MenuPosition } from "./Menu";
 import { showToast } from "./toast";
 import { useLongPress } from "./useLongPress";
 
@@ -60,18 +60,33 @@ function TopicRow({ topic, current, tone, items, renaming, onRename }: {
   topic: ResearchV2.ResearchTopic; current: boolean; tone: Tone; items: MenuEntry[];
   renaming: boolean; onRename: (title: string | null) => void;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const longPress = useLongPress(() => setMenuOpen(true));
+  const [menu, setMenu] = useState<{ position?: MenuPosition } | null>(null);
+  const longPress = useLongPress(() => setMenu({}));
   const title = fullTopicTitle(topic);
   const location = useLocation();
   if (renaming) return <RenameField initial={title} onDone={onRename} />;
   return (
     <div
-      className={`row-wrap${menuOpen ? " menu-open" : ""}`}
-      onContextMenu={(event) => { event.preventDefault(); setMenuOpen(true); }}
-      {...longPress}
+      className={`row-wrap${menu ? " menu-open" : ""}`}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        // The touch timer owns long presses, including browsers that also
+        // dispatch a native contextmenu after a hold.
+        if ((event.nativeEvent as PointerEvent).pointerType === "touch") return;
+        const trigger = event.currentTarget.querySelector(".row-more")?.getBoundingClientRect();
+        if (!trigger || (!event.clientX && !event.clientY)) return setMenu({});
+        // Keep Radix collision handling and focus restoration on the real button.
+        const above = event.clientY > window.innerHeight / 2;
+        setMenu({ position: {
+          side: above ? "top" : "bottom",
+          sideOffset: 4 + (above ? trigger.top - event.clientY : event.clientY - trigger.bottom),
+          alignOffset: event.clientX - trigger.left,
+        } });
+      }}
     >
       <Link
+        {...longPress}
         className="row"
         to={`/research/${encodeURIComponent(topic.topic_id)}`}
         replace={current}
@@ -81,7 +96,7 @@ function TopicRow({ topic, current, tone, items, renaming, onRename }: {
         onKeyDown={(event) => {
           if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
             event.preventDefault();
-            setMenuOpen(true);
+            setMenu({});
           }
         }}
       >
@@ -90,12 +105,14 @@ function TopicRow({ topic, current, tone, items, renaming, onRename }: {
       </Link>
       <Menu
         label={`“${title}”的操作`}
+        contextTitle={title}
+        position={menu?.position}
         align="start"
         trigger={<Icon name="more" size={16} />}
         triggerClassName="row-more"
         items={items}
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
+        open={menu !== null}
+        onOpenChange={open => setMenu(open ? {} : null)}
       />
     </div>
   );
@@ -223,7 +240,7 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
   };
 
   const actionsFor = (topic: ResearchV2.ResearchTopic, running: boolean): MenuEntry[] => [
-    { key: "rename", label: "重命名", icon: "pen", onSelect: () => setRenamingId(topic.topic_id) },
+    { key: "rename", label: "重命名", icon: "pen", afterClose: true, onSelect: () => setRenamingId(topic.topic_id) },
     {
       key: "pin", label: topic.pinned_at ? "取消置顶" : "置顶", icon: "pin",
       onSelect: () => actions.update.mutate({ topicId: topic.topic_id, update: { pinned: !topic.pinned_at } }, {
@@ -244,7 +261,7 @@ export function Sidebar({ drawer, navigation, open, onClose, onToggle }: { drawe
       }),
     },
     "separator",
-    { key: "delete", label: running ? "删除（研究进行中）" : "删除…", icon: "trash", destructive: true, disabled: running, onSelect: () => setDeleting(topic) },
+    { key: "delete", label: running ? "删除（研究进行中）" : "删除…", icon: "trash", destructive: true, disabled: running, afterClose: true, onSelect: () => setDeleting(topic) },
   ];
 
   const className = `side${drawer && open ? " open" : ""}`;

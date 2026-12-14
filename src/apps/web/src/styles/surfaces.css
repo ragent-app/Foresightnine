@@ -27,10 +27,16 @@
   display:flex; flex-direction:column; --glass-shadow:var(--kit-float);
   padding:14px; border-radius:34px; --glass-filter:blur(30px); min-height:0; overflow:auto; overscroll-behavior:contain;
 }
+.action-sheet .group > [role=menu] { display:flex; flex-direction:column; flex:none; }
 .action-sheet .group:last-child { flex:none; padding:2px; }
 .action-sheet button { position:relative; justify-content:center; min-height:clamp(44px,12dvh,54px); font:var(--row); border-radius:32px; }
 .action-sheet button.cancel { font:var(--navigation-title); }
 .action-sheet [role=menuitem] svg { position:absolute; right:22px; color:var(--primary); }
+.action-sheet .context-title {
+  margin:6px 12px 10px; font:var(--navigation-title); text-wrap:balance; overflow-wrap:anywhere;
+}
+.action-sheet [data-context] button { justify-content:flex-start; gap:14px; min-height:48px; text-align:start; }
+.action-sheet [data-context] [role=menuitem] svg { position:static; flex:none; color:currentColor; }
 .panel {
   display:flex; flex-direction:column; position:fixed; z-index:31; overflow:hidden;
   background:var(--surface-elevated); outline:none; color:var(--on-surface);
@@ -86,6 +92,8 @@
   .panel[data-panel=sheet] { animation:sheet-up 230ms var(--spring); }
 }
 
+/* A confirmation launched from the drawer must dim it as well. */
+.scrim:has(+ .confirm) { z-index:40; }
 .confirm {
   position:fixed; z-index:41; left:50%; top:50%; transform:translate(-50%,-50%);
   width:min(var(--alert-w),calc(100vw - 32px)); max-height:calc(var(--visible-height) - 40px);

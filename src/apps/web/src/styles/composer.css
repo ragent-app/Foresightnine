@@ -38,7 +38,7 @@
   width:100%; min-width:0; cursor:text; display:grid; grid-template-columns:minmax(0,1fr);
   padding:9px 12px; border-radius:32px;
 }
-.composer.dragover { --glass-shadow:var(--kit-lift),inset 0 0 0 2px var(--primary); }
+.composer.dragover { --glass-shadow:var(--kit-lift),inset 0 0 0 2px var(--focus-ring); }
 .composer textarea {
   min-width:0; min-height:1lh; max-height:min(168px,calc(var(--visible-height) * .4 - 80px));
   box-sizing:content-box; padding:0 10px; margin:11px 0; overflow-wrap:anywhere;

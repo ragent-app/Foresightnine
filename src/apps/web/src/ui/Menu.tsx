@@ -8,6 +8,8 @@ export type MenuEntry =
   | { key: string; label: string; icon?: IconName; selected?: boolean; onSelect: () => void; disabled?: boolean; destructive?: boolean; afterClose?: boolean }
   | "separator";
 
+export type MenuPosition = { side: "top" | "bottom"; sideOffset: number; alignOffset: number };
+
 interface MenuProps {
   label: string;
   items: MenuEntry[];
@@ -15,6 +17,8 @@ interface MenuProps {
   trigger: ReactNode;
   triggerClassName: string;
   align?: "start" | "end";
+  position?: MenuPosition | undefined;
+  contextTitle?: string;
   /** Controlled open state, so a right-click or long-press elsewhere can open the same menu. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -73,7 +77,7 @@ function DropdownVariant(props: MenuProps) {
         <button ref={origin} type="button" className={triggerClassName} aria-label={label} title={label}>{trigger}</button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content onCloseAutoFocus={onCloseAutoFocus} className="menu material" align={align} sideOffset={6} collisionPadding={16} loop>
+        <DropdownMenu.Content onCloseAutoFocus={onCloseAutoFocus} className="menu material" align={align} sideOffset={6} {...props.position} collisionPadding={16} loop>
           {items.map((item, index) =>
             item === "separator" ? (
               <DropdownMenu.Separator key={`sep-${index}`} />
@@ -104,31 +108,34 @@ function ActionSheetVariant(props: MenuProps) {
       <Dialog.Portal>
         <div className="action-sheet-scrim" aria-hidden="true" />
         <Dialog.Content onCloseAutoFocus={onCloseAutoFocus} className="action-sheet" aria-describedby={undefined}>
-          <Dialog.Title className="sr-only">{label}</Dialog.Title>
-          <div className="group material" role="menu" onKeyDown={event => {
-            const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
-            const index = items.indexOf(document.activeElement as HTMLButtonElement);
-            const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key];
-            if (next === undefined || !items.length) return;
-            event.preventDefault();
-            items[(next + items.length) % items.length]?.focus();
-          }}>
-            {entries.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                role="menuitem"
-                className={item.destructive ? "destructive" : undefined}
-                disabled={item.disabled}
-                onClick={() => {
-                  setOpen(false);
-                  select(item);
-                }}
-              >
-                <span className="menu-label">{item.label}</span>
-                {item.selected ? <><span className="sr-only">（已选）</span><Icon name="check" size={18} /></> : null}
-              </button>
-            ))}
+          <div className="group material" data-context={props.contextTitle ? "" : undefined}>
+            <Dialog.Title className={props.contextTitle ? "context-title" : "sr-only"}>{props.contextTitle || label}</Dialog.Title>
+            <div role="menu" aria-label={label} onKeyDown={event => {
+              const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
+              const index = items.indexOf(document.activeElement as HTMLButtonElement);
+              const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key];
+              if (next === undefined || !items.length) return;
+              event.preventDefault();
+              items[(next + items.length) % items.length]?.focus();
+            }}>
+              {entries.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="menuitem"
+                  className={item.destructive ? "destructive" : undefined}
+                  disabled={item.disabled}
+                  onClick={() => {
+                    setOpen(false);
+                    select(item);
+                  }}
+                >
+                  {props.contextTitle && item.icon ? <Icon name={item.icon} size={20} aria-hidden="true" /> : null}
+                  <span className="menu-label">{item.label}</span>
+                  {item.selected ? <><span className="sr-only">（已选）</span><Icon name="check" size={18} /></> : null}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="group material">
             <Dialog.Close asChild>

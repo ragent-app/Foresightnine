@@ -107,13 +107,15 @@
   --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
   --spring-smooth:var(--spring);
   --ease: cubic-bezier(0.2, 0, 0, 1); --spring: cubic-bezier(0.32, 0.72, 0, 1);
-  --focus-ring: #a35b00;
+  /* Keyboard focus is neutral on both appearances, independent of brand tint. */
+  --focus-ring:var(--reading-secondary);
+  --focus-fill:color-mix(in srgb, var(--on-surface) 24%, var(--surface));
   --control-shadow: 0 2px 6px rgb(0 0 0 / 4%), 0 6px 24px rgb(0 0 0 / 6%);
   --side-w: 256px; --panel-w: 360px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --on-primary: #211c14; --primary: #ffcb83; --focus-ring: #ffc04a;
+  --on-primary: #211c14; --primary: #ffcb83;
   --section-fill:color-mix(in srgb,white 8%,var(--surface));
   --selected-fill:color-mix(in srgb,white 18%,var(--surface));
   --surface-elevated: #2a2a2d; --s-mid: #303034;
@@ -133,7 +135,7 @@
   --chart-pos: #8fd19a; --chart-neg: #ffb4ab; --chart-total: #7ca7f2; --chart-grid: rgba(255, 255, 255, 0.09);
   color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --on-primary: #211c14; --primary: #ffcb83; --focus-ring: #ffc04a;
+  --on-primary: #211c14; --primary: #ffcb83;
   --section-fill:color-mix(in srgb,white 8%,var(--surface));
   --selected-fill:color-mix(in srgb,white 18%,var(--surface));
   --surface-elevated: #2a2a2d; --s-mid: #303034;
@@ -201,4 +203,8 @@
 /* Critically damped step response 1 − (1 + 9t)e^(-9t), sampled at 1/24. */
 @supports (transition-timing-function:linear(0,1)) {
   :root { --spring-smooth:linear(0.0, 0.055, 0.1734, 0.3101, 0.4422, 0.5591, 0.6575, 0.7374, 0.8009, 0.8503, 0.8883, 0.9172, 0.9389, 0.9551, 0.9672, 0.9761, 0.9826, 0.9874, 0.9909, 0.9935, 0.9953, 0.9966, 0.9976, 0.9983, 1); }
+}
+
+@media (forced-colors:active) {
+  :root { --focus-ring:Highlight; }
 }

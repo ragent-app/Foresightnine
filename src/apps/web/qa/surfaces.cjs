@@ -212,6 +212,7 @@ async function surfaces(page, root, width, snap, output) {
     await snap(name);
   }
   await go("/research");
+  await require("./topic-menu.cjs")(page, width, snap);
   if (width < 900) {
     const nav = page.locator(".bottom-nav");
     for (const dest of ["inbox","compare","portfolio","research"]) {

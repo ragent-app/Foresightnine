@@ -251,7 +251,7 @@ summary { cursor:pointer; }
 }
 .document-link > :first-child { flex:none; }
 button:is(.document-link,.calc-fact) { cursor:pointer; }
-button:is(.document-link,.calc-fact):is(:hover,:focus-visible) { color:var(--primary); }
+button:is(.document-link,.calc-fact):is(:hover,:focus-visible) { color:var(--on-surface); }
 .panel .calc-proof .flag { display:block; margin-block:4px; }
 .ask-wrap:not(.ask-editing) {
   margin-left:auto; width:fit-content; max-width:78%; gap:0; position:relative; margin-bottom:10px;

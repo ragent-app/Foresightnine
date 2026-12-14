@@ -21,8 +21,9 @@ import { initializeAppearance } from "./ui/Appearance";
 
 // Track the origin of focus across portals, including automatic sheet focus.
 document.addEventListener("pointerdown", () => { document.documentElement.dataset.pointer = ""; }, true);
+// Escape dismisses a pointer-opened layer without changing the input modality.
 document.addEventListener("keydown", event => {
-  if (!event.isComposing && /^(Tab|Arrow.*|Home|End|PageUp|PageDown|Escape|Enter| )$/.test(event.key))
+  if (!event.isComposing && /^(Tab|Arrow.*|Home|End|PageUp|PageDown|ContextMenu|F10|Enter| )$/.test(event.key))
     delete document.documentElement.dataset.pointer;
 }, true);
 
