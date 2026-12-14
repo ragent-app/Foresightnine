@@ -95,13 +95,15 @@ export function useTabLens(index: number) {
       move(tab);
     };
     const drag = (event: PointerEvent) => {
-      if (!press || press.id !== event.pointerId) return;
-      if (!press.dragging && Math.abs(event.clientX - press.x) < 8) return;
-      press.dragging = true;
-      // Track the finger directly, even while the lift spring is running.
-      // Only release chooses a centre and starts the horizontal spring.
-      x = goal = clamp(position(event));
-      velocity = 0;
+      if (!press || press.id !== event.pointerId || !pitch) return;
+      const dx = event.clientX - press.x;
+      // The threshold classifies a tap on release, never gates visual feedback.
+      if (Math.abs(dx) >= 8) press.dragging = true;
+      // Preserve the grab point. Translate both ends of any in-flight spring
+      // so the first movement doesn't teleport the lens to the fingertip.
+      const next = clamp(press.tab + dx / pitch);
+      x = clamp(x + (next - goal));
+      goal = next;
       paint();
     };
     const release = (event: PointerEvent) => {

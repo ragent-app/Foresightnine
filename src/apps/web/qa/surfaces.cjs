@@ -20,6 +20,18 @@ async function checkTouchTabs(page, nav, settle) {
   }, first.x + first.width * (.5 + index), {timeout:1000});
   const history = () => page.evaluate(() => window.history.length);
   const before = await history();
+  // Start on either side of the selected icon. The lens must travel by the
+  // finger's delta even before drag recognition and when reversing direction.
+  for (const grab of [-24, 24]) {
+    await finger("touchStart",grab / first.width);
+    for (const dx of [2, 5, 7, 9, 16, 10, 4]) {
+      await finger("touchMove",(grab + dx) / first.width);
+      await preview(dx / first.width);
+    }
+    await finger("touchCancel");
+    await settleRoute("/research");
+    assert.equal(await history(), before);
+  }
   // Pass both sides of the same centre, then pause off-centre above the bar.
   // Only releasing the finger should align the lens and change the route.
   await finger("touchStart",0);
@@ -471,7 +483,10 @@ async function surfaces(page, root, width, snap, output) {
       await tap(panel.getByRole("button",{name:"编辑",exact:true}));
       await tap(by("button","移除监控 TEST"));
       await by("menuitem","移除 TEST").waitFor();
+      // The action sheet mounts before it owns keyboard dismissal.
+      if (width < 600) await page.locator(".action-sheet [role=menuitem]:focus").waitFor();
       await page.keyboard.press("Escape");
+      await by("menuitem","移除 TEST").waitFor({state:"hidden"});
       await tap(panel.getByRole("button",{name:"完成",exact:true}));
       assert.ok(await by("switch","监控 TEST").isChecked());
     }
