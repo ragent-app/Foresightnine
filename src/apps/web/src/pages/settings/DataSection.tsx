@@ -46,7 +46,7 @@ function keyStatus(provider: MarketProviderSummary): string {
 function fmpKeyStatus(fmp: EarningsProviderSummary): string {
   if (fmp.personal_key_configured) return `个人密钥 ${fmp.key_hint ?? ""}`.trim();
   if (fmp.platform_available && fmp.platform_key_allowed) return "平台密钥可用，可改用个人密钥";
-  return "未设置个人密钥，使用 SEC 披露和上传资料。";
+  return "未设置个人密钥，仅用 SEC 披露和上传资料。";
 }
 
 function usable(provider: MarketProviderSummary): boolean {
@@ -271,7 +271,7 @@ export function DataSection() {
                   </>
                 ) : (
                   <button type="button" className="btn" aria-label="设置 FMP 密钥" onClick={openFmpPanel} disabled={save.isPending}>
-                    设置 FMP 密钥
+                    设置密钥
                   </button>
                 )}
               </span>

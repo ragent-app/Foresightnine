@@ -210,7 +210,7 @@ describe("SettingsPage", () => {
     await screen.findByText("example-model");
     expect(screen.getByText("Anthropic Messages")).toBeTruthy();
     expect(screen.getByRole("button", { name: "验证研究工具" })).toBeTruthy();
-    expect(screen.getByText("研究工具待验证")).toBeTruthy();
+    expect(screen.getByRole("button", {name:"验证研究工具"}).textContent).toBe("验证研究工具");
   });
 
   it("reorders and disables data sources with full update bodies", async () => {

@@ -210,7 +210,7 @@ function MyModelPanel({ saved, onClose, onSaved }: { saved: ModelConfig | undefi
               options={discovery.efforts ?? (messages ? ["low", "medium", "high", "max"] : ["none", "minimal", "low", "medium", "high", "xhigh"])}
               maxLength={64} pattern="[a-zA-Z0-9_\-]{1,64}" />
             {model && !discovery.efforts?.length && <span className="help">
-              {discovery.efforts ? "服务商未列出档位，可手动输入或留空。" : "通用档位需验证，留空使用默认值。"}
+              {discovery.efforts ? "服务商未列出可用档位。" : "通用档位需验证。"}
             </span>}
           </div>
         </div>
@@ -466,11 +466,9 @@ export function ModelSection() {
   const data = config.data;
   const test = lastTest && lastTest.revision === data?.updated_at ? lastTest.state : null;
   const needsMessagesOptions = data?.protocol === "anthropic_messages" && !data.messages_options;
-  let toolStatus = data?.research_tools_verified_at ? "研究工具已验证" : "研究工具待验证";
-  if (needsMessagesOptions) toolStatus = "请编辑并填写 Messages 协议参数";
-  else if (test === "ready") toolStatus = "研究工具已验证";
-  else if (test === "testing") toolStatus = "正在验证…";
-  else if (test === "unavailable" || test === "error") toolStatus = lastTest?.detail ?? "本次工具验证未通过";
+  const toolStatus = test === "unavailable" || test === "error" ? lastTest?.detail ?? "本次工具验证未通过"
+    : test === "testing" ? "正在验证…"
+    : test === "ready" || data?.research_tools_verified_at ? "研究工具已验证" : null;
 
   useEffect(() => {
     setPanelOpen(panelOpen || editingSlot !== null);
@@ -570,15 +568,17 @@ export function ModelSection() {
             value={data?.mode ?? "platform"}
             onChange={switchTo}
           />
-          <p className="note">{personal ? "由模型服务商计费。" : "平台模型按账户额度计费。"}</p>
+          {personal && <p className="note">由模型服务商计费。</p>}
         </div>
         <div className="group-box">
           {config.isLoading ? <div className="prow"><div className="skeleton line grow" /></div> : null}
           {config.isError ? <div className="prow"><span className="meta">模型配置暂时无法加载。</span></div> : null}
           {data && !personal ? (
             <div className="prow">
-              <div className="grow"><b>平台模型</b><div className="meta">{platformModel(account.data) ? `研究使用 ${platformModel(account.data)} · ` : ""}按本期额度计费</div></div>
-              <span className="role light support">使用中</span>
+              <div className="grow">
+                {platformModel(account.data) && <b>研究使用 {platformModel(account.data)}</b>}
+                <div className="meta">按本期额度计费</div>
+              </div>
             </div>
           ) : null}
           {data && saved ? (
@@ -592,8 +592,10 @@ export function ModelSection() {
           ) : null}
           {personal && !needsMessagesOptions && (
             <div className="prow">
-              <span className="meta grow" role="status">{toolStatus}</span>
-              <button type="button" className="btn" onClick={() => void runTest(data)} aria-label="验证研究工具" disabled={test === "testing"}>{test === "ready" ? "重新验证" : "验证"}</button>
+              {toolStatus && <span className="meta grow" role="status">{toolStatus}</span>}
+              <button type="button" className="btn" onClick={() => void runTest(data)} aria-label="验证研究工具" disabled={test === "testing"}>
+                {toolStatus && test !== "testing" ? "重新验证" : "验证研究工具"}
+              </button>
             </div>
           )}
         </div>

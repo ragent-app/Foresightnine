@@ -101,7 +101,7 @@ export function ContinuousTaskTools({ snapshot, history, current, editor, onClos
           <label>美股代码<input value={ticker} maxLength={8} placeholder="例如 MSFT"
             onChange={e => setTicker(e.target.value.trim().toUpperCase())} /></label>
         </div>
-        <p className="meta">沿用截至 {snapshot.as_of.slice(0, 10)} 的条件与授权，重新研究所有公司。</p>
+        <p className="meta">沿用 {snapshot.as_of.slice(0, 10)} 的条件与授权，重新研究全部公司。</p>
         {duplicate && <div role="alert">这家公司已在主题中。</div>}
         {append.error && <div role="alert">{describeError(append.error)}</div>}
       </TaskPanel>}
@@ -124,7 +124,7 @@ export function ContinuousTaskTools({ snapshot, history, current, editor, onClos
             {sourceList.map(([id, title]) => <option key={id} value={id} disabled={id === lead}>{title}</option>)}
           </select></label>
         </div>
-        {!original && !news.data && <p className="meta">没有披露原文时，新闻仅作线索，原判断保持不变。</p>}
+        {!original && !news.data && <p className="meta">缺少原文，新闻仅作线索。</p>}
         {news.data && <div role="status">{newsResults[news.data.status]} · {news.data.reason}</div>}
         {news.error && <div role="alert">{describeError(news.error)}</div>}
       </TaskPanel>}

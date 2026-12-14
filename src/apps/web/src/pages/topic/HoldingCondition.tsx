@@ -77,7 +77,7 @@ export function HoldingCondition({ topicId, symbol, note, conditionState }: {
         <label>阈值<input type="number" step="any" aria-label="复核阈值" value={threshold}
           placeholder="输入数值" onChange={e => setThreshold(e.target.value)} /></label>
       </div>
-      <p className="meta">披露或行情首次跨过阈值时复核。缺少可比数据时暂停判断。</p>
+      <p className="meta">首次跨过阈值时复核，数据不可比时暂停。</p>
       {confirmed && <button className="link" type="button" disabled={changed || confirmLedger.isPending} onClick={() => submit(true)}>停用条件</button>}
       {changed && <div role="alert">原判断已变更，请取消后重新核对。</div>}
       {confirmLedger.error && <div role="alert">{describeError(confirmLedger.error)}</div>}

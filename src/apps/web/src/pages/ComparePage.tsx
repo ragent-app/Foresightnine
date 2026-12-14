@@ -503,7 +503,7 @@ export function ComparePage() {
               </label>
             </div>
             <p className="meta">{matrix.companies.some(c => c.price_usd && c.price_source === "manual")
-              && "手填价格仅用于模拟。"}持续研究可能产生额外用量。</p>
+              && "手填价格仅用于模拟。"}可能产生额外用量。</p>
             {launchContinuous.error && <p role="alert">{describeError(launchContinuous.error)}</p>}
           </TaskPanel>}
           {follow === "watch" && <TaskPanel title="监控估值偏离" action="开启" busy={watchMutation.isPending}
@@ -529,7 +529,7 @@ export function ComparePage() {
             onClose={() => setFollow(null)} onSubmit={() => briefMutation.mutate({comparison_id: matrix.comparison_id},
               {onSuccess: () => setFollow(null)})}>
             <p>分析 {matrix.companies.map(c => c.symbol).join("、")} 的估值差异与风险。</p>
-            <p className="meta">生成简评会调用模型，可能产生额外费用。</p>
+            <p className="meta">调用模型可能产生费用。</p>
             {briefMutation.error && <p role="alert">{describeError(briefMutation.error)}</p>}
           </TaskPanel>}
         </>
@@ -554,11 +554,11 @@ function CompanyHeading({ c, hideName = false, sharedBasis = false, sharedMissin
   c: PeerCompanyMetrics; hideName?: boolean; sharedBasis?: boolean; sharedMissingPrice?: boolean; sharedQuality?: boolean;
 }) {
   return <>
-    {!sharedQuality && <div className="peer-th-sym">
+    {(!hideName || !sharedQuality && c.quality_light !== "green") && <div className="peer-th-sym">
       {!hideName && <span>{c.symbol}</span>}
-      <span className={QUALITY_BADGE[c.quality_light].cls}>
+      {!sharedQuality && c.quality_light !== "green" && <span className={QUALITY_BADGE[c.quality_light].cls}>
         {QUALITY_BADGE[c.quality_light].label}
-      </span>
+      </span>}
     </div>}
     {!sharedBasis && <div className="peer-th-sub">{companyBasis(c)}</div>}
     {!sharedMissingPrice && <div className="peer-th-sub">
@@ -693,12 +693,19 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
   const limit = primary ? comparisonLimit(matrix, primary, peer) : null;
   const sharedQuality = primary && peer && primary.quality_light === peer.quality_light ? QUALITY_BADGE[primary.quality_light] : null;
   const sharedHeader = { sharedBasis, sharedMissingPrice, sharedQuality: !!sharedQuality };
-  const commonNotes = [sharedBasis && primary && companyBasis(primary), sharedMissingPrice && "均无行情"].filter(Boolean).join(" · ");
+  const tableQuality = first && matrix.companies.every(c => c.quality_light === first.quality_light)
+    ? first.quality_light : null;
   const selector = <span className="pair-selector"><select aria-label="选择对照" value={symbol} onChange={event => setSymbol(event.target.value)}>
     {others.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
     <option value="">同业中位数</option>
   </select></span>;
   const qualityNotes = matrix.companies.filter(c => c.quality_notes?.length && (!narrow || full || c === primary || c === peer));
+  const sharedNotice = (light: QualityLight | null) => {
+    if (!light || light === "green" || (light === "yellow" && qualityNotes.length)) return null;
+    return <span className={QUALITY_BADGE[light].cls}>
+      {light === "yellow" ? "财务指标需留意" : light === "red" ? "财务指标警示" : "金融豁免"}
+    </span>;
+  };
   const highlights = primary && !narrow && !limit ? pair.flatMap(group => group.visible.filter(({key}) =>
     plottingValue(primary[key]) !== null && plottingValue(peer ? peer[key] : matrix.peer_medians[key]) !== null &&
     (peer || matrix.peer_metric_sample_counts?.[key] !== 0)
@@ -728,10 +735,10 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
           {selector}
           {peer ? <CompanyHeading c={peer} hideName {...sharedHeader} /> : null}
         </div>
-        {(commonNotes || sharedQuality) && <span className="pair-basis">
-          {sharedQuality && !qualityNotes.length && <span className={sharedQuality.cls}>{sharedQuality.label === "留意" ? "财务指标需留意" : "双方" + sharedQuality.label}{commonNotes && " · "}</span>}
-          {commonNotes}
-        </span>}
+        {(sharedMissingPrice || sharedQuality) && <div className="pair-basis">
+          {sharedNotice(sharedQuality ? primary.quality_light : null)}
+          {sharedMissingPrice && <span>均无行情</span>}
+        </div>}
         {limit && <span className="pair-limit">{limit}</span>}
       </div>
       {pair.map(({group, visible}) => visible.length > 0 && (
@@ -740,6 +747,7 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
           <dl>{visible.map(spec => <PairMetric key={spec.key} primary={primary} peer={peer} matrix={matrix} spec={spec} limit={limit} />)}</dl>
         </section>
       ))}
+      {sharedBasis && <div className="pair-unavailable pair-method">共同口径 · {companyBasis(primary)}</div>}
       <MissingMetrics groups={pair} title="双方均缺失或不适用" />
     </section> : <>
       {!narrow && primary && others.length > 0 && <section className="pair-highlights">
@@ -748,9 +756,10 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
           <dl>{highlights.map(spec => <PairMetric key={spec.key} primary={primary} peer={peer} matrix={matrix} spec={spec} limit={limit} />)}</dl>
           : <span>没有可直接比较的指标</span>}
       </section>}
-      {narrow && <div className="matrix-location">左右滑动 · {matrix.companies[position]?.symbol ?? "同业中位数"}　{position + 1} / {matrix.companies.length + 1}</div>}
+      {narrow && <div className="matrix-location">{matrix.companies[position]?.symbol ?? "同业中位数"}　{position + 1} / {matrix.companies.length + 1}</div>}
       <div className="matrix-options">
-        <span>{[tableBasis, noPrices && "均无行情", !narrow && "— 缺失或不适用"].filter(Boolean).join(" · ")}</span>
+        {sharedNotice(tableQuality)}
+        <span>{[tableBasis, noPrices && "均无行情"].filter(Boolean).join(" · ")}</span>
         {!narrow && groups.some(g => g.missing.length) && <button type="button" className="link matrix-toggle" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
           {showAll ? "仅看有数据的指标" : "显示全部指标"}
         </button>}
@@ -762,7 +771,7 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
               <th scope="col" className="peer-col-metric">指标 / 口径</th>
               {matrix.companies.map((c) => (
                 <th scope="col" key={c.symbol} className={c.symbol === matrix.primary_symbol ? "peer-col-primary" : ""}>
-                  <CompanyHeading c={c} sharedBasis={!!tableBasis} sharedMissingPrice={noPrices} />
+                  <CompanyHeading c={c} sharedQuality={!!tableQuality} sharedBasis={!!tableBasis} sharedMissingPrice={noPrices} />
                 </th>
               ))}
               <th className="peer-col-median">同业中位数</th>
@@ -808,6 +817,7 @@ function ComparisonTable({ matrix }: { matrix: PeerComparisonMatrix }) {
           </tbody>
         </table>
       </section>
+      {!narrow && <div className="matrix-legend">— 缺失或不适用</div>}
       {!narrow && !showAll && <MissingMetrics groups={groups} title="均缺失或不适用" />}
     </>}
   </>;

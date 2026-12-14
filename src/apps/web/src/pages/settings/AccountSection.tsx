@@ -39,16 +39,17 @@ function Usage() {
               <strong className="quota-remaining">剩余 {formatInteger(data.quota_remaining)} Token</strong>
             </div>
             <UsageBar consumed={data.quota_consumed} reserved={data.quota_reserved} limit={data.quota_limit} />
-            <span className="meta">
-              已用 {formatInteger(data.quota_consumed)} / {formatInteger(data.quota_limit)} Token
-              {data.quota_reserved > 0 ? ` · 进行中的研究预留 ${formatInteger(data.quota_reserved)}` : ""}
-            </span>
-            {data.quota_resets_at && <span className="meta">{formatDateTime(data.quota_resets_at)} 重置</span>}
+            {data.quota_reserved > 0 && <span>研究中预留 {formatInteger(data.quota_reserved)} Token</span>}
+            <details className="quota-detail">
+              <summary>用量明细</summary>
+              <div>已用 {formatInteger(data.quota_consumed)} / {formatInteger(data.quota_limit)} Token</div>
+              {data.quota_resets_at && <div>{formatDateTime(data.quota_resets_at)} 重置</div>}
+            </details>
           </div>
         ) : null}
       </div>
       {model.data && <p className="note inset">{model.data.mode === "personal"
-        ? "个人模型由服务商计费，不消耗平台额度。" : "平台模型按 Token 计入本期额度。"}</p>}
+        ? "个人模型单独计费，不占平台额度。" : "平台模型按 Token 计入本期额度。"}</p>}
     </section>
   );
 }

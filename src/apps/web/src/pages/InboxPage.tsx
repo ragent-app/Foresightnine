@@ -657,8 +657,10 @@ export function InboxPage() {
               return <div key={s.subscription_id} className="monitor-row">
                 <div><strong>{name}</strong>
                   {s.health_status !== "healthy" && s.enabled && <div className="health-warn">
-                    {s.health_status === "degraded" ? "部分披露待补查" : "监控异常"}
-                    {s.last_error && <details><summary>查看原因</summary>{s.last_error}</details>}
+                    {s.last_error ? <details>
+                      <summary>{s.health_status === "degraded" ? "部分披露待补查" : "监控异常"}</summary>
+                      {s.last_error}
+                    </details> : s.health_status === "degraded" ? "部分披露待补查" : "监控异常"}
                   </div>}
                 </div>
                 {removing ? <Menu triggerClassName="link" trigger="移除" label={`移除监控 ${name}`}
@@ -745,7 +747,7 @@ export function InboxPage() {
           return <div key={items[0]!.key} className="event-run">
             {section !== groups[index - 1]?.section && <h2 className="inbox-headline">{section}</h2>}
             {grouped && <div className="event-group">
-              <span>{label} · {items.length} 条</span>
+              <span>{first.impact_level === "high" ? STATE_LABELS[first.review_state] : label} {items.length} 条</span>
               {sharedContext && <span>{[first.symbol, eventDate(first)].filter(Boolean).join(" · ")}</span>}
             </div>}
             {sharedSummary

@@ -122,7 +122,7 @@ it("shares status only between consecutive matching updates and keeps critical r
   }));
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={qc}><MemoryRouter><InboxPage /></MemoryRouter></QueryClientProvider>);
-  expect(await screen.findByText("高影响 · 未读 · 2 条")).toBeTruthy();
+  expect(await screen.findByText("未读 2 条")).toBeTruthy();
   const cards = screen.getAllByRole("article");
   expect(cards.map(card => card.dataset.grouped === "true")).toEqual([true, true, false, false, false, false]);
   expect(within(cards[0]!).getByText("未读").classList.contains("sr-only")).toBe(true);

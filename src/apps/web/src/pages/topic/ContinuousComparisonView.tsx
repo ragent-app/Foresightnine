@@ -1,3 +1,4 @@
+import { useMedia } from "../../ui/media";
 import { Panel } from "../../ui/Panel";
 import { Icon } from "../../ui/icons";
 import { Menu } from "../../ui/Menu";
@@ -171,6 +172,7 @@ export function ContinuousComparisonView({
       {unknown.length > 0 && <details className="reading-note"><summary>资料编号</summary>{unknown.join("、")}</details>}
     </>;
   }
+  const phone = useMedia("(max-width: 599px)");
   const [exporting, setExporting] = useState(false);
   const formId = useId();
   const [simOpen, setSimOpen] = useState(false);
@@ -227,6 +229,22 @@ export function ContinuousComparisonView({
   const isTracked = history.tracking_status === "tracked";
   const trackingLimited = history.tracking_companies?.some(company => company.status !== "active");
   const valuation = !active.task || active.task.goal === "valuation";
+  const firstDate = active.candidates[0]?.reference_price?.price_date;
+  const sharedPriceDate = firstDate && active.candidates.length > 1 && active.candidates.every(candidate =>
+    candidate.reference_price?.price_date === firstDate && candidate.reference_price.price_usd != null
+  ) ? firstDate : null;
+  const paired = phone && active.candidates.length === 2;
+  const priceCell = (candidate: CandidateAssessment) => {
+    const anchor = candidate.reference_price;
+    const stale = !isHistoricalPinned && history.source_checks?.some(row =>
+      row.kind === "price" && row.symbol === candidate.symbol && row.status !== "ok");
+    return <>
+      {metric(anchor?.price_usd, "$")}
+      {(anchor?.is_simulated || stale || (!sharedPriceDate && anchor?.price_date)) && <small>
+        {anchor?.is_simulated ? "模拟 " : stale ? "上次有效 " : ""}{!sharedPriceDate && anchor?.price_date}
+      </small>}
+    </>;
+  };
   const multiCompany = valuation && active.candidates.length > 1 && active.comparison_status !== "not_applicable";
   const failed = (isHistoricalPinned ? active.update_diff?.check_status : history.latest_check_status) === "check_failed";
   const last = active.last_valid_comparison;
@@ -239,6 +257,11 @@ export function ContinuousComparisonView({
   const judgments = active.judgments ?? [];
   const triggers = active.flip_conditions.filter(f => f.kind !== "price_threshold"
     || (showRanks && !partial(active) && !active.is_simulated));
+  const scenarioColumns = [{label:"基准回报", read:baseScenario}, {label:"下行回报", read:downsideScenario}];
+  const returnCell = (value: string | null | undefined) => <>
+    <b>{metric(value, "", "%")}</b>
+    <MetricBar raw={value} scale={returnScale} tone="signed" />
+  </>;
   const sourceList = [...(sourceTitles ?? [])].filter(([id]) =>
     !active.task?.controls?.selected_source_ids || active.task.controls.selected_source_ids.includes(id));
   const current = !isHistoricalPinned && !active.is_simulated;
@@ -394,10 +417,7 @@ export function ContinuousComparisonView({
                 disabled: exporting || !active.exportable, onSelect: () => void handleExport() },
             ]} />
           </div>
-          <span>
-            {valuation ? `${active.horizon_months} 个月 · ${active.currency}` : null}
-            {multiCompany && <span className="decision-order">{failed ? "本轮核查未完成" : `情景排序 ${snapshotRanking(active)}`}</span>}
-          </span>
+          {multiCompany && <strong className="decision-order">{failed ? "本轮核查未完成" : `情景排序 ${snapshotRanking(active)}`}</strong>}
           {active.is_simulated ? (
             <span
               data-testid="simulated-badge"
@@ -438,30 +458,42 @@ export function ContinuousComparisonView({
         {valuation && active.candidates.length > 0 ? (
           <div className="decision-summary">
             {active.comparability_warnings.length > 0 && <p className="basis-alert">公司间存在口径差异，请核对比较依据。</p>}
-            <table aria-label="持有期情景回报对比">
-              <thead><tr><th>公司</th><th>参考价</th><th>基准回报</th><th>下行回报</th></tr></thead>
-              <tbody>
-                {active.candidates.map(candidate => {
-                  const anchor = candidate.reference_price;
-                  const stale = !isHistoricalPinned && history.source_checks?.some(row =>
-                    row.kind === "price" && row.symbol === candidate.symbol && row.status !== "ok");
-                  return <tr key={candidate.symbol}>
-                    <th>{candidate.symbol}<small>{TIER_LABELS[candidate.recommendation_tier].label}</small></th>
-                    <td><span className="scenario-label" aria-hidden="true">参考价 </span>{metric(anchor?.price_usd, "$")}
-                      <small>{anchor?.is_simulated ? "模拟 " : stale ? "上次有效 " : ""}{anchor?.price_date}</small>
-                    </td>
-                    {[baseScenario(candidate), downsideScenario(candidate)].map((scenario, i) => (
-                      <td key={i}>
-                        <span className="scenario-label" aria-hidden="true">{i ? "下行回报" : "基准回报"}</span>
-                        <b>{metric(scenario?.total_return_pct, "", "%")}</b>
-                        <MetricBar raw={scenario?.total_return_pct} scale={returnScale} tone="signed" />
-                      </td>
-                    ))}
-                  </tr>;
-                })}
-              </tbody>
+            <table aria-label="持有期情景回报对比" className={paired ? "scenario-pair" : "scenario-list"}>
+              <caption>
+                <span>{active.horizon_months} 个月 · {active.currency}</span>
+                {sharedPriceDate && <span>报价 {sharedPriceDate}</span>}
+              </caption>
+              {paired ? <>
+                <thead><tr>
+                  <th scope="col"><span className="sr-only">公司</span></th>
+                  {active.candidates.map(c => <th scope="col" key={c.symbol}>{c.symbol}
+                    <small>{TIER_LABELS[c.recommendation_tier].label}</small>
+                  </th>)}
+                </tr></thead>
+                <tbody>
+                  <tr><th scope="row">参考价</th>
+                    {active.candidates.map(c => <td key={c.symbol}>{priceCell(c)}</td>)}
+                  </tr>
+                  {scenarioColumns.map(({label, read}) => <tr key={label}>
+                    <th scope="row">{label}</th>
+                    {active.candidates.map(c => <td key={c.symbol}>{returnCell(read(c)?.total_return_pct)}</td>)}
+                  </tr>)}
+                </tbody>
+              </> : <>
+                <thead><tr><th>公司</th><th>参考价</th>{scenarioColumns.map(({label}) => <th key={label}>{label}</th>)}</tr></thead>
+                <tbody>
+                  {active.candidates.map(candidate => <tr key={candidate.symbol}>
+                    <th scope="row">{candidate.symbol}<small>{TIER_LABELS[candidate.recommendation_tier].label}</small></th>
+                    <td><span className="scenario-label" aria-hidden="true">参考价 </span>{priceCell(candidate)}</td>
+                    {scenarioColumns.map(({label, read}) => <td key={label}>
+                      <span className="scenario-label" aria-hidden="true">{label}</span>
+                      {returnCell(read(candidate)?.total_return_pct)}
+                    </td>)}
+                  </tr>)}
+                </tbody>
+              </>}
             </table>
-            <p>回报为情景估算，实际表现可能不同。排序取决于假设，不构成投资建议。</p>
+            <p>回报为估算值，排序取决于假设，不构成投资建议。</p>
           </div>
         ) : null}
         {valuation && !active.is_simulated && active.update_diff?.signal_assessment ?
@@ -700,14 +732,14 @@ export function ContinuousComparisonView({
                 <div role="status" data-testid={`holding-review-${cand.symbol}`} className="candidate-review">
                   持仓复核：{priceChange ? `参考价 $${priceChange.old_price_usd} → $${priceChange.new_price_usd}；请复核价格与估值是否仍支持持有。` : ""}
                   {factChanges.length > 0 ? ` 经营数据变化：${factChanges.map((change) => `${change.metric_name} ${metric(change.old_value)} → ${metric(change.new_value)} ${change.unit}`).join("；")}；请复核相关前提。` : priceChange ? " 本次未列出该标的经营数据变化。" : ""}
-                  {heldPos.holding_thesis ? " 持仓备注由你维护，已确认条件另行复核。" : " 可补充持有理由以便复核。"}
+                  {heldPos.holding_thesis && " 已确认条件另行复核。"}
                   {heldPos.weight_pct == null ? " 持仓比例未知，未量化其组合暴露。" : ""}
                 </div>
               ) : null}
-              <div className="reading-note">
-                {cand.fact_bundle.period_label} · {cand.fact_bundle.form_type}
+              <div className="filing-reference">
+                <span>{cand.fact_bundle.period_label} · {cand.fact_bundle.form_type}</span>
                 {filingIndexUrl(cand.cik, cand.fact_bundle.accession) ? (
-                  <> · <a className="document-link" aria-label="SEC 披露目录" href={filingIndexUrl(cand.cik, cand.fact_bundle.accession)!} target="_blank" rel="noopener noreferrer"><SourceMark host="www.sec.gov" />SEC 披露目录</a></>
+                  <a className="document-link" aria-label="SEC 披露目录" href={filingIndexUrl(cand.cik, cand.fact_bundle.accession)!} target="_blank" rel="noopener noreferrer"><SourceMark host="www.sec.gov" />SEC 披露目录</a>
                 ) : null}
                 {cand.reused_from_snapshot_id ? (
                   <span className="candidate-link">

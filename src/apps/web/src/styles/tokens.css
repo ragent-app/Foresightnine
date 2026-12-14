@@ -45,6 +45,9 @@
   --sidebar:var(--kit-sidebar);
   --s-low:var(--kit-group);
   --on-surface:var(--kit-label);
+  /* Body annotations need more contrast than placeholder text on grouped surfaces. */
+  --reading-secondary:color-mix(in srgb,var(--on-surface) 74%,var(--surface));
+  --plot-reference:color-mix(in srgb,var(--on-surface) 56%,var(--surface));
   --on-variant:var(--kit-secondary);
   --on-tertiary:var(--kit-secondary);
   --fill:var(--kit-selection);

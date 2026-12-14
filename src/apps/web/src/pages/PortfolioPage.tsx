@@ -219,13 +219,13 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
       {showRisk && exp && !appliedAsOf && <div className="meta">风险数据截至 {formatDateTimeWithOffset(exp.as_of)}</div>}
       {showRisk && exp ? <section className="exposure-summary" aria-label="组合暴露汇总">
         {[
+          { label: "重大风险持仓占比", val: exp.red_flag_pct, risk: true, warn: Number(exp.red_flag_pct) > 0 },
           { label: "已配置仓位", val: exp.input_weight_pct },
           { label: "剩余比例", val: exp.unallocated_pct },
           { label: "已核验覆盖", val: exp.checked_pct },
-          { label: "未核验 / 缺口", val: exp.unknown_pct },
-          { label: "重大风险持仓占比", val: exp.red_flag_pct, warn: Number(exp.red_flag_pct) > 0 },
+          { label: "尚未核验", val: exp.unknown_pct },
         ].map((kpi) => (
-          <div key={kpi.label}>
+          <div key={kpi.label} className={kpi.risk ? "exposure-risk" : undefined}>
             <span>{kpi.label}</span>
             <strong className={kpi.warn ? "risk-number" : undefined}>{kpi.val == null ? "待核实" : kpi.val + "%"}</strong>
             <MetricBar raw={kpi.val} scale={{ min: 0, max: 100 }} tone={kpi.warn ? "risk" : "reference"} />

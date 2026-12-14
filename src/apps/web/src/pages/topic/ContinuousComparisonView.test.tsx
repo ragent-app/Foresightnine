@@ -277,6 +277,9 @@ describe("ContinuousComparisonView", () => {
     expect(panel.textContent).toContain("证据：src_1");
     fireEvent.click(within(panel).getByRole("button", { name: "查看上一版" }));
     expect(onSelect).toHaveBeenCalledWith("prior");
+    const returns = screen.getByRole("table", {name: "持有期情景回报对比"});
+    expect(returns.querySelector("caption")?.textContent).toContain("2025-11-05");
+    expect(returns.querySelector("tbody")?.textContent).not.toContain("2025-11-05");
     expect(screen.getByText(/排序取决于假设，不构成投资建议/)).toBeTruthy();
     expect(screen.getByText("风险提示（证据待核实）")).toBeTruthy();
   });
