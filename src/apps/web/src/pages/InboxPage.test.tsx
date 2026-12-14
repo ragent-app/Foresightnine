@@ -181,3 +181,32 @@ it("shows actual spending changes before opening and never substitutes zero for 
   expect(card.textContent).toContain("比例未知");
   expect(card.textContent).not.toContain("实盘持仓 0%");
 });
+
+it("applies draft filters together and does not fetch on edit or cancellation", async () => {
+  storeSession();
+  const searches: URLSearchParams[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/health")) return jsonResponse({enabled_subscriptions:1});
+    if (!url.pathname.endsWith("/inbox")) return jsonResponse([]);
+    searches.push(url.searchParams);
+    return jsonResponse({items:[],total_count:0,unread_count:0});
+  }));
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<QueryClientProvider client={client}><MemoryRouter><InboxPage /></MemoryRouter></QueryClientProvider>);
+  await screen.findByText("目前没有需要显示的变化。");
+  const filter = screen.getByRole("button", {name:"筛选"});
+  fireEvent.click(filter);
+  fireEvent.change(screen.getByLabelText("按代码筛选"), {target:{value:"discard"}});
+  fireEvent.click(screen.getByRole("button", {name:"取消"}));
+  fireEvent.click(filter);
+  expect((screen.getByLabelText("按代码筛选") as HTMLInputElement).value).toBe("");
+  fireEvent.change(screen.getByLabelText("按代码筛选"), {target:{value:" aapl "}});
+  fireEvent.change(screen.getByLabelText("复核状态"), {target:{value:"unread"}});
+  expect(searches).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", {name:"应用"}));
+  await screen.findByText("清除筛选");
+  expect(searches).toHaveLength(2);
+  expect(searches[1]?.get("symbol")).toBe("AAPL");
+  expect(searches[1]?.get("review_state")).toBe("unread");
+});

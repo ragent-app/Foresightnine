@@ -51,7 +51,7 @@ details.review-entry:not([open]) { display:block; }
 .positions-empty > .btn { justify-self:center; }
 .section-heading { margin-bottom:14px; }
 .exposure-entry,.relation-entry { padding-block:14px; font:var(--row); }
-.exposure-entry .section-heading { font:var(--row-strong); }
+
 .quote-list { padding-inline-start:16px; color:var(--on-variant); }
 .original-memo { white-space:pre-wrap; overflow-wrap:anywhere; font:var(--editor); line-height:1.65; }
 .v3a-inbox-strip { font:var(--row); margin-block:18px; }

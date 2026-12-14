@@ -1090,47 +1090,17 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 .health-warn { color: var(--warning); font-weight: 600; }
 .health-err { color: var(--error); font-weight: 600; }
 .radar-add-form {
+  min-width:0;
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.radar-subs-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.radar-sub-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font:var(--supporting);
-  background: var(--s-low);
-  border: 0;
-  color: var(--on-surface);
-}
-.radar-sub-pill.health-error { border-color: var(--error); }
-.radar-sub-pill.health-degraded { border-color: var(--warning); }
-.pill-err { color: var(--error); font-weight: 700; }
-.pill-toggle,
-.pill-del {
-  background: transparent;
-  border: none;
-  color: var(--on-variant);
-  cursor: pointer;
-  font:var(--supporting);
-  padding: 0 2px;
-}
-.pill-toggle:hover,
-.pill-del:hover { color: var(--on-surface); }
-
-.inbox-filters {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
+.radar-add-form .inbox-input { flex:1; width:0; min-width:0; }
+.radar-add-form button { min-width:var(--touch); }
+.monitor-row > div:first-child { flex:1; min-width:0; }
+.monitor-row .health-warn { font:var(--row); padding-block:4px; }
+.panel .monitor-edit,.task-editor .monitor-row .link { min-width:44px; min-height:44px; text-align:center; font:var(--row); }
+.task-editor .monitor-row .link { color:var(--error); }
 .inbox-list {
   display: flex;
   flex-direction: column;
@@ -1516,42 +1486,18 @@ mark.cited { background: none; color: inherit; text-decoration: underline; text-
 }
 
 .peer-brief-card {
-  background: var(--surface);
-  border: 0;
-  border-radius: 12px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  background:var(--section-fill);
+  border-radius:var(--section-radius);
+  padding:var(--section-pad);
+  display:grid;
+  gap:16px;
 }
-
-.peer-brief-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.peer-brief-head h2 {
-  margin: 0;
-  font:var(--navigation-title);
-}
-
-.peer-brief-badge {
-  font:var(--supporting);
-  color: var(--on-variant);
-}
-
-.peer-brief-text {
-  margin: 0;
-  font:var(--supporting);
-}
-
+.peer-brief-card h2 { margin:0; font:var(--kit-title-2-bold); }
+.peer-brief-text { margin:0; font:var(--editor); }
 .peer-brief-risks {
-  margin: 4px 0 0;
-  padding-left: 18px;
-  font:var(--supporting);
+  margin:0;
+  padding-left:20px;
+  font:var(--editor);
 }
 
 .peer-table-wrap {

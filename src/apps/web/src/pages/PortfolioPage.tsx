@@ -1,12 +1,14 @@
+import { TaskPanel } from "../ui/TaskPanel";
+import { SupplyQuote } from "./SupplyQuote";
 import { Icon } from "../ui/icons";
 import { OptionalDate, Segmented } from "../ui/controls";
 import { Menu } from "../ui/Menu";
 import { MetricBar } from "../ui/MetricBar";
-import { localInputToIso } from "./research/options";
+import { isoToLocalInput, localInputToIso } from "./research/options";
 import { formatDateTimeWithOffset } from "../lib/format";
 import { useBlocker } from "react-router-dom";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   usePortfolio,
   usePortfolioExposure,
@@ -14,7 +16,6 @@ import {
   useScanSupplyChain,
   type PortfolioMode,
   type PortfolioPositionInput,
-  type SupplyChainEvidenceQuoteView,
   type SupplyChainScanResponse,
 } from "../api/portfolio";
 import { ApiError } from "../api/http";
@@ -32,19 +33,16 @@ interface DraftRow {
   holding_thesis: string;
 }
 
-const ROLE_LABELS: Record<SupplyChainEvidenceQuoteView["role"], string> = {
-  relationship: "客户 10-K 关系披露",
-  previous_capex: "客户前期 CapEx 证据",
-  current_capex: "客户当期 CapEx 证据",
-  calendar: "客户财历锚点",
-  diagnostic: "诊断规则证据",
+const limitations: Record<string, string> = {
+  purchase_share_unknown: "采购份额",
+  profit_impact_unknown: "利润影响",
+  price_impact_unknown: "股价影响",
 };
 
-const LIMITATION_LABELS: Record<string, string> = {
-  purchase_share_unknown: "采购份额未知（未从客户总 CapEx 推导具体订单占比）",
-  profit_impact_unknown: "利润影响未知（毛利率与转嫁能力需单独核实）",
-  price_impact_unknown: "股价影响未知（估值与预期差需单独分析）",
-};
+function describeLimits(values: string[]) {
+  const known = values.filter(value => limitations[value]).map(value => limitations[value]);
+  return [known.length ? known.join("、") + "尚不明确" : "", ...values.filter(value => !limitations[value])].filter(Boolean).join("；");
+}
 
 function newDraftRow(partial: Partial<DraftRow> = {}): DraftRow {
   return {
@@ -70,6 +68,8 @@ function LeaveEditor({ saving }: { saving: boolean }) {
 
 export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: boolean }) {
   const [mode, setMode] = useState<PortfolioMode>("real");
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [editor, setEditor] = useState<"scan" | "history" | null>(null);
   const [asOfInput, setAsOfInput] = useState("");
   const [appliedAsOf, setAppliedAsOf] = useState<string | null>(null);
   const [autoWatch, setAutoWatch] = useState(true);
@@ -172,13 +172,8 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
       {
         onSuccess: (res) => {
           setScanResult(res);
-          showToast(
-            res.relationships.length > 0
-              ? `发现 ${res.relationships.length} 条具名供应链披露`
-              : "未命中可直接归属的具名供应商条款",
-          );
+          setEditor(null);
         },
-        onError: (err) => showToast(describeError(err), { tone: "error" }),
       },
     );
   };
@@ -189,7 +184,7 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
   const unavailable = portfolioQuery.isPending || portfolioQuery.isError;
 
   return (
-    <div className="inbox-page assets-page">
+    <div ref={pageRef} className="inbox-page assets-page">
       <header className="inbox-header">
         <div>
           <h1>我的资产</h1>
@@ -217,7 +212,11 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
       {exposureQuery.isPending && hasPortfolio ? <p role="status">正在读取风险数据…</p> : null}
       {appliedAsOf && exp && !exp.has_snapshot ? <p role="status">所选时间之前没有可用的组合记录。</p> : null}
       {!editing && <>
-      {appliedAsOf ? <p className="meta">以下为历史风险，截至 {formatDateTimeWithOffset(appliedAsOf)}。名单显示当前记录。</p> : null}
+      {appliedAsOf && <div className="filter-summary">
+        <span>历史风险 · {formatDateTimeWithOffset(appliedAsOf)}，名单仍为当前持仓</span>
+        <button className="link" onClick={() => { setAsOfInput(""); setAppliedAsOf(null); }}>回到当前</button>
+      </div>}
+      {showRisk && exp && !appliedAsOf && <div className="meta">风险数据截至 {formatDateTimeWithOffset(exp.as_of)}</div>}
       {showRisk && exp ? <section className="exposure-summary" aria-label="组合暴露汇总">
         {[
           { label: "已配置仓位", val: exp.input_weight_pct },
@@ -390,39 +389,25 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
         {editVersion != null && <p className="note">基于版本 {editVersion}，另存为新版本</p>}
       </section> : null}
 
-      {hasPortfolio || appliedAsOf || portfolioQuery.data ? <details className="history-risk"><summary>历史风险与版本{exp?.has_snapshot ? " · " + formatDateTimeWithOffset(exp.as_of) : ""}</summary><section
-        aria-label="时点回放控制"
-        className="action-line"
-      >
-        <label className="watch-consent">
-          <span>历史时点（本地时间）</span>
-          <OptionalDate id="portfolio-asof"
-            type="datetime-local"
-            value={asOfInput}
-            onChange={(e) => setAsOfInput(e.target.value)}
-          />
-        </label>
-        <button type="button" className="btn" disabled={!localInputToIso(asOfInput)} onClick={() => setAppliedAsOf(localInputToIso(asOfInput))}>
-          查看历史风险
+      {!editing && (hasPortfolio || appliedAsOf || portfolioQuery.data) && <section className="history-risk">
+        <button type="button" className="asset-action" onClick={() => { setAsOfInput(isoToLocalInput(appliedAsOf)); setEditor("history"); }}>
+          查看历史风险<Icon name="chev" size={16} />
         </button>
-        {appliedAsOf ? (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setAsOfInput("");
-              setAppliedAsOf(null);
-            }}
-          >
-            回到当前最新
-          </button>
-        ) : null}
-        {exp?.has_snapshot ? (
-          <span className="meta">
-            风险数据截至 {formatDateTimeWithOffset(exp.as_of)}
-          </span>
-        ) : null}
-      </section></details> : null}
+        {editor === "history" && <TaskPanel title="历史风险" action="查看" onClose={() => setEditor(null)}
+          disabled={!localInputToIso(asOfInput)} onSubmit={() => {
+            setAppliedAsOf(localInputToIso(asOfInput));
+            setEditor(null);
+            pageRef.current?.closest(".tool-scroll")?.scrollTo({top:0});
+          }}>
+          <div className="task-group">
+            <label className="stacked">历史时点（本地时间）
+              <OptionalDate id="portfolio-asof" type="datetime-local" value={asOfInput}
+                onChange={e => setAsOfInput(e.target.value)} />
+            </label>
+          </div>
+          <p className="meta">查看所选时间的风险，持仓名单仍显示当前记录。</p>
+        </TaskPanel>}
+      </section>}
 
       {showRisk ? <section
         aria-label="供应链关联因子敞口"
@@ -444,51 +429,37 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
                   data-testid={`factor-card-${fe.factor_id}`}
                   className="exposure-entry"
                 >
-                  <div className="section-heading">
-                    <strong>
-                      受影响组合敞口 {fe.weight_pct}% · 关联标的 {fe.affected_security_ids.join("、")}
-                    </strong>
-                    {rt ? (
-                      <strong>
-                        {rt.customer_symbol ?? rt.customer_cik} → {rt.product} ({rt.kind === "guidance" ? "支出指引" : rt.kind} 变化{" "}
-                        {rt.change_percent ? `${rt.change_percent}%` : rt.change})
-                      </strong>
-                    ) : null}
+                  <div className="factor-heading">
+                    <div>
+                      {rt && <strong>{rt.customer_symbol ?? rt.customer_cik} · {rt.product}</strong>}
+                      <div>{fe.affected_security_ids.map(id => portfolioQuery.data?.positions.find(p => p.security_id === id)?.symbol || id).join("、")} 占组合</div>
+                    </div>
+                    <strong>{fe.weight_pct}%</strong>
                   </div>
                   {rt ? (
                     <>
                       <div className="risk-readout">
-                        客户支出：{rt.previous_amount} → {rt.current_amount} {rt.currency} {rt.unit}（区间{" "}
-                        {rt.period_start} 至 {rt.period_end}）
+                        {rt.kind === "guidance" ? "支出指引" : rt.kind}变化 {rt.change_percent ? rt.change_percent + "%" : rt.change}
+                        <div>{rt.previous_amount} → {rt.current_amount} {rt.unit === "million" ? "百万" : rt.unit === "billion" ? "十亿" : rt.unit} {rt.currency}</div>
+                        <div className="meta">{rt.period_start} 至 {rt.period_end}</div>
                       </div>
-                      {rt.limitations.length > 0 ? (
-                        <div className="risk-limit">
-                          局限提示：{rt.limitations.map((lim) => LIMITATION_LABELS[lim] ?? lim).join("；")}
-                        </div>
-                      ) : null}
+                      {rt.limitations.length > 0 && <div className="risk-limit">{describeLimits(rt.limitations)}</div>}
                       <div className="quote-list">
                         <button
                           type="button"
-                          className="btn"
+                          className="link" aria-expanded={open}
                           onClick={() =>
                             setExpandedFactors((prev) => ({ ...prev, [fe.factor_id]: !prev[fe.factor_id] }))
                           }
                         >
-                          {open ? "收起双端原文证据" : `展开双端原文证据（${rt.evidence_quotes.length} 条）`}
+                          {open ? "收起原文" : `查看原文（${rt.evidence_quotes.length}）`}
                         </button>
                       </div>
                       {open ? (
                         <ul className="risk-evidence" data-testid={`factor-evidence-${fe.factor_id}`}>
                           {rt.evidence_quotes.map((q) => (
                             <li key={`${q.role}-${q.evidence_id}`}>
-                              <div>
-                                <strong>{ROLE_LABELS[q.role] ?? q.role}</strong>{" "}
-                                <a href={q.source_url} target="_blank" rel="noreferrer">
-                                  SEC 原文 <Icon name="outbound" size={15} />
-                                </a>
-                              </div>
-                              <blockquote>“{q.quote}”</blockquote>
-                              <details><summary>引文位置</summary>{q.accession} · 字符 {q.start}–{q.end}</details>
+                              <SupplyQuote quote={q} />
                             </li>
                           ))}
                         </ul>
@@ -502,41 +473,35 @@ export function PortfolioPage({ guardNavigation = false }: { guardNavigation?: b
         )}
       </section> : null}
 
-      {!editing && <details className="scan"><summary>从年报查找供应商</summary><section
-        aria-label="扫描客户 10-K 具名供应商"
-      >
-
-        <form onSubmit={handleScanCustomer} className="action-line">
-          <input
-            type="text"
-            aria-label="客户公司代码或 CIK"
-            placeholder="客户股票代码或 CIK"
-            value={scanCustomer}
-            onChange={(e) => setScanCustomer(e.target.value)}
-            className="lookup-field"
-          />
-          <button type="submit" className="btn" disabled={scanMutation.isPending}>
-            {scanMutation.isPending ? "扫描中…" : "分析供应商关系"}
-          </button>
-        </form>
-        {scanResult ? (
-          <div className="risk-readout">
-            <div>
-              扫描 {scanResult.customer_symbol ?? scanResult.customer_cik}（{scanResult.accession}）：命中{" "}
-              {scanResult.relationships.length} 条关系
-              {scanResult.gaps.length > 0 ? ` · 缺口：${scanResult.gaps.join("、")}` : ""}
-            </div>
-            {scanResult.relationships.map((rel) => (
-              <div key={rel.relation_id} className="relation-entry">
-                <strong>
-                  {rel.supplier_symbol ?? rel.supplier_name ?? rel.supplier_cik}
-                </strong>{" "}
-                为 {rel.customer_symbol ?? rel.customer_cik} 提供 {rel.product} — “{rel.evidence.quote}”
-              </div>
-            ))}
+      {!editing && <section className="scan">
+        <button className="asset-action" type="button" disabled={scanMutation.isPending} onClick={() => {
+          scanMutation.reset();
+          setEditor("scan");
+        }}>
+          {scanMutation.isPending ? "正在查找供应商…" : "从年报查找供应商"}<Icon name="chev" size={16} />
+        </button>
+        {editor === "scan" && <TaskPanel title="查找供应商" action="查找" onClose={() => setEditor(null)}
+          onSubmit={handleScanCustomer} disabled={!scanCustomer.trim()} busy={scanMutation.isPending}>
+          <div className="task-group">
+            <label>客户公司<input type="text" aria-label="客户公司代码或 CIK" placeholder="股票代码或 CIK"
+              value={scanCustomer} onChange={e => setScanCustomer(e.target.value)} /></label>
           </div>
-        ) : null}
-      </section></details>}
+          {scanMutation.error && <p role="alert">{describeError(scanMutation.error)}</p>}
+        </TaskPanel>}
+        {!editor && scanMutation.error && <p role="alert">{describeError(scanMutation.error)}</p>}
+        {scanResult && <div className="risk-readout" aria-live="polite">
+          <strong>{scanResult.customer_symbol ?? scanResult.customer_cik} · {scanResult.relationships.length
+            ? `${scanResult.relationships.length} 条供应关系` : "未找到具名供应商"}</strong>
+          {scanResult.gaps.length > 0 && <div className="risk-limit">资料缺口 · {scanResult.gaps.join("、")}</div>}
+          {scanResult.relationships.map(rel => <div key={rel.relation_id} className="relation-entry">
+            <strong>{rel.supplier_symbol ?? rel.supplier_name ?? rel.supplier_cik}</strong> · {rel.product}
+            {rel.status === "terminated" && "（已终止）"}
+            <SupplyQuote quote={rel.evidence} />
+          </div>)}
+          {!scanResult.relationships.some(rel => rel.evidence.accession === scanResult.accession) &&
+            <details><summary>年报申报编号</summary>{scanResult.accession}</details>}
+        </div>}
+      </section>}
     </div>
   );
 }

@@ -124,3 +124,25 @@
   .field.protocol-row { grid-template-columns:minmax(0,1fr); padding-top:12px; }
   .field.protocol-row select { text-align:left; text-align-last:auto; justify-content:flex-start; }
 }
+
+/* Short tasks share the grouped field layout and editor chrome. */
+.task-editor { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-width:0; font:var(--row); overflow-wrap:anywhere; }
+.task-editor > :is(p,dl) { margin:0; }
+.task-group,.monitor-list { background:var(--section-fill); border-radius:20px; padding:4px 16px; min-width:0; }
+.task-group > label,.monitor-row { display:flex; gap:8px 12px; align-items:center; min-height:var(--row-h); }
+.task-editor .task-group > label > :is(input,select) {
+  min-width:0; width:0; flex:1; padding-inline:0; text-align:right; text-align-last:right;
+  background-color:transparent; color:var(--on-surface); font:var(--row); min-height:var(--touch);
+}
+:root body .task-group > label > select:not([multiple]):not([size]) {
+  justify-content:flex-end; padding-right:24px; background-position:right center;
+  white-space:normal; height:auto;
+}
+:root body .task-group > label.stacked > select:not([multiple]):not([size]) { justify-content:flex-start; }
+.task-group > label.stacked { flex-direction:column; gap:4px; align-items:stretch; padding-block:10px; }
+.task-editor .task-group > label.stacked > :is(input,select) { width:100%; flex:auto; text-align:left; text-align-last:left; }
+.task-editor .task-group .date-entry input { background:transparent; padding-inline:0; }
+.task-group > label:has(.switch) { justify-content:space-between; }
+.task-editor .link,.holding-condition .link,.candidate-detail .link,.assets-page .quote-list .link { min-height:var(--touch); justify-self:start; font:var(--row); color:var(--on-surface); }
+.task-editor .meta { font:var(--row); color:var(--on-variant); }
+.task-editor [role=alert] { color:var(--error); }

@@ -608,7 +608,7 @@ button:is(.document-link,.calc-fact):is(:hover,:focus-visible) { color:var(--pri
 .updates .inbox-header { flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .updates .inbox-header-actions > button[aria-expanded=true] { background:var(--selected-fill); }
 .updates .radar-health-bar:has(.radar-health-stats:empty),.event-detail[open] .event-row .inbox-date { display:none; }
-.filter-summary,.monitor-settings { display:flex; align-items:center; flex-wrap:wrap; gap:16px; }
+.filter-summary { display:flex; align-items:center; flex-wrap:wrap; gap:16px; }
 .updates .radar-health-bar { padding:0 0 14px; border:none; border-radius:0; font:var(--supporting); }
 .updates .radar-health-bar.has-warning { padding:12px; }
 .updates .inbox-list { margin-top:0; }
@@ -662,8 +662,7 @@ button.event-row .inbox-summary { display:-webkit-box; -webkit-line-clamp:2; -we
 .peer-selection button { flex:none; min-height:44px; }
 .peer-page .peer-header { align-items:center; }
 .peer-page .peer-title { margin:0; }
-.peer-page :is(.method-note,.peer-follow,.peer-visual) > summary,
-.assets-page :is(.history-risk,.scan) > summary {
+.peer-page :is(.method-note,.peer-visual) > summary {
   color:var(--on-surface); min-height:max(var(--row-h),44px); font:var(--row);
 }
 .peer-page .peer-summary-strip { padding:12px 0; font:var(--row); }
@@ -683,7 +682,7 @@ button.event-row .inbox-summary { display:-webkit-box; -webkit-line-clamp:2; -we
   .peer-pair .pair-head .peer-th-sym { margin-top:0; }
 }
 
-.peer-follow .peer-summary-meta,.scan section,.history-risk section { margin-top:12px; }
+
 .peer-page .peer-controls-card,.peer-chart,.exposure-summary { border:0; }
 .peer-save summary { color:var(--on-variant); }
 .peer-controls-card .peer-save-group { margin-top:8px; }
@@ -704,7 +703,7 @@ button.event-row .inbox-summary { display:-webkit-box; -webkit-line-clamp:2; -we
   .tool-scroll .peer-controls-card { padding:0; }
   .prefs.tools-index { padding-bottom:20px; }
   .updates .radar-health-stats { font-size:var(--caption-size); gap:8px; }
-  .assets-page .history-risk input { max-width:100%; }
+
 }
 
 /* Typography and tactile controls. Reading content stays opaque. */
@@ -1045,10 +1044,18 @@ body { font-kerning:normal; }
 .assets-page .holding-section,.assets-page .risk-section { padding:var(--space-md) 0; margin-bottom:var(--space-xl); }
 .assets-page .holding-section h2,.assets-page .risk-section h2 { font:var(--kit-title-3-bold); margin:0; }
 .assets-page .risk-section h2 { margin-bottom:var(--space-md); }
-.assets-page .risk-readout { font-size:var(--row-size); margin-top:var(--space-md); }
-.assets-page .risk-limit { color:var(--warning); margin-top:var(--space-sm); font-size:var(--caption-size); }
+.assets-page .risk-readout { font:var(--row); margin-top:16px; display:grid; gap:4px; }
+.assets-page .risk-limit { color:var(--warning); margin-top:8px; font:var(--row); }
 .assets-page .risk-evidence { margin:var(--space-lg) 0 0; padding-left:20px; font-size:var(--row-size); }
-.assets-page .risk-evidence blockquote { margin:var(--space-sm) 0; color:var(--on-variant); }
+.assets-page :is(.risk-evidence,.relation-entry) blockquote { margin:12px 0; font:var(--editor); }
+.asset-action,.factor-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.asset-action { border:0; padding:0; background:none; cursor:pointer; width:100%; font:var(--row); min-height:max(44px,var(--row-h)); text-align:left; }
+.asset-action svg { color:var(--on-variant); }
+.factor-heading > strong { font:var(--kit-title-2-bold); }
+.factor-heading > div { display:grid; gap:4px; }
+.assets-page .quote-list { padding:0; margin:8px 0 0; }
+.assets-page .exposure-list { margin:0; }
+.assets-page .exposure-entry:last-child { padding-bottom:0; }
 .event-detail .revision-links { font-size:var(--row-size); margin-top:var(--space-md); line-height:var(--leading-copy); }
 .prefs .appearance [aria-pressed=true] { font-weight:600; }
 @media(pointer:coarse) {

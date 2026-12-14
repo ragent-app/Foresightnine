@@ -89,7 +89,9 @@ async function check(browser, root, session, width, height) {
     if (key.endsWith("/portfolio") || key.endsWith("/exposure")) return json(null);
     if (request.method() !== "GET") return route.abort();
     if (key.endsWith("/turn-statuses") || key.endsWith("/runs")) return json([]);
-    if (key.endsWith("/radar/subscriptions")) return json([]);
+    if (key.endsWith("/radar/subscriptions")) return json([
+      {subscription_id:"fixture", symbol:"TEST", enabled:true, health_status:"healthy"},
+    ]);
     if (key.endsWith("/inbox")) return json({
       items: Array.from({length:14}, (_, i) => ({
         inbox_item_id: "fixture-" + i, topic_id: "topic_northwind_growth", headline: "测试更新 " + (i+1),

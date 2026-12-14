@@ -8,6 +8,7 @@ import { extent, MetricBar } from "../../ui/MetricBar";
 import { HoldingCondition } from "./HoldingCondition";
 import { useEffect, useId, useState } from "react";
 import { DeclarationEvidence } from "./DeclarationEvidence";
+import { TaskPanel } from "../../ui/TaskPanel";
 import { ContinuousTaskTools } from "./ContinuousTaskTools";
 import {
   exportContinuousSnapshotMarkdown,
@@ -175,7 +176,9 @@ export function ContinuousComparisonView({
   const [simOpen, setSimOpen] = useState(false);
   const [simSymbol, setSimSymbol] = useState("");
   const [simPrice, setSimPrice] = useState("");
-  const [manualPriceDrafts, setManualPriceDrafts] = useState<Record<string, string>>({});
+  const [manualSymbol, setManualSymbol] = useState("");
+  const [manualPrice, setManualPrice] = useState("");
+  const [editor, setEditor] = useState<"append" | "verify" | null>(null);
   const decideProposal = useContinuousProposalDecision(topicId);
   const toggleTracking = useContinuousTrackingMutation(topicId);
   const checkNow = useCheckContinuousNow(topicId);
@@ -196,6 +199,12 @@ export function ContinuousComparisonView({
       document.getElementById("snapshot-proposals")?.scrollIntoView?.({ block: "start" });
     }
   }, [topicId, selectedSnapshotId, history.latest_snapshot_id]);
+
+  // Never submit an open editor against a newly selected research version.
+  useEffect(() => {
+    setEditor(null);
+    setManualSymbol("");
+  }, [topicId, selectedSnapshotId, latest?.snapshot_id]);
 
   if (!history.snapshots.length) return null;
 
@@ -230,6 +239,11 @@ export function ContinuousComparisonView({
   const judgments = active.judgments ?? [];
   const triggers = active.flip_conditions.filter(f => f.kind !== "price_threshold"
     || (showRanks && !partial(active) && !active.is_simulated));
+  const sourceList = [...(sourceTitles ?? [])].filter(([id]) =>
+    !active.task?.controls?.selected_source_ids || active.task.controls.selected_source_ids.includes(id));
+  const current = !isHistoricalPinned && !active.is_simulated;
+  const canAppend = current && active.candidates.length < 6 && !active.task?.stop_reason;
+  const canVerify = current && sourceList.length > 0 && active.candidates.length > 0;
   const activeSimSymbol = active.candidates.some(c => c.symbol === simSymbol) ? simSymbol : active.candidates[0]?.symbol || "";
 
   const handleCheckNow = () => {
@@ -374,6 +388,8 @@ export function ContinuousComparisonView({
                   setSimOpen(true);
                 },
               }] : []),
+              ...(canAppend ? [{ key: "append", label: "追加公司", afterClose: true, onSelect: () => setEditor("append") }] : []),
+              ...(canVerify ? [{ key: "verify", label: "核查新闻", afterClose: true, onSelect: () => setEditor("verify") }] : []),
               { key: "export", label: exporting ? "导出中…" : active.exportable ? "导出本版研究" : "部分资料限制导出",
                 disabled: exporting || !active.exportable, onSelect: () => void handleExport() },
             ]} />
@@ -779,46 +795,28 @@ export function ContinuousComparisonView({
                 </div>
               )}
               {valuation && !isHistoricalPinned && !active.task?.stop_reason && (!cand.reference_price?.price_usd || cand.missing_inputs.includes("reference_price_usd")) ? (
-                <div className="action-line">
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    aria-label={`${cand.symbol} 手动参考价`}
-                    placeholder="输入参考价 USD"
-                    value={manualPriceDrafts[cand.symbol] ?? ""}
-                    onChange={(e) =>
-                      setManualPriceDrafts((prev) => ({ ...prev, [cand.symbol]: e.target.value }))
-                    }
-                    className="compact-amount"
-                  />
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={checkNow.isPending || Boolean(active.task?.stop_reason)}
-                    onClick={() => {
-                      const raw = (manualPriceDrafts[cand.symbol] ?? "").trim();
-                      const val = Number(raw);
-                      if (!Number.isFinite(val) || val <= 0) {
-                        showToast(`请输入 ${cand.symbol} 的有效正数参考价`, { tone: "error" });
-                        return;
-                      }
-                      checkNow.mutate(
-                        { manual_prices: { [cand.symbol]: val.toFixed(2) } },
-                        {
-                          onSuccess: (result) => {
-                            setManualPriceDrafts((prev) => ({ ...prev, [cand.symbol]: "" }));
-                            onSelectSnapshot(result.snapshot.snapshot_id);
-                            showToast("已用手填价格试算，真实判断保持不变");
-                          },
-                          onError: (err) => showToast(describeError(err), { tone: "error" }),
+                <>
+                  <button type="button" className="link" disabled={checkNow.isPending}
+                    onClick={() => { setManualSymbol(cand.symbol); setManualPrice(""); checkNow.reset(); }}>补充参考价</button>
+                  {manualSymbol === cand.symbol && <TaskPanel title={cand.symbol + " · 参考价"} action="试算"
+                    busy={checkNow.isPending} disabled={!Number.isFinite(Number(manualPrice)) || Number(manualPrice) <= 0}
+                    onClose={() => setManualSymbol("")} onSubmit={() => {
+                      checkNow.mutate({ manual_prices: { [cand.symbol]: Number(manualPrice).toFixed(2) } }, {
+                        onSuccess: (result) => {
+                          setManualSymbol("");
+                          onSelectSnapshot(result.snapshot.snapshot_id);
+                          showToast("已用手填价格试算，真实判断保持不变");
                         },
-                      );
-                    }}
-                  >
-                    用手填价格试算
-                  </button>
-                </div>
+                      });
+                    }}>
+                    <div className="task-group">
+                      <label>参考价（USD）<input type="number" step="0.01" min="0.01"
+                        aria-label={`${cand.symbol} 手动参考价`} value={manualPrice} onChange={e => setManualPrice(e.target.value)} /></label>
+                    </div>
+                    <p className="meta">手填价格仅用于模拟，真实判断保持不变。</p>
+                    {checkNow.error && <div role="alert">{describeError(checkNow.error)}</div>}
+                  </TaskPanel>}
+                </>
               ) : null}
               {cand.decisive_reasons.length > 0 ? (
                 <div className="candidate-reason">判断依据：{cand.decisive_reasons.join("；")}</div>
@@ -829,7 +827,8 @@ export function ContinuousComparisonView({
       </div>
 
       <ContinuousTaskTools key={active.snapshot_id} snapshot={active} history={history}
-        current={!isHistoricalPinned && !active.is_simulated} sourceTitles={sourceTitles} onOpenEvidence={onOpenEvidence}
+        current={current} sourceList={sourceList} onClose={() => setEditor(null)}
+        editor={editor === "append" ? canAppend ? editor : null : canVerify ? editor : null} sourceTitles={sourceTitles} onOpenEvidence={onOpenEvidence}
         onReturn={() => onSelectSnapshot(null)} />
 
       {triggers.length > 0 ? (

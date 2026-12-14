@@ -1,3 +1,4 @@
+import { TaskPanel } from "../../ui/TaskPanel";
 import { SourceCoverage } from "../SourceCoverage";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -21,12 +22,15 @@ interface Props {
   snapshot: ContinuousResearchSnapshot;
   history: ContinuousTopicHistoryView;
   current: boolean;
+  editor: "append" | "verify" | null;
+  onClose: () => void;
+  sourceList: [string, string][];
   sourceTitles?: ReadonlyMap<string, string> | undefined;
   onOpenEvidence?: ((id: string) => void) | undefined;
   onReturn: () => void;
 }
 
-export function ContinuousTaskTools({ snapshot, history, current, sourceTitles, onOpenEvidence, onReturn }: Props) {
+export function ContinuousTaskTools({ snapshot, history, current, editor, onClose, sourceList, sourceTitles, onOpenEvidence, onReturn }: Props) {
   const task = snapshot.task;
   const [ticker, setTicker] = useState("");
   const [symbol, setSymbol] = useState("");
@@ -45,14 +49,12 @@ export function ContinuousTaskTools({ snapshot, history, current, sourceTitles, 
         void client.invalidateQueries({ queryKey: continuousQueryKey(topicId) });
         void client.invalidateQueries({ queryKey: queryKeys.topic(topicId) });
         void client.invalidateQueries({ queryKey: ["radar", "inbox"] });
+        onClose();
         onReturn();
       }
     },
   });
-  const sourceList = [...(sourceTitles ?? [])].filter(([id]) =>
-    !task?.controls?.selected_source_ids || task.controls.selected_source_ids.includes(id));
   const checks = current ? history.source_checks ?? [] : [];
-  const canAppend = current && snapshot.candidates.length < 6 && !task?.stop_reason;
   const duplicate = snapshot.candidates.some(c => c.symbol === ticker);
   return (
     <div className="task-tools">
@@ -89,45 +91,43 @@ export function ContinuousTaskTools({ snapshot, history, current, sourceTitles, 
       </details> : null}
       {task?.stop_reason ? <div role="status">{task.stop_reason} 已保留任务，未开启自动跟踪。</div> : null}
       <SourceCoverage checks={checks} />
-      {canAppend ? <details>
-        <summary>在此主题追加公司</summary>
-        <form onSubmit={event => {
-          event.preventDefault();
-          if (!ticker || duplicate || append.isPending) return;
+      {editor === "append" && <TaskPanel title="追加公司" action="追加并研究" onClose={onClose}
+        disabled={!ticker || duplicate} busy={append.isPending} onSubmit={() => {
           append.mutate({ topic_id: topicId, symbols: [ticker] }, {
-            onSuccess: () => { setTicker(""); onReturn(); },
+            onSuccess: () => { setTicker(""); onClose(); onReturn(); },
           });
         }}>
-          <label>美股代码 <input value={ticker} maxLength={8} placeholder="例如 MSFT"
-            onChange={e => setTicker(e.target.value.trim().toUpperCase())} /></label>{" "}
-          <button className="btn" type="submit" disabled={!ticker || duplicate || append.isPending}>
-            {append.isPending ? "正在追加…" : "追加并重新研究"}
-          </button>
-          <div>沿用当前研究截至 {snapshot.as_of.slice(0, 10)} 的条件与授权。最多六家公司。</div>
-          {duplicate ? <div role="alert">这家公司已在主题中。</div> : null}
-          {append.error ? <div role="alert">{describeError(append.error)}</div> : null}
-        </form>
-      </details> : null}
-      {current && sourceList.length && snapshot.candidates.length ? <details>
-        <summary>用原始披露核查新闻</summary>
-        <div>从本主题资料中选择线索。缺少可核对的原文时，原判断保持不变。</div>
-        <div className="action-line">
-          <select aria-label="核查公司" value={symbol || snapshot.candidates[0]?.symbol} onChange={e => { setSymbol(e.target.value); news.reset(); }}>
+        <div className="task-group">
+          <label>美股代码<input value={ticker} maxLength={8} placeholder="例如 MSFT"
+            onChange={e => setTicker(e.target.value.trim().toUpperCase())} /></label>
+        </div>
+        <p className="meta">沿用截至 {snapshot.as_of.slice(0, 10)} 的条件与授权，重新研究所有公司。</p>
+        {duplicate && <div role="alert">这家公司已在主题中。</div>}
+        {append.error && <div role="alert">{describeError(append.error)}</div>}
+      </TaskPanel>}
+      {editor === "verify" && <TaskPanel title="核查新闻" action="核查" onClose={onClose}
+        disabled={!lead || lead === original} busy={news.isPending} onSubmit={() => news.mutate()}>
+        <div className="task-group">
+          <label>公司<select aria-label="核查公司" value={symbol || snapshot.candidates[0]?.symbol} onChange={e => { setSymbol(e.target.value); news.reset(); }}>
             {snapshot.candidates.map(c => <option key={c.symbol}>{c.symbol}</option>)}
-          </select>
-          <select aria-label="新闻线索" value={lead} onChange={e => { setLead(e.target.value); news.reset(); }}>
+          </select></label>
+          <label className="stacked">新闻线索<select aria-label="新闻线索" value={lead} onChange={e => {
+            setLead(e.target.value);
+            if (original === e.target.value) setOriginal("");
+            news.reset();
+          }}>
             <option value="">选择新闻线索</option>
             {sourceList.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-          </select>
-          <select aria-label="披露原文" value={original} onChange={e => { setOriginal(e.target.value); news.reset(); }}>
+          </select></label>
+          <label className="stacked">披露原文<select aria-label="披露原文" value={original} onChange={e => { setOriginal(e.target.value); news.reset(); }}>
             <option value="">尚无披露原文</option>
             {sourceList.map(([id, title]) => <option key={id} value={id} disabled={id === lead}>{title}</option>)}
-          </select>
-          <button type="button" className="btn" disabled={!lead || lead === original || news.isPending} onClick={() => news.mutate()}>核查依据</button>
+          </select></label>
         </div>
-        {news.data ? <div role="status">{newsResults[news.data.status]} · {news.data.reason}</div> : null}
-        {news.error ? <div role="alert">{describeError(news.error)}</div> : null}
-      </details> : null}
+        {!original && !news.data && <p className="meta">没有披露原文时，新闻仅作线索，原判断保持不变。</p>}
+        {news.data && <div role="status">{newsResults[news.data.status]} · {news.data.reason}</div>}
+        {news.error && <div role="alert">{describeError(news.error)}</div>}
+      </TaskPanel>}
     </div>
   );
 }

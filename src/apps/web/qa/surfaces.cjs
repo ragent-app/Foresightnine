@@ -454,8 +454,29 @@ async function surfaces(page, root, width, snap, output) {
     assert.equal((await icon.boundingBox()).width,20);
     assert.ok((await button.boundingBox()).height >= 44);
     await tap(button);
-    assert.equal(await button.getAttribute("aria-expanded"),"true");
-    await tap(button);
+    const panel = page.getByRole("dialog", {name:name === "筛选" ? "筛选更新" : name});
+    await panel.waitFor();
+    assert.equal(await page.locator(`button[aria-label="${name}"]`).first().getAttribute("aria-expanded"),"true");
+    await capture(name === "筛选" ? "inboxFilter" : "monitors");
+    const form = panel.locator(".task-editor");
+    assert.ok(await form.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.scrollWidth <= el.clientWidth + 1 && [...el.querySelectorAll("input,button,select")].every(control => {
+        const bounds = control.getBoundingClientRect();
+        return bounds.left >= box.left - 1 && bounds.right <= box.right + 1;
+      });
+    }), name + " controls must stay inside the panel");
+    if (name === "管理监控") {
+      assert.ok(await by("switch","监控 TEST").isChecked());
+      await tap(panel.getByRole("button",{name:"编辑",exact:true}));
+      await tap(by("button","移除监控 TEST"));
+      await by("menuitem","移除 TEST").waitFor();
+      await page.keyboard.press("Escape");
+      await tap(panel.getByRole("button",{name:"完成",exact:true}));
+      assert.ok(await by("switch","监控 TEST").isChecked());
+    }
+    await tap(panel.getByRole("button", {name:name === "筛选" ? "取消" : "关闭", exact:true}));
+    await panel.waitFor({state:"hidden"});
   }
   await tap(page.locator(".event-row").nth(1));
   if (width >= 1120) assert.equal(await page.locator("#inbox-reader h2").innerText(), "测试更新 2");

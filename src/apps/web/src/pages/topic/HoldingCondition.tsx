@@ -1,3 +1,4 @@
+import { TaskPanel } from "../../ui/TaskPanel";
 import { useState } from "react";
 import { useRadarMutations, useTopicThesisLedger, type ThesisClaim } from "../../api/radar";
 import { describeError } from "../research/errors";
@@ -49,26 +50,37 @@ export function HoldingCondition({ topicId, symbol, note, conditionState }: {
       {existing.statement !== note ? <div>资产备注已变更。已确认的原判断仍为“{existing.statement}”。</div> : null}
       {conditionState?.status === "monitoring" ? <div>正在按此条件跟踪</div> :
         <div>条件暂未生效 · {conditionState?.reason ?? "请检查当前主题的跟踪范围和来源状态。"}</div>}
-    </div> : <div>持仓备注尚未绑定复核条件。</div>}
-    {ledger.isError ? <button className="btn" onClick={() => void ledger.refetch()}>重新读取判断</button> :
-      base === null ? <button type="button" className="btn" disabled={!ledger.data} onClick={() => setBase(version)}>
-        {confirmed ? "修改复核条件" : "设置复核条件"}
-      </button> : <div className="action-line">
-        <select aria-label="复核指标" value={metric} onChange={e => setMetric(e.target.value)}>
-          <option value="">选择复核指标</option>
-          {metrics.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-        <select aria-label="复核方向" value={operator} onChange={e => setOperator(e.target.value)}>
+    </div> : null}
+    {ledger.isError ? <button className="link" onClick={() => void ledger.refetch()}>重新读取判断</button> :
+      <button type="button" className="link" disabled={!ledger.data || confirmLedger.isPending} onClick={() => {
+        const rule = confirmed ? existing.watch_triggers[0] : undefined;
+        setMetric(rule?.metric_key ?? "");
+        setOperator(rule?.operator ?? "<");
+        setThreshold(rule?.threshold_decimal ?? "");
+        confirmLedger.reset();
+        setBase(version);
+      }}>{confirmed ? "修改复核条件" : "设置复核条件"}</button>}
+    {base !== null && <TaskPanel title={symbol + " · 复核条件"} action="确认" onClose={() => setBase(null)}
+      busy={confirmLedger.isPending} disabled={changed || !metric || !threshold || !Number.isFinite(Number(threshold))}
+      onSubmit={() => submit(false)}>
+      <p>{note}</p>
+      <div className="task-group">
+        <label className="stacked">复核指标
+          <select aria-label="复核指标" value={metric} onChange={e => setMetric(e.target.value)}>
+            <option value="">选择指标</option>
+            {metrics.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <label>方向<select aria-label="复核方向" value={operator} onChange={e => setOperator(e.target.value)}>
           {Object.entries(operators).map(([op, label]) => <option key={op} value={op}>{label}</option>)}
-        </select>
-        <input type="number" step="any" aria-label="复核阈值" value={threshold} onChange={e => setThreshold(e.target.value)} className="compact-amount" />
-        <span>按核实后的披露或行情首次跨线复核，缺少可比数据时暂停判断。</span>
-        <button className="btn primary" type="button" disabled={changed || !metric || !threshold || !Number.isFinite(Number(threshold)) || confirmLedger.isPending}
-          onClick={() => submit(false)}>确认这条理由及条件</button>
-        {confirmed ? <button className="btn" type="button" disabled={changed || confirmLedger.isPending} onClick={() => submit(true)}>停用条件</button> : null}
-        <button className="btn" type="button" onClick={() => setBase(null)}>取消</button>
-        {changed ? <div role="alert">原判断已变更，请取消后重新核对。</div> : null}
-        {confirmLedger.error ? <div role="alert">{describeError(confirmLedger.error)}</div> : null}
-      </div>}
+        </select></label>
+        <label>阈值<input type="number" step="any" aria-label="复核阈值" value={threshold}
+          placeholder="输入数值" onChange={e => setThreshold(e.target.value)} /></label>
+      </div>
+      <p className="meta">披露或行情首次跨过阈值时复核。缺少可比数据时暂停判断。</p>
+      {confirmed && <button className="link" type="button" disabled={changed || confirmLedger.isPending} onClick={() => submit(true)}>停用条件</button>}
+      {changed && <div role="alert">原判断已变更，请取消后重新核对。</div>}
+      {confirmLedger.error && <div role="alert">{describeError(confirmLedger.error)}</div>}
+    </TaskPanel>}
   </div>;
 }

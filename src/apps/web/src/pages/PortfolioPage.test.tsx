@@ -133,7 +133,7 @@ describe("PortfolioPage", () => {
     expect(screen.getByTestId("factor-card-fac_cust2_capex").textContent).toContain("45%");
     expect(screen.getByText("重大风险持仓占比").parentElement?.textContent).toContain("30%");
 
-    fireEvent.click(screen.getByRole("button", { name: /展开双端原文证据/ }));
+    fireEvent.click(screen.getByRole("button", { name: /查看原文/ }));
     expect(screen.getByTestId("factor-evidence-fac_cust2_capex").textContent).toContain(
       "We use suppliers such as Alpha to produce our storage units.",
     );

@@ -1,3 +1,6 @@
+import { TaskPanel } from "../ui/TaskPanel";
+import { Menu } from "../ui/Menu";
+import { describeError } from "./research/errors";
 import { Icon } from "../ui/icons";
 import { Segmented } from "../ui/controls";
 import { extent, MetricBar, plottingValue } from "../ui/MetricBar";
@@ -137,6 +140,8 @@ export function ComparePage() {
   const [tickerInput, setTickerInput] = useState("");
   const [groupNameInput, setGroupNameInput] = useState("");
   const [excludeNonComparable, setExcludeNonComparable] = useState(true);
+  const [follow, setFollow] = useState<"launch" | "watch" | "brief" | null>(null);
+  const briefCard = useRef<HTMLElement>(null);
   const [autoTrackContinuous, setAutoTrackContinuous] = useState(false);
   const [matrix, setMatrix] = useState<PeerComparisonMatrix | null>(null);
   const resultPage = useRef<HTMLDivElement>(null);
@@ -151,6 +156,10 @@ export function ComparePage() {
   const compareMutation = usePeerCompare();
   const briefMutation = usePeerAttributionBrief();
   const watchMutation = usePeerRelativeWatch();
+  const followBusy = launchContinuous.isPending || watchMutation.isPending || briefMutation.isPending;
+  useEffect(() => {
+    if (briefMutation.data) briefCard.current?.scrollIntoView?.({block: "center"});
+  }, [briefMutation.data]);
   const createGroupMutation = useCreatePeerGroup();
   const deleteGroupMutation = useDeletePeerGroup();
 
@@ -261,6 +270,12 @@ export function ComparePage() {
         </div>
         {matrix && <div className="peer-selection">
           <button type="button" className="link" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "收起配置" : "修改公司"}</button>
+          {!editing && <Menu trigger={<Icon name="more" />} triggerClassName="icon-btn" label="更多横评操作" items={[
+            {key:"launch", label:"转为持续研究", afterClose:true, disabled:followBusy || !matrix.companies.length || matrix.companies.length > 6,
+              onSelect:() => { launchContinuous.reset(); setAutoTrackContinuous(false); setFollow("launch"); }},
+            {key:"watch", label:"监控估值偏离", afterClose:true, disabled:followBusy, onSelect:() => { watchMutation.reset(); setFollow("watch"); }},
+            {key:"brief", label:"生成 AI 简评", afterClose:true, disabled:followBusy, onSelect:() => setFollow("brief")},
+          ]} />}
         </div>}
       </header>
       {!matrix || editing ? <>
@@ -437,15 +452,10 @@ export function ComparePage() {
           </section>
 
           {briefMutation.data ? (
-            <section className="peer-brief-card">
-              <div className="peer-brief-head">
-                <h2>AI 同业归因简评</h2>
-                <span className="peer-brief-badge">
-                  引用数字已核验 {briefMutation.data.verified_metric_count}/{briefMutation.data.total_cited_metric_count}
-                  {briefMutation.data.model_used ? ` · ${briefMutation.data.model_used}` : ""}
-                  {briefMutation.data.tokens_used > 0 ? ` · ${briefMutation.data.tokens_used} tok` : ""}
-                </span>
-              </div>
+            <section className="peer-brief-card" ref={briefCard}>
+              <h2>AI 同业简评</h2>
+              {briefMutation.data.verified_metric_count < briefMutation.data.total_cited_metric_count &&
+                <div className="health-warn">{briefMutation.data.total_cited_metric_count - briefMutation.data.verified_metric_count} 个引用数字尚未核实</div>}
               <p className="peer-brief-text">{briefMutation.data.summary}</p>
               <p className="peer-brief-text">{briefMutation.data.valuation_vs_fundamentals}</p>
               {briefMutation.data.relative_risks.length > 0 ? (
@@ -455,76 +465,73 @@ export function ComparePage() {
                   ))}
                 </ul>
               ) : null}
+              <details>
+                <summary>核验与用量</summary>
+                引用数字已核验 {briefMutation.data.verified_metric_count}/{briefMutation.data.total_cited_metric_count}
+                {briefMutation.data.model_used ? ` · ${briefMutation.data.model_used}` : ""}
+                {briefMutation.data.tokens_used > 0 ? ` · ${briefMutation.data.tokens_used} tokens` : ""}
+              </details>
             </section>
           ) : null}
 
           {matrix.reverse_dcf_assumptions ? <p className="peer-footnote">{matrix.reverse_dcf_assumptions}</p> : null}
-          <details className="peer-follow"><summary>持续研究、监控与 AI 简评</summary>
-            <p className="meta">持续研究和 AI 简评可能产生额外用量。</p>
-            <div className="peer-summary-meta">
-              <label className="peer-toggle">
-                <input type="checkbox" checked={autoTrackContinuous} onChange={(event) => setAutoTrackContinuous(event.target.checked)} />
-                持续追踪披露与价格变化
+          {follow === "launch" && <TaskPanel title="持续研究" action="创建" busy={launchContinuous.isPending}
+            onClose={() => setFollow(null)} onSubmit={() => {
+              const syms = matrix.companies.map((c) => c.symbol);
+              const manualPrices: Record<string, string> = {};
+              for (const c of matrix.companies) {
+                if (c.price_usd && c.price_source === "manual") manualPrices[c.symbol] = c.price_usd;
+              }
+              launchContinuous.mutate(
+                {
+                  symbols: syms,
+                  question: `对比 ${syms.join(" vs ")} 未来 12 个月投资价值`,
+                  horizon_months: 12,
+                  auto_track: autoTrackContinuous,
+                  ...(Object.keys(manualPrices).length > 0 ? { manual_prices: manualPrices } : {}),
+                },
+                {
+                  onSuccess: (res) => navigate("/research/" + encodeURIComponent(res.topic.topic_id) + (res.snapshot?.is_simulated ? "?snapshot=" + encodeURIComponent(res.snapshot.snapshot_id) : ""), { state: { fromWorkspace: true } }),
+                },
+              );
+            }}>
+            <p>对比 {matrix.companies.map(c => c.symbol).join("、")} 未来 12 个月的投资价值。</p>
+            <div className="task-group">
+              <label>持续跟踪披露与价格
+                <span className="switch"><input type="checkbox" role="switch" checked={autoTrackContinuous}
+                  onChange={event => setAutoTrackContinuous(event.target.checked)} /><span /></span>
               </label>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={launchContinuous.isPending || matrix.companies.length < 1 || matrix.companies.length > 6}
-                onClick={() => {
-                  const syms = matrix.companies.map((c) => c.symbol);
-                  const manualPrices: Record<string, string> = {};
-                  for (const c of matrix.companies) {
-                    if (c.price_usd && c.price_source === "manual") manualPrices[c.symbol] = c.price_usd;
-                  }
-                  launchContinuous.mutate(
-                    {
-                      symbols: syms,
-                      question: `对比 ${syms.join(" vs ")} 未来 12 个月投资价值`,
-                      horizon_months: 12,
-                      auto_track: autoTrackContinuous,
-                      ...(Object.keys(manualPrices).length > 0 ? { manual_prices: manualPrices } : {}),
-                    },
-                    {
-                      onSuccess: (res) => navigate("/research/" + encodeURIComponent(res.topic.topic_id) + (res.snapshot?.is_simulated ? "?snapshot=" + encodeURIComponent(res.snapshot.snapshot_id) : ""), { state: { fromWorkspace: true } }),
-                      onError: () => showToast("转为持续研究失败，请稍后重试", { tone: "error" }),
-                    },
-                  );
-                }}
-              >
-                {launchContinuous.isPending ? "正在创建研究…" : "转为持续研究"}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={watchMutation.isPending}
-                onClick={() =>
-                  watchMutation.mutate(
-                    {
-                      primary_symbol: matrix.primary_symbol,
-                      symbols: matrix.companies.map((c) => c.symbol),
-                      metric_key: "peer_reverse_dcf_spread_bps",
-                      operator: "<=",
-                      threshold_decimal: "1500",
-                    },
-                    {
-                      onSuccess: () => showToast(`已为 ${matrix.primary_symbol} 开启同业估值偏离雷达监控`),
-                      onError: (err) => showToast(`监控订阅失败：${err.message}`, { tone: "error" }),
-                    },
-                  )
-                }
-              >
-                {watchMutation.isPending ? "订阅中…" : "监控相对估值偏离"}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={briefMutation.isPending}
-                onClick={() => briefMutation.mutate({ comparison_id: matrix.comparison_id })}
-              >
-                {briefMutation.isPending ? "生成 AI 归因中…" : "生成 AI 简评"}
-              </button>
             </div>
-          </details>
+            <p className="meta">{matrix.companies.some(c => c.price_usd && c.price_source === "manual")
+              && "手填价格仅用于模拟。"}持续研究可能产生额外用量。</p>
+            {launchContinuous.error && <p role="alert">{describeError(launchContinuous.error)}</p>}
+          </TaskPanel>}
+          {follow === "watch" && <TaskPanel title="监控估值偏离" action="开启" busy={watchMutation.isPending}
+            onClose={() => setFollow(null)} onSubmit={() => {
+              watchMutation.mutate(
+                {
+                  primary_symbol: matrix.primary_symbol,
+                  symbols: matrix.companies.map((c) => c.symbol),
+                  metric_key: "peer_reverse_dcf_spread_bps",
+                  operator: "<=",
+                  threshold_decimal: "1500",
+                },
+                {
+                  onSuccess: () => { setFollow(null); showToast(`已开启 ${matrix.primary_symbol} 的估值监控`); },
+                },
+              );
+            }}>
+            <p>{matrix.primary_symbol} 相对同业的反向 DCF 估值偏离不高于 1,500 基点时提醒。</p>
+            <p className="meta">对比公司 · {matrix.companies.map(c => c.symbol).join("、")}</p>
+            {watchMutation.error && <p role="alert">{describeError(watchMutation.error)}</p>}
+          </TaskPanel>}
+          {follow === "brief" && <TaskPanel title="AI 同业简评" action="生成" busy={briefMutation.isPending}
+            onClose={() => setFollow(null)} onSubmit={() => briefMutation.mutate({comparison_id: matrix.comparison_id},
+              {onSuccess: () => setFollow(null)})}>
+            <p>分析 {matrix.companies.map(c => c.symbol).join("、")} 的估值差异与风险。</p>
+            <p className="meta">生成简评会调用模型，可能产生额外费用。</p>
+            {briefMutation.error && <p role="alert">{describeError(briefMutation.error)}</p>}
+          </TaskPanel>}
         </>
       ) : compareMutation.isError ? <p className="inline-error" role="alert">对比失败，请检查公司代码后重试。</p> : null}
       <details className="method-note"><summary>计算方法与数据口径</summary>

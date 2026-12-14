@@ -468,13 +468,18 @@ describe("ContinuousComparisonView", () => {
     expect(screen.getByText(/覆盖 4 倍/)).toBeTruthy();
     expect(screen.queryByLabelText("BAC 手动参考价")).toBeNull();
     expect(screen.queryByRole("button", { name: "模拟调价试算" })).toBeNull();
-    fireEvent.click(screen.getByText("用原始披露核查新闻"));
+    fireEvent.click(screen.getByRole("button", { name: "更多对比操作" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "核查新闻" }));
+    await screen.findByLabelText("新闻线索");
     fireEvent.change(screen.getByLabelText("新闻线索"), { target: { value: "news" } });
-    fireEvent.click(screen.getByRole("button", { name: "核查依据" }));
+    fireEvent.click(screen.getByRole("button", { name: "核查" }));
     expect(await screen.findByText(/仅作线索/)).toBeTruthy();
-    fireEvent.click(screen.getByText("在此主题追加公司"));
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
+    fireEvent.click(screen.getByRole("button", { name: "更多对比操作" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "追加公司" }));
+    await screen.findByLabelText("美股代码");
     fireEvent.change(screen.getByLabelText("美股代码"), { target: { value: "jpm" } });
-    fireEvent.click(screen.getByRole("button", { name: "追加并重新研究" }));
+    fireEvent.click(screen.getByRole("button", { name: "追加并研究" }));
     await waitFor(() => expect(requests).toEqual([{ symbol: "BAC", source_id: "news" }, { topic_id: "topic_1", symbols: ["JPM"] }]));
   });
 
@@ -788,8 +793,9 @@ describe("ContinuousComparisonView", () => {
       ),
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "补充参考价" }));
     fireEvent.change(screen.getByLabelText("NVDA 手动参考价"), { target: { value: "138.25" } });
-    fireEvent.click(screen.getByRole("button", { name: "用手填价格试算" }));
+    fireEvent.click(screen.getByRole("button", { name: "试算" }));
     await waitFor(() => {
       const calls = fetchSpy.mock.calls.filter(([u]) => String(u).includes("/continuous/check-now"));
       expect(calls.length).toBeGreaterThanOrEqual(2);

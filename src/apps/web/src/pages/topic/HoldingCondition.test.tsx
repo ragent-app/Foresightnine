@@ -20,7 +20,10 @@ it("submits an explicit versioned threshold and preserves unrelated judgments", 
   const start = screen.getByRole("button",{name:"设置复核条件"}) as HTMLButtonElement;
   await waitFor(()=>expect(start.disabled).toBe(false));
   fireEvent.click(start);
-  const save = screen.getByRole("button",{name:"确认这条理由及条件"}) as HTMLButtonElement;
+  fireEvent.click(screen.getByRole("button",{name:"取消"}));
+  expect(writes).toHaveLength(0);
+  fireEvent.click(start);
+  const save = screen.getByRole("button",{name:"确认"}) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("复核指标"), {target:{value:"fcf_per_share_ttm_usd"}});
   fireEvent.change(screen.getByLabelText("复核阈值"), {target:{value:"5"}});

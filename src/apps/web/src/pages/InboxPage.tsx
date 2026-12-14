@@ -1,9 +1,11 @@
+import { Menu } from "../ui/Menu";
+import { Panel } from "../ui/Panel";
+import { TaskPanel } from "../ui/TaskPanel";
 import { Icon } from "../ui/icons";
 import { createPortal } from "react-dom";
 import { useMedia } from "../ui/media";
 import { SourceCoverage } from "./SourceCoverage";
-import { safeExternalHref } from "../lib/markdownSafety";
-import { SourceMark } from "../ui/SiteIcon";
+import { SupplyQuote } from "./SupplyQuote";
 import { formatDateTimeWithOffset } from "../lib/format";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -286,7 +288,7 @@ function InboxCard({
                   className="inbox-link-btn"
                   onClick={() => setScOpen((v) => !v)}
                 >
-                  {scOpen ? "收起双端原文证据" : `展开双端原文证据（${scDiff.evidence_quotes.length} 条）`}
+                  {scOpen ? "收起原文" : `查看原文（${scDiff.evidence_quotes.length} 条）`}
                 </button>
               ) : null}
               <Link className="peer-coord-link" to={scDiff.portfolio_url || "/portfolio"}>
@@ -300,16 +302,9 @@ function InboxCard({
             ) : null}
             {scOpen && scDiff.evidence_quotes && scDiff.evidence_quotes.length > 0 ? (
               <ul className="inbox-quotes-list">
-                {scDiff.evidence_quotes.map((q, idx) => {
-                  const link = safeExternalHref(q.source_url);
-                  return <li key={`sc-q-${idx}`} className="inbox-quote-item">
-                    <blockquote>“{q.quote}”</blockquote>
-                    {link && <a className="document-link" href={link.href} target="_blank" rel="noreferrer">
-                      <SourceMark host={link.host} />{/(^|\.)sec\.gov$/.test(link.host) ? "SEC 原文" : link.host}
-                    </a>}
-                    <details><summary>引文位置</summary>{[q.role, q.accession, `字符 ${q.start}–${q.end}`].filter(Boolean).join(" · ")}</details>
-                  </li>;
-                })}
+                {scDiff.evidence_quotes.map((q, idx) => <li key={idx} className="inbox-quote-item">
+                  <SupplyQuote quote={q} />
+                </li>)}
               </ul>
             ) : null}
           </div>
@@ -485,8 +480,9 @@ export function InboxPage() {
   const [impactFilter, setImpactFilter] = useState(memory.current.impact);
   const [symbolFilter, setSymbolFilter] = useState(memory.current.symbol);
   const [manage, setManage] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const subscriptionInput = useRef<HTMLInputElement>(null);
-  const [filters, setFilters] = useState(false);
+  const [draft, setDraft] = useState<{state: string; impact: string; symbol: string} | null>(null);
   const filtered = stateFilter !== "all" || impactFilter !== "all" || Boolean(symbolFilter.trim());
   const [newSymbol, setNewSymbol] = useState("");
   const [activeSweepOp, setActiveSweepOp] = useState<string | null>(null);
@@ -582,7 +578,7 @@ export function InboxPage() {
 
   const handleAddSub = () => {
     const trimmed = newSymbol.trim().toUpperCase();
-    if (!trimmed) return;
+    if (!trimmed || mutations.createSubscription.isPending) return;
     const isCik = /^\d+$/.test(trimmed);
     mutations.createSubscription.mutate(
       isCik ? { cik: trimmed } : { symbol: trimmed },
@@ -611,14 +607,14 @@ export function InboxPage() {
 
   const hasErrors = (health.data?.error_count ?? 0) > 0 || (health.data?.degraded_count ?? 0) > 0;
 
-  const showHealth = manage || hasErrors || !inbox.data?.items.length;
+  const showHealth = hasErrors || !inbox.data?.items.length;
 
   return (
     <div className="inbox-page updates" ref={listRef}>
       <header className="inbox-header">
         <h1 className="inbox-title">更新</h1>
         <div className="inbox-header-actions bar-cluster material">
-          <button type="button" className="icon-btn" aria-label="筛选" title="筛选" aria-expanded={filters} onClick={() => setFilters(!filters)}><Icon name="filter" size={20} /></button>
+          <button type="button" className="icon-btn" aria-label="筛选" title="筛选" aria-expanded={!!draft} onClick={() => setDraft({state: stateFilter, impact: impactFilter, symbol: symbolFilter})}><Icon name="filter" size={20} /></button>
           <button type="button" className="icon-btn" aria-label="管理监控" title="管理监控" aria-expanded={manage} onClick={() => setManage(!manage)}><Icon name="bell" size={20} /></button>
         </div>
       </header>
@@ -630,13 +626,12 @@ export function InboxPage() {
         ) : !health.data ? <span role="status">正在检查监控状态…</span> : (
           <div className="radar-health-stats">
             {(showHealth || !health.data.enabled_subscriptions) && <span>正在跟踪 <strong>{health.data.enabled_subscriptions}</strong> 家公司</span>}
-            {(manage || hasErrors) && <span>正常 {health.data.healthy_count}</span>}
+            {hasErrors && <span>正常 {health.data.healthy_count}</span>}
             {health.data.degraded_count > 0 ? <span className="health-warn">部分降级 {health.data.degraded_count}</span> : null}
             {health.data.error_count > 0 ? <span className="health-err">监控故障 {health.data.error_count}</span> : null}
             {(stateFilter === "pending" || (inbox.data?.pending_decision_count ?? health.data.pending_decision_count ?? 0) > 0) && <button type="button" className="link" aria-pressed={stateFilter === "pending"}
               onClick={() => setStateFilter(stateFilter === "pending" ? "all" : "pending")}>
               待我决定 <strong>{inbox.data?.pending_decision_count ?? health.data.pending_decision_count ?? "—"}</strong></button>}
-            {filters && <span>未读 <strong>{health.data.unread_inbox_count}</strong></span>}
             {showHealth && health.data.last_checked_at ? <span>最近检查 {formatDateTimeWithOffset(health.data.last_checked_at)}</span> : null}
           </div>
         )}
@@ -644,103 +639,80 @@ export function InboxPage() {
 
       <SourceCoverage inbox checks={health.data?.subscriptions?.flatMap(sub => sub.enabled ? sub.source_checks ?? [] : []) ?? []} />
       {subs.isError ? <div className="inline-error" role="alert">监控列表未能加载。<button className="btn" onClick={() => void subs.refetch()}>重试</button></div> : null}
-      {manage ? <div className="monitor-settings">
-          <button
-            type="button"
-            className="btn primary"
-            disabled={mutations.checkNow.isPending || Boolean(activeSweepOp)}
-            onClick={handleCheckNow}
-          >
-            {activeSweepOp ? "正在检查…" : "检查最新披露"}
-          </button>
-        <div className="radar-add-form">
-          <input
-            type="text"
-            className="inbox-input"
-            value={newSymbol}
-            onChange={(e) => setNewSymbol(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) handleAddSub(); }}
-            placeholder="输入美股代码或 CIK（如 NVDA）"
-            ref={subscriptionInput} aria-label="添加监控公司"
-          />
-          <button
-            type="button"
-            className="btn"
-            disabled={mutations.createSubscription.isPending || !newSymbol.trim()}
-            onClick={handleAddSub}
-          >
-            添加监控
-          </button>
+      {manage && <Panel expanded title="管理监控" onClose={() => { setManage(false); setRemoving(false); }}
+        headerAction={!!subs.data?.length && <button className="link monitor-edit" type="button"
+          onClick={() => setRemoving(!removing)}>{removing ? "完成" : "编辑"}</button>}>
+        <div className="task-editor">
+          <form className="radar-add-form" onSubmit={e => { e.preventDefault(); handleAddSub(); }}>
+            <input type="text" className="inbox-input" value={newSymbol}
+              onChange={e => setNewSymbol(e.target.value)} placeholder="美股代码或 CIK"
+              ref={subscriptionInput} aria-label="添加监控公司" />
+            <button type="submit" className="link" disabled={mutations.createSubscription.isPending || !newSymbol.trim()}>添加</button>
+          </form>
+          {subs.isError && <button className="link" onClick={() => void subs.refetch()}>重新加载监控列表</button>}
+          {!!subs.data?.length && <section className="monitor-list" aria-label="已订阅公司">
+            {subs.data.map(s => {
+              const name = s.symbol ?? s.cik;
+              const busy = mutations.patchSubscription.isPending || mutations.deleteSubscription.isPending;
+              return <div key={s.subscription_id} className="monitor-row">
+                <div><strong>{name}</strong>
+                  {s.health_status !== "healthy" && s.enabled && <div className="health-warn">
+                    {s.health_status === "degraded" ? "部分披露待补查" : "监控异常"}
+                    {s.last_error && <details><summary>查看原因</summary>{s.last_error}</details>}
+                  </div>}
+                </div>
+                {removing ? <Menu triggerClassName="link" trigger="移除" label={`移除监控 ${name}`}
+                  items={[{key: "remove", label: `移除 ${name}`, destructive: true, disabled: busy,
+                    onSelect: () => mutations.deleteSubscription.mutate(s.subscription_id, {
+                      onSuccess: () => { if (subs.data?.length === 1) setRemoving(false); },
+                    })}]} /> :
+                  <label className="switch">
+                    <input role="switch" type="checkbox" aria-label={`监控 ${name}`} checked={s.enabled} disabled={busy}
+                      onChange={() => mutations.patchSubscription.mutate({id: s.subscription_id, patch: {enabled: !s.enabled}})} />
+                    <span />
+                  </label>}
+              </div>;
+            })}
+          </section>}
+          {mutations.patchSubscription.error && <p role="alert">{describeError(mutations.patchSubscription.error)}</p>}
+          {mutations.deleteSubscription.error && <p role="alert">{describeError(mutations.deleteSubscription.error)}</p>}
+          <div>
+            <button type="button" className="link" disabled={mutations.checkNow.isPending || Boolean(activeSweepOp)}
+              onClick={handleCheckNow}>{activeSweepOp || mutations.checkNow.isPending ? "正在检查…" : "检查最新披露"}</button>
+            {health.data?.last_checked_at && <div className="meta">最近检查 {formatDateTimeWithOffset(health.data.last_checked_at)}</div>}
+          </div>
         </div>
-      {(subs.data?.length ?? 0) > 0 ? (
-        <section className="radar-subs-strip" aria-label="已订阅公司">
-          {subs.data!.map((s) => (
-            <div key={s.subscription_id} className={`radar-sub-pill health-${s.health_status}`}>
-              <span>{s.symbol ?? s.cik}</span>
-              {s.health_status !== "healthy" ? <span className="pill-err" title={s.last_error ?? ""}>!</span> : null}
-              <button
-                type="button"
-                className="pill-toggle"
-                onClick={() =>
-                  mutations.patchSubscription.mutate({ id: s.subscription_id, patch: { enabled: !s.enabled } })
-                }
-                title={s.enabled ? "暂停监控" : "恢复监控"}
-              >
-                {s.enabled ? "监控中" : "已暂停"}
-              </button>
-              <button
-                type="button"
-                className="pill-del"
-                aria-label={`移除 ${s.symbol ?? s.cik}`}
-                onClick={() => mutations.deleteSubscription.mutate(s.subscription_id)}
-              >
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-          ))}
-        </section>
-      ) : null}
-
-      </div> : null}
+      </Panel>}
       {filtered ? <div className="filter-summary">
         {[STATE_LABELS[stateFilter], IMPACT_LABELS[impactFilter], symbolFilter.trim()].filter(Boolean).join(" · ")}
         <button className="link" onClick={() => { setStateFilter("all"); setImpactFilter("all"); setSymbolFilter(""); }}>清除筛选</button>
       </div> : null}
-      {filters ? <section className="inbox-filters" aria-label="筛选条件">
-        <select
-          className="inbox-select"
-          aria-label="复核状态"
-          value={stateFilter}
-          onChange={(e) => setStateFilter(e.target.value)}
-        >
-          <option value="all">全部状态</option>
-          <option value="pending">待我决定（含已读）</option>
-          <option value="unread">仅未读</option>
-          <option value="accepted">已确认升级</option>
-          <option value="dismissed_with_note">已保留原判断</option>
-          <option value="read">已读</option>
-        </select>
-        <select
-          className="inbox-select"
-          aria-label="影响级别"
-          value={impactFilter}
-          onChange={(e) => setImpactFilter(e.target.value)}
-        >
-          <option value="all">全部影响级别</option>
-          <option value="critical">关键 / 重大风险</option>
-          <option value="high">高影响</option>
-          <option value="medium">中等影响</option>
-          <option value="low">低影响</option>
-        </select>
-        <input
-          type="search"
-          className="inbox-input"
-          value={symbolFilter}
-          onChange={(e) => setSymbolFilter(e.target.value)}
-          placeholder="按代码筛选（如 SMCI）"
-          aria-label="按代码筛选"
-        />
-      </section> : null}
+      {draft && <TaskPanel title="筛选更新" action="应用" onClose={() => setDraft(null)} onSubmit={() => {
+        setStateFilter(draft.state);
+        setImpactFilter(draft.impact);
+        setSymbolFilter(draft.symbol.trim().toUpperCase());
+        setDraft(null);
+      }}>
+        <div className="task-group">
+          <label>复核状态<select aria-label="复核状态" value={draft.state} onChange={e => setDraft({...draft, state: e.target.value})}>
+              <option value="all">全部</option>
+              <option value="pending">待我决定（含已读）</option>
+              <option value="unread">仅未读</option>
+              <option value="accepted">已确认升级</option>
+              <option value="dismissed_with_note">已保留原判断</option>
+              <option value="read">已读</option>
+          </select></label>
+          <label>影响级别<select aria-label="影响级别" value={draft.impact} onChange={e => setDraft({...draft, impact: e.target.value})}>
+              <option value="all">全部</option>
+              <option value="critical">关键 / 重大风险</option>
+              <option value="high">高影响</option>
+              <option value="medium">中等影响</option>
+              <option value="low">低影响</option>
+          </select></label>
+          <label>股票代码<input type="search" aria-label="按代码筛选" value={draft.symbol} placeholder="全部"
+            onChange={e => setDraft({...draft, symbol: e.target.value})} /></label>
+        </div>
+      </TaskPanel>}
 
       <div className="inbox-collection" data-split={showReader || undefined}>
       <section className="inbox-list" aria-label="变化条目">
